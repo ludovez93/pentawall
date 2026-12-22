@@ -416,6 +416,9 @@ func _la_partita() -> void:
 	var attesa := Time.get_ticks_msec()
 	while giocatore.immune() and Time.get_ticks_msec() - attesa < 2000:
 		await physics_frame
+	# Dal 22/12/2026 nello scontro si esce al terzo colpo: gli altri due li prova
+	# `prova_duello`, qui si parte dall'ultima tacca.
+	_ultima_tacca(giocatore)
 	var prima := giocatore.global_position
 	_conta("il colpo di prova conta davvero", giocatore.incassa(0, bot),
 			"il giocatore era ancora immune")
@@ -496,6 +499,7 @@ func _la_partita_a_sei() -> void:
 	# Dove sta **prima** del colpo: la ricomparsa parte differita e si è già
 	# consumata al primo fotogramma buono, quindi misurarla dopo direbbe sempre
 	# zero (costato un giro il 27/08/2026).
+	_ultima_tacca(secondo)
 	var prima := secondo.global_position
 	var attesa := Time.get_ticks_msec()
 	while secondo.call("incassa", 0, primo) == false and Time.get_ticks_msec() - attesa < 2000:
@@ -1042,6 +1046,7 @@ func _la_rinascita_sicura() -> void:
 	var attesa := Time.get_ticks_msec()
 	while giocatore.immune() and Time.get_ticks_msec() - attesa < 3000:
 		await physics_frame
+	_ultima_tacca(giocatore)
 	var colpito := giocatore.incassa(0, bot)
 	var un_secondo := Time.get_ticks_msec() + 1000
 	while Time.get_ticks_msec() < un_secondo:
@@ -1056,6 +1061,11 @@ func _la_rinascita_sicura() -> void:
 			% [colpito, protetto, giocatore.immune()])
 	_arena.call("chiudi_sfida")
 	await process_frame
+
+
+## Il prossimo colpo lo fa uscire.
+func _ultima_tacca(chi: Node3D) -> void:
+	(_arena.call("_righe_di", chi) as Dictionary)["tacche"] = 1
 
 
 func _visto_da(dove: Vector3, altri: Array[Node3D]) -> bool:

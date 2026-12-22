@@ -79,6 +79,17 @@ static var banco_scheda := false
 ## Le voci del banco, se l'indirizzo le sceglie (`?scheda=base,pieno`); vuoto, tutte.
 static var voci_banco: Array = []
 
+## **Nello SCONTRO si esce al terzo colpo** (tappa 15, blocco C, approvata il 22/12/2026).
+## Fino a qui ogni colpo rimandava a rinascere: chi giocava usciva sei volte al minuto, chi
+## colpiva vedeva sparire l'altro, e un duello non esisteva. I primi due adesso ti lasciano
+## dove sei — ci si gira, si schiva, si risponde — e valgono punti come sempre. Chi esce
+## lascia la pillola (`Pillole`). In GARA e nella PALLA basta un colpo, come prima.
+const COLPI_PER_USCIRE := 3
+## **A «facile», dopo un colpo che non ti fa uscire, hai questo tempo prima del seguente**
+## (secondi): quello che serve a girarsi e rispondere. Con gli otto decimi di tutti il pilota
+## prendeva colpi in fila dallo stesso avversario e usciva cinque volte al minuto (22/12/2026).
+const RESPIRO := 1.5
+
 ## Il mondo è pronto e l'arena aspetta di entrare in campo.
 signal preparata
 
@@ -281,6 +292,9 @@ var _tiri := 0
 var _a_segno := 0
 var _presi := 0
 var _schivate := 0
+var _uscite := 0
+var _pillole_prese := 0
+var _pillole: Pillole
 ## Il tabellone sopra il catino, e ogni quanto si riscrive (quattro volte al secondo
 ## basta per un cronometro che cambia una volta al secondo).
 var _tabellone: Node3D
@@ -376,6 +390,11 @@ func _ready() -> void:
 	_potenziamenti.prepara(sfere_della_pianta())
 	_potenziamenti.preso.connect(_su_potenziamento_preso)
 	_potenziamenti.finito.connect(_su_potenziamento_finito)
+	_pillole = Pillole.new()
+	_pillole.name = "pillole"
+	add_child(_pillole)
+	_pillole.concorrenti = _corpi_in_campo
+	_pillole.presa.connect(_su_pillola_presa)
 	await _respiro()
 	_giocatore = Giocatore.new()
 	add_child(_giocatore)
@@ -1452,6 +1471,9 @@ func avvia_sfida() -> void:
 	_a_segno = 0
 	_presi = 0
 	_schivate = 0
+	_uscite = 0
+	_pillole_prese = 0
+	_pillole.svuota()
 	_fuori_ordine = -1
 	_attesa_fuori_ordine = 0.0
 	_comandi.spegni_il_podio()
@@ -1484,7 +1506,8 @@ func avvia_sfida() -> void:
 		_palle.riparti()
 	_concorrenti.append({"nome": "TU", "corpo": _giocatore, "punti": 0, "bandiere": 0,
 			"quando": 0.0, "posto": POSTO_TUO, "colpito": 0, "segnate": [], "gol": 0,
-			"punti_palle": 0})
+			"punti_palle": 0, "tacche": COLPI_PER_USCIRE})
+	_mostra_le_tacche(0)
 
 	# **Entrano uno per fotogramma.** Costruire un corpo — mesh, materiali, i due
 	# gusci del contorno — costa tredici millesimi di secondo, e cinque tutti
@@ -1504,7 +1527,7 @@ func avvia_sfida() -> void:
 		var posto := posti_liberi[i % posti_liberi.size()]
 		_concorrenti.append({"nome": String(NOMI[i]), "corpo": null, "punti": 0, "bandiere": 0,
 				"quando": 0.0, "posto": posto, "colpito": 0, "segnate": [], "gol": 0,
-				"punti_palle": 0})
+				"punti_palle": 0, "tacche": COLPI_PER_USCIRE})
 		var dove := _dove_partenza((_partenza + 1 + i) % quante)
 		if _gara:
 			dove = griglia[posto] + Vector3(0, 0.4, 0)
@@ -1546,6 +1569,7 @@ func _fai_entrare_il_prossimo() -> void:
 	bot.caccia = true
 	bot.preso_da.connect(_su_colpo_valido.bind(bot))
 	_concorrenti[int(chi["riga"])]["corpo"] = bot
+	_mostra_le_tacche(int(chi["riga"]))
 	if _gara:
 		# In griglia si guarda la prima bandiera, come chi gioca.
 		bot.rotation.y = deg_to_rad(Bandiere.giro_verso(bot.global_position, _bandiere.dove(0)))
@@ -1565,6 +1589,8 @@ func chiudi_sfida() -> void:
 	_finita = false
 	_in_arrivo.clear()
 	_svuota_il_campo()
+	_pillole.svuota()
+	_comandi.tacche(-1)
 	for bersaglio in _bersagli:
 		bersaglio.metti_in_pausa(false)
 	# Chiusa una partita i bersagli bonus tornano accesi: quelli che la gara aveva messo da
@@ -1850,6 +1876,8 @@ func _finisci_la_partita(per_traguardo := false) -> void:
 	if not per_traguardo:
 		_tempo = 0.0
 	_sonda.fermati("traguardo")
+	_pillole.svuota()
+	_comandi.tacche(-1)
 	_potenziamenti.riparti()
 	if _palla:
 		_palle.ferma()
@@ -2120,10 +2148,19 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	# I punti doppi di chi spara (tappa 8, blocco H).
 	if _potenziamenti != null and _potenziamenti.ha(chi_spara, "doppio"):
 		punti *= 2
+	var vittima := _riga_di(chi_incassa)
+	# Il terzo colpo, e quanto vale chi esce: il suo posto è quello che aveva **prima** di
+	# questo colpo, o chi butta fuori il primo lo troverebbe già secondo.
+	var esce := _perde_una_tacca(vittima)
+	var pillola := 0
+	if esce and _a_tre_colpi() and vittima >= 0:
+		pillola = Pillole.valore_di(int(_concorrenti[vittima]["punti"]),
+				_concorrenti.map(func(r: Dictionary) -> int: return int(r["punti"])))
+	# Quante ne restano a te, in coda al cartello del colpo; nelle altre modalità niente.
+	var tue := int(_concorrenti[vittima]["tacche"]) if _a_tre_colpi() and vittima >= 0 else -1
 	# Il LADRO di chi spara (tappa 11, blocco B): chi incassa perde i punti che il colpo
 	# dà a chi spara, mai sotto zero.
 	var rubati := 0
-	var vittima := _riga_di(chi_incassa)
 	if autore >= 0 and vittima >= 0 and _potenziamenti.ha(chi_spara, "ladro"):
 		rubati = mini(punti, int(_concorrenti[vittima]["punti"]))
 		_concorrenti[vittima]["punti"] = int(_concorrenti[vittima]["punti"]) - rubati
@@ -2136,18 +2173,27 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 			if not _modo_partita:
 				_comandi.annuncia(Comandi.annuncio_del_colpo(punti, muri))
 		elif chi_incassa == _giocatore and rubati > 0:
-			_comandi.annuncia("%s TI HA RUBATO %d" % [String(_concorrenti[autore]["nome"]), rubati])
+			_comandi.annuncia("%s TI HA RUBATO %d" % [String(_concorrenti[autore]["nome"]), rubati], "", tue)
 		elif chi_incassa == _giocatore:
-			_comandi.annuncia("COLPITO DA %s" % String(_concorrenti[autore]["nome"]))
+			_comandi.annuncia("COLPITO DA %s" % String(_concorrenti[autore]["nome"]), "", tue)
 		else:
 			# Un colpo fra due avversari: si sente da dove succede, sordo. È il
 			# rumore di una partita che va avanti anche dove non guardi.
 			Suoni.colpo_nel_mondo(chi_incassa.global_position)
 	elif chi_incassa == _giocatore:
-		_comandi.annuncia("COLPITO")
+		_comandi.annuncia("COLPITO", "", tue)
 	if chi_incassa == _giocatore:
 		_tieni_il_cartello()
 	_aggiorna_la_classifica()
+	if not esce:
+		_mostra_le_tacche(vittima, true)
+		if chi_incassa == _giocatore and _livello == 0:
+			_giocatore.proteggi(RESPIRO)
+		return
+	if chi_incassa == _giocatore:
+		_uscite += 1
+	if pillola > 0:
+		_pillole.lascia(chi_incassa.global_position, pillola)
 	# Nella PALLA chi è colpito perde la palla che ha in mano: cade dove stava, prima che
 	# ricompaia altrove, e le altre restano sue (tappa 12, C3). Nel 1999 cadevano tutte, ma
 	# solo morendo, cioè dopo più colpi: qui un colpo solo rimanda già alla rinascita.
@@ -2156,6 +2202,53 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 		_palle.lascia_una(chi_incassa,
 				_concorrenti[riga_colpito]["segnate"] if riga_colpito >= 0 else [])
 	_ricompari.call_deferred(chi_incassa, chi_spara)
+
+
+## La regola dei tre colpi vale solo nello SCONTRO.
+func _a_tre_colpi() -> bool:
+	return not _gara and not _palla
+
+
+## Un colpo preso: se con questo si esce. Fuori dallo SCONTRO si esce sempre, al primo.
+func _perde_una_tacca(riga: int) -> bool:
+	if not _a_tre_colpi() or riga < 0:
+		return true
+	_concorrenti[riga]["tacche"] = int(_concorrenti[riga]["tacche"]) - 1
+	return int(_concorrenti[riga]["tacche"]) <= 0
+
+
+## Le tacche che restano a un concorrente, dove si leggono: le tue sotto la targa in alto a
+## destra, quelle degli altri sotto il nome. `appena_persa` ne fa lampeggiare una.
+func _mostra_le_tacche(riga: int, appena_persa := false) -> void:
+	var quante := int(_concorrenti[riga]["tacche"]) if _a_tre_colpi() else -1
+	var corpo: Node3D = _concorrenti[riga]["corpo"]
+	if corpo == _giocatore:
+		_comandi.tacche(quante)
+	elif corpo is Avversario:
+		(corpo as Avversario).mostra_le_tacche(quante, appena_persa)
+
+
+## Quante tacche restano a un corpo: serve ai collaudi e al pilota.
+func tacche_di(corpo: Object) -> int:
+	var riga := _riga_di(corpo)
+	return int(_concorrenti[riga]["tacche"]) if riga >= 0 else 0
+
+
+func pillole() -> Pillole:
+	return _pillole
+
+
+## La pillola a chi ci è passato sopra: il numero che ha scritto, senza PUNTI DOPPI.
+func _su_pillola_presa(chi: Node3D, valore: int, dove: Vector3) -> void:
+	var riga := _riga_di(chi)
+	if riga < 0 or not _sfida or _finita:
+		return
+	_concorrenti[riga]["punti"] = int(_concorrenti[riga]["punti"]) + valore
+	Suoni.pillola(dove, chi == _giocatore)
+	if chi == _giocatore:
+		_pillole_prese += 1
+		_comandi.scritta_dal_mondo(dove + Vector3(0, 1.6, 0), "+%d · PILLOLA" % valore)
+	_aggiorna_la_classifica()
 
 
 ## **Il cartello di un colpo preso resta suo** (tappa 12, F1): il cartello al centro ha un
@@ -2259,7 +2352,8 @@ func bersagli_bonus() -> Array[BersaglioBonus]:
 
 ## **La ricomparsa.** Nel nostro gioco un colpo non toglie la vita — dà venticinque
 ## punti a chi lo tira, cinquanta se di sponda — ma **sposta**: chi è stato
-## centrato ricompare da un'altra parte dell'arena.
+## centrato ricompare da un'altra parte dell'arena. Dal 22/12/2026 nello SCONTRO succede
+## al terzo colpo (`COLPI_PER_USCIRE`), in GARA e nella PALLA al primo.
 ##
 ## È una regola nostra, del 26/08/2026, e discende dal 1999 in un punto solo: là
 ## chi veniva eliminato riappariva subito e mai vicino a chi lo aveva preso
@@ -2290,6 +2384,9 @@ func _ricompari(chi: Node3D, _da: Object) -> void:
 		(chi as Avversario).global_position = dove
 		(chi as Avversario).velocity = Vector3.ZERO
 		(chi as Avversario).ricomincia_il_cammino()
+	if riga >= 0:
+		_concorrenti[riga]["tacche"] = COLPI_PER_USCIRE
+		_mostra_le_tacche(riga)
 	if chi.has_method("proteggi"):
 		chi.call("proteggi", PROTEZIONE)
 	Scintille.ricomparsa(dove - Vector3(0, 0.4, 0), colore)
@@ -2336,6 +2433,7 @@ func _bandiere_di(corpo: Object) -> int:
 ## I numeri di chi gioca nella partita in corso, per la sonda.
 func numeri_di_gioco() -> Dictionary:
 	return {"tiri": _tiri, "segno": _a_segno, "presi": _presi, "schivate": _schivate,
+			"uscite": _uscite, "pillole": _pillole_prese,
 			"punti": int(_concorrenti[0]["punti"]) if not _concorrenti.is_empty() else 0,
 			"posto": posizione_mia()}
 

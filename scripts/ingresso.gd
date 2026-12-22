@@ -612,6 +612,9 @@ func _scalda_l_arena(arena: Node) -> void:
 	var targhetta := Avversario.targhetta("QUARZO")
 	targhetta.position = Vector3(0.0, 2.1, 0.0)
 	comparsa.add_child(targhetta)
+	var tacche := Avversario.striscia_di_tacche()
+	tacche.position = targhetta.position
+	comparsa.add_child(tacche)
 
 	# Tutto spento, poi un gruppo alla volta: un gruppo è uno shader.
 	var gruppi := {}

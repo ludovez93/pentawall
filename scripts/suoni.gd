@@ -302,6 +302,16 @@ static func bersaglio_preso(dove: Vector3) -> void:
 	attivo._nel_mondo("potenziamento", dove, -2.0, 1.35)
 
 
+## La pillola di chi è uscito (tappa 15, blocco C): presa da te, o da un altro là dove stava.
+static func pillola(dove: Vector3, mia: bool) -> void:
+	if attivo == null:
+		return
+	if mia:
+		attivo._mia("potenziamento", -3.0, 1.5)
+	else:
+		attivo._nel_mondo("potenziamento", dove, -8.0, 1.5)
+
+
 static func bersaglio_acceso(dove: Vector3) -> void:
 	if attivo == null:
 		return

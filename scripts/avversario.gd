@@ -142,9 +142,11 @@ const TARATURE := [
 		"reazione": 0.45,      ## secondi prima di accorgersi di un dardo in arrivo
 		"errore_gradi": 4.5,   ## quanto può sbagliare la mira
 		"ricarica": 3.0,       ## moltiplicatore della cadenza del giocatore (era 1,8 col dardo a 19: a 24 i colpi fra avversari arrivano di più, e la prima partita tornava persa — misurato con prova_ritmo il 03/10/2026; 2,2 fino al 12/11/2026: al ritmo visto davvero, un colpo ogni 16-24 s, si finiva 4° e 5° — tappa 12, C1)
+		"ricarica_duello": 5.0,  ## la stessa, nello SCONTRO a tre colpi (tappa 15, C, 22/12/2026): chi è colpito resta sul posto, e a 3,0 gli avversari si colpivano il doppio fra loro e chi gioca finiva 6°; a 5 è finito 1°, 4°, 1°, 1°
 		"lato_giusto": 0.5,    ## quante volte schiva dalla parte con più spazio
 		"salto": 0.10,         ## quanto spesso salta cambiando direzione
 		"dischi": false,       ## se tira ai bersagli bonus (`Arena._bonus_per`)
+		"pillole": 0.0,        ## entro quanti metri devia per una pillola; a «facile» la prende solo se ci passa sopra, come i dischi: la rimonta è di chi gioca
 		"solo_chi_porta": 10.0,  ## nella PALLA tira solo a chi porta palle, ed entro questi metri; -1: a chiunque (`Arena._chi_attaccare`; tappa 13, B)
 	},
 	{
@@ -152,9 +154,11 @@ const TARATURE := [
 		"reazione": 0.25,
 		"errore_gradi": 2.2,
 		"ricarica": 1.3,
+		"ricarica_duello": 1.3,
 		"lato_giusto": 0.85,
 		"salto": 0.18,
 		"dischi": true,
+		"pillole": 8.0,
 		"solo_chi_porta": -1.0,
 	},
 	{
@@ -162,9 +166,11 @@ const TARATURE := [
 		"reazione": 0.12,
 		"errore_gradi": 0.8,
 		"ricarica": 1.0,
+		"ricarica_duello": 1.0,
 		"lato_giusto": 1.0,
 		"salto": 0.28,
 		"dischi": true,
+		"pillole": 13.0,
 		"solo_chi_porta": -1.0,
 	},
 ]
@@ -242,6 +248,11 @@ var spinta := 1.0
 var radar := false
 var _corpo: Corpo
 var _targhetta: Label3D
+## Le tacche sotto il nome (tappa 15, blocco C), quante ne restano (-1: non si contano) e
+## quanto dura ancora il lampo di quella appena persa.
+var _tacche: Sprite3D
+var _quante_tacche := -1
+var _lampo_tacca := 0.0
 var _anello: MeshInstance3D
 var _nome_zitto := 0.0
 var _fantasma := false
@@ -271,6 +282,10 @@ func _ready() -> void:
 ## la camera, e la camera si muove a ogni fotogramma.
 func _process(delta: float) -> void:
 	_nome_zitto = maxf(_nome_zitto - delta, 0.0)
+	if _lampo_tacca > 0.0:
+		_lampo_tacca -= delta
+		if _lampo_tacca <= 0.0:
+			_tacche.texture = disegno_delle_tacche(_quante_tacche, false)
 	_aggiorna_i_contorni()
 	if _scalino > 0.0:
 		_scalino = move_toward(_scalino, 0.0, delta * Gradino.VISTA)
@@ -703,7 +718,7 @@ const RAGGIO_SFERE := 13.0
 
 
 func _sfera_vicina() -> Vector3:
-	if not caccia or Potenziamenti.disponibili.is_empty():
+	if not caccia or (Potenziamenti.disponibili.is_empty() and Pillole.a_terra.is_empty()):
 		return Vector3.INF
 	if _vede and bersaglio != null and is_instance_valid(bersaglio) 			and bersaglio.global_position.distance_to(global_position) < 9.0:
 		return Vector3.INF
@@ -714,6 +729,13 @@ func _sfera_vicina() -> Vector3:
 			continue
 		var d := Vector2(punto.x - global_position.x, punto.z - global_position.z).length()
 		if d < vicina:
+			vicina = d
+			migliore = punto
+	# Le pillole di chi è uscito, entro i metri del suo livello (tappa 15, blocco C).
+	vicina = minf(vicina, float(TARATURE[_livello]["pillole"]))
+	for punto in Pillole.a_terra:
+		var d := Vector2(punto.x - global_position.x, punto.z - global_position.z).length()
+		if d < vicina and absf(punto.y - global_position.y) <= 2.5:
 			vicina = d
 			migliore = punto
 	return migliore
@@ -991,7 +1013,9 @@ func _mira_e_spara() -> void:
 	if not _al_bonus():
 		if bersaglio == null or not is_instance_valid(bersaglio) or not _lo_vede():
 			return
-	_ricarica = Giocatore.CADENZA * float(TARATURE[_livello]["ricarica"])
+	# Le tacche ci sono solo nello SCONTRO: è da lì che si sa di essere in un duello.
+	_ricarica = Giocatore.CADENZA * float(TARATURE[_livello]["ricarica_duello" if _quante_tacche >= 0
+			else "ricarica"])
 
 	var partenza := _bocca()
 	var verso := punto_di_mira() - partenza
@@ -1151,11 +1175,86 @@ func rettangolo_del_nome(camera: Camera3D) -> Rect2:
 	var testo := _targhetta.font.get_string_size(_targhetta.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			_targhetta.font_size)
 	var misura := (testo + Vector2.ONE * float(_targhetta.outline_size)) * per_punto
-	var dove := camera.unproject_position(punto)
+	var dove := camera.unproject_position(punto) - Vector2(0, _targhetta.offset.y * per_punto)
 	# Col nome appoggiato sopra la testa (corpi a cartone) il punto è il bordo di sotto.
 	var sopra := misura.y if _targhetta.vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM \
 			else misura.y * 0.5
 	return Rect2(dove.x - misura.x * 0.5, dove.y - sopra, misura.x, misura.y)
+
+
+## **Le tacche** (tappa 15, blocco C; misure di Fable, 22/12/2026): quanti colpi reggo
+## ancora, in tre segmenti fra la testa e il nome, a misura fissa sullo schermo come lui.
+## Restano accese anche quando il nome tace: è nel momento del colpo che si devono leggere.
+## Un disegno per stato, fatto una volta e prestato a tutti; lo stesso tipo di materiale
+## del nome, quindi niente shader nuovo. Misure in punti del disegno: uno sul telefono ne
+## vale poco più di quattro. Fable le voleva da 7 × 3 punti: sullo scatto erano un filo, e
+## a 10 × 4 le tre insieme sono larghe quanto il nome.
+const TACCA := Vector2i(42, 17)
+const FRA_TACCHE := 8
+const BORDO_TACCA := 4
+const TELA_TACCHE := Vector2i(176, 40)
+const LAMPO_TACCA := 0.14
+const GRANDE_LAMPO := 1.6
+const TACCA_ACCESA := Color("99ff3d")
+const TACCA_NAVY := Color("0f1b3d")
+## Di quanto sale il nome per farle posto.
+const POSTO_TACCHE := 32.0
+static var _disegni_tacche := {}
+
+
+## `quante` ne restano; -1 le toglie, e il nome torna al suo posto.
+func mostra_le_tacche(quante: int, appena_persa := false) -> void:
+	_quante_tacche = quante
+	if quante < 0:
+		if _tacche != null:
+			_tacche.visible = false
+			_targhetta.offset.y = 0.0
+		return
+	if _tacche == null:
+		_tacche = striscia_di_tacche()
+		_aspetto.add_child(_tacche)
+	_lampo_tacca = LAMPO_TACCA if appena_persa else 0.0
+	_tacche.texture = disegno_delle_tacche(quante, appena_persa)
+	_tacche.position = _targhetta.position
+	_tacche.visible = _targhetta.visible
+	_targhetta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_targhetta.offset.y = POSTO_TACCHE
+
+
+## Il pezzo che le mostra. In una funzione sola perché lo usa anche l'ingresso, che lo
+## scalda col nome prima della partita.
+static func striscia_di_tacche() -> Sprite3D:
+	var striscia := Sprite3D.new()
+	striscia.texture = disegno_delle_tacche(Arena.COLPI_PER_USCIRE, false)
+	striscia.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	striscia.fixed_size = true
+	striscia.pixel_size = 0.0007
+	striscia.shaded = false
+	striscia.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	striscia.offset = Vector2(0, TACCA.y * 0.5 + BORDO_TACCA)
+	return striscia
+
+
+## Accese lime col bordo navy, perse navy; col lampo l'ultima persa è bianca e più grande.
+static func disegno_delle_tacche(quante: int, lampo: bool) -> Texture2D:
+	var chiave := quante * 2 + (1 if lampo else 0)
+	if _disegni_tacche.has(chiave):
+		return _disegni_tacche[chiave]
+	var tela := Image.create(TELA_TACCHE.x, TELA_TACCHE.y, false, Image.FORMAT_RGBA8)
+	var largo := TACCA.x * Arena.COLPI_PER_USCIRE + FRA_TACCHE * (Arena.COLPI_PER_USCIRE - 1)
+	var da := (TELA_TACCHE - Vector2i(largo, TACCA.y)) / 2
+	for i in Arena.COLPI_PER_USCIRE:
+		var dentro := Rect2i(da + Vector2i(i * (TACCA.x + FRA_TACCHE), 0), TACCA)
+		tela.fill_rect(dentro.grow(BORDO_TACCA), TACCA_NAVY)
+		if i < quante:
+			tela.fill_rect(dentro, TACCA_ACCESA)
+	if lampo:
+		var persa := Rect2i(da + Vector2i(quante * (TACCA.x + FRA_TACCHE), 0), TACCA)
+		var grande := Vector2i(Vector2(TACCA) * GRANDE_LAMPO)
+		tela.fill_rect(Rect2i(persa.get_center() - grande / 2, grande), Color.WHITE)
+	tela.generate_mipmaps()
+	_disegni_tacche[chiave] = ImageTexture.create_from_image(tela)
+	return _disegni_tacche[chiave]
 
 
 ## La pelle del contorno: la capsula vista **da dentro** e cresciuta di poco, senza
@@ -1207,6 +1306,9 @@ func _aggiorna_i_contorni() -> void:
 		var nome := clampf((PORTATA_NOMI_APERTA - distanza) / DISSOLVENZA_ALONE, 0.0, 1.0)
 		var corpo_in_vista := _corpo == null or _corpo.si_vede()
 		_targhetta.visible = nome > 0.0 and not _fantasma and corpo_in_vista and _nome_zitto <= 0.0 				and not _festa_senza_nome
+		if _tacche != null:
+			_tacche.visible = _quante_tacche >= 0 and nome > 0.0 and not _fantasma and not _festa
+			_tacche.modulate.a = maxf(nome, 0.51)
 		_targhetta.modulate.a = 0.95 * nome
 		_targhetta.outline_modulate.a = (0.92 if _anello != null else 0.85) * nome
 		if _anello != null:

@@ -216,6 +216,8 @@ func _process(delta: float) -> void:
 		_tasto_schivata.scale = Vector2.ONE * (1.0
 				+ (GUIZZO_SCHIVATA - 1.0) * sin(PI * _guizzo_schivata / DURATA_GUIZZO))
 	_muovi_le_etichette(delta)
+	if _coda_avviso.visible and _pannello_avviso.visible:
+		_coda_avviso.queue_redraw()
 	var voluto := 1.0 if _segno_punto != Vector3.INF and _segno_chi == _segno_visto else 0.0
 	_segno_quota = move_toward(_segno_quota, voluto,
 			delta / (SEGNO_APPARE if voluto > 0.0 else SEGNO_SPARISCE))
@@ -383,6 +385,58 @@ func quota_schivata() -> float:
 	return _quota_schivata
 
 
+## **Le tue tacche** (tappa 15, blocco C; misure di Fable, 22/12/2026): quanti colpi reggi
+## ancora, sotto la targa in alto a destra e in coda a «COLPITO DA …». Bianche le tue —
+## quelle degli altri sono lime, il colore degli avversari — e l'ultima è rossa e pulsa.
+const TACCA_MIA := Vector2(40, 13)
+const TACCA_AVVISO := Vector2(26, 11)
+const FRA_TACCHE := 7.0
+const SOTTO_LA_TARGA := 90.0
+const PULSA := 2.0              ## volte al secondo
+## Nello SCONTRO i punti nascono più in alto: a dodici metri coprivano le tacche di chi è
+## stato colpito proprio mentre una lampeggia.
+const SOPRA_LE_TACCHE := 34.0
+var _tacche := -1
+var _tacche_avviso := -1
+var _coda_avviso: Control
+
+
+## Quante te ne restano; -1 le spegne (gara, palla, partita chiusa).
+func tacche(quante: int) -> void:
+	_tacche = quante
+
+
+func tacche_mostrate() -> int:
+	return _tacche
+
+
+static func _larghe_le_tacche(misura: Vector2) -> float:
+	return misura.x * float(Arena.COLPI_PER_USCIRE) + FRA_TACCHE * float(Arena.COLPI_PER_USCIRE - 1)
+
+
+func _disegna_tre_tacche(tela: Control, da: Vector2, misura: Vector2, quante: int) -> void:
+	for i in Arena.COLPI_PER_USCIRE:
+		var pezzo := Rect2(da + Vector2(float(i) * (misura.x + FRA_TACCHE), 0.0), misura)
+		if i >= quante:
+			tela.draw_rect(pezzo, Color(NAVY.r, NAVY.g, NAVY.b, 0.7))
+			tela.draw_rect(pezzo, NAVY_CHIARO, false, 2.0)
+			continue
+		var tinta := Color.WHITE
+		if quante == 1:
+			tinta = ROSSO_FUOCO.lerp(Color.WHITE,
+					0.45 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * TAU * PULSA)))
+		tela.draw_rect(pezzo.grow(3.0), NAVY)
+		tela.draw_rect(pezzo, tinta)
+
+
+## Dove stanno le tue sullo schermo: vuoto se spente. Lo guarda anche il collaudo.
+func posto_delle_tacche() -> Rect2:
+	if _tacche < 0:
+		return Rect2()
+	var largo := _larghe_le_tacche(TACCA_MIA)
+	return Rect2(_disegno.size.x - 27.0 - largo, SOTTO_LA_TARGA, largo, TACCA_MIA.y)
+
+
 ## Il marcatore sul mirino: un colpo è andato a segno.
 func segna_il_colpo() -> void:
 	_marcatore = DURATA_MARCATORE
@@ -398,6 +452,12 @@ func colpo_incassato_da(verso: Vector2) -> void:
 ## I punti che salgono dal punto d'impatto: «+50 · DI SPONDA». Le etichette sono
 ## sei, in riserva; la settima riusa la più vecchia.
 func punti_dal_mondo(dove: Vector3, punti: int, muri: int, bonus := false) -> void:
+	scritta_dal_mondo(dove,
+			TESTO_FERMATO if senza_punti and not bonus else testo_del_colpo(punti, muri, bonus))
+
+
+## Una scritta qualunque che sale da un punto del mondo: i punti di un colpo, o una pillola.
+func scritta_dal_mondo(dove: Vector3, testo: String) -> void:
 	if _etichette_volanti.is_empty():
 		return
 	var voce: Dictionary = _etichette_volanti[_prossima_etichetta]
@@ -405,7 +465,7 @@ func punti_dal_mondo(dove: Vector3, punti: int, muri: int, bonus := false) -> vo
 	voce["punto"] = dove
 	voce["vita"] = VITA_ETICHETTA
 	var etichetta: Label = voce["etichetta"]
-	etichetta.text = TESTO_FERMATO if senza_punti and not bonus else testo_del_colpo(punti, muri, bonus)
+	etichetta.text = testo
 	etichetta.visible = true
 	etichetta.modulate.a = 1.0
 	# Al suo posto subito, non al prossimo giro: il colpo arriva dopo il giro dei comandi,
@@ -451,7 +511,8 @@ func _muovi_le_etichette(delta: float) -> void:
 		var quota := 1.0 - float(voce["vita"]) / VITA_ETICHETTA
 		var dove: Vector2 = camera.unproject_position(voce["punto"])
 		etichetta.position = dove - etichetta.size * 0.5 \
-				- Vector2(0.0, _alza_etichette + SALITA_ETICHETTA * quota)
+				- Vector2(0.0, _alza_etichette + SALITA_ETICHETTA * quota
+				+ (SOPRA_LE_TACCHE if _tacche >= 0 else 0.0))
 		etichetta.modulate.a = clampf((1.0 - quota) * 2.2, 0.0, 1.0)
 		# I punti saltano (tappa 14): nascono grandi una volta e mezza e tornano alla loro
 		# misura in poco più di un decimo di secondo.
@@ -718,9 +779,13 @@ func _disegna_il_segnalino(dove: Vector2) -> void:
 ## L'annuncio grosso al centro, in una lamella: cosa è appena successo e quanto vale.
 ## **Le cifre sono oro**, il resto bianco (il disegno del misto 1, momenti 2 e 4).
 ## `dettaglio` serve solo agli annunci che diventano una parola grande: è quello che la
-## striscia dice in oro accanto al nome («75 PUNTI»).
-func annuncia(testo: String, dettaglio := "") -> void:
+## striscia dice in oro accanto al nome («75 PUNTI»). `tacche` serve al colpo preso nello
+## SCONTRO: quante te ne restano, disegnate in coda al testo; -1, niente.
+func annuncia(testo: String, dettaglio := "", tacche := -1) -> void:
 	_testo_avviso = testo
+	_tacche_avviso = tacche
+	_coda_avviso.visible = tacche >= 0
+	_coda_avviso.queue_redraw()
 	# Il sorpasso e i punti doppi presi da te sono una parola grande, non una riga
 	# (tappa 14, blocco F): il cartello tace, il testo annunciato resta quello di sempre.
 	if PAROLE.has(testo):
@@ -1033,6 +1098,8 @@ func _disegna() -> void:
 	_disegna_la_vignetta()
 	_disegna_la_freccia()
 	_disegna_i_pallini()
+	if _tacche >= 0:
+		_disegna_tre_tacche(_disegno, posto_delle_tacche().position, TACCA_MIA, _tacche)
 	_disegna_il_segno()
 	var chiaro := Color(1, 1, 1, 0.5)
 	# Il mirino: al centro, sempre, in tutte e due le visuali.
@@ -1158,7 +1225,20 @@ func _costruisci() -> void:
 	_avviso.add_theme_font_override("normal_font", carattere_titolo())
 	_avviso.add_theme_font_size_override("normal_font_size", 63)
 	_avviso.add_theme_color_override("default_color", Color.WHITE)
-	_pannello_avviso.add_child(_avviso)
+	var riga_avviso := HBoxContainer.new()
+	riga_avviso.add_theme_constant_override("separation", 22)
+	riga_avviso.alignment = BoxContainer.ALIGNMENT_CENTER
+	riga_avviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pannello_avviso.add_child(riga_avviso)
+	riga_avviso.add_child(_avviso)
+	_coda_avviso = Control.new()
+	_coda_avviso.custom_minimum_size = Vector2(_larghe_le_tacche(TACCA_AVVISO), TACCA_AVVISO.y)
+	_coda_avviso.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_coda_avviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coda_avviso.visible = false
+	_coda_avviso.draw.connect(func() -> void:
+		_disegna_tre_tacche(_coda_avviso, Vector2.ZERO, TACCA_AVVISO, _tacche_avviso))
+	riga_avviso.add_child(_coda_avviso)
 	_costruisci_la_parola()
 
 	_pulsante("FUOCO", Vector2(-190, -190), Vector2(150, 150), Color(0.95, 0.3, 0.35),

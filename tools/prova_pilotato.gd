@@ -143,6 +143,7 @@ func _lavora() -> void:
 	_modo = argomenti[0] if argomenti.size() > 0 else "gara"
 	_senza_leva = argomenti.has("senza_leva")
 	_non_spara = argomenti.has("non_spara")
+	_non_schiva = argomenti.has("non_schiva")
 	_con_avversari = _modo == "gara" and argomenti.has("avversari")
 	var aspetto_di_prima := Aspetto.scelta()
 	var modalita_di_prima := Modalita.scelta()
@@ -372,6 +373,7 @@ const PORTATA_PALLA := 12.0
 const ADDOSSO := 6.0
 const PAZIENZA_DI_TIRO := 2.5
 var _non_spara := false
+var _non_schiva := false
 var _su_chi := ""
 var _da_quanto := 0.0
 var _lasciati := {}
@@ -416,7 +418,10 @@ func _chi_colpire_in_palla(passo: float) -> Avversario:
 
 ## Mira al petto e spara quando il petto è vicino al mirino: lo stesso tiro dello SCONTRO.
 func _tira_a(bersaglio: Avversario) -> void:
-	_leva(0.3)
+	if _modo == "scontro":
+		_di_fianco(bersaglio)
+	else:
+		_leva(0.3)
 	# **Legge il segno d'anticipo** (tappa 15), come chi gioca: mira lì e preme quando si
 	# accende. Senza segno mira al corpo, come ha sempre fatto.
 	var segno: Vector3 = _tu.segno()
@@ -427,6 +432,18 @@ func _tira_a(bersaglio: Avversario) -> void:
 		_colpi += 1
 		_ricarica = 0.45
 		_premi(_pulsante("FUOCO"))
+
+
+## Nello SCONTRO, dal 22/12/2026, chi è colpito resta lì e il duello dura: il pollice
+## sinistro va di lato, cambiando verso ogni secondo scarso, e tiene le distanze. Prima il
+## pilota camminava dritto addosso a chi gli sparava, e finiva a tre metri.
+func _di_fianco(bersaglio: Avversario) -> void:
+	if not _leva_giu:
+		return
+	var lato := 1.0 if fmod(_tempo, 1.7) < 0.85 else -1.0
+	var lontano := bersaglio.global_position.distance_to(_tu.global_position)
+	var avanti := -0.4 if lontano > 12.0 else (0.5 if lontano < 7.0 else 0.0)
+	_trascina(DITO_LEVA, _punto(LEVA) + Vector2(lato * 0.85, avanti) * Comandi.RAGGIO_LEVA)
 
 
 func _conta_i_colpi_a_segno() -> void:
@@ -467,10 +484,52 @@ func _su_gol(_palla: Palla, autore: Node3D) -> void:
 	_diario("GOL (%d su %d lanci)" % [_gol, _lanci])
 
 
+## **Il pilota schiva** (tappa 15, blocco B) come farebbe chi gioca: vede sullo schermo un
+## dardo che gli arriverà addosso, ci mette `RIFLESSI` secondi ad accorgersene, spinge la
+## leva di lato e preme. Con `non_schiva` sta al gioco di prima, per il confronto.
+const RIFLESSI := 0.22
+var _allarme := -1.0
+var _di_lato := 0
+var _schivate := 0
+
+
+func _schiva_se_serve(passo: float) -> void:
+	if _di_lato > 0:
+		_di_lato -= 1
+		if _di_lato == 0:
+			_premi(_pulsante("SCHIVATA"))
+			_schivate += 1
+		return
+	if _non_schiva or _comandi.quota_schivata() > 0.0 or _tasto_su_fra > 0:
+		return
+	var arriva := false
+	for dardo: Proiettile in root.get_tree().get_nodes_in_group(Proiettile.GRUPPO):
+		if dardo.tiratore == _tu or not dardo.in_volo() \
+				or not _tu.camera().is_position_in_frustum(dardo.global_position) \
+				or not _si_vede(dardo.global_position, null):
+			continue
+		var tratti := Balistica.traiettoria(_arena.get_world_3d().direct_space_state, dardo.global_position,
+				dardo.verso(), dardo.corsa(), dardo.muri_restanti(), dardo.esclusi())
+		if not tratti.is_empty() and float(Balistica.avvicinamento(tratti,
+				_tu.global_position + Vector3(0, 0.95, 0))[0]) < 0.8:
+			arriva = true
+	if not arriva:
+		_allarme = -1.0
+		return
+	_allarme = RIFLESSI if _allarme < 0.0 else _allarme - passo
+	if _allarme <= 0.0 and _leva_giu:
+		_allarme = -1.0
+		_di_lato = 2
+		_trascina(DITO_LEVA, _punto(LEVA) + Vector2(Comandi.RAGGIO_LEVA * (1.0 if randf() < 0.5 else -1.0), 0))
+
+
 func _scontro(passo: float) -> void:
 	_conta_chi_si_vede(passo)
 	_ricarica = maxf(_ricarica - passo, 0.0)
 	_conta_i_colpi_a_segno()
+	_schiva_se_serve(passo)
+	if _di_lato > 0:
+		return
 	var bersaglio: Avversario = null
 	for chi in _arena.avversari():
 		if chi.global_position.y < SOTTO_L_ARENA:
@@ -483,7 +542,12 @@ func _scontro(passo: float) -> void:
 		return
 	var petto := bersaglio.global_position + Vector3(0, 1.1, 0)
 	var lontano := petto.distance_to(_tu.global_position)
+	# Una pillola vicina si va a prendere, se non c'è nessuno davanti (tappa 15, blocco C).
 	if lontano > PORTATA or not _si_vede(petto, bersaglio):
+		for p: Dictionary in _arena.pillole().in_campo():
+			if (p["dove"] as Vector3).distance_to(_tu.global_position) < 18.0:
+				_vai_a(p["dove"])
+				return
 		_vai_a(bersaglio.global_position)
 		return
 	_tira_a(bersaglio)
@@ -990,6 +1054,8 @@ func _fine(errore: String, aspetto_di_prima: int, modalita_di_prima: int) -> voi
 			print("gol su lanci: %s" % " · ".join(righe))
 		"scontro":
 			print("colpi %d, a segno %d" % [_colpi, _a_segno])
+			print("schivate %d · uscite di TU %d · pillole prese %d" % [_schivate,
+					int(_arena.numeri_di_gioco()["uscite"]), int(_arena.numeri_di_gioco()["pillole"])])
 			print("un avversario sullo schermo: entro 15 m per %.1f s, entro 40 m per %.1f s, su %.1f s"
 					% [_in_vista_15, _in_vista_40, _tempo])
 	if _modo != "gara" and _arena != null:

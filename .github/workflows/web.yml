@@ -137,6 +137,14 @@ jobs:
           # dopo le sei; l'arco disegnato e' la strada vera; gli avversari segnano.
           "$GODOT" --headless --path . -s tools/prova_palla.gd
 
+      - name: Collauda il duello
+        run: |
+          set -euo pipefail
+          # La tappa 15: la schivata fa andare a vuoto un dardo da dodici metri, nello
+          # scontro si esce al terzo colpo, chi esce lascia la pillola giusta, e in gara e
+          # nella palla basta ancora un colpo.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_duello.gd
+
       - name: Collauda le varianti dell'aspetto
         run: |
           set -euo pipefail

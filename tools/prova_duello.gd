@@ -6,6 +6,10 @@ extends SceneTree
 ## a stare fermi prende, a metà volo si schiva; e tutto quello che un balzo non deve fare
 ## (partire due volte di fila, finire dall'altra parte dell'arena dopo una ricomparsa).
 ##
+## Il terzo colpo e la pillola, nell'arena vera (PARCO GONFIABILE): i primi due lasciano dove
+## si è, il terzo fa uscire e lascia la pillola giusta; in gara e nella palla basta ancora un
+## colpo; le tacche dicono sempre quello che conta l'arena.
+##
 ## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_duello.gd
 
 class Pollice extends Node:
@@ -32,6 +36,7 @@ var _prove := 0
 var _tu: Giocatore
 var _pollice := Pollice.new()
 var _stanza: Node3D
+var _in_fondo := false
 
 
 func _initialize() -> void:
@@ -42,6 +47,10 @@ func _lavora() -> void:
 	seed(15)
 	await process_frame
 	await _la_schivata()
+	await _il_terzo_colpo()
+	# Uno script che inciampa salta il resto e arriva qui lo stesso: senza questa riga
+	# diceva «0 errori» dopo dieci prove saltate (22/12/2026).
+	_conta("le prove sono arrivate in fondo", _in_fondo)
 	print("\n%d prove, %d errori" % [_prove, _errori])
 	quit(1 if _errori > 0 else 0)
 
@@ -155,6 +164,197 @@ func _la_schivata() -> void:
 	_stanza.queue_free()
 	await process_frame
 
+
+# ------------------------------------------------------------------ il terzo colpo
+
+func _il_terzo_colpo() -> void:
+	_conta("la pillola vale quanto era in alto chi esce: 100, 75, 50, 25, e 25 anche il quinto",
+			Pillole.valore_di(90, [90, 60, 40, 20, 10, 0]) == 100
+			and Pillole.valore_di(60, [90, 60, 40, 20, 10, 0]) == 75
+			and Pillole.valore_di(40, [90, 60, 40, 20, 10, 0]) == 50
+			and Pillole.valore_di(20, [90, 60, 40, 20, 10, 0]) == 25
+			and Pillole.valore_di(10, [90, 60, 40, 20, 10, 0]) == 25)
+	_conta("a pari punti valgono uguale, e a zero è la più piccola",
+			Pillole.valore_di(50, [50, 50, 0]) == 100 and Pillole.valore_di(0, [0, 0, 0]) == 25)
+
+	Aspetto._scelta = Aspetto.GONFIABILE
+	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
+	root.add_child(arena)
+	while arena.giocatore() == null or arena.giocatore().comandi == null:
+		await process_frame
+	_tu = arena.giocatore()
+	var comandi: Comandi = _tu.comandi
+	await _al_via(arena, Modalita.SCONTRO)
+	var bot := arena.avversari()
+	var lui := bot[0]
+	_conta("al via tutti hanno tre tacche, e le tue si vedono", arena.tacche_di(_tu) == 3
+			and arena.tacche_di(lui) == 3 and comandi.tacche_mostrate() == 3
+			and int(lui.get("_quante_tacche")) == 3)
+
+	# Due colpi su di lui: resta dov'è, coi punti a chi spara.
+	_posa(lui, Vector3(-22.0, 0.1, -8.0))
+	await physics_frame
+	var qui := lui.global_position
+	await _colpisci(lui, _tu)
+	await _colpisci(lui, _tu)
+	_conta("dopo due colpi è ancora lì, con una tacca", _lontano(lui, qui) < 6.0
+			and arena.tacche_di(lui) == 1 and int(lui.get("_quante_tacche")) == 1,
+			"spostato di %.1f m, %d tacche" % [_lontano(lui, qui), arena.tacche_di(lui)])
+	_conta("ogni colpo vale 25 come prima", int(arena.punteggi()[0]) == 50, str(arena.punteggi()))
+	_conta("chi resta dov'è non lascia niente", arena.pillole().in_campo().is_empty())
+
+	# Il terzo: esce, ricompare intero, e la pillola sta dove stava. Vale 75: ha 60 punti, e
+	# davanti a lui c'è uno solo.
+	_punti_di(arena, lui, 60)
+	_punti_di(arena, _tu, 200)
+	qui = lui.global_position
+	await _colpisci(lui, _tu)
+	_conta("il terzo colpo lo fa uscire: ricompare lontano con tre tacche",
+			_lontano(lui, qui) > 8.0 and arena.tacche_di(lui) == 3 and int(lui.get("_quante_tacche")) == 3,
+			"a %.1f m, %d tacche" % [_lontano(lui, qui), arena.tacche_di(lui)])
+	var campo := arena.pillole().in_campo()
+	_conta("e lascia una pillola da 75, sul pavimento dove stava", campo.size() == 1
+			and int(campo[0]["valore"]) == 75 and _in_piano(campo[0]["dove"], qui) < 1.0
+			and absf((campo[0]["dove"] as Vector3).y) < 0.1, str(campo))
+	if campo.is_empty():
+		return
+
+	# La prende chi ci passa: i 75 del numero scritto, anche coi PUNTI DOPPI.
+	var effetti: Dictionary = (arena.get("_potenziamenti") as Potenziamenti).get("_effetti")
+	effetti[_tu.get_instance_id()] = {"doppio": 9.0}
+	var miei := int(arena.punteggi()[0])
+	_posa(_tu, (campo[0]["dove"] as Vector3) + Vector3(0, 0.1, 0))
+	for i in 24:
+		await physics_frame
+	effetti.erase(_tu.get_instance_id())
+	_conta("passandoci sopra i 75 sono tuoi, e la pillola non c'è più",
+			int(arena.punteggi()[0]) == miei + 75 and arena.pillole().in_campo().is_empty(),
+			"+%d" % (int(arena.punteggi()[0]) - miei))
+	var detto := ""
+	for voce: Dictionary in comandi.get("_etichette_volanti"):
+		detto += " " + (voce["etichetta"] as Label).text if float(voce["vita"]) > 0.0 else ""
+	_conta("lo dice «+75 · PILLOLA»", detto.contains("+75 · PILLOLA"), detto)
+
+	# Tu: due colpi e sei ancora lì, il cartello dice quante te ne restano; il terzo ti sposta.
+	_posa(_tu, Vector3(-22.0, 0.1, -8.0))
+	await physics_frame
+	qui = _tu.global_position
+	await _colpisci(_tu, lui)
+	await _colpisci(_tu, lui)
+	_conta("due colpi non ti spostano, e ne resta una", _lontano(_tu, qui) < 6.0
+			and comandi.tacche_mostrate() == 1, "a %.1f m, %d" % [_lontano(_tu, qui), comandi.tacche_mostrate()])
+	_conta("«COLPITO DA …» porta le tacche in coda", comandi.testo_annunciato().begins_with("COLPITO DA")
+			and int(comandi.get("_tacche_avviso")) == 1 and (comandi.get("_coda_avviso") as Control).visible)
+	comandi.modalita_partita("2:59", 1, 0)
+	await process_frame
+	var targa := (comandi.get("_pannello_posizione") as Control).get_global_rect()
+	var tacche := comandi.posto_delle_tacche()
+	_conta("le tue stanno sotto la targa, dentro lo schermo", tacche.has_area()
+			and tacche.position.y >= targa.end.y + 4.0 and tacche.end.x <= root.get_visible_rect().size.x,
+			"tacche %s, targa %s" % [tacche, targa])
+	qui = _tu.global_position
+	_tu.schiva()
+	await _colpisci(_tu, lui)
+	for i in 12:
+		await physics_frame
+	_conta("il terzo ti fa uscire, e la sonda lo conta", _lontano(_tu, qui) > 8.0
+			and comandi.tacche_mostrate() == 3 and int(arena.numeri_di_gioco()["uscite"]) == 1
+			and int(arena.numeri_di_gioco()["pillole"]) == 1, str(arena.numeri_di_gioco()))
+	_conta("un annuncio qualunque dopo non ha tacche in coda", _senza_coda(comandi))
+	# Il respiro del livello facile: il secondo colpo aspetta un secondo e mezzo.
+	_tu.set("_immunita", 0.0)
+	_tu.incassa(0, lui)
+	_conta("a «facile», preso un colpo, il seguente non vale per un secondo e mezzo",
+			float(_tu.get("_immunita")) > Giocatore.IMMUNITA and not _tu.incassa(0, lui),
+			"%.1f s" % float(_tu.get("_immunita")))
+
+	# Dieci secondi a terra e sparisce, da sola.
+	_conta("la tua pillola è a terra", arena.pillole().in_campo().size() == 1)
+	for i in int(Pillole.DURATA * 60.0) - 60:
+		await physics_frame
+	var ancora := arena.pillole().in_campo().size()
+	for i in 90:
+		await physics_frame
+	_conta("dopo dieci secondi non c'è più, dopo nove sì", ancora == 1 and arena.pillole().in_campo().is_empty(),
+			"dopo nove %d, dopo %d" % [ancora, arena.pillole().in_campo().size()])
+
+	# Una a metà di un salto si posa a terra; più di quante ce ne stanno, e la vecchia cede.
+	arena.pillole().lascia(Vector3(-22.0, 1.0, -8.0), 25)
+	_conta("chi esce in aria la lascia sul pavimento",
+			absf((arena.pillole().in_campo()[0]["dove"] as Vector3).y) < 0.1)
+	for i in Pillole.IN_RISERVA + 2:
+		arena.pillole().lascia(Vector3(-22.0 + float(i) * 0.1, 0.5, -8.0), 25)
+	_conta("a terra non ce ne sono mai più di %d" % Pillole.IN_RISERVA,
+			arena.pillole().in_campo().size() == Pillole.IN_RISERVA)
+	arena.chiudi_sfida()
+	await process_frame
+	_conta("chiusa la partita spariscono, e le tacche con loro", arena.pillole().in_campo().is_empty()
+			and comandi.tacche_mostrate() == -1)
+
+	# Gara e palla: basta un colpo, senza tacche né pillola.
+	for modo: int in [Modalita.GARA, Modalita.PALLA]:
+		await _al_via(arena, modo)
+		lui = arena.avversari()[0]
+		_posa(lui, Vector3(-22.0, 0.1, -8.0))
+		await physics_frame
+		qui = lui.global_position
+		await _colpisci(lui, _tu)
+		_conta("%s: al primo colpo si riparte, senza tacche né pillola" % Modalita.NOMI[modo],
+				_lontano(lui, qui) > 8.0 and int(lui.get("_quante_tacche")) == -1
+				and comandi.tacche_mostrate() == -1 and arena.pillole().in_campo().is_empty(),
+				"a %.1f m" % _lontano(lui, qui))
+		arena.chiudi_sfida()
+		await process_frame
+	arena.queue_free()
+	await process_frame
+	_in_fondo = true
+
+
+## In partita, dopo il VIA, con gli avversari fermi: i colpi sono solo quelli della prova.
+func _al_via(arena: Arena, modo: int) -> void:
+	arena.imposta_modalita(modo)
+	arena.avvia_sfida()
+	while arena.avversari().size() < 5 or arena.conto_alla_rovescia() > 0.0:
+		await process_frame
+	for uno in arena.avversari():
+		uno.set_physics_process(false)
+	arena.set("_prossima_riscelta", INF)
+
+
+## Un colpo che vale, senza aspettare l'immunità di quello prima; poi il tempo di ricomparire.
+func _colpisci(chi: Node3D, da: Node3D) -> void:
+	chi.set("_immunita", 0.0)
+	chi.call("incassa", 0, da)
+	await process_frame
+	await process_frame
+	await physics_frame
+
+
+func _posa(chi: Node3D, dove: Vector3) -> void:
+	chi.global_position = dove
+	chi.set("velocity", Vector3.ZERO)
+
+
+func _punti_di(arena: Arena, chi: Node3D, quanti: int) -> void:
+	for riga: Dictionary in arena.get("_concorrenti"):
+		if riga["corpo"] == chi:
+			riga["punti"] = quanti
+
+
+func _senza_coda(comandi: Comandi) -> bool:
+	comandi.annuncia("ULTIMO MINUTO")
+	return not (comandi.get("_coda_avviso") as Control).visible
+
+
+func _lontano(chi: Node3D, da: Vector3) -> float:
+	return _in_piano(chi.global_position, da)
+
+
+func _in_piano(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# ------------------------------------------------------------------ gli attrezzi
 
 ## Un dardo dritto al petto da `DA` metri; a metà volo, se `schiva`, il pollice preme. Rende
 ## vero se ha preso.
