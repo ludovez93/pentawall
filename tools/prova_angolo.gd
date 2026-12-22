@@ -24,6 +24,9 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	# In OGGI, qualunque sia l'aspetto di serie: nel GONFIABILE la camera è più alta, e il colpo
+	# di sponda cercato da qui non si trovava una volta su quattro. Solo in memoria.
+	Aspetto._scelta = Aspetto.OGGI
 	_angolo = load("res://scenes/angolo.tscn").instantiate()
 	root.add_child(_angolo)
 	await process_frame
