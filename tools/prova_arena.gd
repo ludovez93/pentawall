@@ -34,6 +34,9 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	# In OGGI, qualunque sia l'aspetto di serie: la controprova del podio vuole la
+	# palestra senza tribune. Solo in memoria, il file non si tocca.
+	Aspetto._scelta = Aspetto.OGGI
 	var pianta: Dictionary = Arena.carica_pianta(PIANTA)
 	_la_pianta_ha_senso(pianta)
 

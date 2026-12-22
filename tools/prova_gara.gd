@@ -29,6 +29,9 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	# In OGGI, qualunque sia l'aspetto di serie: chi vede chi è misurato sui muri
+	# della palestra. Solo in memoria, il file non si tocca.
+	Aspetto._scelta = Aspetto.OGGI
 	var di_prima := Modalita.scelta()
 	_arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(_arena)
