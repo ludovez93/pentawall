@@ -118,6 +118,13 @@ static func calmo(colore: Color) -> Color:
 const ROCCE := [Color(0.86, 0.42, 0.22), Color(0.93, 0.54, 0.28), Color(0.80, 0.34, 0.20)]
 const CIMA_ROCCIA := Color(0.97, 0.68, 0.42)
 const FOSCHIA := Color(0.72, 0.86, 1.0)
+## **Il canyon del PARCO GONFIABILE** (tappa 16, blocco B): le rocce avevano lo stesso arancio
+## dei bordi dei muri, e l'arena ci si perdeva dentro. L'arancio schiarito con l'azzurro fa
+## grigio: le vicine vanno verso un rosa di polvere, le lontane verso il lilla dell'orizzonte.
+const ROCCE_VICINE := 0.48
+const ROCCE_LONTANE := 0.74
+const POLVERE := Color(0.96, 0.80, 0.84)
+const ORIZZONTE := Color(0.78, 0.81, 0.97)
 
 ## I settori dei moduli: tre per tre sulla pianta, più i perimetri. La pianta è di
 ## 80 × 80 dal 06/10/2026 (era 66: settori da 22).
@@ -173,6 +180,14 @@ static func illumina(arena: Node3D, ambiente: Environment) -> void:
 	# l'arancio e il blu si spegnevano verso il grigio.
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	ambiente.fog_enabled = false
+	# Nel PARCO GONFIABILE le ombre a terra sono cotte (tappa 16, blocco B): un po' più di
+	# sole e di cielo, perché l'ombra scurisca lei e non tutta la scena.
+	var parco := Aspetto.scelta() == Aspetto.GONFIABILE
+	if parco:
+		ambiente.ambient_light_energy = 0.87
+		# Il bagliore è del dardo, e glielo dà la soglia. Col fiorire a 0,12 ci finiva dentro
+		# un ottavo dell'immagine intera, e tutto era un filo sfocato (`glow.glsl` di 4.7.2).
+		ambiente.glow_bloom = 0.0
 	for figlio in arena.get_children():
 		if figlio is OmniLight3D:
 			arena.remove_child(figlio)
@@ -180,7 +195,7 @@ static func illumina(arena: Node3D, ambiente: Environment) -> void:
 		elif figlio is DirectionalLight3D:
 			var sole := figlio as DirectionalLight3D
 			sole.light_color = Color(1.0, 0.95, 0.86)
-			sole.light_energy = 0.40
+			sole.light_energy = 0.46 if parco else 0.40
 			# Alto e da sud-ovest: le cime piene di luce, i fianchi a metà.
 			sole.rotation_degrees = Vector3(-56.0, -40.0, 0.0)
 			sole.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
@@ -524,7 +539,9 @@ static func _pavimenti(arena: Node3D) -> void:
 		var colore := CATINO if quota < -1.0 else (IN_ALTO if quota > 1.0 else CAMPO)
 		if Aspetto.scelta() == Aspetto.GONFIABILE:
 			colore = CATINO_CALMO if quota < -1.0 else (IN_ALTO_CALMO if quota > 1.0 else CAMPO_CALMO)
-		if not pronti.has(colore):
+		if not pronti.has(colore) and Aspetto.scelta() == Aspetto.GONFIABILE:
+			pronti[colore] = Gonfiabile.pavimento(tessuto, colore, quota > 1.0)
+		elif not pronti.has(colore):
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = tessuto
 			m.albedo_color = colore
@@ -692,6 +709,7 @@ static func _rampa_in(pianta: Dictionary, dove: Vector2, quota: float) -> bool:
 static func _fuori(arena: Node3D, materiale: Material) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
+	var parco := Aspetto.scelta() == Aspetto.GONFIABILE
 	var getti: Array[Getto] = [Getto.new(), Getto.new(), Getto.new(), Getto.new()]
 	# Le rocce: un anello di formazioni larghe e stratificate fra 68 e 87 metri dal
 	# centro, che si toccano e fanno la parete del canyon; alte abbastanza da spuntare
@@ -704,10 +722,12 @@ static func _fuori(arena: Node3D, materiale: Material) -> void:
 		# Nel PARCO GONFIABILE il canyon sta undici metri più in là (tappa 14): fuori
 		# dal perimetro ci sono le tribune, e una roccia ci entrava dentro fino a coprire
 		# il tabellone. Gli stessi tiri a caso, la stessa figura.
-		if Aspetto.scelta() == Aspetto.GONFIABILE:
+		if parco:
 			distanza += 11.0
 		var centro := Vector2(cos(angolo), sin(angolo)) * distanza
 		var lontano := clampf((distanza - 68.0) / 36.0, 0.0, 1.0) * 0.2
+		if parco:
+			lontano = ROCCE_VICINE
 		_roccia(getti[_quadrante(centro)], centro, rng.randf_range(14.5, 20.6),
 				rng.randf_range(26.7, 41.2), lontano, rng)
 	# Un secondo anello, più lontano e più chiaro: la profondità.
@@ -716,7 +736,7 @@ static func _fuori(arena: Node3D, materiale: Material) -> void:
 		var distanza := rng.randf_range(127.0, 164.0)
 		var centro := Vector2(cos(angolo), sin(angolo)) * distanza
 		_roccia(getti[_quadrante(centro)], centro, rng.randf_range(21.8, 31.5),
-				rng.randf_range(36.4, 55.8), 0.45, rng)
+				rng.randf_range(36.4, 55.8), ROCCE_LONTANE if parco else 0.45, rng)
 	# I pali della luce: sugli angoli e a metà dei lati, appena fuori dal perimetro.
 	for dove in [Vector2(-47, -47), Vector2(47, -47), Vector2(47, 47), Vector2(-47, 47),
 			Vector2(0, -48.5), Vector2(48.5, 0), Vector2(0, 48.5), Vector2(-48.5, 0)]:
@@ -748,6 +768,9 @@ static func _roccia(getto: Getto, centro: Vector2, raggio: float, alto: float, l
 		var r := (grezzi[k] * 2.0 + grezzi[(k + 1) % lati] + grezzi[(k + lati - 1) % lati]) * 0.25
 		var a := TAU * float(k) / float(lati)
 		forma.append(Vector2(cos(a) * allungo, sin(a)).rotated(giro) * r)
+	var aria := FOSCHIA
+	if Aspetto.scelta() == Aspetto.GONFIABILE:
+		aria = POLVERE if lontano < 0.6 else ORIZZONTE
 	var strati := rng.randi_range(4, 7)
 	var y := -2.0
 	var scala := raggio
@@ -763,8 +786,8 @@ static func _roccia(getto: Getto, centro: Vector2, raggio: float, alto: float, l
 		# Gli strati bassi più scuri: il piede della roccia sta nella sua ombra.
 		var fianco: Color = (ROCCE[s % ROCCE.size()] as Color).darkened(
 				0.16 * (1.0 - float(s) / float(strati)))
-		getto.tronco(sotto, sopra, y, y + h, fianco.lerp(FOSCHIA, lontano),
-				CIMA_ROCCIA.lerp(FOSCHIA, lontano))
+		getto.tronco(sotto, sopra, y, y + h, fianco.lerp(aria, lontano),
+				CIMA_ROCCIA.lerp(aria, lontano))
 		y += h
 		scala *= stringe * rng.randf_range(0.9, 1.0)
 		spostato += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * raggio * 0.04

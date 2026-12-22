@@ -46,6 +46,17 @@ const LUCIDO := 0.3
 ## cosi il punto di luce si puo cuocere nei vertici una volta per tutte.
 const VERSO_IL_SOLE := Vector3(-0.359, 0.829, 0.428)
 
+## **Le ombre a terra** (tappa 16, blocco B). Nell'arena non c'era un'ombra e niente sembrava
+## appoggiato. Il sole e i muri stanno fermi: le ombre si calcolano una volta sul PC
+## (`tools/cuoci_ombre.gd`) e sul telefono sono un'immagine letta dallo shader dei pavimenti.
+## **Se cambia la pianta o un oggetto in campo vanno ricotte.** Lato coperto, in metri.
+const OMBRE := "res://assets/giocattolo/ombre.png"
+const OMBRE_METRI := 82.0
+const PAVIMENTO := "res://assets/giocattolo/pavimento.gdshader"
+## Fin dove sale l'ombra al piede degli oggetti, e quanto scurisce.
+const PIEDE := 0.55
+const PIEDE_SCURO := 0.42
+
 
 static func veste(arena: Arena) -> void:
 	var materiale := Giocattolo._materiale_dei_moduli()
@@ -56,6 +67,21 @@ static func veste(arena: Arena) -> void:
 	await arena._respiro()
 	# Tribune, cartelloni e tabellone fuori dal perimetro (tappa 14).
 	Tribune.costruisci(arena, materiale)
+
+
+# ------------------------------------------------------------------ i pavimenti
+
+## Il tappetino a incastro con le ombre cotte sopra. `alto` sono i ballatoi, che hanno le
+## loro ombre nell'altro canale dell'immagine.
+static func pavimento(tessuto: Texture2D, colore: Color, alto: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(PAVIMENTO)
+	m.set_shader_parameter("tappeto", tessuto)
+	m.set_shader_parameter("ombre", load(OMBRE))
+	m.set_shader_parameter("metri", OMBRE_METRI)
+	m.set_shader_parameter("tinta", colore)
+	m.set_shader_parameter("alto", 1.0 if alto else 0.0)
+	return m
 
 
 # ------------------------------------------------------------------ le colonne
@@ -290,6 +316,9 @@ static func _oggetti(arena: Arena, materiale: Material) -> void:
 				_arco(arena, getto, posto, tinta, altra, nome)
 			5:
 				_palla(arena, getto, posto, nome)
+	for v in getto.vertici.size():
+		getto.colori[v] = getto.colori[v].darkened(
+				PIEDE_SCURO * clampf(1.0 - getto.vertici[v].y / PIEDE, 0.0, 1.0))
 	Giocattolo._posa(arena, getto.mesh(), materiale, "oggetti gonfiabili")
 
 

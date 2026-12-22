@@ -52,6 +52,7 @@ func _lavora() -> void:
 			_copre_le_scatole(arena, "GONFIABILE")
 			_niente_facce_doppie(arena, "GONFIABILE")
 			_i_piani_sono_interi(arena)
+			_le_ombre_sono_di_questa_pianta(arena)
 			await _la_festa_del_podio(arena)
 		if variante == Aspetto.PISTA:
 			# Le gomme sono tonde su una scatola: fra due gomme la gomma sta fino a mezzo
@@ -322,6 +323,58 @@ func _niente_facce_doppie(arena: Node3D, nome := "GIOCATTOLO") -> void:
 			int(storto["da_correggere"]) > 0, "%d coppie" % int(storto["da_correggere"]))
 	arena.remove_child(prova)
 	prova.queue_free()
+
+
+## **Le ombre cotte sono quelle di questa pianta** (tappa 16, blocco B): se si sposta un muro
+## o un oggetto e nessuno rilancia `tools/cuoci_ombre.gd`, l'ombra resta dov'era. Su
+## milleduecento punti a caso si guarda se il sole arriva davvero: dove i raggi sono tutti
+## coperti l'immagine dev'essere scura, dove passano tutti e intorno è aperto, chiara. La
+## controprova è la stessa immagine girata di mezzo giro.
+func _le_ombre_sono_di_questa_pianta(arena: Node3D) -> void:
+	var immagine := Image.load_from_file(Gonfiabile.OMBRE)
+	var girata := immagine.duplicate() as Image
+	girata.rotate_180()
+	var zone: Array = (arena as Arena).pianta()["zone"]
+	var contorni: Array[PackedVector2Array] = []
+	for z in zone:
+		contorni.append(Apertura._contorno(z["poligono"]))
+	var sole := Gonfiabile.VERSO_IL_SOLE.normalized()
+	var spazio := arena.get_world_3d().direct_space_state
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 16
+	var provati := 0
+	var sbagliati := 0
+	var sbagliati_girata := 0
+	for i in 1200:
+		var p := Vector2(rng.randf_range(-38.0, 38.0), rng.randf_range(-38.0, 38.0))
+		var quota := NAN
+		for z in contorni.size():
+			if float(zone[z]["quota"]) <= 0.5 and Geometry2D.is_point_in_polygon(p, contorni[z]):
+				quota = float(zone[z]["quota"])
+		if is_nan(quota):
+			continue
+		# Quattro raggi larghi mezzo metro: sul bordo di un'ombra non si giudica.
+		var coperti := 0
+		for scarto in [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)]:
+			var da := Vector3(p.x + scarto.x, quota + 0.03, p.y + scarto.y)
+			var q := PhysicsRayQueryParameters3D.create(da, da + sole * 40.0, Strati.SOLIDO)
+			q.hit_from_inside = true
+			if not spazio.intersect_ray(q).is_empty():
+				coperti += 1
+		if coperti != 0 and coperti != 4:
+			continue
+		provati += 1
+		var punto := Vector2i(((p / Gonfiabile.OMBRE_METRI) + Vector2(0.5, 0.5)) * float(immagine.get_width()))
+		var al_sole := coperti == 0
+		if (immagine.get_pixelv(punto).r > 0.5) != al_sole:
+			sbagliati += 1
+		if (girata.get_pixelv(punto).r > 0.5) != al_sole:
+			sbagliati_girata += 1
+	_conta("GONFIABILE: le ombre cotte sono quelle di questa pianta (se no: tools/cuoci_ombre.gd)",
+			provati > 400 and sbagliati < provati / 50, "%d sbagliati su %d" % [sbagliati, provati])
+	_conta("GONFIABILE, controprova: le ombre di un'altra pianta si riconoscono",
+			sbagliati_girata > provati / 10, "%d sbagliati su %d" % [sbagliati_girata, provati])
+	print("       ombre: %d sbagliati su %d, girate %d" % [sbagliati, provati, sbagliati_girata])
 
 
 ## **Niente spunta da un pavimento** (22/12/2026). Le colonne del portico finiscono dentro
