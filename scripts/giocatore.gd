@@ -282,6 +282,8 @@ func spara() -> bool:
 	Suoni.sparo(partenza, true)
 	if _corpo != null:
 		_corpo.spara()
+		if _corpo.is_visible_in_tree():
+			dardo.si_vede_da(_corpo.bocca())
 	_rinculo = 1.0
 	# Chi spara si fa sentire: gli avversari che stanno cercando hanno una
 	# notizia (tappa 7, blocco C). Si passa dal gruppo e non dalla classe, così
@@ -832,7 +834,8 @@ func _aggiorna_linea() -> void:
 	var tiro := _soluzione_di_tiro()
 	var tratti := Balistica.traiettoria(get_world_3d().direct_space_state, tiro[0], tiro[1],
 			Balistica.PORTATA_MIRA, Balistica.MURI_MASSIMI, [get_rid()])
-	_linea.aggiorna(tratti)
+	var si_vede_in_mano: bool = _corpo != null and _corpo.is_visible_in_tree()
+	_linea.aggiorna(tratti, _corpo.bocca() if si_vede_in_mano else Vector3.INF)
 
 
 func _costruisci() -> void:

@@ -7,7 +7,8 @@ extends SceneTree
 ## chi gioca. Qui si controlla quello che una persona non può vedere a occhio e che,
 ## rompendosi, rovinerebbe tutto in silenzio:
 ## - che ogni concorrente abbia il suo corpo, con l'albero delle animazioni acceso e
-##   il blaster che punta dove guarda;
+##   il blaster che punta dove guarda (chi gioca, a cartone, lo tiene in su e lo abbassa al
+##   colpo: tappa 16);
 ## - che la corsa usi davvero le animazioni giuste (avanti, indietro, di lato col
 ##   busto sulla mira);
 ## - che **i pavimenti si vedano dall'alto e da sotto**: fino al 03/10/2026 erano
@@ -35,6 +36,7 @@ func _initialize() -> void:
 
 func _lavora() -> void:
 	await _i_corpi()
+	await _il_blaster_di_chi_gioca()
 	await _i_punti_del_colpo()
 	_le_forme()
 	await _l_arena()
@@ -60,6 +62,8 @@ func _i_corpi() -> void:
 		for i in 4:
 			await process_frame
 			corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+		if corpo.tiene_la_canna_in_su():
+			corpo.spara()
 		var canna := (blaster.global_transform.basis.z).normalized()
 		var avanti := -corpo.global_transform.basis.z
 		_conta("%s: il blaster punta dove guarda il corpo" % chi, canna.dot(avanti) > 0.95,
@@ -96,6 +100,68 @@ func _i_corpi() -> void:
 		corpo.aggiorna(Vector3.ZERO, false, 0.0, 1.0 / 60.0)
 	_conta("senza terra sotto i piedi si mescola il salto",
 			float(albero.get("parameters/aria/blend_amount")) > 0.9)
+	palco.queue_free()
+	await process_frame
+
+
+## **Il blaster si vede in mano a chi gioca** (tappa 16, blocco A), coi corpi a cartone: in su
+## quando non tira, sulla mira al colpo, e la bocca è la punta della canna. Il dardo si vede
+## uscire da lì, ma la sua strada resta quella della mira.
+func _il_blaster_di_chi_gioca() -> void:
+	var di_prima := Aspetto.scelta()
+	Aspetto._scelta = Aspetto.GONFIABILE
+	var palco := Node3D.new()
+	root.add_child(palco)
+	var corpo := Corpo.crea("TU")
+	palco.add_child(corpo)
+	var altro := Corpo.crea("BRACE")
+	palco.add_child(altro)
+	Aspetto._scelta = di_prima
+	for i in 4:
+		await process_frame
+		corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+	var blaster := corpo.get("_blaster") as Node3D
+	var avanti := -corpo.global_transform.basis.z
+	var canna := func() -> Vector3: return blaster.global_transform.basis.z.normalized()
+	_conta("a cartone chi gioca tiene la canna in su", canna.call().y > 0.8, str(canna.call()))
+	_conta("e gli avversari la tengono sulla mira",
+			(altro.get("_blaster") as Node3D).global_transform.basis.z.normalized().dot(avanti) > 0.95)
+	_conta("la nuca di chi porta il berretto ha i capelli",
+			corpo.find_child("Capelli", true, false) != null and altro.find_child("Capelli", true, false) == null)
+	corpo.spara()
+	_conta("al colpo la canna è già sulla mira", canna.call().dot(avanti) > 0.95, str(canna.call()))
+	var bocca := corpo.bocca()
+	var dal_calcio := bocca - blaster.global_position
+	_conta("la bocca è sull'asse della canna, davanti",
+			dal_calcio.dot(canna.call()) > 0.2 and dal_calcio.cross(canna.call()).length() < 0.25,
+			"%.2f avanti, %.2f di lato" % [dal_calcio.dot(canna.call()), dal_calcio.cross(canna.call()).length()])
+	for i in 90:
+		corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+	_conta("un secondo e mezzo dopo è di nuovo in su", canna.call().y > 0.8, str(canna.call()))
+
+	# Il dardo: due uguali, uno visto dalla bocca. La strada vera è la stessa.
+	var qui := Vector3(0.0, 40.0, 0.0)
+	var scosto := Vector3(0.3, -0.4, 0.2)
+	var visto := Proiettile.lancia(palco, qui, Vector3.FORWARD)
+	var nudo := Proiettile.lancia(palco, qui, Vector3.FORWARD)
+	visto.set_process(false)
+	nudo.set_process(false)
+	visto.si_vede_da(qui + scosto)
+	var si_vede := func(dardo: Proiettile) -> Vector3:
+		return (dardo.get("_corpo") as Node3D).global_position
+	_conta("il dardo si vede nascere alla bocca", si_vede.call(visto).distance_to(qui + scosto) < 0.001)
+	var stessa_strada := true
+	var a_meta := 0.0
+	for i in 12:
+		visto._process(1.0 / 60.0)
+		nudo._process(1.0 / 60.0)
+		stessa_strada = stessa_strada and visto.global_position.is_equal_approx(nudo.global_position)
+		if i == 4:
+			a_meta = si_vede.call(visto).distance_to(visto.global_position)
+	_conta("vola dove volerebbe senza", stessa_strada and visto.global_position.distance_to(qui) > 4.0)
+	_conta("rientra piano, e dopo quattro metri si vede dov'è davvero",
+			a_meta > 0.05 and a_meta < scosto.length()
+			and si_vede.call(visto).distance_to(visto.global_position) < 0.001, "a metà %.2f" % a_meta)
 	palco.queue_free()
 	await process_frame
 

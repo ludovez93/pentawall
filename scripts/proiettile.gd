@@ -35,6 +35,8 @@ const INGRANDIMENTO_MASSIMO := 5.0
 
 ## Il gruppo dei dardi in volo: chi deve schivare li cerca qui.
 const GRUPPO := &"dardi"
+## Entro quanti metri il dardo che si vede uscire dal blaster rientra sulla sua strada.
+const RIENTRA_IN := 4.0
 
 ## Il colore riservato al proiettile. Nessuna superficie d'arena può usarlo a
 ## piena saturazione: è la regola che discende da DECISIONI.md § B.
@@ -53,6 +55,10 @@ var _spegnimento := false
 var _esclusi: Array[RID] = []
 var _coda := Vector3.ZERO       ## da dove parte la scia
 var _lampo_acceso := 0.0
+## Quanto la bocca del blaster che si vede sta lontana da dove il dardo parte davvero, e
+## quanta strada ha già fatto.
+var _dalla_bocca := Vector3.ZERO
+var _strada := 0.0
 
 var _corpo: Node3D
 var _nucleo: MeshInstance3D
@@ -82,6 +88,20 @@ func _ready() -> void:
 	# basta che il dardo esista (MIGLIORIE.md § 1, «ogni colpo avvisa»).
 	add_to_group(GRUPPO)
 	_costruisci()
+
+
+## **Il dardo si vede uscire dal blaster** (tappa 16, blocco A): parte sempre dalla canna del
+## gioco, accanto alla testa, e lì urta e colpisce; ma da quando il blaster si vede in mano
+## sembrava sbucare dall'orecchio. Cambia solo il disegno, nei primi `RIENTRA_IN` metri.
+func si_vede_da(bocca: Vector3) -> void:
+	_dalla_bocca = bocca - global_position
+	_coda = bocca
+	_metti_il_corpo()
+
+
+func _metti_il_corpo() -> void:
+	var resta := 0.0 if _muri > 0 else 1.0 - smoothstep(0.0, RIENTRA_IN, _strada)
+	_corpo.global_position = global_position + _dalla_bocca * resta
 
 
 ## Quanto corre questo dardo: quelli di chi gioca più degli altri. Chi deve schivarlo
@@ -119,6 +139,8 @@ func _process(delta: float) -> void:
 
 	if not _spegnimento:
 		_avanza(delta)
+	if _dalla_bocca != Vector3.ZERO:
+		_metti_il_corpo()
 
 	_aggiorna_scia()
 	_aggiorna_dimensione()
@@ -144,6 +166,7 @@ func _process(delta: float) -> void:
 func _avanza(delta: float) -> void:
 	var spazio := get_world_3d().direct_space_state
 	var passo := corsa() * delta
+	_strada += passo
 	var tratti := Balistica.traiettoria(spazio, global_position, _verso, passo,
 			Balistica.MURI_MASSIMI - _muri, _esclusi)
 	if tratti.is_empty():
@@ -208,17 +231,18 @@ func _accendi_lampo(punto: Vector3) -> void:
 func _aggiorna_scia() -> void:
 	if _spegnimento:
 		return
-	var indietro := global_position - _coda
+	var testa := _corpo.global_position
+	var indietro := testa - _coda
 	var lunghezza := indietro.length()
 	if lunghezza > SCIA_MASSIMA:
-		_coda = global_position - indietro.normalized() * SCIA_MASSIMA
+		_coda = testa - indietro.normalized() * SCIA_MASSIMA
 		lunghezza = SCIA_MASSIMA
 	if lunghezza < 0.05:
 		_scia.visible = false
 		return
 	_scia.visible = true
-	_scia.global_position = (global_position + _coda) * 0.5
-	_scia.look_at(global_position, Vector3.UP, true)
+	_scia.global_position = (testa + _coda) * 0.5
+	_scia.look_at(testa, Vector3.UP, true)
 	_scia.scale = Vector3(1.0, 1.0, lunghezza)
 
 

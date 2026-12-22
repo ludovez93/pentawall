@@ -60,7 +60,9 @@ func imposta_colore(colore: Color) -> void:
 		materiale_marcatore.albedo_color = Color(colore.r, colore.g, colore.b, 0.9)
 
 
-func aggiorna(tratti: Array) -> void:
+## `dalla_bocca`: dove si vede la bocca del blaster in mano al corpo (tappa 16). Cambia solo
+## da dove si disegna il primo tratto: dove batte il colpo lo dice sempre la traiettoria.
+func aggiorna(tratti: Array, dalla_bocca := Vector3.INF) -> void:
 	if tratti.is_empty():
 		nascondi()
 		return
@@ -71,12 +73,13 @@ func aggiorna(tratti: Array) -> void:
 			segmento.visible = false
 			continue
 		var tratto = tratti[i]
-		var lunghezza: float = tratto.da.distance_to(tratto.a)
+		var da: Vector3 = dalla_bocca if i == 0 and dalla_bocca != Vector3.INF else tratto.da
+		var lunghezza: float = da.distance_to(tratto.a)
 		if lunghezza < 0.08:
 			segmento.visible = false
 			continue
 		segmento.visible = true
-		segmento.global_position = (tratto.da + tratto.a) * 0.5
+		segmento.global_position = (da + tratto.a) * 0.5
 		_orienta(segmento, tratto.a)
 		segmento.scale = Vector3(1.0, 1.0, lunghezza)
 

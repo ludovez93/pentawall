@@ -80,6 +80,9 @@ const ZAINO_PATTA := 0.03
 const ZAINO_FASCIA := 0.054
 const DARDO_ZAINO := Color(1.0, 0.45, 0.10)
 const PUNTA_ZAINO := Color(0.10, 0.14, 0.34)
+## I capelli sotto il berretto: il rosso del ciuffo che il modello ha davanti, in ombra. Lo
+## stesso rosso pieno, da dietro, sembrava pelle; castani, di fianco erano due capigliature.
+const NUCA := Color(0.60, 0.27, 0.14)
 
 ## La corsa del cartone: il passo della sua libreria si mescola a questa velocità (a occhio
 ## sugli scatti: è una prova).
@@ -89,8 +92,19 @@ const VELOCITA_PASSO_CARTONE := 3.0
 ## orizzontale verso l'esterno (−X dell'osso): «holding» lo gira di 60 gradi attorno alla
 ## verticale e lo porta quasi davanti. Lungo 0,8 nel suo file: a questa misura, settanta
 ## centimetri veri.
-const PRESA_CARTONE := Vector3(-0.214, 0.064, 0.0)
-const MISURA_BLASTER_CARTONE := 0.32
+## **Una volta e mezza dal 22/12/2026** (tappa 16, blocco A: era 0,32): il giocattolo è il
+## soggetto quanto chi lo porta, e da dietro non si vedeva in nessun fotogramma.
+const PRESA_CARTONE := Vector3(-0.214, 0.084, 0.0)
+const MISURA_BLASTER_CARTONE := 0.52
+## Quanto il braccio sta in fuori dalla sagoma: dritto davanti (90) lo coprivano la testa e
+## lo zaino. Il blaster in mano si gira indietro di altrettanto, e la canna resta sulla mira.
+const APRE_IL_BRACCIO := deg_to_rad(46.0)
+## Chi gioca vede il suo blaster solo se la canna non è girata dall'altra parte: quando non
+## tira la tiene in su, e la abbassa sulla mira al colpo. Per quanto resta giù, e quanto in
+## fretta scende e risale (parti di giro al secondo).
+const TIENE_LA_MIRA := 0.55
+const ABBASSA_LA_CANNA := 20.0
+const ALZA_LA_CANNA := 5.0
 ## Le pose del braccio teso: girato di novanta gradi attorno alla verticale, dritto davanti,
 ## e poi alzato o abbassato di quanto si mira.
 const BRACCIO_GIU := -50.0
@@ -184,6 +198,9 @@ var _materiali_veri := {}
 ## sagoma) stanno nello spazio del modello: si dividono per lei.
 var _cartone := false
 var _scritte_di_schiena: Array[Label3D] = []
+## Il blaster di chi gioca: 0 sulla mira, 1 in su; e da quanto non tira.
+var _canna_su := 0.0
+var _da_quando_non_tira := INF
 var _scala := 1.0
 
 
@@ -254,6 +271,12 @@ func _ogni() -> int:
 ## pendenza della mira (positiva in su, in radianti). Si chiama una volta per
 ## fotogramma.
 func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -> void:
+	if tiene_la_canna_in_su():
+		_da_quando_non_tira += delta
+		var su := 1.0 if _da_quando_non_tira > TIENE_LA_MIRA else 0.0
+		if _canna_su != su:
+			_punta_il_blaster(move_toward(_canna_su, su,
+					delta * (ALZA_LA_CANNA if su > 0.5 else ABBASSA_LA_CANNA)))
 	var base := global_transform.basis.orthonormalized()
 	var locale := base.inverse() * velocita
 	# x a destra, y in avanti: avanti per il corpo è −Z.
@@ -290,6 +313,9 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 
 ## Lo sparo: il busto rincula e alla bocca del blaster si accende un lampo.
 func spara() -> void:
+	if tiene_la_canna_in_su():
+		_da_quando_non_tira = 0.0
+		_punta_il_blaster(0.0)
 	_albero.set("parameters/sparo/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	if _lampo_bocca != null:
 		_lampo_bocca.global_position = bocca()
@@ -341,28 +367,40 @@ func si_vede() -> bool:
 	return _modello == null or _modello.visible
 
 
-## Dove sta la bocca del blaster in questo momento: la punta della scatola del
-## modello più avanti nella direzione in cui guarda il corpo. Serve al lampo, non al
-## dardo — il dardo parte dalla canna del gioco, come sempre.
+## Dove sta la bocca del blaster in questo momento. Serve al lampo e a disegnare la linea di
+## mira, non al dardo — il dardo parte dalla canna del gioco, come sempre. Fino al 22/12/2026
+## era lo spigolo più avanzato della scatola del modello: con la canna in su la linea
+## partiva a mezz'aria, di fianco al blaster.
 func bocca() -> Vector3:
 	if _blaster == null:
 		return global_position + Vector3(0, 1.4, 0)
-	# Nel file la canna guarda verso +Z del blaster.
-	var avanti := _blaster.global_transform.basis.z.normalized()
-	var migliore := _blaster.global_position
-	var quanto := -INF
-	for nodo in _tutti(_blaster):
-		if not (nodo is MeshInstance3D):
-			continue
-		var pezzo := nodo as MeshInstance3D
-		var scatola := pezzo.get_aabb()
-		for i in 8:
-			var angolo := pezzo.global_transform * scatola.get_endpoint(i)
-			var d := angolo.dot(avanti)
-			if d > quanto:
-				quanto = d
-				migliore = angolo
-	return migliore
+	if _punta_canna == Vector3.INF:
+		_punta_canna = _cerca_la_punta(_blaster)
+	return _blaster.global_transform * _punta_canna
+
+
+## La punta della canna nello spazio del blaster: il mezzo dei vertici più avanti (nel file
+## la canna guarda verso +Z). Il file è uno per tutti: si cerca una volta sola.
+static var _punta_canna := Vector3.INF
+
+static func _cerca_la_punta(blaster: Node3D) -> Vector3:
+	var in_casa := blaster.global_transform.affine_inverse()
+	var punti := PackedVector3Array()
+	var davanti := -INF
+	for nodo in _tutti(blaster):
+		if nodo is MeshInstance3D and (nodo as MeshInstance3D).mesh != null:
+			var pezzo := nodo as MeshInstance3D
+			for v in pezzo.mesh.get_faces():
+				var p := in_casa * (pezzo.global_transform * v)
+				punti.append(p)
+				davanti = maxf(davanti, p.z)
+	var scatola := AABB()
+	var primo := true
+	for p in punti:
+		if p.z > davanti - 0.01:
+			scatola = AABB(p, Vector3.ZERO) if primo else scatola.expand(p)
+			primo = false
+	return scatola.get_center()
 
 
 ## I due gusci del contorno, solo sulla pelle che si vede da fuori: corpo e capelli.
@@ -757,6 +795,26 @@ static func _pelle_lampo_bocca() -> StandardMaterial3D:
 
 # ------------------------------------------------------------------ a cartone
 
+## Solo chi gioca, e solo a cartone: gli altri si guardano da davanti, e lì la canna
+## puntata è la minaccia.
+func tiene_la_canna_in_su() -> bool:
+	return _cartone and chi == "TU"
+
+
+## `quanto` va da 0 (canna sulla mira) a 1 (canna in su, col fianco del giocattolo girato
+## verso chi guarda da dietro: di punta si vedeva solo un bastoncino).
+func _punta_il_blaster(quanto: float) -> void:
+	_canna_su = quanto
+	# La canna del blaster (+Z nel suo file) va dove guarda il corpo, e il suo sopra resta
+	# il sopra dell'osso.
+	var mira := Quaternion(Vector3.UP, -APRE_IL_BRACCIO)
+	var canna := Vector3(-0.27, 0.93, 0.25).normalized()
+	var fianco := Vector3(0.93, 0.27, 0.0).cross(canna).normalized()
+	var su := mira * Quaternion(Basis(fianco, canna.cross(fianco), canna).orthonormalized())
+	_blaster.transform = Transform3D(Basis(mira.slerp(su, smoothstep(0.0, 1.0, quanto))).scaled(
+			Vector3.ONE * MISURA_BLASTER_CARTONE), PRESA_CARTONE)
+
+
 func _costruisci_a_cartone() -> void:
 	var file: String = FACCE.get(chi, FACCE["BRACE"])
 	_modello = (_leggi(CARTONE + file + ".glb") as PackedScene).instantiate()
@@ -772,10 +830,7 @@ func _costruisci_a_cartone() -> void:
 	attacco.name = "Mano"
 	_scheletro.add_child(attacco)
 	_blaster = (_leggi(BLASTER) as PackedScene).instantiate()
-	# La canna del blaster (+Z nel suo file) va lungo il braccio, cioè verso −X dell'osso,
-	# e il suo sopra resta il sopra dell'osso.
-	_blaster.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5).scaled(
-			Vector3.ONE * MISURA_BLASTER_CARTONE), PRESA_CARTONE)
+	_punta_il_blaster(1.0 if tiene_la_canna_in_su() else 0.0)
 	attacco.add_child(_blaster)
 	_prepara_il_lampo_bocca()
 	_zaino_sulla_schiena()
@@ -828,14 +883,18 @@ func _zaino_sulla_schiena() -> void:
 	for lato in [-1.0, 1.0]:
 		getto.scatola(Vector3(0.026, ZAINO.y * 0.78, ZAINO.z * 0.7), 0.01, secondo,
 				Transform3D(Basis(), Vector3(lato * (ZAINO.x * 0.5 + 0.004), centro.y - 0.012, centro.z)), 1)
-	# I tre dardi: gambo arancio del dardo, punta scura. Spuntano dalla patta a ventaglio,
-	# piegati all'indietro perché non entrino nella testa.
+	# I tre dardi, gambo blu e punta arancio come quelli veri: escono dallo spigolo sinistro
+	# dello zaino, a ventaglio e fuori dalla testa (tappa 16). Davanti alla nuca sembravano
+	# chiodi piantati nel collo.
 	for k in 3:
-		var piega := Basis(Vector3.RIGHT, deg_to_rad(-24.0)) 				* Basis(Vector3.FORWARD, deg_to_rad(-16.0 + 16.0 * float(k)))
-		var piede := Vector3(-0.062 + 0.062 * float(k), cima - 0.01, centro.z - 0.012)
-		getto.tondo(0.017, 0.11, 0.005, DARDO_ZAINO, Transform3D(piega, piede), 8)
-		getto.tondo(0.024, 0.034, 0.01, PUNTA_ZAINO,
-				Transform3D(piega, piede + piega * Vector3(0.0, 0.1, 0.0)), 8)
+		var piega := Basis(Vector3.RIGHT, deg_to_rad(-14.0)) \
+				* Basis(Vector3.FORWARD, deg_to_rad(30.0 + 21.0 * float(k)))
+		var piede := Vector3(0.098 + 0.012 * float(k), cima - 0.018 - 0.020 * float(k),
+				centro.z + 0.030 - 0.03 * float(k))
+		getto.tondo(0.025, 0.150, 0.006, Giocattolo.BLU, Transform3D(piega, piede), 10)
+		getto.tondo(0.030, 0.052, 0.018, DARDO_ZAINO,
+				Transform3D(piega, piede + piega * Vector3(0.0, 0.135, 0.0)), 10)
+	_nuca()
 	var sacco := MeshInstance3D.new()
 	sacco.name = "Zaino"
 	sacco.mesh = getto.mesh()
@@ -858,6 +917,32 @@ func _zaino_sulla_schiena() -> void:
 	nome.name = "Nome"
 	nome.position = Vector3(0.0, centro.y - ZAINO.y * 0.5 + ZAINO_FASCIA * 0.5 - 0.004, faccia - 0.007)
 	attacco.add_child(nome)
+
+
+## **I capelli sulla nuca** di chi porta il berretto (tappa 16): senza, da dietro la testa è
+## un mattone di pelle liscia nel centro dello schermo per tutta la partita.
+func _nuca() -> void:
+	if String(FACCE.get(chi, "")) != "character-male-c":
+		return
+	var attacco := BoneAttachment3D.new()
+	attacco.bone_name = "head"
+	attacco.name = "Nuca"
+	_scheletro.add_child(attacco)
+	var tinta := NUCA
+	var getto := Giocattolo.Getto.new()
+	getto.scatola(Vector3(0.392, 0.150, 0.150), 0.045, tinta,
+			Transform3D(Basis(), Vector3(0.0, 0.150, -0.118)), 2, 0.25)
+	for k in 5:
+		getto.scatola(Vector3(0.082, 0.120 + (0.022 if k % 2 == 0 else 0.0), 0.07), 0.030,
+				tinta.darkened(0.10 if k % 2 == 0 else 0.0),
+				Transform3D(Basis(), Vector3(-0.140 + 0.070 * float(k), 0.085, -0.150)), 2, 0.3)
+	var ciuffo := MeshInstance3D.new()
+	ciuffo.name = "Capelli"
+	ciuffo.mesh = getto.mesh()
+	# Una pelle sua, come lo zaino: contorno e fantasma ci appendono le loro passate.
+	ciuffo.material_override = Giocattolo._materiale_dei_moduli()
+	ciuffo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	attacco.add_child(ciuffo)
 
 
 ## Una scritta sulla schiena, alta `alta` unità del modello: guarda all'indietro, senza
@@ -965,7 +1050,7 @@ func _animazioni_a_cartone(libreria: AnimationLibrary, radice_del_file: String) 
 	_albero.set("parameters/busto/blend_amount", 1.0)
 
 
-## Una posa ferma del braccio destro: girato dritto davanti, poi alzato di `gradi`
+## Una posa ferma del braccio destro: girato davanti e un po' in fuori, poi alzato di `gradi`
 ## (negativi in giù) attorno all'asse delle spalle.
 static func _posa_del_braccio(radice_del_file: String, gradi: float) -> Animation:
 	var posa := Animation.new()
@@ -974,7 +1059,7 @@ static func _posa_del_braccio(radice_del_file: String, gradi: float) -> Animatio
 	var traccia := posa.add_track(Animation.TYPE_ROTATION_3D)
 	posa.track_set_path(traccia, NodePath(radice_del_file + "/Skeleton3D:arm-right"))
 	posa.rotation_track_insert_key(traccia, 0.0,
-			Quaternion(Vector3.RIGHT, -deg_to_rad(gradi)) * Quaternion(Vector3.UP, PI * 0.5))
+			Quaternion(Vector3.RIGHT, -deg_to_rad(gradi)) * Quaternion(Vector3.UP, APRE_IL_BRACCIO))
 	return posa
 
 
