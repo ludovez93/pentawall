@@ -228,7 +228,8 @@ static func _muri(arena: Arena, pianta: Dictionary, materiale: Material) -> void
 		var getto := Getto.new()
 		for corpo: StaticBody3D in per_settore[chiave]:
 			var m: Dictionary = muri[int(corpo.get_meta(&"muro"))]
-			_modulo(getto, m, corpo.transform, pannelli, _sotto_un_piano(arena, pianta, m, corpo.transform))
+			_modulo(getto, m, corpo.transform, pannelli, _sotto_un_piano(arena, pianta, m, corpo.transform),
+					Apertura._regge_un_piano(m, pianta))
 		_posa(arena, getto.mesh(), materiale, "muri %s" % chiave)
 		await arena._respiro()
 	_decalchi(arena, pianta, pannelli)
@@ -275,7 +276,7 @@ static func _settore(dove: Vector3, nome: String) -> String:
 ## fuori dalla scatola. Un blocco (cassone, cassa, box, gradinata) ha i montanti sugli
 ## angoli e i cuscini sulle quattro facce. Colonne e piloni sono tondi, a anelli.
 static func _modulo(getto: Getto, m: Dictionary, posto: Transform3D,
-		pannelli: Array[Dictionary], coperto: bool) -> void:
+		pannelli: Array[Dictionary], coperto: bool, regge := false) -> void:
 	var nome := String(m.get("nome", ""))
 	var coppia: Array = COPPIE.get(String(m.get("tinta", "")), COPPIE["ocra"])
 	var corpo: Color = coppia[0]
@@ -292,7 +293,7 @@ static func _modulo(getto: Getto, m: Dictionary, posto: Transform3D,
 	if Arena._e_tondo(nome) and absf(lx - lz) < 0.01:
 		# Nel PARCO GONFIABILE (tappa 11) i piloni alti sono colonne gonfiabili.
 		if Aspetto.scelta() == Aspetto.GONFIABILE and alto >= 5.0 and not coperto:
-			Gonfiabile.pilone(getto, lx * 0.5, alto, corpo, bordo, posto, abbassa)
+			Gonfiabile.pilone(getto, lx * 0.5, alto, corpo, bordo, posto, abbassa, not regge)
 		else:
 			_pilone(getto, lx * 0.5, alto, quota, corpo, bordo, posto, abbassa)
 		return

@@ -62,9 +62,11 @@ static func veste(arena: Arena) -> void:
 
 ## Un pilone gonfiabile: rocchi gonfi uno sull'altro nei due colori dell'ala, una
 ## fascia stretta fra l'uno e l'altro, e in cima una palla. Lo chiama `Giocattolo._modulo`
-## al posto del pilone imbottito, sui piloni alti dell'arena aperta.
+## al posto del pilone imbottito, sui piloni alti dell'arena aperta. Chi regge un piano
+## (le colonne del portico, che finiscono dentro la lastra del ballatoio) la palla non ce
+## l'ha: usciva a metà dal pavimento di sopra (22/12/2026).
 static func pilone(getto: Giocattolo.Getto, raggio: float, alto: float, corpo: Color,
-		bordo: Color, posto: Transform3D, abbassa: float) -> void:
+		bordo: Color, posto: Transform3D, abbassa: float, con_la_palla := true) -> void:
 	var base := posto * Giocattolo._su(-alto * 0.5)
 	var cima := alto - abbassa
 	# **Tubi gonfi, non un bidone** (problema 7 di `PROBLEMI.md`, tappa 13 blocco D): con
@@ -91,6 +93,8 @@ static func pilone(getto: Giocattolo.Getto, raggio: float, alto: float, corpo: C
 		var primo := getto.vertici.size()
 		getto.tornio(profilo, normali, tinta, base * Giocattolo._su(rocchio * float(k)), 24)
 		_pelle(getto, primo, QUOTE.size(), tinta)
+	if not con_la_palla:
+		return
 	var palla := raggio * 0.75
 	var sopra := getto.vertici.size()
 	getto.tornio(_cerchio(palla, 9), _normali_cerchio(9), BIANCO,

@@ -51,6 +51,7 @@ func _lavora() -> void:
 		if variante == Aspetto.GONFIABILE:
 			_copre_le_scatole(arena, "GONFIABILE")
 			_niente_facce_doppie(arena, "GONFIABILE")
+			_i_piani_sono_interi(arena)
 			await _la_festa_del_podio(arena)
 		if variante == Aspetto.PISTA:
 			# Le gomme sono tonde su una scatola: fra due gomme la gomma sta fino a mezzo
@@ -321,6 +322,75 @@ func _niente_facce_doppie(arena: Node3D, nome := "GIOCATTOLO") -> void:
 			int(storto["da_correggere"]) > 0, "%d coppie" % int(storto["da_correggere"]))
 	arena.remove_child(prova)
 	prova.queue_free()
+
+
+## **Niente spunta da un pavimento** (22/12/2026). Le colonne del portico finiscono dentro
+## la lastra del ballatoio, e la palla bianca che i piloni gonfiabili hanno in cima usciva a
+## metà dal pavimento: cinque mezze palle, dove si cammina. La controprova posa un cubetto
+## sul ballatoio, sopra una colonna: lo stesso conto deve vederlo.
+func _i_piani_sono_interi(arena: Node3D) -> void:
+	var bucati := piani_bucati(arena)
+	_conta("GONFIABILE: niente spunta dal pavimento sopra i muri che lo reggono",
+			bucati.is_empty(), ", ".join(PackedStringArray(bucati.keys())))
+	var cubetto := MeshInstance3D.new()
+	cubetto.name = "muri_controprova"
+	cubetto.mesh = BoxMesh.new()
+	cubetto.position = Vector3(0.0, 7.3, 23.05)
+	cubetto.add_to_group(Giocattolo.GRUPPO)
+	arena.add_child(cubetto)
+	_conta("GONFIABILE, controprova: un cubetto sopra una colonna del portico si vede",
+			piani_bucati(arena).has("portico, colonna 2"), "")
+	arena.remove_child(cubetto)
+	cubetto.queue_free()
+
+
+## I muri che reggono un piano e da cui, sopra quel piano, spunta qualcosa: `{nome: metri}`.
+## Si guardano i vertici dei moduli dentro l'impronta del muro, fino a un metro e mezzo sopra
+## il pavimento; un parapetto o un altro muro che sta davvero lì sopra non conta.
+static func piani_bucati(arena: Node3D) -> Dictionary:
+	var pianta: Dictionary = arena.call("pianta")
+	var muri: Array = pianta["muri"]
+	var reggono := []
+	for m: Dictionary in muri:
+		if not Apertura._regge_un_piano(m, pianta):
+			continue
+		var cima := float(m["quota"]) + float(m["alto"])
+		for zona: Dictionary in pianta["zone"]:
+			var piano := float(zona["quota"])
+			var centro := Vector2(float(m["centro"][0]), float(m["centro"][1]))
+			if piano > 0.5 and cima >= piano - Arena.SPESSORE_PIANO - 0.05 and cima <= piano + 0.01 \
+					and Geometry2D.is_point_in_polygon(centro, Apertura._contorno(zona["poligono"])):
+				reggono.append([m, piano])
+	var bucati := {}
+	for figlio in arena.get_children():
+		if not (figlio is MeshInstance3D and figlio.is_in_group(Giocattolo.GRUPPO)
+				and String(figlio.name).begins_with("muri")):
+			continue
+		var posto := (figlio as MeshInstance3D).global_transform
+		for v in (figlio as MeshInstance3D).mesh.get_faces():
+			var p := posto * v
+			for r: Array in reggono:
+				var piano: float = r[1]
+				if p.y < piano + 0.02 or p.y > piano + 1.5 or not _nell_impronta(r[0], p, -0.05):
+					continue
+				var di_un_altro := false
+				for m: Dictionary in muri:
+					if float(m["quota"]) + float(m["alto"]) > piano + 0.05 \
+							and float(m["quota"]) < piano + 1.5 and _nell_impronta(m, p, 0.15):
+						di_un_altro = true
+						break
+				if not di_un_altro:
+					var nome := String(r[0].get("nome", ""))
+					bucati[nome] = maxf(float(bucati.get(nome, 0.0)), p.y - piano)
+	return bucati
+
+
+## Se un punto, visto dall'alto, sta nell'impronta di un muro allargata di `margine`.
+static func _nell_impronta(m: Dictionary, p: Vector3, margine: float) -> bool:
+	var locale := (Vector2(p.x, p.z) - Vector2(float(m["centro"][0]), float(m["centro"][1]))) \
+			.rotated(deg_to_rad(float(m.get("giro", 0.0))))
+	return absf(locale.x) <= float(m["misura"][0]) * 0.5 + margine \
+			and absf(locale.y) <= float(m["misura"][1]) * 0.5 + margine
 
 
 func _confronta(arena: Node3D, visibili: Array, dietro := DIETRO) -> Array:
