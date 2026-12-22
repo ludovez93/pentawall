@@ -290,7 +290,14 @@ func _le_forme() -> void:
 
 # ------------------------------------------------------------------ l'arena
 
+## Il pavimento del PARCO GONFIABILE: il suo shader, e davvero senza luce.
+func _con_le_ombre(pelle: Material) -> bool:
+	return pelle is ShaderMaterial and (pelle as ShaderMaterial).shader.resource_path == Gonfiabile.PAVIMENTO \
+			and (pelle as ShaderMaterial).shader.code.contains("render_mode unshaded")
+
+
 func _l_arena() -> void:
+	print("  (aspetto: %s)" % Aspetto.nome())
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	for i in 3:
@@ -303,8 +310,13 @@ func _l_arena() -> void:
 		for figlio in corpo.get_children():
 			if figlio is MeshInstance3D:
 				pavimenti += 1
-				var m := (figlio as MeshInstance3D).material_override as StandardMaterial3D
+				var pelle := (figlio as MeshInstance3D).material_override
+				var m := pelle as StandardMaterial3D
 				if m != null and m.albedo_texture != null and m.albedo_texture != Muratura.grana():
+					vestiti += 1
+				# Nel PARCO GONFIABILE il tappetino con le ombre cotte (tappa 16).
+				elif _con_le_ombre(pelle) and pelle.get_shader_parameter("tappeto") != null \
+						and pelle.get_shader_parameter("ombre") != null:
 					vestiti += 1
 	_conta("tutti i pavimenti sono vestiti", pavimenti > 0 and vestiti == pavimenti,
 			"%d su %d" % [vestiti, pavimenti])
@@ -317,6 +329,11 @@ func _l_arena() -> void:
 		for corpo in arena.get_tree().get_nodes_in_group(gruppo):
 			for figlio in corpo.get_children():
 				if not (figlio is MeshInstance3D):
+					continue
+				# I pavimenti con le ombre cotte la luce non la calcolano affatto: meglio ancora.
+				if _con_le_ombre((figlio as MeshInstance3D).material_override):
+					pezzi += 1
+					per_vertice += 1
 					continue
 				var m := (figlio as MeshInstance3D).material_override as BaseMaterial3D
 				if m == null:
