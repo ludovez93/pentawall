@@ -18,6 +18,8 @@ signal incassato(punti: int, muri: int)
 ## era per forza l'altro — ma in una partita a sei chi tiene il punteggio deve
 ## sapere a chi accreditarlo, e chi ricompare deve sapere da chi tenersi lontano.
 signal preso_da(chi: Object, punti: int, muri: int)
+## È partita una schivata: la conta l'arena, per la sonda.
+signal schivato
 
 const VELOCITA := 7.62          ## 400 u/s del 1999
 const ACCELERAZIONE := 39.0     ## 2048 u/s²
@@ -96,6 +98,18 @@ const PRESA := 0.028            ## radianti (~1,6°): qui il dardo va sul segno
 const FEDELTA := 0.12           ## radianti: di tanto un altro dev'essere più vicino al mirino per prendersi il segno
 static var aiuto := true        ## si spegne solo per la controprova del collaudo
 
+## **La schivata** (tappa 15, blocco B, 22/12/2026). Gli avversari schivavano, chi gioca no.
+## È il balzo del 1999 — 600 u/s, cioè 11,4 m/s, e un balzetto — su un tasto, perché il
+## doppio colpetto su una leva di vetro non si fa (`MIGLIORIE.md` § 2). Dura quanto quella
+## degli avversari. Non rende immuni: sposta, e basta.
+const VELOCITA_SCHIVATA := 11.4
+const DURATA_SCHIVATA := 0.34
+const RICARICA_SCHIVATA := 1.5  ## secondi da un balzo al seguente
+## Il balzetto: quello che serve a ricadere a terra quando il balzo finisce (26 cm).
+const SPINTA_SCHIVATA := GRAVITA * DURATA_SCHIVATA * 0.5
+const FRENATA_SCHIVATA := 2.5   ## m/s che restano alla fine, a leva ferma
+const PIEGA_SCHIVATA := 0.24    ## radianti di cui il corpo si piega dove salta
+
 var comandi: Node = null        ## i comandi per il pollice, se ci sono
 
 ## Dove tirare per prendere `_segno_di`, o `Vector3.INF` se non c'è nessuno da anticipare.
@@ -117,6 +131,9 @@ var _mescola := 0.0             ## 0 = terza persona, 1 = prima
 var _sfumatura := -1.0
 var _in_prima := false
 var _ricarica := 0.0
+var _schivata := 0.0            ## secondi che mancano alla fine del balzo
+var _ricarica_schivata := 0.0
+var _verso_schivata := Vector3.ZERO
 var _anello_a_terra: MeshInstance3D
 var _immunita := 0.0
 var _sensibilita_mouse := 0.0022
@@ -197,12 +214,16 @@ func _process(delta: float) -> void:
 	# L'anello della ricarica attorno al tasto rosso (tappa 14).
 	if comandi != null and comandi.has_method("ricarica"):
 		comandi.call("ricarica", _ricarica / CADENZA)
+	_ricarica_schivata = maxf(_ricarica_schivata - delta, 0.0)
+	if comandi != null and comandi.has_method("ricarica_schivata"):
+		comandi.call("ricarica_schivata", _ricarica_schivata / RICARICA_SCHIVATA)
 	_aggiorna_camera(delta)
 	_cerca_il_segno()
 	_aggiorna_linea()
 	if _corpo != null:
 		_corpo.aggiorna(velocity, is_on_floor(), _pendenza, delta)
 		_corpo.lampeggia(_immunita > 0.0 and fmod(_immunita, 0.16) > 0.08)
+		_piega_il_corpo()
 		if _anello_a_terra != null:
 			_anello_a_terra.visible = _corpo.si_vede()
 
@@ -278,6 +299,61 @@ func salta() -> void:
 		Suoni.salto()
 
 
+## **Il balzo**, dove spinge la leva; a leva ferma di lato, dalla parte con più spazio: chi
+## sta fermo e vede arrivare un dardo vuole togliersi, non andargli incontro. Vale anche in
+## aria, senza il balzetto. Falso se è ancora in ricarica.
+func schiva() -> bool:
+	if _ricarica_schivata > 0.0:
+		return false
+	var richiesta := _direzione_richiesta()
+	var verso := global_transform.basis.x * richiesta.x + global_transform.basis.z * richiesta.y
+	verso.y = 0.0
+	if richiesta.length() < 0.2 or verso.length_squared() < 0.0001:
+		var lato := global_transform.basis.x
+		lato.y = 0.0
+		lato = lato.normalized()
+		verso = lato if _spazio_verso(lato) >= _spazio_verso(-lato) else -lato
+	_verso_schivata = verso.normalized()
+	_schivata = DURATA_SCHIVATA
+	_ricarica_schivata = RICARICA_SCHIVATA
+	if is_on_floor():
+		velocity.y = SPINTA_SCHIVATA
+		Scintille.spento(global_position + Vector3(0, 0.2, 0), Vector3.UP)
+	Suoni.schivata()
+	schivato.emit()
+	return true
+
+
+func in_schivata() -> bool:
+	return _schivata > 0.0
+
+
+## Quanto è libero da quella parte, fin dove arriva il balzo.
+func _spazio_verso(verso: Vector3) -> float:
+	var da := global_position + Vector3(0, ALTEZZA_DEL_PETTO, 0)
+	var portata := VELOCITA_SCHIVATA * DURATA_SCHIVATA + RAGGIO_CORPO
+	var esito := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(da, da + verso * portata, Strati.SOLIDO, [get_rid()]))
+	return portata if esito.is_empty() else da.distance_to(esito["position"])
+
+
+## Fermo dov'è: lo chiama chi lo sposta di colpo (partenza, ricomparsa). Un balzo
+## cominciato di là non finisce di qua.
+func ferma() -> void:
+	velocity = Vector3.ZERO
+	_schivata = 0.0
+
+
+## Il corpo si piega dove salta, e si raddrizza prima di toccare terra.
+func _piega_il_corpo() -> void:
+	if _schivata <= 0.0:
+		_corpo.rotation = Vector3.ZERO
+		return
+	var quanto := PIEGA_SCHIVATA * sin(PI * (1.0 - _schivata / DURATA_SCHIVATA))
+	var qui := global_transform.basis.inverse() * _verso_schivata
+	_corpo.rotation = Vector3(qui.z * quanto, 0.0, -qui.x * quanto)
+
+
 func punto_di_partenza() -> Vector3:
 	return _canna.global_position
 
@@ -306,7 +382,7 @@ func fantasma(acceso: bool) -> void:
 func in_festa(accesa: bool) -> void:
 	set_physics_process(not accesa)
 	set_process(not accesa)
-	velocity = Vector3.ZERO
+	ferma()
 	if accesa:
 		Arena.sfuma(0.0)
 		Arena.avvicina(global_position)
@@ -315,6 +391,7 @@ func in_festa(accesa: bool) -> void:
 		_linea.nascondi()
 		if _corpo != null:
 			_corpo.lampeggia(false)
+			_corpo.rotation = Vector3.ZERO
 		if comandi != null and comandi.has_method("ricarica"):
 			comandi.call("ricarica", 0.0)
 		return
@@ -325,6 +402,8 @@ func in_festa(accesa: bool) -> void:
 		comandi.call("mira_consumata")
 		comandi.call("fuoco_richiesto")
 		comandi.call("salto_richiesto")
+		if comandi.has_method("schivata_richiesta"):
+			comandi.call("schivata_richiesta")
 
 
 ## Il salto della festa: il corpo sale di `quota` metri, l'anello e l'ombra restano a terra.
@@ -426,8 +505,12 @@ func _leggi_comandi(delta: float) -> void:
 			spara()
 		if comandi.call("salto_richiesto"):
 			salta()
+		if comandi.has_method("schivata_richiesta") and comandi.call("schivata_richiesta"):
+			schiva()
 	if Input.is_physical_key_pressed(KEY_SPACE):
 		salta()
+	if Input.is_physical_key_pressed(KEY_SHIFT):
+		schiva()
 	if not a_pollice():
 		# La mira con le frecce serve quando il mouse è libero, cioè quando si
 		# guarda la scena da fermi durante la lavorazione.
@@ -464,7 +547,15 @@ func _muovi(delta: float) -> void:
 	var presa := 1.0 if is_on_floor() else CONTROLLO_ARIA
 	var piano := Vector3(velocity.x, 0.0, velocity.z)
 
-	if verso.length_squared() > 0.001:
+	if _schivata > 0.0:
+		# Il balzo parte pieno, come nel 1999: accelerando alla corsa di sempre, chi correva
+		# dall'altra parte avrebbe finito il balzo prima di aver cambiato verso. Il TURBO non
+		# lo allunga, il FULMINE lo accorcia, come agli avversari.
+		_schivata -= delta
+		piano = _verso_schivata * VELOCITA_SCHIVATA * minf(spinta, 1.0)
+		if _schivata <= 0.0:
+			piano = piano.limit_length(massima if verso.length_squared() > 0.001 else FRENATA_SCHIVATA)
+	elif verso.length_squared() > 0.001:
 		piano = piano.move_toward(voluta, ACCELERAZIONE * presa * delta)
 	elif is_on_floor():
 		piano = piano.move_toward(Vector3.ZERO, ATTRITO * delta)

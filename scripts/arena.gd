@@ -280,6 +280,7 @@ var _sonda: Sonda
 var _tiri := 0
 var _a_segno := 0
 var _presi := 0
+var _schivate := 0
 ## Il tabellone sopra il catino, e ogni quanto si riscrive (quattro volte al secondo
 ## basta per un cronometro che cambia una volta al secondo).
 var _tabellone: Node3D
@@ -384,6 +385,9 @@ func _ready() -> void:
 	_giocatore.sparato.connect(func(_muri: int) -> void:
 		if _sfida and not _finita and _conto <= 0.0:
 			_tiri += 1)
+	_giocatore.schivato.connect(func() -> void:
+		if _sfida and not _finita and _conto <= 0.0:
+			_schivate += 1)
 	_mettiti_alla_partenza(0)
 
 	if _in_preparazione:
@@ -1087,7 +1091,7 @@ func _mettiti_alla_partenza(quale: int) -> void:
 	_partenza = quale
 	var p: Dictionary = _pianta["partenze"][quale]
 	_giocatore.global_position = _dove_partenza(quale)
-	_giocatore.velocity = Vector3.ZERO
+	_giocatore.ferma()
 	_giocatore.punta(float(p["giro"]), -4.0)
 
 
@@ -1447,6 +1451,7 @@ func avvia_sfida() -> void:
 	_tiri = 0
 	_a_segno = 0
 	_presi = 0
+	_schivate = 0
 	_fuori_ordine = -1
 	_attesa_fuori_ordine = 0.0
 	_comandi.spegni_il_podio()
@@ -2278,7 +2283,7 @@ func _ricompari(chi: Node3D, _da: Object) -> void:
 	var colore := Corpo.colore_di(String(_concorrenti[riga]["nome"]) if riga >= 0 else "TU")
 	if chi == _giocatore:
 		_giocatore.global_position = dove
-		_giocatore.velocity = Vector3.ZERO
+		_giocatore.ferma()
 		_giocatore.punta(_verso_alla_ricomparsa(posto), PENDENZA_RICOMPARSA)
 		Suoni.ricomparsa()
 	elif chi is Avversario:
@@ -2330,7 +2335,7 @@ func _bandiere_di(corpo: Object) -> int:
 
 ## I numeri di chi gioca nella partita in corso, per la sonda.
 func numeri_di_gioco() -> Dictionary:
-	return {"tiri": _tiri, "segno": _a_segno, "presi": _presi,
+	return {"tiri": _tiri, "segno": _a_segno, "presi": _presi, "schivate": _schivate,
 			"punti": int(_concorrenti[0]["punti"]) if not _concorrenti.is_empty() else 0,
 			"posto": posizione_mia()}
 
@@ -2459,7 +2464,7 @@ func _posto_in_gara(chi: Node3D) -> Dictionary:
 func _mettiti_in_griglia(posto: int) -> void:
 	var griglia := _bandiere.griglia()
 	_giocatore.global_position = griglia[posto] + Vector3(0, 0.4, 0)
-	_giocatore.velocity = Vector3.ZERO
+	_giocatore.ferma()
 	_giocatore.punta(Bandiere.giro_verso(griglia[posto], _bandiere.dove(0)), -4.0)
 
 

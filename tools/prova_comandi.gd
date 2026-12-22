@@ -113,6 +113,7 @@ func _lavora() -> void:
 	_il_colpo_mentre_ci_si_muove(sx, dx)
 	_destro_che_sconfina(sx, dx, schermo)
 	await _la_parola_grande()
+	await _il_tasto_della_schivata()
 
 	_chiudi()
 
@@ -474,6 +475,67 @@ func _la_parola_grande() -> void:
 			"tace per %.2f s" % float(vicino.get("_nome_zitto")))
 	vicino.queue_free()
 	camera.queue_free()
+
+
+## **Il tasto della schivata** (tappa 15, blocco B), a misura di telefono: tondo come gli
+## altri, non ne tocca nessuno (nemmeno l'anello di ricarica attorno al FUOCO), scatta quando
+## il dito scende, e in ricarica si spegne finché non è pronto.
+func _il_tasto_della_schivata() -> void:
+	_comandi.lancia(true, Color.RED)
+	await process_frame
+	await process_frame
+	var schermo := root.get_visible_rect().size
+	var tondi := {}
+	for figlio in _comandi.get_children():
+		if figlio is Button and (figlio as Button).visible:
+			var nome := "LANCIA" if figlio.has_meta("lancia") else String(figlio.get_meta("nome", ""))
+			if nome in ["FUOCO", "SALTA", "LANCIA", "SCHIVATA"]:
+				tondi[nome] = figlio
+	_conta("in partita ci sono i quattro tasti tondi", tondi.size() == 4, str(tondi.keys()))
+	if tondi.size() < 4:
+		return
+	var suo := (tondi["SCHIVATA"] as Button).get_global_rect()
+	var stretto := ""
+	for nome: String in ["FUOCO", "SALTA", "LANCIA"]:
+		var altro := (tondi[nome] as Button).get_global_rect()
+		# Attorno al FUOCO gira l'anello della ricarica: ventuno punti e mezzo in più.
+		var raggio := altro.size.x * 0.5 + (21.5 if nome == "FUOCO" else 0.0)
+		var aria := suo.get_center().distance_to(altro.get_center()) - suo.size.x * 0.5 - raggio
+		if aria < 6.0:
+			stretto += " %s a %.0f" % [nome, aria]
+	_conta("il tasto della schivata non tocca FUOCO col suo anello, SALTA e LANCIA", stretto == "", stretto)
+	_conta("e sta tutto nella metà destra dello schermo",
+			suo.position.x > schermo.x * 0.5 and Rect2(Vector2.ZERO, schermo).encloses(suo), str(suo))
+
+	_comandi.schivata_richiesta()
+	var giu := InputEventScreenTouch.new()
+	giu.index = 5
+	giu.position = suo.get_center() * Vector2(root.size) / schermo
+	giu.pressed = true
+	Input.parse_input_event(giu)
+	await process_frame
+	await process_frame
+	_conta("scatta quando il dito scende", _comandi.schivata_richiesta())
+	_conta("una volta sola", not _comandi.schivata_richiesta())
+	var su := giu.duplicate() as InputEventScreenTouch
+	su.pressed = false
+	Input.parse_input_event(su)
+	await process_frame
+	await process_frame
+	_conta("e non un'altra volta quando si alza", not _comandi.schivata_richiesta())
+
+	var tasto: Button = tondi["SCHIVATA"]
+	_comandi.ricarica_schivata(0.9)
+	var spento := tasto.self_modulate.a
+	_comandi.ricarica_schivata(0.0)
+	var guizzo := float(_comandi.get("_guizzo_schivata"))
+	_conta("in ricarica si spegne, pronto si riaccende con un guizzo",
+			spento < 0.7 and tasto.self_modulate.a == 1.0 and guizzo > 0.0,
+			"spento %.2f, acceso %.2f, guizzo %.2f" % [spento, tasto.self_modulate.a, guizzo])
+	await create_timer(0.3).timeout
+	await process_frame
+	_conta("finito il guizzo torna alla sua misura", tasto.scale.is_equal_approx(Vector2.ONE), str(tasto.scale))
+	_comandi.lancia(false)
 
 
 func _apri() -> void:

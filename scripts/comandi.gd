@@ -59,6 +59,7 @@ var _movimento := Vector2.ZERO
 var _mira := Vector2.ZERO
 var _fuoco := false
 var _salto := false
+var _schivata := false
 var _percorso_destro := 0.0
 var _tempo_destro := 0.0
 
@@ -126,6 +127,12 @@ var _alza_etichette := 70.0 if Aspetto.corpi_a_cartone() else 26.0
 var _prossima_etichetta := 0
 var _quota_ricarica := 0.0
 var _tasto_fuoco: Button
+## Il tasto della schivata (tappa 15, blocco B): il suo anello, quanto manca alla ricarica
+## (da uno appena usata a zero) e il guizzo di quando torna pronta.
+var _tasto_schivata: Button
+var _arco_schivata: Control
+var _quota_schivata := 0.0
+var _guizzo_schivata := 0.0
 
 ## **La parola grande** (tappa 14, blocco F). Il sorpasso e i punti doppi presi da te non
 ## sono più una riga nella lamella: sono una parola sola, in oro col bordo navy, nella
@@ -204,6 +211,10 @@ func _process(delta: float) -> void:
 			_parola.visible = false
 	_marcatore = maxf(_marcatore - delta, 0.0)
 	_vignetta = maxf(_vignetta - delta, 0.0)
+	if _guizzo_schivata > 0.0:
+		_guizzo_schivata = maxf(_guizzo_schivata - delta, 0.0)
+		_tasto_schivata.scale = Vector2.ONE * (1.0
+				+ (GUIZZO_SCHIVATA - 1.0) * sin(PI * _guizzo_schivata / DURATA_GUIZZO))
 	_muovi_le_etichette(delta)
 	var voluto := 1.0 if _segno_punto != Vector3.INF and _segno_chi == _segno_visto else 0.0
 	_segno_quota = move_toward(_segno_quota, voluto,
@@ -253,7 +264,7 @@ func dove_il_segno() -> Vector2:
 	var punto := camera.unproject_position(_segno_punto)
 	if not Rect2(Vector2.ZERO, _disegno.size).grow(-SEGNO_RAGGIO).has_point(punto):
 		return Vector2.INF
-	for tasto: Button in [_tasto_fuoco, _lancia]:
+	for tasto: Button in [_tasto_fuoco, _lancia, _tasto_schivata]:
 		if tasto != null and tasto.visible \
 				and tasto.get_global_rect().grow(SEGNO_LARGO_DAI_TASTI).has_point(punto):
 			return Vector2.INF
@@ -296,6 +307,80 @@ func ricarica(quota: float) -> void:
 
 func quota_ricarica() -> float:
 	return _quota_ricarica
+
+
+## **Il tasto della schivata** (tappa 15, blocco B; misure di Fable, 22/12/2026): tondo da
+## 120 nella diagonale fra SALTA e LANCIA, navy, con l'icona bianca. In ricarica si spegne
+## a metà e un arco bianco gli gira nell'anello di dentro; quando è pronto fa un guizzo.
+## Scatta quando il dito **scende**, non quando si alza come gli altri: chi schiva lo fa
+## perché il dardo sta arrivando.
+const LATO_SCHIVATA := 120.0
+const POSTO_SCHIVATA := Vector2(-306, -274)
+const SPENTA_SCHIVATA := 0.6    ## quanto resta del corpo in ricarica: dal 92 al 55 %
+const ICONA_SPENTA := 0.4
+const TRATTO_SCHIVATA := 5.0
+const GUIZZO_SCHIVATA := 1.12
+const DURATA_GUIZZO := 0.12
+
+
+func _costruisci_la_schivata() -> void:
+	var misura := Vector2(LATO_SCHIVATA, LATO_SCHIVATA)
+	_tasto_schivata = _pulsante("", POSTO_SCHIVATA, misura, NAVY,
+			func() -> void: _schivata = true)
+	_tasto_schivata.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	_tasto_schivata.set_meta("nome", "SCHIVATA")
+	_tasto_schivata.pivot_offset = misura * 0.5
+	for stato in ["normal", "hover", "focus"]:
+		_tasto_schivata.add_theme_stylebox_override(stato, _tondo(NAVY, 0.92, LATO_SCHIVATA))
+	_tasto_schivata.add_theme_stylebox_override("pressed", _tondo(NAVY, 1.0, LATO_SCHIVATA))
+	_tasto_schivata.icon = load(ICONA_SCHIVATA)
+	_tasto_schivata.expand_icon = true
+	_tasto_schivata.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tasto_schivata.add_theme_constant_override("icon_max_width", int(LATO_SCHIVATA * 0.62))
+	_tasto_schivata.add_child(_anello(LATO_SCHIVATA, NAVY_CHIARO))
+	_arco_schivata = Control.new()
+	_arco_schivata.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_arco_schivata.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arco_schivata.draw.connect(_disegna_la_ricarica_della_schivata)
+	_tasto_schivata.add_child(_arco_schivata)
+
+
+func _disegna_la_ricarica_della_schivata() -> void:
+	if _quota_schivata <= 0.0:
+		return
+	# L'anello è largo sei punti e comincia a sei dal bordo: l'arco gli corre in mezzo.
+	_arco_schivata.draw_arc(Vector2.ONE * LATO_SCHIVATA * 0.5, LATO_SCHIVATA * 0.5 - 9.0,
+			-PI * 0.5, -PI * 0.5 + TAU * (1.0 - _quota_schivata), 64, Color.WHITE, TRATTO_SCHIVATA, true)
+
+
+## Quanto manca alla prossima schivata, da uno appena usata a zero. Lo dice chi gioca a
+## ogni fotogramma.
+func ricarica_schivata(quota: float) -> void:
+	quota = clampf(quota, 0.0, 1.0)
+	if _tasto_schivata == null or quota == _quota_schivata:
+		_quota_schivata = quota
+		return
+	if quota > 0.0 and _quota_schivata <= 0.0:
+		_tasto_schivata.self_modulate.a = SPENTA_SCHIVATA
+		_accendi_l_icona_della_schivata(ICONA_SPENTA)
+	elif quota <= 0.0:
+		_tasto_schivata.self_modulate.a = 1.0
+		_accendi_l_icona_della_schivata(1.0)
+		_guizzo_schivata = DURATA_GUIZZO
+	_quota_schivata = quota
+	_arco_schivata.queue_redraw()
+
+
+## L'icona la disegna il tasto, che in ricarica è già spento di suo: il colore toglie il resto.
+func _accendi_l_icona_della_schivata(quanto: float) -> void:
+	var tinta := Color(1, 1, 1, minf(quanto / _tasto_schivata.self_modulate.a, 1.0))
+	for stato in ["icon_normal_color", "icon_hover_color", "icon_focus_color",
+			"icon_pressed_color", "icon_hover_pressed_color"]:
+		_tasto_schivata.add_theme_color_override(stato, tinta)
+
+
+func quota_schivata() -> float:
+	return _quota_schivata
 
 
 ## Il marcatore sul mirino: un colpo è andato a segno.
@@ -491,6 +576,12 @@ func fuoco_richiesto() -> bool:
 func salto_richiesto() -> bool:
 	var valore := _salto
 	_salto = false
+	return valore
+
+
+func schivata_richiesta() -> bool:
+	var valore := _schivata
+	_schivata = false
 	return valore
 
 
@@ -1171,6 +1262,7 @@ func _pulsante(testo: String, scarto: Vector2, misura: Vector2, colore: Color,
 const ICONA_FUOCO := "res://assets/ui/fuoco.svg"
 const ICONA_SALTA := "res://assets/ui/salta.svg"
 const ICONA_ESCI := "res://assets/ui/esci.svg"
+const ICONA_SCHIVATA := "res://assets/ui/schivata.svg"
 
 
 ## Un pulsante tondo: pieno, senza bordo a caramella, con un'ombra morbida.
@@ -1438,7 +1530,7 @@ func _accendi_la_partita() -> void:
 		if not (figlio is Button):
 			continue
 		var pulsante := figlio as Button
-		if pulsante.has_meta("lancia"):
+		if pulsante.has_meta("lancia") or pulsante == _tasto_schivata:
 			continue
 		if not pieni.has(pulsante.text):
 			pulsante.visible = false
@@ -1462,6 +1554,8 @@ func _accendi_la_partita() -> void:
 		pulsante.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pulsante.add_theme_constant_override("icon_max_width", int(lato * 0.52))
 		pulsante.text = ""
+	if _tasto_schivata == null:
+		_costruisci_la_schivata()
 	if _cronometro == null:
 		_costruisci_la_partita()
 	# La porta della stanza. Sul telefono il gioco sta a schermo intero e non ha

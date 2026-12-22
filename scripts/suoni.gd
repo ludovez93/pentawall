@@ -217,6 +217,13 @@ static func salto() -> void:
 	attivo._mia("salto", -16.0, randf_range(0.97, 1.03))
 
 
+## La schivata: la voce del salto, più acuta e più decisa.
+static func schivata() -> void:
+	if attivo == null:
+		return
+	attivo._mia("salto", -9.0, randf_range(1.26, 1.34))
+
+
 ## L'atterraggio: più forte quanto più si è caduti (da 0 a 1).
 static func atterraggio(forza: float) -> void:
 	if attivo == null:
