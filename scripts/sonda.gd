@@ -321,6 +321,11 @@ func riga(motivo := "") -> String:
 	# La modalità (tappa 11, blocco D): una gara e uno scontro non pesano uguale.
 	if arena != null and arena.has_method("modalita"):
 		testo += "&modo=%s" % Modalita.NOMI[int(arena.call("modalita"))].to_lower()
+	# Come sta andando la partita, dal VIA (tappa 15, blocco 0): non solo i fotogrammi.
+	if arena != null and arena.has_method("numeri_di_gioco"):
+		var gioco: Dictionary = arena.call("numeri_di_gioco")
+		for voce: String in gioco:
+			testo += "&%s=%d" % [voce, int(gioco[voce])]
 	if motivo == "apertura" or _spedite == 0:
 		# Come si chiama la scheda video per il motore: da questo nome Godot decide se
 		# fare la passata di profondità (la spegne solo se dice «Apple»). Nella prima

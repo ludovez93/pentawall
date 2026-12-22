@@ -33,6 +33,14 @@ const GIOCATTOLO := 4
 const GONFIABILE := 5
 const PISTA := 6
 
+## **L'aspetto di chi apre il gioco** (tappa 15, blocco 0, 22/12/2026). Fino a qui era OGGI,
+## e sull'iPhone di Ludovico restava GIOCATTOLO, salvato in ottobre: la tappa 14, costruita
+## sul GONFIABILE, dall'icona non si vedeva.
+const DI_SERIE := GONFIABILE
+## Le scelte salvate prima di questo giro non valgono più, una volta sola: si riparte da
+## `DI_SERIE`. Chi poi ne sceglie un'altra se la tiene.
+const GIRO := 1
+
 static var _scelta := -1
 static var _ombra: StandardMaterial3D = null
 
@@ -40,16 +48,23 @@ static var _ombra: StandardMaterial3D = null
 ## La variante in uso: letta una volta dal telefono, poi tenuta in memoria.
 static func scelta() -> int:
 	if _scelta < 0:
-		var cfg := ConfigFile.new()
-		_scelta = int(cfg.get_value("aspetto", "variante", 0)) if cfg.load(FILE) == OK else 0
-		_scelta = clampi(_scelta, 0, NOMI.size() - 1)
+		_scelta = salvata(FILE)
 	return _scelta
+
+
+## Quello che dice il file, o l'aspetto di serie se il file manca o è di un giro vecchio.
+static func salvata(file: String) -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(file) != OK or int(cfg.get_value("aspetto", "giro", 0)) < GIRO:
+		return DI_SERIE
+	return clampi(int(cfg.get_value("aspetto", "variante", DI_SERIE)), 0, NOMI.size() - 1)
 
 
 static func scegli(variante: int) -> void:
 	_scelta = clampi(variante, 0, NOMI.size() - 1)
 	var cfg := ConfigFile.new()
 	cfg.set_value("aspetto", "variante", _scelta)
+	cfg.set_value("aspetto", "giro", GIRO)
 	cfg.save(FILE)
 
 

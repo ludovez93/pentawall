@@ -274,6 +274,12 @@ var _turno_riscelta := 0
 var _in_arrivo: Array[Dictionary] = []
 ## La sonda dei fotogrammi: in partita manda i numeri del telefono al Server 2.
 var _sonda: Sonda
+## Come gioca chi gioca, dal VIA: colpi tirati, a segno su un concorrente, presi. Li manda
+## la sonda (tappa 15, blocco 0): fino a qui da una partita al telefono tornavano solo i
+## fotogrammi, e se si colpiva qualcuno non lo sapeva nessuno.
+var _tiri := 0
+var _a_segno := 0
+var _presi := 0
 ## Il tabellone sopra il catino, e ogni quanto si riscrive (quattro volte al secondo
 ## basta per un cronometro che cambia una volta al secondo).
 var _tabellone: Node3D
@@ -375,6 +381,9 @@ func _ready() -> void:
 	# Si collega una volta sola, non a ogni partita: `preso_da` porta **chi** ha
 	# sparato, ed è l'unico posto da cui passano i punti di chiunque.
 	_giocatore.preso_da.connect(_su_colpo_valido.bind(_giocatore))
+	_giocatore.sparato.connect(func(_muri: int) -> void:
+		if _sfida and not _finita and _conto <= 0.0:
+			_tiri += 1)
 	_mettiti_alla_partenza(0)
 
 	if _in_preparazione:
@@ -1435,6 +1444,9 @@ func avvia_sfida() -> void:
 	_posizione_annunciata = 0
 	_attesa_annuncio = 0.0
 	_orologio = 0.0
+	_tiri = 0
+	_a_segno = 0
+	_presi = 0
 	_fuori_ordine = -1
 	_attesa_fuori_ordine = 0.0
 	_comandi.spegni_il_podio()
@@ -2092,6 +2104,10 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	# Prima del via i colpi non contano: si entra in campo tutti insieme.
 	if not _sfida or _finita or _conto > 0.0:
 		return
+	if chi_spara == _giocatore:
+		_a_segno += 1
+	if chi_incassa == _giocatore:
+		_presi += 1
 	if _gara:
 		_colpo_in_gara(chi_spara, chi_incassa)
 		return
@@ -2310,6 +2326,13 @@ func bandiere_di(corpo: Object) -> int:
 func _bandiere_di(corpo: Object) -> int:
 	var riga := _riga_di(corpo)
 	return int(_concorrenti[riga].get("bandiere", 0)) if riga >= 0 else 0
+
+
+## I numeri di chi gioca nella partita in corso, per la sonda.
+func numeri_di_gioco() -> Dictionary:
+	return {"tiri": _tiri, "segno": _a_segno, "presi": _presi,
+			"punti": int(_concorrenti[0]["punti"]) if not _concorrenti.is_empty() else 0,
+			"posto": posizione_mia()}
 
 
 ## Quante volte un corpo è stato colpito nella partita in corso: serve alla misura G0.
