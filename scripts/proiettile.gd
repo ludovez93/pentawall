@@ -23,6 +23,10 @@ signal spento(punto: Vector3, muri: int)
 const VELOCITA_BASE := 19.0
 const VELOCITA_VELOCE := 24.0
 static var velocita := VELOCITA_VELOCE
+## **Il dardo di chi gioca corre di più** (tappa 15, A3): 34 m/s contro i 24 degli avversari,
+## che così si vedono arrivare. Misurato con `prova_mira`: a 24, anche con l'anticipo
+## perfetto, un avversario «facile» fra 12 e 20 metri ne schivava quattro su cinque.
+const VANTAGGIO_DI_CHI_GIOCA := 34.0 / 24.0
 const VITA_MASSIMA := 6.0      ## secondi, rete di sicurezza se non colpisce mai niente
 const RAGGIO := 0.1            ## metri: un dardo grosso, si deve vedere
 const SCIA_MASSIMA := 2.4      ## metri di scia dietro al dardo: corta e chiara (tappa 14; era 3,4)
@@ -41,6 +45,7 @@ static var colore_riservato := Color(1.0, 0.62, 0.24)
 ## un avversario non deve schivare i propri colpi.
 var tiratore: Object = null
 
+var _vantaggio := 1.0
 var _verso := Vector3.FORWARD
 var _muri := 0
 var _vita := 0.0
@@ -59,8 +64,9 @@ var _lampo: MeshInstance3D
 
 ## Si lancia così: Proiettile.lancia(scena, canna, verso, esclusi, chi spara).
 static func lancia(genitore: Node, origine: Vector3, verso: Vector3,
-		esclusi: Array[RID] = [], chi_spara: Object = null) -> Proiettile:
+		esclusi: Array[RID] = [], chi_spara: Object = null, vantaggio := 1.0) -> Proiettile:
 	var dardo := Proiettile.new()
+	dardo._vantaggio = vantaggio
 	dardo._verso = verso.normalized()
 	dardo._esclusi = esclusi
 	dardo.tiratore = chi_spara
@@ -76,6 +82,12 @@ func _ready() -> void:
 	# basta che il dardo esista (MIGLIORIE.md § 1, «ogni colpo avvisa»).
 	add_to_group(GRUPPO)
 	_costruisci()
+
+
+## Quanto corre questo dardo: quelli di chi gioca più degli altri. Chi deve schivarlo
+## chiede a lui, non alla velocità di tutti.
+func corsa() -> float:
+	return velocita * _vantaggio
 
 
 ## Dove sta andando adesso: dopo un rimbalzo non è più la direzione di partenza.
@@ -131,7 +143,7 @@ func _process(delta: float) -> void:
 ## senza perdersi.
 func _avanza(delta: float) -> void:
 	var spazio := get_world_3d().direct_space_state
-	var passo := velocita * delta
+	var passo := corsa() * delta
 	var tratti := Balistica.traiettoria(spazio, global_position, _verso, passo,
 			Balistica.MURI_MASSIMI - _muri, _esclusi)
 	if tratti.is_empty():

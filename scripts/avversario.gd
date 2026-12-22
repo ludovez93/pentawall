@@ -366,6 +366,12 @@ func immune() -> bool:
 	return _immunita > 0.0
 
 
+## Se il segno d'anticipo di chi gioca può puntarlo (tappa 15, blocco A): non da FANTASMA,
+## che serve a non farsi trovare, e non mentre un colpo non varrebbe niente.
+func si_anticipa() -> bool:
+	return visible and not _fantasma and not _festa and not immune()
+
+
 ## Il corpo vero: serve all'arena, che ci accende la sagoma del radar.
 func corpo() -> Corpo:
 	return _corpo
@@ -444,7 +450,7 @@ func punto_di_mira() -> Vector3:
 func tempo_all_impatto(dardo: Proiettile) -> float:
 	if dardo == null or not is_instance_valid(dardo) or not dardo.in_volo():
 		return -1.0
-	var portata := Proiettile.velocita * ORIZZONTE_ALLARME
+	var portata := dardo.corsa() * ORIZZONTE_ALLARME
 	var tratti := Balistica.traiettoria(get_world_3d().direct_space_state,
 			dardo.global_position, dardo.verso(), portata,
 			dardo.muri_restanti(), dardo.esclusi())
@@ -457,7 +463,7 @@ func tempo_all_impatto(dardo: Proiettile) -> float:
 	for altezza in [ALTEZZA_PETTO, ALTEZZA_SPALLE]:
 		var esito := Balistica.avvicinamento(tratti, global_position + Vector3(0, altezza, 0))
 		if float(esito[0]) <= soglia:
-			var tempo := float(esito[1]) / Proiettile.velocita
+			var tempo := float(esito[1]) / dardo.corsa()
 			if migliore < 0.0 or tempo < migliore:
 				migliore = tempo
 	return migliore

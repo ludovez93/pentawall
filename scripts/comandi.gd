@@ -205,7 +205,86 @@ func _process(delta: float) -> void:
 	_marcatore = maxf(_marcatore - delta, 0.0)
 	_vignetta = maxf(_vignetta - delta, 0.0)
 	_muovi_le_etichette(delta)
+	var voluto := 1.0 if _segno_punto != Vector3.INF and _segno_chi == _segno_visto else 0.0
+	_segno_quota = move_toward(_segno_quota, voluto,
+			delta / (SEGNO_APPARE if voluto > 0.0 else SEGNO_SPARISCE))
+	_segno_stretto = move_toward(_segno_stretto,
+			1.0 if _segno_sopra and _quota_ricarica <= 0.0 else 0.0, delta / SEGNO_STRINGE)
 	_disegno.queue_redraw()
+
+
+## **Il segno d'anticipo** (tappa 15, blocco A; forma di Fable, 22/12/2026): un anello bianco
+## e vuoto, la sede del mirino, davanti all'avversario che corre — il mirino va lì dentro.
+## Una fila di pallini lime lo lega a chi indica: il lime dice di chi è, il bianco a chi
+## serve. Quando il colpo andrebbe a segno diventa del colore del dardo e si stringe.
+## Glielo dice chi gioca a ogni fotogramma (`Giocatore._cerca_il_segno`).
+const SEGNO_RAGGIO := 30.0      ## punti della tela: il foro contiene tutto il mirino
+const SEGNO_APPARE := 0.12
+const SEGNO_SPARISCE := 0.10
+const SEGNO_STRINGE := 0.08
+const SEGNO_ORA := Color("ff731a")
+const SEGNO_FILO := Color("99ff3d")
+const SEGNO_LARGO_DAI_TASTI := 37.0
+var _segno_punto := Vector3.INF
+var _segno_chi: Node3D = null
+var _segno_sopra := false
+## Quello che si sta disegnando: chi cambia avversario si spegne e si riaccende, non scivola.
+var _segno_visto: Node3D = null
+var _segno_dove := Vector2.INF
+var _segno_quota := 0.0
+var _segno_stretto := 0.0
+
+
+func segno_d_anticipo(punto: Vector3, chi: Node3D, sopra: bool) -> void:
+	_segno_punto = punto
+	_segno_chi = chi
+	_segno_sopra = sopra
+	if chi != null and chi != _segno_visto and _segno_quota <= 0.0:
+		_segno_visto = chi
+
+
+## Dove si vede adesso, sulla tela; `Vector2.INF` se non si vede. Serve anche al pilota.
+func dove_il_segno() -> Vector2:
+	if _segno_punto == Vector3.INF or _segno_chi != _segno_visto or _disegno == null:
+		return Vector2.INF
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or camera.is_position_behind(_segno_punto):
+		return Vector2.INF
+	var punto := camera.unproject_position(_segno_punto)
+	if not Rect2(Vector2.ZERO, _disegno.size).grow(-SEGNO_RAGGIO).has_point(punto):
+		return Vector2.INF
+	for tasto: Button in [_tasto_fuoco, _lancia]:
+		if tasto != null and tasto.visible \
+				and tasto.get_global_rect().grow(SEGNO_LARGO_DAI_TASTI).has_point(punto):
+			return Vector2.INF
+	return punto
+
+
+func _disegna_il_segno() -> void:
+	var dove := dove_il_segno()
+	if dove != Vector2.INF:
+		_segno_dove = dove
+	elif _segno_punto != Vector3.INF and _segno_chi == _segno_visto:
+		return
+	if _segno_quota <= 0.0 or _segno_dove == Vector2.INF:
+		return
+	var navy := Color(NAVY.r, NAVY.g, NAVY.b, _segno_quota)
+	var camera := get_viewport().get_camera_3d()
+	if dove != Vector2.INF and camera != null and is_instance_valid(_segno_visto):
+		var petto := camera.unproject_position(_segno_visto.global_position + Vector3(0, 0.95, 0))
+		var libero := petto.distance_to(dove) - SEGNO_RAGGIO
+		var quanti := clampi(int(libero / 30.0), 0, 4)
+		for i in quanti:
+			var qui := petto.move_toward(dove, libero * (float(i) + 0.5) / float(quanti))
+			_disegno.draw_circle(qui, 5.6, navy)
+			_disegno.draw_circle(qui, 3.7, Color(SEGNO_FILO, _segno_quota))
+	var raggio := lerpf(SEGNO_RAGGIO, SEGNO_RAGGIO - 3.0, _segno_stretto) \
+			* lerpf(1.4, 1.0, _segno_quota)
+	var tratto := lerpf(4.6, 7.4, _segno_stretto)
+	var tinta := Color.WHITE.lerp(SEGNO_ORA, _segno_stretto)
+	tinta.a = _segno_quota
+	_disegno.draw_arc(_segno_dove, raggio, 0.0, TAU, 48, navy, tratto + 5.6, true)
+	_disegno.draw_arc(_segno_dove, raggio, 0.0, TAU, 48, tinta, tratto, true)
 
 
 ## **L'anello della ricarica** (tappa 14): quanto manca al prossimo colpo, da uno appena
@@ -863,6 +942,7 @@ func _disegna() -> void:
 	_disegna_la_vignetta()
 	_disegna_la_freccia()
 	_disegna_i_pallini()
+	_disegna_il_segno()
 	var chiaro := Color(1, 1, 1, 0.5)
 	# Il mirino: al centro, sempre, in tutte e due le visuali.
 	var centro := _disegno.size * 0.5

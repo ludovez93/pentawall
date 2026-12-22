@@ -27,6 +27,7 @@ const CONTROLLO_ARIA := 0.35    ## sette volte quello di UT99, ed era voluto
 const ATTRITO := 12.0
 
 const ALTEZZA_OCCHI := 1.62
+const ALTEZZA_DEL_PETTO := 0.95
 const RAGGIO_CORPO := 0.42
 const ALTEZZA_CORPO := 1.8
 
@@ -81,7 +82,27 @@ const VIBRA_INCASSATO := 65     ## millisecondi, colpo incassato
 const ATTERRAGGIO := 0.13       ## metri di discesa della camera all'atterraggio pieno
 const CADUTA_SENTITA := 3.0     ## m/s di caduta sotto i quali l'atterraggio non si sente
 
+## **L'aiuto alla mira** (tappa 15, blocco A, 22/12/2026). Un avversario corre a 7,62 m/s e
+## il dardo ci mette mezzo secondo: tirando dritto addosso a chi si muove andavano a segno 4
+## colpi su 237. Il gioco adesso dice dove tirare — il segno, davanti a chi corre — e il
+## mirino ci frena sopra. Quando sparare resta del pollice (`DECISIONI.md` § 6).
+const SEGNO_DA := 3.0           ## metri: più vicino, l'anticipo sta dentro il corpo
+const SEGNO_FINO_A := 28.0
+const CONO_DEL_SEGNO := 0.30    ## radianti dal mirino entro cui si cerca (~17°)
+const CONO_DEL_FRENO := 0.105   ## radianti dal segno entro cui il mirino frena (~6°)
+const FRENO := 0.45             ## quanto resta della sensibilità sopra il segno
+const TIRATA := 0.35            ## quota del trascinamento che va verso il segno
+const PRESA := 0.028            ## radianti (~1,6°): qui il dardo va sul segno
+const FEDELTA := 0.12           ## radianti: di tanto un altro dev'essere più vicino al mirino per prendersi il segno
+static var aiuto := true        ## si spegne solo per la controprova del collaudo
+
 var comandi: Node = null        ## i comandi per il pollice, se ci sono
+
+## Dove tirare per prendere `_segno_di`, o `Vector3.INF` se non c'è nessuno da anticipare.
+var _segno := Vector3.INF
+var _segno_di: Node3D = null
+## Se fra la canna e il segno non c'è niente: la camera vede sopra gli spigoli, il dardo no.
+var _segno_libero := false
 
 ## **I potenziamenti** (tappa 8, blocco H): il turbo moltiplica la velocità, i punti
 ## doppi i punti del colpo. Li accende e li spegne chi li gestisce (`Potenziamenti`).
@@ -177,6 +198,7 @@ func _process(delta: float) -> void:
 	if comandi != null and comandi.has_method("ricarica"):
 		comandi.call("ricarica", _ricarica / CADENZA)
 	_aggiorna_camera(delta)
+	_cerca_il_segno()
 	_aggiorna_linea()
 	if _corpo != null:
 		_corpo.aggiorna(velocity, is_on_floor(), _pendenza, delta)
@@ -233,7 +255,8 @@ func spara() -> bool:
 	var tiro := _soluzione_di_tiro()
 	var partenza: Vector3 = tiro[0]
 	var verso: Vector3 = tiro[1]
-	var dardo := Proiettile.lancia(get_parent(), partenza, verso, [get_rid()], self)
+	var dardo := Proiettile.lancia(get_parent(), partenza, verso, [get_rid()], self,
+			Proiettile.VANTAGGIO_DI_CHI_GIOCA)
 	dardo.colpito.connect(_su_colpo)
 	Suoni.sparo(partenza, true)
 	if _corpo != null:
@@ -397,7 +420,8 @@ func _leggi_comandi(delta: float) -> void:
 		var mira: Vector2 = comandi.mira_consumata()
 		if mira != Vector2.ZERO:
 			var scala := _camera.fov / _campo_terza
-			gira(-mira.x * scala, -mira.y * scala)
+			var giro := _accompagna(Vector2(-mira.x * scala, -mira.y * scala))
+			gira(giro.x, giro.y)
 		if comandi.call("fuoco_richiesto"):
 			spara()
 		if comandi.call("salto_richiesto"):
@@ -606,8 +630,96 @@ func _soluzione_di_tiro() -> Array:
 	var spazio := get_world_3d().direct_space_state
 	var mirato := Balistica.punto_mirato(spazio, _camera, Balistica.PORTATA_MIRA, [get_rid()])
 	var partenza := _bocca(spazio)
+	# **La mira converge alla distanza del segno**, non sul muro dietro: la canna sta di
+	# fianco alla camera, e mirando a un muro lontano il dardo passava fino a mezzo metro
+	# di lato al punto che il mirino copriva. Proprio sopra il segno, va sul segno.
+	if _segno != Vector3.INF:
+		var occhio := _camera.global_position
+		var avanti := -_camera.global_transform.basis.z
+		var scarto := avanti.angle_to(_segno - occhio)
+		if scarto < PRESA:
+			mirato = _segno
+		elif scarto < CONO_DEL_FRENO:
+			var quanto := (_segno - occhio).dot(avanti)
+			if quanto < occhio.distance_to(mirato):
+				mirato = occhio + avanti * quanto
 	var verso := Balistica.direzione_del_colpo(partenza, mirato, -_camera.global_transform.basis.z)
 	return [partenza, verso]
+
+
+## **Il segno d'anticipo**: l'avversario in vista più vicino al mirino, e il punto in cui il
+## dardo lo incontrerebbe se tirassi adesso. Si vedono tutti e due, o niente segno: dietro
+## uno spigolo il dardo prenderebbe lo spigolo.
+func _cerca_il_segno() -> void:
+	var di_prima := _segno_di
+	_segno = Vector3.INF
+	_segno_di = null
+	if aiuto and _camera.current:
+		var occhio := _camera.global_position
+		var avanti := -_camera.global_transform.basis.z
+		var bocca := _canna.global_position
+		var trovati := []
+		for chi: Node3D in get_tree().get_nodes_in_group(&"avversari"):
+			if not chi.call("si_anticipa"):
+				continue
+			var petto := chi.global_position + Vector3(0, ALTEZZA_DEL_PETTO, 0)
+			var lontano := petto.distance_to(global_position + Vector3(0, ALTEZZA_DEL_PETTO, 0))
+			if lontano < SEGNO_DA or lontano > SEGNO_FINO_A:
+				continue
+			var dove := Balistica.punto_d_incontro(bocca, petto, (chi as CharacterBody3D).velocity,
+					Proiettile.velocita * Proiettile.VANTAGGIO_DI_CHI_GIOCA)
+			var scarto := minf(avanti.angle_to(dove - occhio), avanti.angle_to(petto - occhio))
+			if scarto < CONO_DEL_SEGNO:
+				trovati.append([scarto - (FEDELTA if chi == di_prima else 0.0), chi, petto, dove])
+		trovati.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for uno: Array in trovati:
+			if _libero(occhio, uno[2]) and _libero(occhio, uno[3]):
+				_segno_di = uno[1]
+				_segno = uno[3]
+				var domanda := PhysicsRayQueryParameters3D.create(
+						_bocca(get_world_3d().direct_space_state), _segno, Strati.SOLIDO, [get_rid()])
+				_segno_libero = get_world_3d().direct_space_state.intersect_ray(domanda).is_empty()
+				break
+	if comandi != null and comandi.has_method("segno_d_anticipo"):
+		comandi.call("segno_d_anticipo", _segno, _segno_di, sul_segno())
+
+
+func _libero(da: Vector3, a: Vector3) -> bool:
+	var verso := (a - da).normalized()
+	var domanda := PhysicsRayQueryParameters3D.create(da + verso * Arena.sfumato_fino(), a,
+			Strati.SOLIDO, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(domanda).is_empty()
+
+
+## Il mirino è sul segno e la canna ha la strada libera: adesso il colpo andrebbe dove
+## passa lui.
+func sul_segno() -> bool:
+	return _segno != Vector3.INF and _segno_libero and _manca_al_segno().length() < PRESA
+
+
+func segno() -> Vector3:
+	return _segno
+
+
+## Quanto manca al segno, in radianti, nei versi di `gira`: x a sinistra, y in su.
+func _manca_al_segno() -> Vector2:
+	var avanti := -_camera.global_transform.basis.z
+	var la := (_segno - _camera.global_position).normalized()
+	return Vector2(wrapf(atan2(-la.x, -la.z) - atan2(-avanti.x, -avanti.z), -PI, PI),
+			asin(clampf(la.y, -1.0, 1.0)) - asin(clampf(avanti.y, -1.0, 1.0)))
+
+
+## **Il mirino frena sul segno e ci si lascia tirare**, solo mentre il pollice trascina: a
+## pollice fermo la visuale non si muove mai da sola. Chi se ne va dal segno va libero.
+func _accompagna(giro: Vector2) -> Vector2:
+	if _segno == Vector3.INF or giro == Vector2.ZERO:
+		return giro
+	var manca := _manca_al_segno()
+	var quanto := manca.length()
+	if quanto > CONO_DEL_FRENO or (quanto > PRESA and giro.dot(manca) < 0.0):
+		return giro
+	var vicino := 1.0 - quanto / CONO_DEL_FRENO
+	return giro * lerpf(1.0, FRENO, vicino) + manca.limit_length(giro.length() * TIRATA)
 
 
 ## Dove sta davvero la bocca dell'arma. La canna sporge in avanti, e appoggiandosi

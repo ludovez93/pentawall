@@ -417,8 +417,13 @@ func _chi_colpire_in_palla(passo: float) -> Avversario:
 ## Mira al petto e spara quando il petto è vicino al mirino: lo stesso tiro dello SCONTRO.
 func _tira_a(bersaglio: Avversario) -> void:
 	_leva(0.3)
-	var scarto := _metti_nel_mirino(bersaglio.global_position + Vector3(0, 1.1, 0), true)
-	if scarto.length() < CENTRATO and _ricarica <= 0.0 and _tasto_su_fra == 0:
+	# **Legge il segno d'anticipo** (tappa 15), come chi gioca: mira lì e preme quando si
+	# accende. Senza segno mira al corpo, come ha sempre fatto.
+	var segno: Vector3 = _tu.segno()
+	var scarto := _metti_nel_mirino(segno if segno != Vector3.INF
+			else bersaglio.global_position + Vector3(0, 1.1, 0), true)
+	var adesso: bool = _tu.sul_segno() if segno != Vector3.INF else scarto.length() < CENTRATO
+	if adesso and _ricarica <= 0.0 and _tasto_su_fra == 0:
 		_colpi += 1
 		_ricarica = 0.45
 		_premi(_pulsante("FUOCO"))

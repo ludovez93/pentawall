@@ -179,6 +179,17 @@ static func punto_mirato(spazio: PhysicsDirectSpaceState3D, camera: Camera3D,
 	return esito["position"]
 
 
+## Dove un dardo tirato adesso incontra chi si muove così: il segno d'anticipo di chi gioca
+## (tappa 15). Tre giri bastano, perché il tempo di volo dipende dal punto anticipato. La
+## velocità in verticale non conta: un salto dura meno di quanto serve a leggerlo.
+static func punto_d_incontro(da: Vector3, centro: Vector3, velocita: Vector3, corsa: float) -> Vector3:
+	var piano := Vector3(velocita.x, 0.0, velocita.z)
+	var punto := centro
+	for giro in 3:
+		punto = centro + piano * (da.distance_to(punto) / corsa)
+	return punto
+
+
 ## Da dove parte davvero il colpo: dalla canna, verso il punto inquadrato.
 ##
 ## È il nodo di tutto il sistema, ed è il motivo per cui una riga sola serve la
