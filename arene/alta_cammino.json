@@ -1,0 +1,14 @@
+{
+  "cotta_il": "2026-12-25",
+  "cotta_per": {
+    "altezza": 1.8,
+    "cella": 0.25,
+    "pendenza_massima": 47.0,
+    "raggio": 0.5,
+    "scalino": 0.4
+  },
+  "impronta": "9015c02b211d24a6fdeb40d41ca0d57dfe504e9afc161f223af3bd1700f6a19c",
+  "pianta": "res://arene/alta.json",
+  "poligoni": 1745,
+  "vertici": 2297
+}

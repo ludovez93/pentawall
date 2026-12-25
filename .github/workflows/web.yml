@@ -113,6 +113,7 @@ jobs:
           # Poi sulle mappe nuove: la rete e la tabella sono cotte dalla loro pianta di oggi.
           "$GODOT" --headless --path . -s tools/prova_mappe.gd
           "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=piana
+          "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=alta
 
       - name: Collauda il gioco vivo
         run: |
@@ -181,7 +182,8 @@ jobs:
           # non si apre e non lo dice nessuno — quindi si guarda **dentro** il
           # pacchetto, prima di pubblicare e non dopo.
           for dentro in "arene/palestra.json" "arene/palestra_cammino.res" "arene/palestra_gara.json" "arene/palestra_palla.json" \
-              "arene/piana.json" "arene/piana_cammino.res" "arene/piana_vista.json"; do
+              "arene/piana.json" "arene/piana_cammino.res" "arene/piana_vista.json" \
+              "arene/alta.json" "arene/alta_cammino.res" "arene/alta_vista.json"; do
             if grep -a -q "$dentro" build/web/index.pck; then
               echo "  ok   $dentro"
             else
