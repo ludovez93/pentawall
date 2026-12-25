@@ -109,6 +109,7 @@ gravità 18,1 m/s², dardo a 19 m/s.
 Godot --path . -s tools/prova_balistica.gd       # 20 controlli sulla riflessione, senza schermo
 Godot --path . -s tools/prova_ingresso.gd        # 26 controlli sulla schermata d'ingresso
 Godot --path . -s tools/prova_arena.gd           # 117 controlli: pianta, cammino, partita, caccia
+Godot --path . -s tools/prova_mappe.gd           # la scelta della mappa, i posti, la tabella di vista (su una mappa finta)
 Godot --path . -s tools/prova_vivo.gd            # 70 controlli: corpi, forme, pavimenti, camera, suoni, palle colorate, luce, resa
 Godot --path . -s tools/prova_ritmo.gd           # una partita intera: si arriva nei primi tre?
 Godot --path . -s tools/prova_poligono.gd        # il giro completo: sponda, colpo, punteggio

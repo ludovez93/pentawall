@@ -104,6 +104,14 @@ jobs:
           # dica: qui si verifica che sia nata dalla pianta di oggi.
           "$GODOT" --headless --path . -s tools/prova_arena.gd
 
+      - name: Collauda le mappe
+        run: |
+          set -euo pipefail
+          # La tappa 17: la scelta dietro i cinque tocchi, che senza file, con un file
+          # rovinato o con una mappa che non c'e' piu' apre quella di sempre; e, su una
+          # mappa finta, il costruttore a posti e la tabella di cosa si vede da dove.
+          "$GODOT" --headless --path . -s tools/prova_mappe.gd
+
       - name: Collauda il gioco vivo
         run: |
           set -euo pipefail

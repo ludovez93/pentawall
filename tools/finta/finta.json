@@ -1,0 +1,155 @@
+{
+  "nome": "mappa_finta",
+  "titolo": "PENTAWALL - mappa finta dei collaudi",
+  "nota": "Due posti, un'apertura, una rampa e una forma per tipo. Solo per i collaudi (tools/prova_mappe.gd): nel gioco non si sceglie.",
+  "campi_nuovi": {},
+  "aperta": true,
+  "misura": {"larghezza": 72, "profondita": 28, "quote": [0, 0.4, 4]},
+  "posti": [
+    {"nome": "SALA", "quota": 0, "colore": "#2C5BF2", "segno": "la ciambella", "luce": "sole", "etichetta": [-12.0, 0.0], "poligono": [[-36.0, -14.0], [0.0, -14.0], [0.0, 14.0], [-36.0, 14.0]]},
+    {"nome": "CORTILE", "quota": 0, "colore": "#FFC21A", "segno": "il pallone", "luce": "sole", "etichetta": [12.0, 0.0], "poligono": [[0.0, -14.0], [24.0, -14.0], [24.0, 14.0], [0.0, 14.0]]}
+  ],
+  "zone": [
+    {"nome": "SALA, il campo", "posto": "SALA", "quota": 0.0, "base": -0.6, "tinta": "sala", "poligono": [[-36.0, -14.0], [0.0, -14.0], [0.0, 14.0], [-36.0, 14.0]]},
+    {"nome": "CORTILE, il campo", "posto": "CORTILE", "quota": 0.0, "base": -0.6, "tinta": "cortile", "poligono": [[0.0, -14.0], [24.0, -14.0], [24.0, 14.0], [0.0, 14.0]]},
+    {"nome": "SALA, il podio", "posto": "SALA", "quota": 0.4, "base": -0.3, "tinta": "sala", "poligono": [[-6.4, -3.4], [-3.2, -3.4], [-3.2, -0.6], [-6.4, -0.6]]},
+    {"nome": "CORTILE, il piano tondo", "posto": "CORTILE", "quota": 4.0, "base": 3.4, "tinta": "cortile", "poligono": [[14.657, -3.913], [13.57, -2.03], [11.687, -0.943], [9.513, -0.943], [7.63, -2.03], [6.543, -3.913], [6.543, -6.087], [7.63, -7.97], [9.513, -9.057], [11.687, -9.057], [13.57, -7.97], [14.657, -6.087]], "sospesa": true},
+    {"nome": "CORTILE, la cengia", "posto": "CORTILE", "quota": 4.0, "base": -0.3, "tinta": "cortile", "poligono": [[19.4, -13.4], [23.4, -13.4], [23.4, 3.0], [19.4, 3.0]]},
+    {"nome": "il ponte", "posto": "CORTILE", "quota": 4.0, "base": 3.4, "tinta": "cortile", "poligono": [[13.6, -3.0], [20.6, -3.0], [20.6, -7.0], [13.6, -7.0]], "sospesa": true, "prevale_su": ["CORTILE, il piano tondo", "CORTILE, la cengia"]}
+  ],
+  "rampe": [
+    {"nome": "rampa al piano tondo", "posto": "CORTILE", "da": [10.6, 9.6], "a": [10.6, -0.95], "larghezza": 3.6, "quota_da": 0.0, "quota_a": 4.0, "tinta": "cortile", "piena": true, "base": -0.6},
+    {"nome": "gradoni alla cengia", "posto": "CORTILE", "da": [21.4, 11.4], "a": [21.4, 3.0], "larghezza": 3.6, "quota_da": 0.0, "quota_a": 4.0, "tinta": "cortile", "piena": true, "base": -0.6, "aspetto": "gradoni"}
+  ],
+  "scivoli": [
+    {"nome": "lo scivolo", "posto": "CORTILE", "da": [6.55, -5.0], "a": [3.1, -5.0], "larghezza": 2.8, "quota_da": 4.0, "quota_a": 0.0, "tinta": "cortile", "sponde_alte": 0.55, "piena": true, "base": -0.3}
+  ],
+  "muri": [
+    {"nome": "il ponte, parapetto a sinistra", "posto": "CORTILE", "tipo": "parapetto", "centro": [16.75, -6.68], "misura": [5.4, 0.5], "quota": 3.89, "alto": 1.34, "giro": 0.0, "tinta": "cortile"},
+    {"nome": "il ponte, parapetto a sinistra, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [14.05, -6.68], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.59, "tinta": "cortile"},
+    {"nome": "il ponte, parapetto a sinistra, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [19.45, -6.68], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.607, "tinta": "cortile"},
+    {"nome": "il ponte, parapetto a destra", "posto": "CORTILE", "tipo": "parapetto", "centro": [16.75, -3.32], "misura": [5.4, 0.5], "quota": 3.89, "alto": 1.34, "giro": 0.0, "tinta": "cortile"},
+    {"nome": "il ponte, parapetto a destra, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [14.05, -3.32], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.606, "tinta": "cortile"},
+    {"nome": "il ponte, parapetto a destra, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [19.45, -3.32], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.623, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 1 1", "posto": "CORTILE", "tipo": "parapetto", "centro": [13.563, -2.659], "misura": [0.91, 0.5], "quota": 3.89, "alto": 1.31, "giro": -120.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 1 2", "posto": "CORTILE", "tipo": "parapetto", "centro": [12.902, -2.014], "misura": [1.001, 0.5], "quota": 3.89, "alto": 1.326, "giro": -150.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 1, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [13.791, -3.053], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.48, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 1, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [13.336, -2.264], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.497, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 1, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [12.468, -1.764], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.514, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 2 1", "posto": "CORTILE", "tipo": "parapetto", "centro": [8.259, -2.037], "misura": [0.91, 0.5], "quota": 3.89, "alto": 1.31, "giro": 150.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 2 2", "posto": "CORTILE", "tipo": "parapetto", "centro": [7.455, -2.974], "misura": [1.638, 0.5], "quota": 3.89, "alto": 1.326, "giro": 120.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 2, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [8.653, -1.809], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.48, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 2, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [7.864, -2.264], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.497, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 2, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [7.045, -3.683], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.514, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 3 1", "posto": "CORTILE", "tipo": "parapetto", "centro": [7.478, -7.066], "misura": [1.547, 0.5], "quota": 3.89, "alto": 1.31, "giro": 60.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 3 2", "posto": "CORTILE", "tipo": "parapetto", "centro": [8.416, -8.054], "misura": [1.274, 0.5], "quota": 3.89, "alto": 1.326, "giro": 30.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 3, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [7.091, -6.395], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.48, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 3, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [7.864, -7.736], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.497, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 3, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [8.968, -8.373], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.514, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 4 1", "posto": "CORTILE", "tipo": "parapetto", "centro": [12.823, -8.031], "misura": [1.183, 0.5], "quota": 3.89, "alto": 1.31, "giro": -30.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 4 2", "posto": "CORTILE", "tipo": "parapetto", "centro": [13.586, -7.302], "misura": [1.001, 0.5], "quota": 3.89, "alto": 1.326, "giro": -60.0, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 4, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [12.311, -8.327], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.48, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 4, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [13.336, -7.736], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.497, "tinta": "cortile"},
+    {"nome": "piano tondo, tratto 4, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [13.836, -6.868], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.514, "tinta": "cortile"},
+    {"nome": "cengia, a nord", "posto": "CORTILE", "tipo": "parapetto", "centro": [19.7, -10.05], "misura": [6.1, 0.5], "quota": 3.89, "alto": 1.31, "giro": -90.0, "tinta": "cortile"},
+    {"nome": "cengia, a nord, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [19.7, -13.1], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.48, "tinta": "cortile"},
+    {"nome": "cengia, a nord, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [19.7, -7.0], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.497, "tinta": "cortile"},
+    {"nome": "cengia, a sud", "posto": "CORTILE", "tipo": "parapetto", "centro": [19.7, -0.15], "misura": [5.7, 0.5], "quota": 3.89, "alto": 1.31, "giro": -90.0, "tinta": "cortile"},
+    {"nome": "cengia, a sud, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [19.7, -3.0], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.48, "tinta": "cortile"},
+    {"nome": "cengia, a sud, pilone", "posto": "CORTILE", "tipo": "paletto", "centro": [19.7, 2.7], "misura": [0.76, 0.76], "quota": 3.89, "alto": 1.497, "tinta": "cortile"},
+    {"nome": "dalla sala al cortile, stipite 1, pilone", "posto": "SALA", "tipo": "pilone", "centro": [0.0, -1.45], "misura": [1.9, 1.9], "quota": -0.11, "alto": 8.64, "tinta": "sala"},
+    {"nome": "dalla sala al cortile, stipite 2, pilone", "posto": "SALA", "tipo": "pilone", "centro": [0.0, 7.45], "misura": [1.9, 1.9], "quota": -0.11, "alto": 8.64, "tinta": "sala"},
+    {"nome": "sala e cortile 1", "posto": "SALA", "tipo": "muro", "centro": [0.0, -7.725], "misura": [12.55, 1.2], "quota": -0.11, "alto": 8.11, "giro": -90.0, "tinta": "sala", "tinta_dietro": "cortile"},
+    {"nome": "sala e cortile 2", "posto": "SALA", "tipo": "muro", "centro": [0.0, 10.725], "misura": [6.55, 1.2], "quota": -0.11, "alto": 8.11, "giro": -90.0, "tinta": "sala", "tinta_dietro": "cortile"},
+    {"nome": "recinto 1", "posto": "SALA", "tipo": "muro", "centro": [-18.0, -14.0], "misura": [36.0, 1.2], "quota": -0.11, "alto": 7.11, "giro": 0.0, "tinta": "sala"},
+    {"nome": "recinto 1, capo 1, pilone", "posto": "SALA", "tipo": "pilone", "centro": [-36.0, -14.0], "misura": [1.9, 1.9], "quota": -0.11, "alto": 7.52, "tinta": "sala"},
+    {"nome": "recinto 2", "posto": "CORTILE", "tipo": "muro", "centro": [12.0, -14.0], "misura": [24.0, 1.2], "quota": -0.11, "alto": 7.21, "giro": 0.0, "tinta": "cortile"},
+    {"nome": "recinto 2, capo 1, pilone", "posto": "CORTILE", "tipo": "pilone", "centro": [0.0, -14.0], "misura": [1.9, 1.9], "quota": -0.11, "alto": 8.82, "tinta": "cortile"},
+    {"nome": "recinto 3", "posto": "CORTILE", "tipo": "muro", "centro": [24.0, 0.0], "misura": [28.0, 1.2], "quota": -0.11, "alto": 7.31, "giro": -90.0, "tinta": "cortile"},
+    {"nome": "recinto 3, capo 1, pilone", "posto": "CORTILE", "tipo": "pilone", "centro": [24.0, -14.0], "misura": [1.9, 1.9], "quota": -0.11, "alto": 7.72, "tinta": "cortile"},
+    {"nome": "recinto 4", "posto": "CORTILE", "tipo": "muro", "centro": [12.0, 14.0], "misura": [24.0, 1.2], "quota": -0.11, "alto": 7.41, "giro": -180.0, "tinta": "cortile"},
+    {"nome": "recinto 4, capo 1, pilone", "posto": "CORTILE", "tipo": "pilone", "centro": [24.0, 14.0], "misura": [1.9, 1.9], "quota": -0.11, "alto": 7.82, "tinta": "cortile"},
+    {"nome": "recinto 5", "posto": "SALA", "tipo": "muro", "centro": [-18.0, 14.0], "misura": [36.0, 1.2], "quota": -0.11, "alto": 7.51, "giro": -180.0, "tinta": "sala"},
+    {"nome": "recinto 5, capo 1, pilone", "posto": "SALA", "tipo": "pilone", "centro": [0.0, 14.0], "misura": [1.9, 1.9], "quota": -0.11, "alto": 9.12, "tinta": "sala"},
+    {"nome": "recinto 6", "posto": "SALA", "tipo": "muro", "centro": [-36.0, 0.0], "misura": [28.0, 1.2], "quota": -0.11, "alto": 7.61, "giro": 90.0, "tinta": "sala"},
+    {"nome": "recinto 6, capo 1, pilone", "posto": "SALA", "tipo": "pilone", "centro": [-36.0, 14.0], "misura": [1.9, 1.9], "quota": -0.11, "alto": 8.02, "tinta": "sala"},
+    {"nome": "il paravento", "posto": "SALA", "tipo": "muro", "centro": [-15.6, -2.95], "misura": [21.9, 1.2], "quota": -0.11, "alto": 8.31, "giro": -90.0, "tinta": "sala"},
+    {"nome": "muro in diagonale", "posto": "SALA", "tipo": "muro", "centro": [-25.25, 7.25], "misura": [7.106, 1.2], "quota": -0.11, "alto": 2.71, "giro": -39.289, "tinta": "sala"},
+    {"nome": "una gamba della tettoia", "posto": "SALA", "tipo": "sostegno", "centro": [-18.4, 10.2], "misura": [0.4, 0.4], "quota": -0.11, "alto": 4.43, "giro": 0.0, "tinta": "sala"},
+    {"nome": "una gamba della tettoia", "posto": "SALA", "tipo": "sostegno", "centro": [-23.2, 10.2], "misura": [0.4, 0.4], "quota": -0.11, "alto": 4.43, "giro": 0.0, "tinta": "sala"}
+  ],
+  "rocce": [
+    {"nome": "il muro curvo", "posto": "SALA", "poligono": [[-9.782, 0.938], [-11.27, 0.455], [-12.536, -0.464], [-13.455, -1.73], [-13.938, -3.218], [-13.938, -4.782], [-13.455, -6.27], [-12.536, -7.536], [-11.27, -8.455], [-10.861, -7.653], [-11.899, -6.899], [-12.653, -5.861], [-13.05, -4.641], [-13.05, -3.359], [-12.653, -2.139], [-11.899, -1.101], [-10.861, -0.347], [-9.641, 0.05]], "base": -0.3, "cima": 2.9},
+    {"nome": "lo scoglio", "posto": "SALA", "poligono": [[-22.0, -12.5], [-18.4, -12.8], [-17.2, -10.6], [-18.8, -8.4], [-21.6, -9.2]], "base": -0.3, "cima": 4.6}
+  ],
+  "soffitti": [
+    {"nome": "la tettoia", "posto": "SALA", "poligono": [[-23.4, 9.8], [-18.2, 9.8], [-18.2, 13.4], [-23.4, 13.4]], "quota": 4.3, "cima": 4.9}
+  ],
+  "aperture": [
+    {"nome": "dalla sala al cortile", "fra": ["SALA", "CORTILE"], "da": [0.0, -0.5], "a": [0.0, 6.5], "larghezza": 7.0, "quota": 0.0, "arco": {"imposta": 8.0, "monta": 2.01, "raggio": 0.62}}
+  ],
+  "ponti": [
+    {"nome": "il ponte", "fra": ["CORTILE", "CORTILE"], "da": [13.6, -5.0], "a": [20.6, -5.0], "larghezza": 4.0, "utile": 2.86, "quota": 4.0, "lungo": 7.0}
+  ],
+  "cadute": [
+    {"nome": "piano tondo, bordo 1", "da": [8.828, -8.662], "a": [9.513, -9.057], "quota": 4.0, "atterra_a": 0.0},
+    {"nome": "piano tondo, bordo 2", "da": [9.513, -9.057], "a": [11.687, -9.057], "quota": 4.0, "atterra_a": 0.0},
+    {"nome": "piano tondo, bordo 3", "da": [11.687, -9.057], "a": [12.457, -8.612], "quota": 4.0, "atterra_a": 0.0}
+  ],
+  "ripari": [
+    {"nome": "SALA, blocco 1", "posto": "SALA", "tipo": "blocco", "dove": [-6.0, 8.0], "quota": 0.0, "giro": 20.0, "scala": 1.0, "tinta": "sala", "solidi": [{"forma": "scatola", "misura": [2.4, 1.24, 1.2], "centro": [0.0, 0.62, 0.0]}]},
+    {"nome": "SALA, pouf 1", "posto": "SALA", "tipo": "pouf", "dove": [-14.0, -9.5], "quota": 0.0, "giro": 0.0, "scala": 1.0, "tinta": "sala", "solidi": [{"forma": "cilindro", "raggio": 1.35, "alto": 1.28, "centro": [0.0, 0.64, 0.0]}]},
+    {"nome": "SALA, palla 1", "posto": "SALA", "tipo": "palla", "dove": [-3.4, -10.6], "quota": 0.0, "giro": 0.0, "scala": 1.0, "tinta": "sala", "solidi": [{"forma": "sfera", "raggio": 1.3, "centro": [0.0, 1.3, 0.0]}]},
+    {"nome": "CORTILE, ciambella 1", "posto": "CORTILE", "tipo": "ciambella", "dove": [15.4, 8.6], "quota": 0.0, "giro": 40.0, "scala": 1.0, "tinta": "cortile", "solidi": [{"forma": "scatola", "misura": [1.0, 2.4, 1.0], "centro": [-1.2, 1.7, 0.0]}, {"forma": "scatola", "misura": [1.0, 2.4, 1.0], "centro": [1.2, 1.7, 0.0]}, {"forma": "scatola", "misura": [2.4, 1.0, 1.0], "centro": [0.0, 0.5, 0.0]}, {"forma": "scatola", "misura": [2.4, 1.0, 1.0], "centro": [0.0, 2.9, 0.0]}]},
+    {"nome": "CORTILE, cuscinone 1", "posto": "CORTILE", "tipo": "cuscinone", "dove": [15.6, 1.4], "quota": 0.0, "giro": 90.0, "scala": 1.0, "tinta": "cortile", "solidi": [{"forma": "scatola", "misura": [3.8, 1.75, 1.5], "centro": [0.0, 0.875, 0.0]}]}
+  ],
+  "segni": [
+    {"nome": "CORTILE, pallone", "posto": "CORTILE", "tipo": "pallone", "dove": [10.6, -5.0], "quota": 4.0, "alto": 8.9, "giro": 0.0, "solidi": [{"forma": "cilindro", "raggio": 0.55, "alto": 4.6, "centro": [0, 2.3, 0]}, {"forma": "sfera", "raggio": 2.45, "centro": [0, 6.45, 0]}]},
+    {"nome": "SALA, ciambella gigante", "posto": "SALA", "tipo": "ciambella gigante", "dove": [-10.4, 2.6], "quota": 0.0, "alto": 7.2, "giro": 0.0, "solidi": [{"forma": "scatola", "misura": [5.6, 1.2, 1.69], "centro": [0, 0.6, 0]}, {"forma": "scatola", "misura": [1.94, 1.2, 1.69], "centro": [-2.41, 1.8, 0]}, {"forma": "scatola", "misura": [1.94, 1.2, 1.69], "centro": [2.41, 1.8, 0]}, {"forma": "scatola", "misura": [1.81, 1.2, 1.69], "centro": [-2.58, 3.0, 0]}, {"forma": "scatola", "misura": [1.81, 1.2, 1.69], "centro": [2.58, 3.0, 0]}, {"forma": "scatola", "misura": [2.36, 1.2, 1.69], "centro": [-1.98, 4.2, 0]}, {"forma": "scatola", "misura": [2.36, 1.2, 1.69], "centro": [1.98, 4.2, 0]}, {"forma": "scatola", "misura": [4.45, 1.2, 1.69], "centro": [0, 5.4, 0]}, {"forma": "scatola", "misura": [1.66, 0.2, 1.69], "centro": [0, 6.1, 0]}], "anello": {"grande": 2.6, "piccolo": 0.9, "centro": 2.7}}
+  ],
+  "sponde": [
+    {"nome": "sala, a nord", "centro": [-9.0, -13.31], "quota": 2.2, "faccia": [6.0, 2.8], "giro": 0.0},
+    {"nome": "sala, a ovest", "centro": [-35.31, 3.0], "quota": 2.2, "faccia": [6.0, 2.8], "giro": 90.0},
+    {"nome": "sala, a sud", "centro": [-8.0, 13.31], "quota": 2.2, "faccia": [6.0, 2.8], "giro": -180.0},
+    {"nome": "cortile, a nord", "centro": [11.0, -13.31], "quota": 2.2, "faccia": [6.0, 2.8], "giro": 0.0},
+    {"nome": "cortile, a sud", "centro": [6.0, 13.31], "quota": 2.2, "faccia": [5.0, 2.8], "giro": -180.0},
+    {"nome": "cortile, sul muro in mezzo", "centro": [0.69, -10.5], "quota": 2.2, "faccia": [4.0, 2.8], "giro": 90.0}
+  ],
+  "partenze": [
+    {"nome": "SALA 1", "dove": [-21.0, -4.0], "quota": 0.0, "giro": 270.0},
+    {"nome": "CORTILE 1", "dove": [3.4, 11.0], "quota": 0.0, "giro": 0.0},
+    {"nome": "SALA 2", "dove": [-10.0, 11.0], "quota": 0.0, "giro": 0.0},
+    {"nome": "CORTILE 2", "dove": [16.5, -11.0], "quota": 0.0, "giro": 180.0},
+    {"nome": "SALA 3", "dove": [-13.0, -12.0], "quota": 0.0, "giro": 180.0},
+    {"nome": "CORTILE 3", "dove": [21.6, -10.5], "quota": 4.0, "giro": 90.0}
+  ],
+  "ricomparse": [
+    {"nome": "SALA 1", "posto": "SALA", "dove": [-21.0, -4.0], "quota": 0.0, "giro": 270.0},
+    {"nome": "CORTILE 1", "posto": "CORTILE", "dove": [3.4, 11.0], "quota": 0.0, "giro": 0.0},
+    {"nome": "SALA 2", "posto": "SALA", "dove": [-10.0, 11.0], "quota": 0.0, "giro": 0.0},
+    {"nome": "CORTILE 2", "posto": "CORTILE", "dove": [16.5, -11.0], "quota": 0.0, "giro": 180.0},
+    {"nome": "SALA 3", "posto": "SALA", "dove": [-13.0, -12.0], "quota": 0.0, "giro": 180.0},
+    {"nome": "CORTILE 3", "posto": "CORTILE", "dove": [21.6, -10.5], "quota": 4.0, "giro": 90.0},
+    {"nome": "SALA 4", "posto": "SALA", "dove": [-3.5, 4.0], "quota": 0.0, "giro": 90.0},
+    {"nome": "SALA 5", "posto": "SALA", "dove": [-31.0, -8.0], "quota": 0.0, "giro": 0.0},
+    {"nome": "CORTILE 4", "posto": "CORTILE", "dove": [13.2, 5.0], "quota": 0.0, "giro": 0.0},
+    {"nome": "CORTILE 5", "posto": "CORTILE", "dove": [3.2, -11.4], "quota": 0.0, "giro": 180.0}
+  ],
+  "bersagli": [
+    {"nome": "dietro il muro in diagonale", "posto": "SALA", "dove": [-27.5, 9.0], "quota": 0.0, "solo_di_sponda": true},
+    {"nome": "sotto il piano tondo", "posto": "CORTILE", "dove": [9.6, -7.4], "quota": 0.0, "solo_di_sponda": true}
+  ],
+  "sfere": [
+    {"tipo": "turbo", "nome": "SALA", "dove": [-19.5, -5.0], "quota": 0.0},
+    {"tipo": "fulmine", "nome": "CORTILE", "dove": [14.8, -11.0], "quota": 0.0},
+    {"tipo": "radar", "nome": "CORTILE", "dove": [21.6, -1.0], "quota": 4.0},
+    {"tipo": "doppio", "nome": "SALA", "dove": [-5.0, -7.0], "quota": 0.0}
+  ],
+  "bonus": [
+    {"nome": "sala", "posto": "SALA", "valore": 100, "spento": 60, "dove": [-35.33, -5.0], "quota": 4.6, "giro": 90.0},
+    {"nome": "cortile, in alto", "posto": "CORTILE", "valore": 200, "spento": 90, "dove": [23.33, -8.0], "quota": 6.2, "giro": -90.0},
+    {"nome": "cortile, a sud", "posto": "CORTILE", "valore": 100, "spento": 60, "dove": [15.5, 13.33], "quota": 4.4, "giro": -180.0}
+  ],
+  "insegne": [
+  ]
+}

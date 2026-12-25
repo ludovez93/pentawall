@@ -1,0 +1,430 @@
+extends SceneTree
+
+## Collaudo delle mappe (tappa 17, blocco B): la scelta, il costruttore a posti, i pezzi uniti e
+## la tabella di vista. Gira sulla **mappa finta** (`tools/finta/finta.json`, `Mappe.FINTA`): due
+## posti, un'apertura, una rampa e una forma per tipo. Ogni prova di un'assenza ha la sua
+## controprova.
+##
+## Uso:  godot --headless --path . -s tools/prova_mappe.gd [-- mappa=piana]
+## Con una mappa a posti vera si rifanno su di lei i solidi, i pezzi uniti e la tabella; la scelta
+## si prova sempre sulla finta.
+
+const Cuoco := preload("res://tools/cuoci_vista.gd")
+## Gli occhi a caso su cui si ricontrolla la tabella.
+const OCCHI := 250
+
+var _errori := 0
+var _prove := 0
+var _in_fondo := 0
+
+
+func _initialize() -> void:
+	_lavora()
+
+
+func _lavora() -> void:
+	var quale := Mappe.da_riga()
+	if quale == "":
+		quit(1)
+		return
+	if quale == Mappe.DI_SERIE:
+		quale = "finta"
+	# Un file suo: gli altri collaudi girano insieme, e quello del telefono non si tocca.
+	Mappe.file = "user://mappa_prova_%d.cfg" % OS.get_process_id()
+	_la_scelta()
+	await _la_home()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Mappe.file))
+	await _la_mappa_di_serie()
+	Posti.registra = true
+	Arena.mappa = quale
+	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
+	root.add_child(arena)
+	for i in 4:
+		await process_frame
+		await physics_frame
+	_la_sonda(arena, quale)
+	_i_solidi(arena)
+	await _i_pezzi_uniti(arena)
+	await _il_cammino(arena)
+	await _la_tabella(arena)
+	Posti.registra = false
+	_conta("le prove sono arrivate in fondo", _in_fondo == 8, "%d su 8" % _in_fondo)
+	print("\n%d prove, %d errori" % [_prove, _errori])
+	quit(1 if _errori > 0 else 0)
+
+
+# ------------------------------------------------------------------ la scelta
+
+func _la_scelta() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Mappe.file))
+	_conta("niente file: si apre la mappa di serie", _rilegge() == "palestra", _rilegge())
+	_scrivi("[mappa\nscelta=%%%")
+	_conta("file rovinato: quella di serie", _rilegge() == "palestra", _rilegge())
+	_scrivi("[mappa]\n\nscelta=7\n")
+	_conta("un numero che non dice niente: quella di serie", _rilegge() == "palestra", _rilegge())
+	_scrivi("[mappa]\n\nscelta=\"finta\"\n")
+	_conta("la mappa finta non è nell'elenco: nel gioco non si apre nemmeno scritta nel file",
+			_rilegge() == "palestra", _rilegge())
+	for m in Mappe.elenco:
+		if not Mappe.pronta(m["chiave"]):
+			_scrivi("[mappa]\n\nscelta=\"%s\"\n" % m["chiave"])
+			_conta("«%s» non ha ancora i suoi file: si apre quella di serie, e non compare" % m["nome"],
+					_rilegge() == "palestra" and not Mappe.pronte().has(m["chiave"]), _rilegge())
+
+	# La controprova: con la finta fra le mappe del gioco, la stessa riga nel file la apre.
+	Mappe.elenco.append(Mappe.FINTA)
+	_scrivi("[mappa]\n\nscelta=\"finta\"\n")
+	_conta("controprova: una mappa dell'elenco coi suoi file si apre", _rilegge() == "finta", _rilegge())
+	_conta("ma solo nello SCONTRO: gara e palla restano su quella di serie",
+			Mappe.per(Modalita.SCONTRO) == "finta" and Mappe.per(Modalita.GARA) == "palestra"
+			and Mappe.per(Modalita.PALLA) == "palestra")
+	Mappe.scegli("palestra")
+	Mappe._scelta = ""
+	while Mappe.scelta() != "finta":
+		Mappe.avanti()
+	_conta("il pulsante le gira tutte, e la scelta resta sul telefono", _rilegge() == "finta", _rilegge())
+	Mappe.elenco.erase(Mappe.FINTA)
+	_conta("tolta dall'elenco, chi l'aveva scelta torna a quella di serie", Mappe.scelta() == "palestra", Mappe.scelta())
+	_in_fondo += 1
+
+
+## Quello che leggerebbe il gioco appena aperto.
+func _rilegge() -> String:
+	Mappe._scelta = ""
+	return Mappe.scelta()
+
+
+func _scrivi(testo: String) -> void:
+	var file := FileAccess.open(Mappe.file, FileAccess.WRITE)
+	file.store_string(testo)
+	file.close()
+
+
+## La Home vera: il pulsante dietro i cinque tocchi, il nome accanto alla versione, e l'arena che
+## si prepara.
+func _la_home() -> void:
+	var modalita_di_prima := Modalita.scelta()
+	Modalita._scelta = Modalita.SCONTRO
+	Mappe._scelta = "palestra"
+	var home: Node = load("res://scenes/ingresso.tscn").instantiate()
+	root.add_child(home)
+	await process_frame
+	var pronte := Mappe.pronte().size()
+	_conta("con una mappa sola non c'è niente da scegliere, con di più c'è il pulsante",
+			(_pulsante(home) != null) == (pronte > 1), "%d mappe pronte" % pronte)
+	home.queue_free()
+	await process_frame
+
+	Mappe.elenco.append(Mappe.FINTA)
+	Mappe.scegli("finta")
+	home = load("res://scenes/ingresso.tscn").instantiate()
+	root.add_child(home)
+	await process_frame
+	var pulsante := _pulsante(home)
+	_conta("con due mappe il pulsante c'è, col nome di quella scelta", pulsante != null
+			and pulsante.text == "MAPPA · FINTA", pulsante.text if pulsante != null else "manca")
+	_conta("e non si vede finché non si fanno i cinque tocchi", pulsante != null and not pulsante.visible)
+	for i in Ingresso.TOCCHI_PER_APRIRE:
+		home.call("_tocco")
+	_conta("ai cinque tocchi compare", pulsante != null and pulsante.is_visible_in_tree())
+	var versione := (home.get("_riga_versione") as Button).text
+	_conta("il nome della mappa sta accanto alla versione", versione.ends_with("· finta"), versione)
+	_conta("e l'arena che si prepara è quella", Arena.mappa == "finta", Arena.mappa)
+	var attesa := Time.get_ticks_msec()
+	while home.get("_arena_pronta") == null and Time.get_ticks_msec() - attesa < 60000:
+		await process_frame
+	var pronta: Node = home.get("_arena_pronta")
+	_conta("pronta dietro l'ingresso", pronta is Arena and (pronta as Arena).mappa_aperta() == "finta")
+	home.queue_free()
+	await process_frame
+
+	Modalita._scelta = Modalita.GARA
+	home = load("res://scenes/ingresso.tscn").instantiate()
+	root.add_child(home)
+	await process_frame
+	_conta("con la GARA si prepara quella di serie, anche se è scelta un'altra", Arena.mappa == "palestra", Arena.mappa)
+	home.queue_free()
+	await process_frame
+	Mappe.elenco.erase(Mappe.FINTA)
+	Modalita._scelta = modalita_di_prima
+	_in_fondo += 1
+
+
+func _pulsante(home: Node) -> Button:
+	for nodo in home.find_children("*", "Button", true, false):
+		if (nodo as Button).text.begins_with("MAPPA · "):
+			return nodo
+	return null
+
+
+## Chi non chiede niente ha la mappa di sempre, senza vista a celle.
+func _la_mappa_di_serie() -> void:
+	Arena.mappa = Mappe.DI_SERIE
+	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
+	root.add_child(arena)
+	await process_frame
+	var sonda := Sonda.new()
+	sonda.arena = arena
+	arena.add_child(sonda)
+	_conta("la sonda dice «mappa=palestra»", (sonda.riga() + "&").contains("&mappa=palestra&"), sonda.riga())
+	_conta("la palestra non è a posti e non ha la vista a celle", not Posti.e_a_posti(arena.pianta())
+			and arena.get_node_or_null("vista") == null)
+	arena.queue_free()
+	await process_frame
+	await process_frame
+	_in_fondo += 1
+
+
+# ------------------------------------------------------------------ la mappa
+
+func _la_sonda(arena: Arena, quale: String) -> void:
+	var sonda := Sonda.new()
+	sonda.arena = arena
+	arena.add_child(sonda)
+	_conta("la sonda dice la mappa", (sonda.riga() + "&").contains("&mappa=%s&" % quale), sonda.riga())
+	sonda.queue_free()
+	_in_fondo += 1
+
+
+## Un solido per voce della pianta, e dove la pianta dice che c'è.
+func _i_solidi(arena: Arena) -> void:
+	var pianta := arena.pianta()
+	for voce: Array in [["zona", "zone"], ["rampe", "rampe"], ["scivoli", "scivoli"], ["muro", "muri"],
+			["rocce", "rocce"], ["soffitti", "soffitti"]]:
+		var quanti := 0
+		for corpo in arena.get_children():
+			if corpo is StaticBody3D and corpo.has_meta(voce[0]):
+				quanti += 1
+		var attesi: int = (pianta.get(voce[1], []) as Array).size()
+		_conta("%s: un solido per voce" % voce[1], quanti == attesi, "%d su %d" % [quanti, attesi])
+	# Da sopra, in mezzo a ogni rampa e a ogni scivolo si trova il suo piano inclinato.
+	var spazio := arena.get_world_3d().direct_space_state
+	var storte := PackedStringArray()
+	for voce in ["rampe", "scivoli"]:
+		for r: Dictionary in pianta.get(voce, []):
+			var s := Posti.cuneo(r)
+			var mezzo := (s[0] + s[1] + s[2] + s[3]) * 0.25
+			var urto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(mezzo + Vector3.UP * 0.5,
+					mezzo + Vector3.DOWN * 0.5, Strati.SOLIDO))
+			var pende := rad_to_deg(acos(clampf((urto.get("normal", Vector3.DOWN) as Vector3).y, -1.0, 1.0)))
+			var ripida := pende > 45.0
+			if urto.is_empty() or absf((urto["position"] as Vector3).y - mezzo.y) > 0.02 or ripida != (voce == "scivoli"):
+				storte.append("%s (%.0f gradi)" % [r["nome"], pende])
+	_conta("rampe e scivoli sono dove dice la pianta: le rampe si salgono, gli scivoli no", storte.is_empty(),
+			", ".join(storte))
+	# Sotto un piano sospeso si passa: lungo ogni ponte c'è almeno un punto in cui un corpo in piedi
+	# ci sta (sotto può esserci un riparo, o la ciambella che lo abbraccia).
+	var bassi := PackedStringArray()
+	for p: Dictionary in pianta.get("ponti", []):
+		var passa := false
+		for k in range(1, 10):
+			var qui := Posti._punto2(p["da"]).lerp(Posti._punto2(p["a"]), k / 10.0)
+			var sotto := Vector3(qui.x, float(p["quota"]) - 0.7, qui.y)
+			var giu := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(sotto, sotto + Vector3.DOWN * 12.0, Strati.SOLIDO))
+			passa = passa or (not giu.is_empty() and sotto.y - (giu["position"] as Vector3).y > Giocatore.ALTEZZA_CORPO + 0.3)
+		if not passa:
+			bassi.append(String(p["nome"]))
+	_conta("sotto i ponti si passa", bassi.is_empty(), ", ".join(bassi))
+	_in_fondo += 1
+
+
+## **Pochi pezzi per posto, e ogni sponda resta sé stessa.**
+func _i_pezzi_uniti(arena: Arena) -> void:
+	var per_gruppo := {}
+	for nodo in arena.get_children():
+		if nodo is MeshInstance3D and nodo.has_meta(Posti.GRUPPO):
+			per_gruppo[nodo.get_meta(Posti.GRUPPO)] = int(per_gruppo.get(nodo.get_meta(Posti.GRUPPO), 0)) + 1
+	var troppi := PackedStringArray()
+	for g in per_gruppo:
+		if int(per_gruppo[g]) > 6:
+			troppi.append("%s %d" % [g, per_gruppo[g]])
+	_conta("al massimo sei pezzi per posto: muri, tre fasce di pavimenti, sponde, cornici", troppi.is_empty()
+			and per_gruppo.size() >= 2, str(per_gruppo))
+	var con_la_mesh := 0
+	for gruppo in [Muratura.GRUPPO_MURI, Muratura.GRUPPO_SPONDE, Apertura.GRUPPO_OGGETTI]:
+		for corpo in get_nodes_in_group(gruppo):
+			if arena.is_ancestor_of(corpo) and not corpo.find_children("*", "MeshInstance3D", true, false).is_empty():
+				con_la_mesh += 1
+	_conta("nessun solido si porta dietro un pezzo suo", con_la_mesh == 0, "%d" % con_la_mesh)
+
+	# Ogni sponda è ancora un corpo suo: un dardo tirato in faccia a ognuna rimbalza su di lei.
+	var pianta := arena.pianta()
+	var spazio := arena.get_world_3d().direct_space_state
+	var toccate := {}
+	var storte := PackedStringArray()
+	for s: Dictionary in pianta["sponde"]:
+		var dove := Vector3(float(s["centro"][0]), float(s["quota"]), float(s["centro"][1]))
+		var fuori := Basis.from_euler(arena._giro_sponda(s) * (PI / 180.0)).z
+		var presa: Object = null
+		for verso in [1.0, -1.0]:
+			var tratti := Balistica.traiettoria(spazio, dove + fuori * verso * 1.2, -fuori * verso, 6.0, 1, [])
+			if tratti.size() > 1 and (tratti[0] as Balistica.Tratto).corpo is Node \
+					and ((tratti[0] as Balistica.Tratto).corpo as Node).is_in_group(Muratura.GRUPPO_SPONDE):
+				presa = (tratti[0] as Balistica.Tratto).corpo
+		if presa == null or toccate.has(presa) or (presa as Node3D).global_position.distance_to(dove) > 0.01:
+			storte.append(String(s["nome"]))
+		toccate[presa] = true
+	_conta("ogni sponda è un corpo suo, e il dardo ci rimbalza", storte.is_empty()
+			and toccate.size() == (pianta["sponde"] as Array).size(), ", ".join(storte))
+	await process_frame
+	_in_fondo += 1
+
+
+## La rete di cammino: da ogni ricomparsa a ogni altra, e nessuna strada verso fuori.
+func _il_cammino(arena: Arena) -> void:
+	var scheda: Variant = JSON.parse_string(FileAccess.get_file_as_string(Mappe.impronta(arena.mappa_aperta())))
+	_conta("la rete è cotta dalla pianta di oggi", scheda is Dictionary
+			and scheda["impronta"] == FileAccess.get_sha256(Mappe.pianta(arena.mappa_aperta())), "rilancia tools/cuoci_percorsi.gd")
+	var mappa := arena.get_world_3d().navigation_map
+	await physics_frame
+	NavigationServer3D.map_force_update(mappa)
+	var posti: Array = arena.get("_rinascite")
+	var rotte := PackedStringArray()
+	for i in posti.size():
+		var a: Vector3 = posti[i]["dove"]
+		if not _ci_si_arriva(mappa, posti[0]["dove"], a) or not _ci_si_arriva(mappa, a, posti[0]["dove"]):
+			rotte.append("%d in %s" % [i, a])
+	_conta("a piedi si va e si torna da tutti i %d posti in cui si ricompare" % posti.size(), rotte.is_empty(), ", ".join(rotte))
+	_conta("controprova: fuori dal recinto non ci si arriva", not _ci_si_arriva(mappa, posti[0]["dove"],
+			Vector3(0, 0.4, float(arena.pianta()["misura"]["profondita"]) * 0.5 + 8.0)))
+	# Scivoli e cadute: passaggi a senso unico in discesa, e la strada ci passa davvero.
+	var discese := arena.find_children("*", "NavigationLink3D", true, false)
+	var scivoli := discese.filter(func(l: Node) -> bool: return l.get_meta(&"discesa") == "scivolo").size()
+	var attesi := (arena.pianta().get("scivoli", []) as Array).size()
+	_conta("ogni scivolo è un passaggio, e le cadute anche", scivoli == attesi and (discese.size() > scivoli
+			or (arena.pianta().get("cadute", []) as Array).is_empty()), "%d scivoli su %d, %d cadute" % [scivoli, attesi,
+			discese.size() - scivoli])
+	var saltate := PackedStringArray()
+	for l: NavigationLink3D in discese:
+		var dritta := l.start_position.distance_to(l.end_position)
+		if l.bidirectional or l.start_position.y <= l.end_position.y \
+				or _lunga(mappa, l.start_position, l.end_position) > dritta + 3.0:
+			saltate.append("%s in %s, %.0f metri invece di %.0f" % [l.get_meta(&"discesa"), l.start_position,
+					_lunga(mappa, l.start_position, l.end_position), dritta])
+	_conta("sono a senso unico, e in giù la strada prende tutti e %d" % discese.size(), saltate.is_empty(), ", ".join(saltate))
+	_in_fondo += 1
+
+
+## Quanto è lunga la strada; infinita se non arriva.
+func _lunga(mappa: RID, da: Vector3, a: Vector3) -> float:
+	var strada := NavigationServer3D.map_get_path(mappa, da, a, true)
+	if strada.is_empty() or strada[-1].distance_to(a) > 1.5:
+		return INF
+	var metri := 0.0
+	for i in strada.size() - 1:
+		metri += strada[i].distance_to(strada[i + 1])
+	return metri
+
+
+func _ci_si_arriva(mappa: RID, da: Vector3, a: Vector3) -> bool:
+	var strada := NavigationServer3D.map_get_path(mappa, da, a, true)
+	return not strada.is_empty() and strada[-1].distance_to(a) < 1.5
+
+
+## **La tabella**: da camere a caso, messe come le mette il gioco, tutto quello che si vede è
+## acceso. E accende davvero solo quello: da qualche parte un posto intero è spento.
+func _la_tabella(arena: Arena) -> void:
+	var vista := arena.get_node_or_null("vista") as Vista
+	_conta("la mappa ha la sua tabella, cotta dalla pianta di oggi", vista != null, "rilancia tools/cuoci_vista.gd")
+	if vista == null:
+		return
+	vista.set_process(false)
+	var gruppi := {}
+	for nodo in arena.find_children("*", "", true, false):
+		if nodo.has_meta(Posti.GRUPPO):
+			gruppi[String(nodo.get_meta(Posti.GRUPPO))] = true
+	var tabella: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Mappe.vista(arena.mappa_aperta())))
+	var noti: Array = tabella["gruppi"]
+	_conta("conosce tutti i gruppi della scena, e solo quelli", noti.size() == gruppi.size()
+			and gruppi.keys().all(func(g: String) -> bool: return noti.has(g)), "%d su %d" % [noti.size(), gruppi.size()])
+
+	# Altri tiri a caso da quelli di chi cuoce, o si rivedrebbero le stesse camere.
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 25
+	var occhi := Cuoco.camere_a_caso(arena, OCCHI, caso)
+	# Come la vede chi la cuoce: ripari, segni e archi non coprono, i pavimenti hanno il loro strato.
+	Cuoco.strati_per_guardare(arena)
+	await physics_frame
+	var elementi := Cuoco.elementi_da_vedere(arena, 0.1)
+	for e in elementi:
+		var maschera := 0
+		for g: String in e["gruppi"]:
+			maschera |= 1 << noti.find(g)
+		e["maschera"] = maschera
+	var manca := _mancano(arena, vista, elementi, occhi)
+	_conta("da %d camere a caso tutto quello che si vede è acceso" % occhi.size(), manca[0] == 0,
+			"%d mancanze, la prima: %s" % [manca[0], manca[1]])
+	var spenti := {}
+	for occhio in occhi:
+		var qui := vista.da_qui(occhio)
+		for p: Dictionary in arena.pianta()["posti"]:
+			if qui & (1 << noti.find(p["nome"])) == 0:
+				spenti[p["nome"]] = occhio
+	_conta("e da qualche parte un posto intero è spento", not spenti.is_empty(), "si vede tutto da dappertutto")
+	print("         posti spenti da qualche camera: %s" % str(spenti))
+
+	# Il primo posto spento davvero: i suoi pezzi non si disegnano, i solidi e i corpi restano.
+	if not spenti.is_empty():
+		var chi: String = spenti.keys()[0]
+		vista.aggiorna(spenti[chi])
+		var suoi := arena.get_children().filter(func(n: Node) -> bool:
+				return n is MeshInstance3D and String(n.get_meta(Posti.GRUPPO, "")) == chi)
+		_conta("i suoi pezzi sono fuori dal disegno, senza toccare «visible»", suoi.size() > 0
+				and suoi.all(func(m: MeshInstance3D) -> bool: return m.layers == 0 and m.visible))
+		var corpi := arena.giocatore().find_children("*", "VisualInstance3D", true, false)
+		_conta("chi gioca c'è tutto", corpi.all(func(v: VisualInstance3D) -> bool: return v.layers != 0))
+		vista.aggiorna(Vector3(0, 500, 0))
+		_conta("fuori dalle celle si disegna tutto", suoi.all(func(m: MeshInstance3D) -> bool: return m.layers == 1))
+
+	# La controprova: una tabella che si dimentica un posto, lo stesso controllo la boccia.
+	var buoni := vista._insiemi.duplicate()
+	for i in vista._insiemi.size():
+		vista._insiemi[i] &= ~(1 << noti.find(arena.pianta()["posti"][0]["nome"]))
+	_conta("controprova: con una tabella che dimentica un posto il controllo se ne accorge",
+			int(_mancano(arena, vista, elementi, occhi)[0]) > 0)
+	vista._insiemi.assign(buoni)
+
+	# E una tabella di un'altra pianta non si usa.
+	var altra := Node.new()
+	root.add_child(altra)
+	Vista.accendi(altra, Mappe.vista(arena.mappa_aperta()), Mappe.pianta(Mappe.DI_SERIE))
+	_conta("una tabella cotta su un'altra pianta si scarta: si disegna tutto", altra.get_child_count() == 0)
+	altra.queue_free()
+	_in_fondo += 1
+
+
+func _mancano(arena: Arena, vista: Vista, elementi: Array[Dictionary], occhi: PackedVector3Array) -> Array:
+	var spazio := arena.get_world_3d().direct_space_state
+	var lontano := PhysicsRayQueryParameters3D.new()
+	var vicino := PhysicsRayQueryParameters3D.new()
+	lontano.collision_mask = Strati.SOLIDO
+	vicino.collision_mask = Cuoco.PAVIMENTI
+	var quante := 0
+	var prima := ""
+	var chi := {}
+	for occhio in occhi:
+		var accesi := vista.da_qui(occhio)
+		for e in elementi:
+			if accesi & int(e["maschera"]) != 0:
+				continue
+			var punti: PackedVector3Array = e["punti"]
+			var normali: PackedVector3Array = e["normali"]
+			for i in punti.size():
+				if (occhio - punti[i]).dot(normali[i]) > 0.0 and Cuoco.libero(spazio, lontano, vicino, occhio, punti[i]):
+					quante += 1
+					chi[e["nome"]] = int(chi.get(e["nome"], 0)) + 1
+					if prima == "":
+						prima = "«%s» in %s, dalla camera in %s" % [e["nome"], punti[i], occhio]
+					break
+	return [quante, "%s; %s" % [prima, chi]]
+
+
+# ------------------------------------------------------------------ esito
+
+func _conta(cosa: String, esito: bool, dettaglio := "") -> void:
+	_prove += 1
+	if esito:
+		print("  ok   ", cosa)
+	else:
+		_errori += 1
+		print("  NO   ", cosa, ("   (%s)" % dettaglio) if dettaglio != "" else "")

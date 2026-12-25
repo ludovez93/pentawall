@@ -1,0 +1,14 @@
+{
+  "cotta_il": "2026-12-25",
+  "cotta_per": {
+    "altezza": 1.8,
+    "cella": 0.25,
+    "pendenza_massima": 47.0,
+    "raggio": 0.5,
+    "scalino": 0.4
+  },
+  "impronta": "425634b027b8969ac5182bd699fb8811c0fbe654c4da1d5d0e824aa3c80e410d",
+  "pianta": "res://tools/finta/finta.json",
+  "poligoni": 275,
+  "vertici": 306
+}
