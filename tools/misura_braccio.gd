@@ -6,7 +6,7 @@ extends SceneTree
 ## GARA (griglia e ripartenze dopo ogni bandiera) e quelli della PALLA.
 ##
 ## Con `scatti=<cartella>` (vuole la finestra) salva anche uno scatto per posto.
-##   godot --headless --path . --fixed-fps 60 -s tools/misura_braccio.gd [-- mappa=piana]
+##   godot --path . --resolution 874x402 --fixed-fps 60 -s tools/misura_braccio.gd [-- mappa=piana]
 ##   godot --path . --resolution 874x402 --fixed-fps 60 -s tools/misura_braccio.gd -- mappa=piana scatti=res://scatti
 
 const InVista := preload("res://tools/personaggio_in_vista.gd")

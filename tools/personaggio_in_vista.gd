@@ -6,6 +6,9 @@ extends RefCounted
 ## tutto il casco nella vista di sempre**: con le spalle al muro se ne vede la cima, da vicino. E non deve
 ## coprire più di un sesto dello schermo (accostata alla nuca, la camera lo faceva grande mezzo schermo), né
 ## il mirino, né avere davanti un solido (quello che a ridosso della camera è diradato non conta).
+## **Senza schermo l'inquadratura è quadrata** (1280 × 1280), non quella del telefono: ai lati si vede meno e
+## il casco pesa il doppio. Per un collaudo va bene, è più severo; i numeri da riferire si prendono con la
+## finestra, a 874 × 402.
 
 ## Il casco misurato sul modello di TU: il centro dai piedi, e il raggio.
 const ALTEZZA_CASCO := 1.43

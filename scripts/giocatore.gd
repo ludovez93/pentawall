@@ -773,7 +773,7 @@ func _cerca_la_spalla(delta: float) -> void:
 	if _camera_nuova > 0.0:
 		_camera_nuova = 0.0 if is_on_floor() else _camera_nuova - delta
 		_spalla = _spalla_voluta
-		_braccio.spring_length = lungo
+		_braccio.spring_length = minf(lungo, _posto_che_vede(_testa.global_transform, _spalla).z)
 		return
 	# Se per strada c'è uno spigolo che chiude il braccio, la spalla aspetta dove sta.
 	var passo_di_spalla := _spalla.lerp(_spalla_voluta, 1.0 - exp(-SPOSTA_SPALLA * delta))
