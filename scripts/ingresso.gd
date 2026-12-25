@@ -32,6 +32,10 @@ const TAPPETO_DELLA_HOME := Color(0.60, 0.68, 1.0)
 ## mondo. Ci si disegna l'arena un pezzo alla volta solo per compilarne gli shader.
 const MISURA_VETRINA := Vector2i(128, 72)
 
+## Chi ha appena cambiato mappa dal banco di prova ritrova il banco aperto: si passa dall'una
+## all'altra senza rifare ogni volta i cinque tocchi.
+static var banco_al_ritorno := false
+
 var _versione := "locale"
 var _riga_versione: Button
 var _tocchi := 0
@@ -86,6 +90,13 @@ func _ready() -> void:
 		if modo is String and Modalita.NOMI.has((modo as String).to_upper()):
 			Modalita.scegli(Modalita.NOMI.find((modo as String).to_upper()))
 			_scrivi_le_modalita()
+		# E la mappa (`?mappa=piana`), per lo stesso motivo.
+		var quale: Variant = JavaScriptBridge.eval(
+				"String(new URLSearchParams(window.location.search).get('mappa') || '')", true)
+		if quale is String and Mappe.pronte().has(quale as String):
+			Mappe.scegli(quale as String)
+	Arena.mappa = Mappe.per(Modalita.scelta())
+	_scrivi_la_versione()
 	_gioca_chiesto = Arena.banco_scheda
 	add_child(Suoni.new())
 	Suoni.musica("musica_ingresso")
@@ -292,6 +303,27 @@ func _pulsanti() -> void:
 			func() -> void: _vai("res://scenes/poligono.tscn")))
 	_banco.add_child(_pulsante("ANGOLO", Vector2(170, 68), Color(0.35, 0.4, 0.55),
 			func() -> void: _vai("res://scenes/angolo.tscn")))
+	# La mappa (tappa 17): passa alla seguente e riprepara l'arena con quella. La scelta resta
+	# salvata, e GIOCA la usa. Dove stava il pulsante dell'aspetto: a destra del banco, perché
+	# sopra toccherebbe GIOCA.
+	if Mappe.pronte().size() > 1:
+		var mappa := _pulsante("MAPPA · %s" % Mappe.dati(Mappe.scelta())["nome"], Vector2(300, 68),
+				Color(0.55, 0.35, 0.7), func() -> void:
+					Mappe.avanti()
+					banco_al_ritorno = true
+					get_tree().reload_current_scene())
+		mappa.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		mappa.offset_left = 700
+		mappa.offset_right = 1000
+		mappa.offset_top = -150
+		mappa.offset_bottom = -82
+		mappa.visible = false
+		add_child(mappa)
+		_banco.visibility_changed.connect(func() -> void: mappa.visible = _banco.visible)
+	if banco_al_ritorno:
+		banco_al_ritorno = false
+		_banco.visible = true
+
 	_riga_versione = _pulsante("", Vector2(238, 52), Color(0, 0, 0), _tocco)
 	_riga_versione.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_riga_versione.offset_left = -260
@@ -331,7 +363,11 @@ func _riga_delle_modalita() -> void:
 		pulsante.pressed.connect(func() -> void:
 			Suoni.tocco()
 			Modalita.scegli(quale)
-			_scrivi_le_modalita())
+			_scrivi_le_modalita()
+			# Le mappe nuove sono solo dello SCONTRO: cambiando modalità può cambiare l'arena, e
+			# quella che si sta preparando si butta.
+			if Mappe.per(quale) != Arena.mappa:
+				get_tree().reload_current_scene())
 		riga.add_child(pulsante)
 		_modalita.append(pulsante)
 	_scrivi_le_modalita()
@@ -633,3 +669,6 @@ func _scrivi_la_versione() -> void:
 	if _riga_versione != null:
 		_riga_versione.text = "versione %s" % _versione
 		_riga_versione.text += " · %s" % Aspetto.NOME.to_lower()
+		# Con una mappa sola non c'è niente da dire.
+		if Mappe.pronte().size() > 1:
+			_riga_versione.text += " · %s" % String(Mappe.dati(Arena.mappa)["nome"]).to_lower()
