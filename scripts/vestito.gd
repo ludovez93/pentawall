@@ -13,8 +13,9 @@ extends Resource
 ## — un pilone, un arco — stanno nel gruppo di tutti e due i posti: finché il vicino è grezzo, il suo pezzo
 ## di confine lo porta il file di qua.
 ##
-## Due pezzi per posto, forme e pavimento, più un gemello che si dirada a ridosso della camera
-## (`Posti.Tratti`) e un pezzo per ogni segno che si vede da lontano.
+## Pochi pezzi per posto: le forme (due o tre, tagliate per il lungo, dove pesano) e il pavimento, più un
+## gemello che si dirada a ridosso della camera (`Posti.Tratti`) e un pezzo per ogni segno che si vede da
+## lontano.
 
 const CARTELLA := "res://arene/vestiti"
 ## Il vestito di quello che sta intorno alla mappa — la sabbia e le rocce lontane —, che non è un posto:
@@ -65,7 +66,8 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 	var vestiti := della_mappa(arena.mappa_aperta(), c.pianta["posti"])
 	var interi := vestiti.map(func(v: Vestito) -> String: return v.posto)
 	for v in vestiti:
-		for dati in v.pezzi:
+		for i in v.pezzi.size():
+			var dati := v.pezzi[i]
 			var gruppo: String = dati["gruppo"]
 			# Il pezzo di confine di un vicino che ha già il suo vestito: ce l'ha lui.
 			if gruppo != v.posto and gruppo in interi:
@@ -74,7 +76,9 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 			mesh.set("_surfaces", [dati["superficie"]])
 			mesh.set_meta(COTTO, true)
 			var pezzo := MeshInstance3D.new()
-			pezzo.name = ("%s, %s" % [gruppo, dati["strato"]]).validate_node_name()
+			# Un posto pesante sta in due o tre pezzi, tagliato per il lungo: la scheda salta quello che chi
+			# gioca ha alle spalle.
+			pezzo.name = ("%s, %s %d" % [gruppo, dati["strato"], i]).validate_node_name()
 			pezzo.mesh = mesh
 			pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pezzo.add_to_group(Giocattolo.GRUPPO)

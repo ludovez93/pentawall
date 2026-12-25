@@ -130,13 +130,16 @@ func _lati_scoperti(quale: int) -> Array:
 	return fuori
 
 
-## Il pavimento più alto sotto `tetto` in un punto; NAN se non ce n'è, o se lì il pavimento continua.
+## Il pavimento più alto sotto `tetto` in un punto; NAN se non ce n'è, o se lì il pavimento continua. Un
+## ponte che ci arriva alla stessa quota non copre il fianco: sotto è vuoto, e ci si vedeva attraverso.
 func _pavimento_sotto(dove: Vector2, tetto: float) -> float:
 	var quota := NAN
 	for z: Dictionary in _pianta["zone"]:
 		if Geometry2D.is_point_in_polygon(dove, Posti.contorno(z["poligono"])):
 			var sua := float(z["quota"])
 			if absf(sua - tetto - 0.1) < 0.05:
+				if bool(z.get("sospesa", false)):
+					continue
 				return NAN
 			if sua <= tetto and (is_nan(quota) or sua > quota):
 				quota = sua
