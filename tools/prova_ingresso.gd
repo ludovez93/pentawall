@@ -58,6 +58,7 @@ func _lavora() -> void:
 	await _l_arena_pronta(ingresso)
 	await _gioca_prima_del_tempo()
 	await _la_scelta_della_mappa()
+	await _fino_a_sei_mappe()
 	await _le_mappe_lasciate_a_meta()
 
 	print("\nINGRESSO: %d prove, %s" %
@@ -249,6 +250,58 @@ func _la_scelta_della_mappa() -> void:
 	Mappe._scelta = ""
 	Modalita.scegli(modalita_di_prima)
 	await process_frame
+	await process_frame
+
+
+## **Fino a sei mappe** (tappa 18, passo 8): stanno per arrivarne tre, coi nomi più lunghi. Le finte sono quella di oggi
+## sotto altre chiavi: `./palestra` per i file è la stessa, per l'elenco no.
+func _fino_a_sei_mappe() -> void:
+	var vere := Mappe.elenco.duplicate()
+	var finte := [["IL PAESE", "CASE, VICOLI E UNA PIAZZA"], ["IL BOSCO", "TRONCHI, PONTI E CASE SUGLI ALBERI"],
+			["IL CASTELLO", "MURA, TORRI E UN CORTILE IN SALITA"]]
+	root.size = SCHERMO
+	var tela := Control.new()
+	tela.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(tela)
+	var finta := "palestra"
+	for quante in range(3, 7):
+		if quante > 3:
+			finta = "./" + finta
+			var dati: Dictionary = (vere[0] as Dictionary).duplicate()
+			dati.merge({"chiave": finta, "nome": finte[quante - 4][0], "riga": finte[quante - 4][1]}, true)
+			Mappe.elenco.append(dati)
+		var scelta := SceltaMappa.new()
+		tela.add_child(scelta)
+		scelta.apri(Ingresso.FASCIA)
+		await process_frame
+		var carte := scelta.carte()
+		var guai := PackedStringArray()
+		for i in carte.size():
+			var qui := _sullo_schermo(carte[i])
+			if qui.size.y < 44.0 or qui.end.y > SCHERMO.y - 20.0:
+				guai.append("%s: %s" % [carte[i].nome_mostrato(), qui])
+			for j in i:
+				# Pendono tutte allo stesso modo: basta che non si tocchino i rettangoli.
+				if qui.intersects(_sullo_schermo(carte[j])):
+					guai.append("%s sopra %s" % [carte[i].nome_mostrato(), carte[j].nome_mostrato()])
+			var largo := Comandi.carattere_titolo().get_string_size(carte[i].nome_mostrato(), HORIZONTAL_ALIGNMENT_LEFT, -1,
+					carte[i].alto_il_nome()).x
+			if largo > carte[i].size.x - 30.0:
+				guai.append("%s esce dalla carta" % carte[i].nome_mostrato())
+		_conta("con %d mappe le carte stanno sullo schermo, una accanto all'altra, coi nomi dentro" % quante,
+				carte.size() == quante and guai.is_empty(), "%d carte; %s" % [carte.size(), "; ".join(guai)])
+		_scritte_e_fascia(scelta, "nella scelta con %d mappe" % quante)
+		scelta.queue_free()
+		await process_frame
+	var stretta := CartaMappa.new(Vector2(314, 264))
+	stretta.mostra(finta)
+	stretta.set("_nome", "IL CASTELLO DEGLI SPECCHI")
+	_conta("un nome troppo lungo si rimpicciolisce invece di uscire dalla carta della Home", stretta.alto_il_nome() < 76
+			and Comandi.carattere_titolo().get_string_size("IL CASTELLO DEGLI SPECCHI", HORIZONTAL_ALIGNMENT_LEFT, -1,
+			stretta.alto_il_nome()).x < 314.0 - 30.0, str(stretta.alto_il_nome()))
+	stretta.free()
+	tela.queue_free()
+	Mappe.elenco.assign(vere)
 	await process_frame
 
 

@@ -376,7 +376,7 @@ func _apri_la_mappa() -> void:
 	var si_sceglie := altre.is_empty() and Mappe.pronte().size() > 1
 	_carta.mostra(quale, "CAMBIA" if si_sceglie else "", si_sceglie,
 			"" if altre.is_empty() else "LA %s SI GIOCA SOLO QUI" % Modalita.nome())
-	_nota.text = "%s: SOLO NELLO SCONTRO" % " E ".join(altre)
+	_nota.text = "%s: SOLO NELLO SCONTRO" % (" E ".join(altre) if altre.size() < 3 else "LE ALTRE %d MAPPE" % altre.size())
 	_nota.visible = not altre.is_empty()
 	if quale == Arena.mappa and _giro > 0:
 		return

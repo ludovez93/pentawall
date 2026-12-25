@@ -12,6 +12,12 @@ const DURATA := 0.16
 const FRA := 26.0
 const ALTE := 440.0
 const CIMA := 158.0
+## **Da quattro mappe in su, due righe** (tappa 18, passo 8): in una sola, con quattro mappe la carta era larga
+## duecento punti e i nomi si finivano addosso. Le due righe stanno nell'altezza che lascia libera la barra
+## dell'iPhone in basso.
+const IN_UNA_RIGA := 3
+const ALTE_IN_DUE := 246.0
+const FRA_LE_RIGHE := 24.0
 
 var _carte: Array[CartaMappa] = []
 var _aperta := false
@@ -36,20 +42,25 @@ func apri(margine: float) -> void:
 	add_child(titolo)
 
 	var pronte := Mappe.pronte()
+	var righe := 1 if pronte.size() <= IN_UNA_RIGA else 2
+	var per_riga := ceili(pronte.size() / float(righe))
+	var alte := ALTE if righe == 1 else ALTE_IN_DUE
 	# Le carte pendono: la prima sporge a sinistra in basso, l'ultima a destra in alto.
-	var sporge := ALTE * 0.5 * Comandi.OBLIQUO
+	var sporge := alte * 0.5 * Comandi.OBLIQUO
 	var largo := size.x - 2.0 * (margine + sporge)
-	var una := minf((largo - FRA * (pronte.size() - 1)) / pronte.size(), 560.0)
-	var x := margine + sporge + (largo - una * pronte.size() - FRA * (pronte.size() - 1)) * 0.5
-	for mappa in pronte:
-		var carta := CartaMappa.new(Vector2(una, ALTE), 88, 30)
+	var una := minf((largo - FRA * (per_riga - 1)) / per_riga, 560.0)
+	for i in pronte.size():
+		var mappa := pronte[i]
+		# In mezzo anche la riga che non è piena.
+		var quante := mini(per_riga, pronte.size() - i / per_riga * per_riga)
+		var x := margine + sporge + (largo - una * quante - FRA * (quante - 1)) * 0.5
+		var carta := CartaMappa.new(Vector2(una, alte), 88 if righe == 1 else 64, 30 if righe == 1 else 25)
 		var sua := mappa == Mappe.scelta()
 		carta.mostra(mappa, "SCELTA" if sua else "", sua)
-		carta.position = Vector2(x, CIMA)
+		carta.position = Vector2(x + i % per_riga * (una + FRA), CIMA + i / per_riga * (alte + FRA_LE_RIGHE))
 		carta.pressed.connect(func() -> void: _tocca(mappa))
 		add_child(carta)
 		_carte.append(carta)
-		x += una + FRA
 
 	var chiudi := Button.new()
 	chiudi.text = "CHIUDI"

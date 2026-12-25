@@ -2,7 +2,7 @@ class_name CartaMappa
 extends Button
 
 ## **La carta di una mappa** (tappa 18, passo 6): la sua foto, il nome grande e una riga che la descrive. La
-## stessa carta sta accanto a GIOCA, dove dice su quale mappa si va, e tre volte nella scelta
+## stessa carta sta accanto a GIOCA, dove dice su quale mappa si va, e una volta per mappa nella scelta
 ## (`SceltaMappa`). Pende come tutte le lamelle dell'interfaccia (`Comandi.lamella`).
 ##
 ## È un pulsante che si disegna da solo: niente nodi dentro, e la foto è un parallelogramma con la sua
@@ -60,10 +60,17 @@ func linguetta_mostrata() -> String:
 
 ## Quanto è alta la riga: quanto chiesto, o meno se la carta è stretta (uno schermo da 16:9).
 func alta_la_riga() -> int:
-	var alta := _riga_alta
-	while alta > 10 and Comandi.carattere_testo().get_string_size(_riga, HORIZONTAL_ALIGNMENT_LEFT, -1, alta).x > size.x - 34.0:
-		alta -= 1
-	return alta
+	return _quanto_ci_sta(Comandi.carattere_testo(), _riga, _riga_alta)
+
+
+## E il nome, che dalla tappa 18, passo 8 può essere lungo (IL CASTELLO): si rimpicciolisce lui, non esce dalla carta.
+func alto_il_nome() -> int:
+	return _quanto_ci_sta(Comandi.carattere_titolo(), _nome, _nome_alto)
+
+
+func _quanto_ci_sta(carattere: Font, testo: String, chiesto: int) -> int:
+	var largo := carattere.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, chiesto).x
+	return mini(chiesto, floori(chiesto * (size.x - 34.0) / maxf(largo, 1.0)))
 
 
 ## Di quanto il disegno esce ai due lati del rettangolo: l'inclinazione.
@@ -97,7 +104,7 @@ func _draw() -> void:
 	var testo := Comandi.carattere_testo()
 	var y_riga := size.y - BORDO - float(_riga_alta) * 0.52
 	var y_nome := y_riga - float(_riga_alta) * 1.12
-	draw_string(titolo, Vector2(_a_sinistra(y_nome) + 18.0, y_nome), _nome, HORIZONTAL_ALIGNMENT_LEFT, -1, _nome_alto, Color.WHITE)
+	draw_string(titolo, Vector2(_a_sinistra(y_nome) + 18.0, y_nome), _nome, HORIZONTAL_ALIGNMENT_LEFT, -1, alto_il_nome(), Color.WHITE)
 	draw_string(testo, Vector2(_a_sinistra(y_riga) + 18.0, y_riga), _riga, HORIZONTAL_ALIGNMENT_LEFT, -1, alta_la_riga(),
 			Color(1, 1, 1, 0.92))
 	if _linguetta != "":
