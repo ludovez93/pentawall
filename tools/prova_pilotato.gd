@@ -28,8 +28,11 @@ extends SceneTree
 ## portata** (entro 15 m). `secondi` allunga la partita, che di suo è di un minuto.
 ## Esce con 0 se verde, con 1 se rosso. `senza_leva` è la controprova: deve dare rosso.
 ## `avversari` vale per la GARA: senza, gli avversari si tolgono al VIA e la prova dice solo
-## se la strada si corre col pollice; con, restano in pista ed è la gara com'è nel gioco
-## (il pilota non spara e non schiva: conta i colpi che prende e le bandiere di tutti).
+## se la strada si corre col pollice; con, restano in pista ed è la gara com'è nel gioco.
+## **Lì non si chiede di vincere** (corretto il 25/12/2026): il pilota non spara e non schiva, da solo ci
+## mette 44,4 s, e il primo degli avversari ne chiude una in 42, dalla tappa 12 a oggi (dieci gare di
+## `misura_gara` e tre del pilota per salvataggio: uguali prima e dopo la tappa 17). Alla tappa 12 ne
+## aveva vinta una su sei. Si chiede che la gara sia **combattuta**, con le misure di allora: `_combattuta`.
 ##
 ## Le misure della tappa 12 (blocco 0), stampate nel diario e in fondo:
 ## - **ogni colpo preso**: chi ha tirato e da quanti metri; in GARA anche le bandiere dei
@@ -250,6 +253,9 @@ func _lavora() -> void:
 		_verde = _a_segno > 0
 		if not _verde:
 			_rosso = "nessun colpo a segno in %.0f s (%d colpi)" % [_tempo, _colpi]
+	if _rosso == "" and _con_avversari and not _verde and bool(_arena.get("_finita")):
+		_rosso = _combattuta()
+		_verde = _rosso == ""
 	if _rosso == "" and not _verde and bool(_arena.get("_finita")):
 		var righe: Array = _arena.get("_concorrenti")
 		var bandiere := []
@@ -898,8 +904,30 @@ func _conto_dei_cartelli() -> String:
 			% [_annunci.size(), coperti, colpito, superato]
 
 
+## La gara con gli avversari è combattuta (`PROBLEMI.md` 12, 13 e 14) se qualcuno la chiude al traguardo fra
+## 40 e 60 secondi (il giro è di 42-59: più in fretta vuol dire che gli avversari corrono più di chi gioca); se
+## alla prima bandiera si arriva in 9 s e senza un colpo (prima della tappa 12: 20 s e tre ritorni in
+## griglia); se nessuno colpisce tre volte in sei secondi chi riparte; e se quando il primo chiude chi
+## corre soltanto gli sta a due bandiere, non di più (prima: a tre, quattro o cinque). Vuoto, o cosa non va.
+func _combattuta() -> String:
+	var mie := _arena.bandiere_di(_tu)
+	var tutte := _arena.bandiere().quante()
+	var prime := _presi.filter(func(c: Dictionary) -> bool: return bool(c["prima"])).size()
+	if float(_arena.get("_tempo")) <= 0.0:
+		return "nessuno ha chiuso la gara nel suo tempo"
+	if _tempo < 40.0 or _tempo > 60.0:
+		return "la gara si è chiusa in %.1f s" % _tempo
+	if _prima_bandiera < 0.0 or _prima_bandiera > 9.0:
+		return "la prima bandiera a %.1f s" % _prima_bandiera
+	if prime > 0:
+		return "%d colpi presi prima della prima bandiera" % prime
+	if _serie()[0] >= 3:
+		return "%d colpi in sei secondi da %s" % _serie()
+	return "" if mie >= tutte - 2 else "il primo ha chiuso con TU a %d bandiere su %d" % [mie, tutte]
+
+
 ## Il numero più alto di colpi dallo stesso avversario dentro sei secondi.
-func _serie_piu_fitta() -> String:
+func _serie() -> Array:
 	var meglio := 0
 	var chi_meglio := ""
 	for i in _presi.size():
@@ -911,7 +939,11 @@ func _serie_piu_fitta() -> String:
 		if quanti > meglio:
 			meglio = quanti
 			chi_meglio = _presi[i]["chi"]
-	return "%d di %s" % [meglio, chi_meglio] if meglio > 0 else "nessun colpo"
+	return [meglio, chi_meglio]
+
+
+func _serie_piu_fitta() -> String:
+	return "%d di %s" % _serie() if _serie()[0] > 0 else "nessun colpo"
 
 
 func _nome_di(chi: Object) -> String:
