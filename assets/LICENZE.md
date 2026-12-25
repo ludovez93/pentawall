@@ -7,8 +7,8 @@ Quaternius, le maschere della divisa e quattro superfici di ambientCG: si ritrov
 
 | Cartella | Cosa | Autore | Licenza | Origine |
 |---|---|---|---|---|
-| `models/kenney/character-*.glb` | i corpi dei sei concorrenti, con rig e animazioni | Kenney | CC0 1.0 | kenney.nl/assets/mini-characters |
-| `models/kenney/blaster-*.glb`, `bullet-foam-tip.glb` | blaster giocattolo e dardo | Kenney | CC0 1.0 | kenney.nl/assets/blaster-kit |
+| `models/caschi/casco-*.glb` | i sei concorrenti: corpo, scheletro e animazioni di Kenney; casco, divisa, zaino e texture nostri | Kenney «Mini Characters», ritoccati da noi | CC0 1.0 | kenney.nl/assets/mini-characters · 25/12/2026 |
+| `models/caschi/blaster.glb`, `models/caschi/divise.tres`, `models/caschi/Textures/divise.png` | il blaster, il materiale e la texture comune | nostri | — | 25/12/2026 |
 | `materials/ambientcg/MetalPlates006/*` | la lamiera del tabellone, a 1K (colore e rugosità) | ambientCG | CC0 1.0 | ambientcg.com/view?id=MetalPlates006 |
 | `font/RussoOne-Regular.ttf` | carattere dei titoli e delle insegne | Jovanny Lemonad | SIL OFL 1.1 | fonts.google.com/specimen/Russo+One |
 | `font/Exo2.ttf` | carattere dei testi (variabile in peso) | Natanael Gama | SIL OFL 1.1 | fonts.google.com/specimen/Exo+2 |
@@ -33,6 +33,8 @@ Quaternius, le maschere della divisa e quattro superfici di ambientCG: si ritrov
 | `cielo/cielo_giorno.jpg` | il cielo dell'arena-giocattolo: dal cielo vero si prende dove stanno le nuvole, i colori sono ridipinti | Greg Zaal e Jarod Guest (Poly Haven, «Kloofendal 48d Partly Cloudy (Pure Sky)»), ridipinto da noi | CC0 1.0 | polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky · `tools/prepara_cielo.py`, 05/10/2026 |
 | `giocattolo/tappeto.png`, `giocattolo/decalchi.png`, `giocattolo/decalco.gdshader` | i tappetini a incastro, le grafiche dei muri e lo shader che le incolla | nostri | — | `tools/prepara_tappeti.py`, `tools/prepara_decalchi.py` (col carattere Russo One), 05/10/2026 |
 | `arene/vestiti/*`, `giocattolo/cotto*.gdshader*` | le forme gonfie dei posti con la luce cotta dentro, l'immagine della luce dei pavimenti e gli shader che le disegnano | nostri | — | `tools/esporta_vestito.gd`, `cuoci_posto.py` (Blender), `tools/monta_vestito.gd`, 25/12/2026. La luce del cielo viene da `cielo/cielo_giorno.jpg`, qui sopra |
+| `effetti/colpi.png` | scoppi, pezzi di gomma e palline dei colpi | nostri | — | `tools/prepara_colpi.py`, 25/12/2026 |
+| `home/*` | le foto delle mappe nella Home e l'immagine di caricamento: scattate dentro il gioco | nostre | — | `tools/foto_mappe.gd`, `tools/foto_avvio.gd`, 25/12/2026 |
 
 CC0 non chiede nemmeno il credito: Kenney e ambientCG restano nominati qui per correttezza.
 L'OFL chiede che i caratteri restino sotto la stessa licenza se ridistribuiti da soli: dentro
