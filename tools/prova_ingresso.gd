@@ -69,8 +69,14 @@ func _lavora() -> void:
 ## costruita, scaldata, ferma — e GIOCA la porta sullo schermo e basta.
 func _l_arena_pronta(ingresso: Node) -> void:
 	var inizio := Time.get_ticks_msec()
+	# Il gemello diradato di un vestito cotto deve disegnarsi almeno una volta mentre si scalda, o il suo shader si compila
+	# in partita, nel momento in cui la camera sfiora il primo muro.
+	var gemello_visto := false
 	while Time.get_ticks_msec() - inizio < 60000 and ingresso.get("_arena_pronta") == null:
 		await process_frame
+		if not gemello_visto and ingresso.get("_vetrina") != null:
+			gemello_visto = (ingresso.get("_vetrina") as Node).find_children("*", "MeshInstance3D", true, false).any(
+					func(m: MeshInstance3D) -> bool: return m.material_override == Vestito.materiale_rado() and m.is_visible_in_tree())
 	var pronta: Node = ingresso.get("_arena_pronta")
 	_conta("l'arena si prepara dietro l'ingresso", pronta != null,
 			"dopo %.1f s non è pronta" % ((Time.get_ticks_msec() - inizio) / 1000.0))
@@ -84,15 +90,14 @@ func _l_arena_pronta(ingresso: Node) -> void:
 	# Il riscaldamento spegne tutto e riaccende un gruppo alla volta: alla fine
 	# ogni cosa deve tornare com'era. Un muro rimasto spento sarebbe un buco.
 	var spenti := 0
-	for gruppo in [Muratura.GRUPPO_MURI, Muratura.GRUPPO_PAVIMENTI]:
-		for corpo in pronta.get_tree().get_nodes_in_group(gruppo):
-			if not pronta.is_ancestor_of(corpo):
-				continue
-			for figlio in corpo.get_children():
-				if figlio is GeometryInstance3D and not (figlio as GeometryInstance3D).visible:
-					spenti += 1
-	_conta("dopo il riscaldamento muri e pavimenti sono tutti accesi", spenti == 0,
-			"%d spenti" % spenti)
+	var vestiti := 0
+	for nodo in pronta.find_children("*", "MeshInstance3D", true, false):
+		if nodo.is_in_group(Giocattolo.GRUPPO):
+			vestiti += 1
+			spenti += 0 if (nodo as MeshInstance3D).visible else 1
+	_conta("dopo il riscaldamento i pezzi dell'arena sono tutti accesi", vestiti > 15 and spenti == 0,
+			"%d spenti su %d" % [spenti, vestiti])
+	_conta("e il gemello diradato dei muri si è scaldato anche lui", gemello_visto)
 	var giocatore := pronta.call("giocatore") as Giocatore
 	_conta("e anche il tuo corpo", giocatore.corpo().is_visible_in_tree())
 	_conta("la scorta tiene in vita gli shader", Scorta.quanti() >= 10, str(Scorta.quanti()))

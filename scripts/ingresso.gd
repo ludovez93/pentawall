@@ -610,21 +610,20 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 
 	var fatti := 0
 	for chiave in gruppi:
-		# Il gemello diradato di un posto (`Posti.Tratti`) sta sotto il suo pezzo, che ha già avuto il suo turno ed è
-		# spento: senza riaccenderlo il gemello non si disegnava, e il suo shader si compilava in partita (25/12/2026:
-		# 358 millesimi al VIA nell'ALTA, cinque programmi).
-		var padri := []
-		for pezzo in gruppi[chiave]:
-			(pezzo as GeometryInstance3D).visible = true
-			var padre := (pezzo as Node).get_parent() as GeometryInstance3D
-			if padre != null and not padre.visible:
-				padre.visible = true
-				padri.append(padre)
+		# Coi pezzi si accendono anche quelli di cui sono figli: il gemello diradato di un vestito cotto sta sotto il suo
+		# pezzo, che al suo turno era già spento. Non si disegnava mai, e il suo shader si compilava dopo GIOCA (25/12/2026).
+		var accesi: Array[Node3D] = []
+		for pezzo: Node in gruppi[chiave]:
+			while pezzo != arena:
+				if pezzo is Node3D and not (pezzo as Node3D).visible:
+					(pezzo as Node3D).visible = true
+					accesi.append(pezzo)
+				pezzo = pezzo.get_parent()
 		await _un_fotogramma()
 		if giro != _giro:
 			return
-		for pezzo in gruppi[chiave] + padri:
-			(pezzo as GeometryInstance3D).visible = false
+		for nodo in accesi:
+			nodo.visible = false
 		fatti += 1
 		_quota = 0.15 + 0.85 * float(fatti) / float(gruppi.size())
 		_scrivi_l_attesa()
