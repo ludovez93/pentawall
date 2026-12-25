@@ -332,12 +332,23 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 	var posti: Array = arena.pianta()["posti"]
 	var mappa := arena.mappa_aperta()
 	var vestiti := Vestito.della_mappa(mappa, posti)
-	var sul_disco := posti.filter(func(p: Dictionary) -> bool: return ResourceLoader.exists(Vestito.percorso(mappa, p["nome"]))).size()
+	var sul_disco := (posti.map(func(p: Dictionary) -> String: return p["nome"]) + [Vestito.FUORI]).filter(
+			func(nome: String) -> bool: return ResourceLoader.exists(Vestito.percorso(mappa, nome))).size()
 	_conta("i vestiti cotti sono della pianta di oggi", vestiti.size() == sul_disco, "%d buoni su %d: si ricuociono" % [vestiti.size(), sul_disco])
 	var spazio := arena.get_world_3d().direct_space_state
 	var raggio := PhysicsRayQueryParameters3D.new()
 	raggio.collision_mask = Strati.SOLIDO
+	# Un metro sopra si può essere già dentro il solido (lo zoccolo di un sasso, il piede di una palla accesa): il raggio
+	# deve dirlo, o lo salta e trova il pavimento.
+	raggio.hit_from_inside = true
+	# Il pubblico siede sopra la gradinata, e la cresta delle pareti di roccia sale sopra il muro del recinto: è roba da
+	# guardare, a otto metri o in mezzo alla folla. Il filo di una sponda è largo un dito.
+	var da_guardare := (arena.pianta()["muri"] as Array).filter(func(m: Dictionary) -> bool:
+			return m["tipo"] in ["gradinata", "roccia"] and Posti.resta_pieno(m)).map(func(m: Dictionary) -> String: return m["nome"])
+	da_guardare.append_array((arena.pianta()["sponde"] as Array).map(func(s: Dictionary) -> String: return s["nome"]))
 	for v in vestiti:
+		if v.posto == Vestito.FUORI:
+			continue
 		var grezzi := PackedStringArray()
 		for nodo in arena.get_children():
 			if nodo is MeshInstance3D and nodo.get_meta(Posti.GRUPPO, "") == v.posto and not (nodo as MeshInstance3D).mesh.has_meta(Vestito.COTTO):
@@ -360,10 +371,12 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 			for e in (dati["nomi"] as PackedStringArray).size():
 				var nome: String = dati["nomi"][e]
 				if nome.contains("pilone") or nome.contains("vasca di palline") or nome.begins_with("arco ") \
-						or nome.begins_with("orlo "):
+						or nome.begins_with("orlo ") or da_guardare.has(nome):
 					continue
 				for i in range(dati["da"][e], dati["a"][e], 7):
-					var p := punti[indici[i]]
+					# Un dito verso il mezzo del suo triangolo: sul filo di un bordo il raggio passa di fianco al solido.
+					var tre := i - (i - int(dati["da"][e])) % 3
+					var p := punti[indici[i]].move_toward((punti[indici[tre]] + punti[indici[tre + 1]] + punti[indici[tre + 2]]) / 3.0, 0.03)
 					if normali[indici[i]].y < 0.9:
 						continue
 					raggio.from = p + Vector3.UP * 1.0

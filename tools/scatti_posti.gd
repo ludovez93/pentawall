@@ -43,6 +43,9 @@ func _lavora() -> void:
 		bot.process_mode = Node.PROCESS_MODE_DISABLED
 	for i in 120:
 		await process_frame
+	# I dischi al via sono spenti, grigi: nel disegno sono accesi.
+	for disco in _arena.bersagli_bonus():
+		disco.riparti()
 	for nome: String in viste:
 		var v: Dictionary = viste[nome]
 		if not v.has("io") or (solo != "" and nome != solo):

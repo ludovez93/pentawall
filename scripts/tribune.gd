@@ -113,6 +113,7 @@ static func costruisci(arena: Arena, materiale: Material) -> Node3D:
 
 ## Scrive i tabelloni: in testa la modalità e il tempo, sotto i primi tre coi punti.
 ## `righe` è la classifica dell'arena (`nome` e quello che `Comandi.valore_di` ne legge).
+## Quello delle mappe a posti (`Vestito`) ha i punti in una colonna sua, `punti`: nelle righe restano i nomi.
 static func scrivi(radice: Node, testa: String, righe: Array) -> void:
 	if radice == null:
 		return
@@ -120,12 +121,18 @@ static func scrivi(radice: Node, testa: String, righe: Array) -> void:
 		if not String(tabellone.name).begins_with("tabellone"):
 			continue
 		_scrivi_riga(tabellone, 0, testa)
+		var colonna := tabellone.get_node_or_null("punti") as Label3D
+		var punti := PackedStringArray()
 		for i in 3:
 			var testo := ""
 			if i < righe.size():
-				testo = "%d  %s  %s" % [i + 1, String(righe[i]["nome"]),
-						Comandi.valore_di(righe[i])]
+				testo = "%d  %s" % [i + 1, String(righe[i]["nome"])]
+				punti.append(Comandi.valore_di(righe[i]))
+				if colonna == null:
+					testo += "  " + punti[i]
 			_scrivi_riga(tabellone, i + 1, testo)
+		if colonna != null and colonna.text != "\n".join(punti):
+			colonna.text = "\n".join(punti)
 
 
 ## Il pubblico salta: lo chiama l'arena quando la classifica cambia, e per tutta la festa

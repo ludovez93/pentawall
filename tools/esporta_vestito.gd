@@ -46,23 +46,29 @@ func _lavora() -> void:
 		await physics_frame
 	_pianta = _arena.pianta()
 	_c = Posti.Cantiere.new(_pianta)
-	if not _c.confini.has(_posto):
+	if _posto == Vestito.FUORI:
+		_terreno()
+	elif not _c.confini.has(_posto):
 		printerr("il posto «%s» non c'è" % _posto)
 		quit(1)
 		return
-	_pavimenti()
-	_rampe()
-	_muri()
-	_archi()
-	_orli()
-	_in_campo()
-	_sponde()
-	_scritta()
+	else:
+		_pavimenti()
+		_rampe()
+		_muri()
+		_archi()
+		_orli()
+		_in_campo()
+		_sponde()
+		_scritta()
+	var confini := {}
+	for nome: String in _c.confini:
+		confini[nome.to_lower()] = _due(_c.confini[nome])
 	DirAccess.make_dir_recursive_absolute(fuori)
 	var tinte := {}
 	for nome: String in _c.confini:
 		tinte[nome.to_lower()] = _c.tinta(nome).to_html(false)
-	var testo := JSON.stringify({"mappa": Arena.mappa, "posto": _posto, "tinte": tinte,
+	var testo := JSON.stringify({"mappa": Arena.mappa, "posto": _posto, "tinte": tinte, "confini": confini,
 			"impronta": FileAccess.get_sha256(Mappe.pianta(Arena.mappa)), "elementi": _elementi})
 	FileAccess.open("%s/%s.json" % [fuori, _posto.to_lower()], FileAccess.WRITE).store_string(testo)
 	var triangoli := _intorno("%s/%s_intorno.bin" % [fuori, _posto.to_lower()])
@@ -77,6 +83,11 @@ func _metti(nome: String, gruppi: Array, forma: String, dati: Dictionary, pieno 
 
 
 # ------------------------------------------------------------------ le voci della pianta
+
+## Fuori dai posti: la sabbia fino all'orizzonte. Le rocce lontane le mette chi modella.
+func _terreno() -> void:
+	_metti("terreno", [Vestito.FUORI], "terreno", {"parti": _poligoni(Posti.terreno(_c))}, true)
+
 
 func _pavimenti() -> void:
 	var zone: Array = _pianta["zone"]
@@ -314,7 +325,8 @@ func _scritta() -> void:
 func _intorno(percorso: String) -> int:
 	var numeri := PackedFloat32Array()
 	for e in Posti.elementi:
-		if (e["gruppi"] as Array).has(_posto) or String(e["gruppi"][0]).begins_with("segno %s," % _posto):
+		if (e["gruppi"] as Array).has(_posto) or String(e["gruppi"][0]).begins_with("segno %s," % _posto) \
+				or String(e["gruppi"][0]).begins_with("tetto %s," % _posto):
 			continue
 		var g: Giocattolo.Getto = e["getto"]
 		var tinta := Color.TRANSPARENT
@@ -322,7 +334,8 @@ func _intorno(percorso: String) -> int:
 		if g.colori[g.indici[int(e["da"])]].is_equal_approx(Color.WHITE):
 			tinta = Posti.pavimento_di(_c.tinta(e["gruppi"][0]), 1)
 		_triangoli(numeri, g.vertici, g.colori, g.indici, int(e["da"]), int(e["a"]), tinta, Transform3D())
-	for nodo in _arena.get_children():
+	# Chi veste il fuori lo rifà: la sabbia e le rocce di prima non gli fanno ombra.
+	for nodo in _arena.get_children() if _posto != Vestito.FUORI else []:
 		if nodo is MeshInstance3D and nodo.is_in_group(Giocattolo.GRUPPO) and not nodo.has_meta(Posti.GRUPPO):
 			var dati := (nodo as MeshInstance3D).mesh.surface_get_arrays(0)
 			var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]

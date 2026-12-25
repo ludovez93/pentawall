@@ -1276,6 +1276,8 @@ func _scrivi_il_tabellone() -> void:
 	# In testa la modalità e basta: il tempo sta già nel cronometro in alto, e scritto
 	# anche qui, a un dito da lui, sembrava un pezzo dei comandi.
 	Tribune.scrivi(tribune, "FINE" if _finita else String(Modalita.NOMI[modalita()]), righe)
+	# Quello dello STADIO, nelle mappe a posti (`Vestito`).
+	Tribune.scrivi(get_node_or_null("tabelloni"), "", righe)
 	if _tabellone == null:
 		return
 	var capo := "" if righe.is_empty() else "1° %s · %s" % [String(righe[0]["nome"]),

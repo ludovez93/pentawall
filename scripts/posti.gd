@@ -958,8 +958,21 @@ static func _col_tappeto(getto: Giocattolo.Getto) -> ArrayMesh:
 
 
 ## Fuori: la sabbia fin dove finiscono i posti, e il canyon di sempre un po' più in là, senza i
-## pali della luce della palestra. Fuori dalla tabella: è l'orizzonte.
+## pali della luce della palestra. Fuori dalla tabella: è l'orizzonte. Se c'è il suo file cotto
+## (`Vestito.FUORI`) esce da lì.
 static func _fuori(arena: Arena, c: Cantiere) -> void:
+	if c.cotti.has(Vestito.FUORI):
+		return
+	var getto := Giocattolo.Getto.new()
+	for pezzo in terreno(c):
+		getto.piatto(pezzo, -0.02, Vector3.UP, Apertura.SABBIA)
+	var materiale := Giocattolo._materiale_dei_moduli()
+	Giocattolo._posa(arena, getto.mesh(), materiale, "terreno")
+	Giocattolo._fuori(arena, materiale, 18.0, false)
+
+
+## Il terreno intorno ai posti, in quattro quarti: un poligono col buco in mezzo non si triangola.
+static func terreno(c: Cantiere) -> Array[PackedVector2Array]:
 	var dentro := PackedVector2Array()
 	for nome: String in c.confini:
 		var suo := Geometry2D.offset_polygon(c.confini[nome], 0.3)[0]
@@ -970,15 +983,12 @@ static func _fuori(arena: Arena, c: Cantiere) -> void:
 			if not Geometry2D.is_polygon_clockwise(pezzo):
 				dentro = pezzo
 				break
-	var getto := Giocattolo.Getto.new()
+	var pezzi: Array[PackedVector2Array] = []
 	for x in [-320.0, 320.0]:
 		for z in [-320.0, 320.0]:
 			var quarto := PackedVector2Array([Vector2.ZERO, Vector2(x, 0), Vector2(x, z), Vector2(0, z)])
-			for pezzo in Geometry2D.clip_polygons(quarto, dentro):
-				getto.piatto(pezzo, -0.02, Vector3.UP, Apertura.SABBIA)
-	var materiale := Giocattolo._materiale_dei_moduli()
-	Giocattolo._posa(arena, getto.mesh(), materiale, "terreno")
-	Giocattolo._fuori(arena, materiale, 18.0, false)
+			pezzi.append_array(Geometry2D.clip_polygons(quarto, dentro))
+	return pezzi
 
 
 # ------------------------------------------------------------------ le cose da prendere

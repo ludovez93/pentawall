@@ -17,6 +17,9 @@ extends Resource
 ## (`Posti.Tratti`) e un pezzo per ogni segno che si vede da lontano.
 
 const CARTELLA := "res://arene/vestiti"
+## Il vestito di quello che sta intorno alla mappa — la sabbia e le rocce lontane —, che non è un posto:
+## non ha un gruppo e si disegna sempre.
+const FUORI := "FUORI"
 ## Il metadato con cui un pezzo porta i suoi dati fino al diradato.
 const COTTO := &"cotto"
 
@@ -43,15 +46,15 @@ static func percorso(mappa: String, nome: String) -> String:
 static func della_mappa(mappa: String, posti: Array) -> Array[Vestito]:
 	var fuori: Array[Vestito] = []
 	var sua := ""
-	for p: Dictionary in posti:
-		var dove := percorso(mappa, p["nome"])
+	for nome: String in posti.map(func(p: Dictionary) -> String: return p["nome"]) + [FUORI]:
+		var dove := percorso(mappa, nome)
 		if not ResourceLoader.exists(dove):
 			continue
 		if sua == "":
 			sua = FileAccess.get_sha256(Mappe.pianta(mappa))
 		var v := load(dove) as Vestito
 		if v == null or v.impronta != sua:
-			push_warning("il vestito di %s non è di questa pianta: resta grezzo. Si ricuoce (vedi Vestito)" % p["nome"])
+			push_warning("il vestito di %s non è di questa pianta: resta grezzo. Si ricuoce (vedi Vestito)" % nome)
 			continue
 		fuori.append(v)
 	return fuori
@@ -75,7 +78,8 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 			pezzo.mesh = mesh
 			pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pezzo.add_to_group(Giocattolo.GRUPPO)
-			pezzo.set_meta(Posti.GRUPPO, gruppo)
+			if gruppo != FUORI:
+				pezzo.set_meta(Posti.GRUPPO, gruppo)
 			if dati["strato"] == "pavimento":
 				pezzo.material_override = _pavimento(arena.mappa_aperta(), v.posto)
 			else:
@@ -88,9 +92,57 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 				c.cotti[gruppo] = {}
 			for nome in nomi:
 				c.cotti[gruppo][nome] = true
-			if Posti.registra:
+			if Posti.registra and gruppo != FUORI:
 				_registra(mesh, dati)
 			await arena._respiro()
+	_tabelloni(arena, c.pianta, interi)
+
+
+## **I primi tre e i loro punti sul tabellone**, scritti dal gioco: la cornice è cotta, le scritte no. Ci scrive
+## `Arena._scrivi_il_tabellone`, come su quelli delle tribune (`Tribune.scrivi`). Quattro
+## scritte e non sei: i punti sono una sola, su tre righe. Lo stesso materiale del numero dei dischi (`BersaglioBonus`):
+## per il telefono non è uno shader nuovo.
+static func _tabelloni(arena: Arena, pianta: Dictionary, interi: Array) -> void:
+	for o: Dictionary in pianta.get("segni", []):
+		if o["tipo"] != "tabellone" or not interi.has(o["posto"]):
+			continue
+		var schermo: Dictionary = (o["solidi"] as Array).filter(func(s: Dictionary) -> bool: return s["forma"] == "scatola")[0]
+		var misura := Posti._punto3(schermo["misura"])
+		var posto := Posti.posto_della_cosa(o)
+		var centro := Vector2.ZERO
+		var confine := Posti.contorno(Posti._posto(pianta, o["posto"])["poligono"])
+		for p in confine:
+			centro += p / confine.size()
+		# Guarda il campo.
+		if posto.basis.z.dot(Vector3(centro.x, 0, centro.y) - Vector3(posto.origin.x, 0, posto.origin.z)) < 0.0:
+			posto = posto * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+		var radice := Node3D.new()
+		radice.name = "tabelloni"
+		arena.add_child(radice)
+		var nodo := Node3D.new()
+		nodo.name = "tabellone_0"
+		nodo.transform = posto * Transform3D(Basis(), Posti._punto3(schermo["centro"]) + Vector3(0, 0, misura.z * 0.5 + 0.03))
+		nodo.set_meta(Posti.GRUPPO, "segno %s" % o["nome"])
+		radice.add_child(nodo)
+		var alta := misura.y * 0.27
+		var colori: Array[Color] = [Comandi.ORO, Comandi.ARGENTO, Color(0.92, 0.62, 0.38), Color(0.96, 0.95, 0.92)]
+		for k in 4:
+			var riga := Label3D.new()
+			riga.name = "riga_%d" % (k + 1) if k < 3 else "punti"
+			riga.font = Vestizione.carattere_insegne()
+			riga.font_size = 128
+			riga.pixel_size = alta / 128.0 * 0.86
+			riga.modulate = colori[k]
+			riga.outline_size = 0
+			riga.shaded = false
+			riga.double_sided = true
+			riga.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+			riga.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if k < 3 else HORIZONTAL_ALIGNMENT_RIGHT
+			riga.position = Vector3((misura.x * 0.5 - 1.1) * (-1.0 if k < 3 else 1.0), alta * (1 - k) if k < 3 else 0.0, 0.0)
+			if k == 3:
+				# Le tre righe dei punti alla stessa altezza dei tre nomi.
+				riga.line_spacing = alta / riga.pixel_size - riga.font.get_height(riga.font_size)
+			nodo.add_child(riga)
 
 
 ## Gli elementi per chi cuoce e chi collauda la tabella di vista, come li annota il cantiere: chi sta in

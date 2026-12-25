@@ -34,7 +34,14 @@ func _initialize() -> void:
 		printerr("cotto su un'altra pianta: si riparte da esporta_vestito.gd")
 		quit(1)
 		return
+	var pianta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Mappe.pianta(mappa)))
+	var posti: Array = pianta["posti"].map(func(p: Dictionary) -> String: return p["nome"])
+	var ha_pavimento := false
 	for p: Dictionary in letto["pezzi"]:
+		# Il pezzo di confine di un vicino già vestito ce l'ha lui: qui sarebbe peso morto.
+		if p["gruppo"] != posto and p["gruppo"] in posti and FileAccess.file_exists(Vestito.percorso(mappa, p["gruppo"])):
+			continue
+		ha_pavimento = ha_pavimento or p["strato"] == "pavimento"
 		var dati := []
 		dati.resize(Mesh.ARRAY_MAX)
 		dati[Mesh.ARRAY_VERTEX] = _pezzo(numeri, p["punti"]).to_vector3_array()
@@ -61,7 +68,8 @@ func _initialize() -> void:
 				(p["tratti"] as Array).size() / 2])
 	var dove := Vestito.percorso(mappa, posto)
 	var esito := ResourceSaver.save(v, dove, ResourceSaver.FLAG_COMPRESS)
-	DirAccess.copy_absolute("%s/%s_luce.png" % [da, posto.to_lower()], ProjectSettings.globalize_path(dove.replace(".res", "_luce.png")))
+	if ha_pavimento:
+		DirAccess.copy_absolute("%s/%s_luce.png" % [da, posto.to_lower()], ProjectSettings.globalize_path(dove.replace(".res", "_luce.png")))
 	print("%s: %s, %d KB" % [dove, error_string(esito), FileAccess.get_file_as_bytes(dove).size() / 1024])
 	quit(0 if esito == OK else 1)
 
