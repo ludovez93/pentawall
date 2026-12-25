@@ -22,6 +22,10 @@ extends SceneTree
 ## Uso (vuole la finestra):
 ##   godot --path . --resolution 1280x585 --fixed-fps 30
 ##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [senza_leva] [video] [avversari]
+##       [mappa=piana] [secondi=180]
+## Le mappe nuove si giocano solo nello SCONTRO. Su di loro il pilota dice anche **in che posti è
+## passato**, e per quanto; e, su tutte, **il tempo più lungo senza un avversario in vista o a
+## portata** (entro 15 m). `secondi` allunga la partita, che di suo è di un minuto.
 ## Esce con 0 se verde, con 1 se rosso. `senza_leva` è la controprova: deve dare rosso.
 ## `avversari` vale per la GARA: senza, gli avversari si tolgono al VIA e la prova dice solo
 ## se la strada si corre col pollice; con, restano in pista ed è la gara com'è nel gioco
@@ -129,6 +133,11 @@ var _prima_bandiera := -1.0
 var _dai_dischi := {}
 var _in_vista_15 := 0.0
 var _in_vista_40 := 0.0
+var _limite := 0.0
+# Tappa 17: i secondi passati in ogni posto, e quelli di fila senza nessuno in vista o vicino.
+var _nei_posti := {}
+var _da_solo := 0.0
+var _da_solo_massimo := 0.0
 # I cartelli al centro: `{"t", "testo"}`. Uno nuovo si riconosce dal suo tempo che risale.
 var _annunci: Array[Dictionary] = []
 var _resta_annuncio := 0.0
@@ -139,8 +148,21 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
+	var argomenti := Mappe.argomenti()
 	_modo = argomenti[0] if argomenti.size() > 0 else "gara"
+	var mappa := Mappe.da_riga()
+	if mappa == "" or not (Mappe.dati(mappa)["modi"] as Array).has(
+			{"gara": Modalita.GARA, "palla": Modalita.PALLA, "scontro": Modalita.SCONTRO}[_modo]):
+		printerr("mappa e modalità non vanno insieme: %s, %s" % [mappa, _modo])
+		quit(1)
+		return
+	# La scelta vale per questa partita e basta: il file del telefono non si tocca.
+	if not Mappe.pronte().has(mappa):
+		Mappe.elenco.append(Mappe.dati(mappa))
+	Mappe._scelta = mappa
+	for a in argomenti:
+		if a.begins_with("secondi="):
+			_limite = float(a.trim_prefix("secondi="))
 	_senza_leva = argomenti.has("senza_leva")
 	_non_spara = argomenti.has("non_spara")
 	_non_schiva = argomenti.has("non_schiva")
@@ -150,7 +172,7 @@ func _lavora() -> void:
 	Input.emulate_mouse_from_touch = false
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75
-	print("pilotato: %s in %s%s" % [_modo, Aspetto.NOME, " (senza leva)" if _senza_leva else ""])
+	print("pilotato: %s sulla mappa %s%s" % [_modo, Mappe.dati(mappa)["nome"], " (senza leva)" if _senza_leva else ""])
 	if argomenti.has("video"):
 		_video = "res://scatti/pilotato-%s-%d" % [_modo, Aspetto.NUMERO]
 		_registra()
@@ -202,7 +224,7 @@ func _lavora() -> void:
 		_tocco(DITO_LEVA, _punto(LEVA), true)
 		_leva_giu = true
 
-	var limite: float = TEMPI[_modo]
+	var limite: float = _limite if _limite > 0.0 else float(TEMPI[_modo])
 	while _rosso == "" and not _verde and _tempo < limite:
 		var passo := root.get_process_delta_time()
 		_tempo += passo
@@ -601,6 +623,14 @@ func _conta_chi_si_vede(passo: float) -> void:
 		_in_vista_15 += passo
 	if vicino <= Avversario.PORTATA_NOMI_APERTA:
 		_in_vista_40 += passo
+	var accanto := vicino < INF
+	for chi in _arena.avversari():
+		accanto = accanto or chi.global_position.distance_to(_tu.global_position) <= Avversario.PORTATA_ALONE
+	_da_solo = 0.0 if accanto else _da_solo + passo
+	_da_solo_massimo = maxf(_da_solo_massimo, _da_solo)
+	if Posti.e_a_posti(_arena.pianta()):
+		var posto := Posti.posto_di(_arena.pianta(), _tu.global_position)
+		_nei_posti[posto] = float(_nei_posti.get(posto, 0.0)) + passo
 
 
 ## **Il problema 5 di `PROBLEMI.md`** (tappa 13, blocco A): quanto schermo copre un solido
@@ -1050,6 +1080,12 @@ func _fine(errore: String, modalita_di_prima: int) -> void:
 			print("colpi %d, a segno %d" % [_colpi, _a_segno])
 			print("schivate %d · uscite di TU %d · pillole prese %d" % [_schivate,
 					int(_arena.numeri_di_gioco()["uscite"]), int(_arena.numeri_di_gioco()["pillole"])])
+			print("il tempo più lungo senza un avversario in vista o entro 15 m: %.1f s" % _da_solo_massimo)
+			if _arena != null and Posti.e_a_posti(_arena.pianta()):
+				var posti := PackedStringArray()
+				for p: Dictionary in _arena.pianta()["posti"]:
+					posti.append("%s %.0f s" % [p["nome"], float(_nei_posti.get(p["nome"], 0.0))])
+				print("nei posti: %s" % ", ".join(posti))
 			print("un avversario sullo schermo: entro 15 m per %.1f s, entro 40 m per %.1f s, su %.1f s"
 					% [_in_vista_15, _in_vista_40, _tempo])
 	if _modo != "gara" and _arena != null:

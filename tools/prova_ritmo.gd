@@ -20,7 +20,7 @@ extends SceneTree
 ## Dura quanto la partita, perché senza schermo la fisica resta agganciata
 ## all'orologio (`LEARNED.md` § 17) e accelerarla misurerebbe un'altra cosa.
 ##
-## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_ritmo.gd [-- <secondi fra due colpi> [ricarica]]
+## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_ritmo.gd [-- <secondi fra due colpi> [ricarica]] [mappa=piana]
 ##       (di serie 8; la tappa 12 misura 8, 16 e 24). `ricarica` prova un'altra cadenza degli
 ##       avversari al posto di quella di `Avversario.TARATURE`, senza toccare il gioco.
 
@@ -44,7 +44,11 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
+	Arena.mappa = Mappe.da_riga()
+	if Arena.mappa == "":
+		quit(1)
+		return
+	var argomenti := Mappe.argomenti()
 	var ritmo := float(argomenti[0]) if argomenti.size() > 0 and argomenti[0].is_valid_float() else RITMO
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
@@ -54,7 +58,7 @@ func _lavora() -> void:
 	arena.call("imposta_durata", DURATA)
 	arena.call("avvia_sfida")
 	print("partita da %.0f s in %s, un colpo del giocatore ogni %.0f s, livello %s"
-			% [DURATA, Aspetto.NOME, ritmo, String(Avversario.TARATURE[0]["nome"])])
+			% [DURATA, Mappe.dati(Arena.mappa)["nome"], ritmo, String(Avversario.TARATURE[0]["nome"])])
 	for bonus: BersaglioBonus in arena.call("bersagli_bonus"):
 		bonus.preso.connect(_su_disco.bind(arena, bonus))
 

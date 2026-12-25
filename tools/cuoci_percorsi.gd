@@ -13,14 +13,10 @@ extends SceneTree
 ## accorge nessuno. La pianta è un file di testo che si corregge a mano, e questa è
 ## la sua guardia.
 ##
-## Uso:  godot --headless --path . -s tools/cuoci_percorsi.gd
+## Uso:  godot --headless --path . -s tools/cuoci_percorsi.gd [-- mappa=piana]
 ##
 ## Si cuoce l'arena vestita: gli oggetti in mezzo al campo (`Gonfiabile`) sono ostacoli, e la
 ## rete deve conoscerli. Se cambiano loro, si ricuoce anche senza toccare la pianta.
-
-const PIANTA := "res://arene/palestra.json"
-const RETE := "res://arene/palestra_cammino.res"
-const IMPRONTA := "res://arene/palestra_cammino.json"
 
 ## Il corpo di chi cammina: raggio 0,42 e altezza 1,8 sono quelli del giocatore e
 ## dell'avversario, che sono lo stesso corpo. Il raggio si arrotonda in su, così la
@@ -58,6 +54,10 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	Arena.mappa = Mappe.da_riga()
+	if Arena.mappa == "":
+		quit(1)
+		return
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	# Due fotogrammi: la scena si costruisce in `_ready`, e le forme di collisione
@@ -79,15 +79,15 @@ func _lavora() -> void:
 		quit(1)
 		return
 
-	var esito := ResourceSaver.save(rete, RETE)
+	var esito := ResourceSaver.save(rete, Mappe.rete(Arena.mappa))
 	if esito != OK:
 		printerr("non si è potuta salvare la rete: errore %d" % esito)
 		quit(1)
 		return
 
 	_scrivi_impronta(poligoni, vertici)
-	print("salvata in ", RETE)
-	print("impronta in ", IMPRONTA)
+	print("salvata in ", Mappe.rete(Arena.mappa))
+	print("impronta in ", Mappe.impronta(Arena.mappa))
 	quit()
 
 
@@ -116,8 +116,8 @@ func _rete_vuota() -> NavigationMesh:
 ## rete racconta l'arena di oggi o quella di ieri.
 func _scrivi_impronta(poligoni: int, vertici: int) -> void:
 	var scheda := {
-		"pianta": PIANTA,
-		"impronta": FileAccess.get_sha256(PIANTA),
+		"pianta": Mappe.pianta(Arena.mappa),
+		"impronta": FileAccess.get_sha256(Mappe.pianta(Arena.mappa)),
 		"cotta_il": Time.get_date_string_from_system(),
 		"poligoni": poligoni,
 		"vertici": vertici,
@@ -129,6 +129,6 @@ func _scrivi_impronta(poligoni: int, vertici: int) -> void:
 			"cella": CELLA,
 		},
 	}
-	var file := FileAccess.open(IMPRONTA, FileAccess.WRITE)
+	var file := FileAccess.open(Mappe.impronta(Arena.mappa), FileAccess.WRITE)
 	file.store_string(JSON.stringify(scheda, "  ") + "\n")
 	file.close()

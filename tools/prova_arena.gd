@@ -6,11 +6,11 @@ extends SceneTree
 ## un file di testo (`arene/palestra.json`) e si può correggere senza che nessuno
 ## se ne accorga. Un'arena sbagliata sulla carta si costruisce benissimo.
 ##
-## Uso:  godot --path . -s tools/prova_arena.gd
-
-const PIANTA := "res://arene/palestra.json"
-const RETE := "res://arene/palestra_cammino.res"
-const IMPRONTA := "res://arene/palestra_cammino.json"
+## Uso:  godot --path . -s tools/prova_arena.gd [-- mappa=piana]
+##
+## Senza argomento prova la mappa di oggi. Le prove che parlano della **palestra** — la sua
+## misura, le quattro ali, le gradinate col pubblico, le tribune — si fanno solo su di lei
+## (`_di_oggi`); tutte le altre valgono per ogni mappa.
 
 ## Quanto può mancare all'arrivo perché un percorso valga «ci si arriva». Il motore
 ## di navigazione, quando la meta è irraggiungibile, **non risponde vuoto**: dà la
@@ -27,6 +27,7 @@ const PAZIENZA_MS := 40000
 var _errori := 0
 var _prove := 0
 var _arena: Node
+var _di_oggi := true
 
 
 func _initialize() -> void:
@@ -34,7 +35,12 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var pianta: Dictionary = Arena.carica_pianta(PIANTA)
+	Arena.mappa = Mappe.da_riga()
+	if Arena.mappa == "":
+		quit(1)
+		return
+	_di_oggi = Arena.mappa == Mappe.DI_SERIE
+	var pianta: Dictionary = Arena.carica_pianta(Mappe.pianta(Arena.mappa))
 	_la_pianta_ha_senso(pianta)
 
 	_arena = load("res://scenes/arena.tscn").instantiate()
@@ -43,7 +49,8 @@ func _lavora() -> void:
 	await process_frame
 	_la_scena_dice_la_stessa_cosa(pianta)
 	_il_disegno_paga_il_rimbalzo(pianta)
-	_la_tribuna_ha_il_pubblico(pianta)
+	if _di_oggi:
+		_la_tribuna_ha_il_pubblico(pianta)
 	await _la_rete_di_cammino(pianta)
 	await _lavversario_ti_raggiunge(pianta)
 	await _la_partita()
@@ -64,12 +71,13 @@ func _lavora() -> void:
 func _la_pianta_ha_senso(pianta: Dictionary) -> void:
 	var mis: Dictionary = pianta["misura"]
 	var diagonale := Vector2(float(mis["larghezza"]), float(mis["profondita"])).length()
-	# La misura di Amateur del 1999 (tappa 11, blocco E): la decisione 12 l'aveva
-	# stretta a 93 metri, dal telefono «arena piccola».
-	_conta("la diagonale sta fra 108 e 118 metri (Amateur, 80 × 80)",
-			diagonale > 108.0 and diagonale < 118.0, "%.1f m" % diagonale)
-	_conta("la traversata dura fra 14 e 15,5 secondi a 7,62 m/s",
-			diagonale / 7.62 > 14.0 and diagonale / 7.62 < 15.5, "%.1f s" % (diagonale / 7.62))
+	if _di_oggi:
+		# La misura di Amateur del 1999 (tappa 11, blocco E): la decisione 12 l'aveva
+		# stretta a 93 metri, dal telefono «arena piccola».
+		_conta("la diagonale sta fra 108 e 118 metri (Amateur, 80 × 80)",
+				diagonale > 108.0 and diagonale < 118.0, "%.1f m" % diagonale)
+		_conta("la traversata dura fra 14 e 15,5 secondi a 7,62 m/s",
+				diagonale / 7.62 > 14.0 and diagonale / 7.62 < 15.5, "%.1f s" % (diagonale / 7.62))
 	_conta("ci sono almeno sei partenze", pianta["partenze"].size() >= 6,
 			"%d" % pianta["partenze"].size())
 	_sponde_dappertutto(pianta)
@@ -81,6 +89,15 @@ func _la_pianta_ha_senso(pianta: Dictionary) -> void:
 ## ci si spara addosso ovunque, e il rimbalzo è un'opzione che paga, mai un
 ## obbligo. Se una zona resta senza, quella zona è un corridoio con un neon.
 func _sponde_dappertutto(pianta: Dictionary) -> void:
+	if not _di_oggi:
+		var senza := PackedStringArray()
+		for p: Dictionary in pianta["posti"]:
+			var sue := (pianta["sponde"] as Array).filter(func(s: Dictionary) -> bool:
+					return Posti.posto_di(pianta, _dove(s["centro"], s["quota"])) == p["nome"])
+			if sue.size() < 2:
+				senza.append("%s ne ha %d" % [p["nome"], sue.size()])
+		_conta("ci sono sponde in tutti i posti, almeno due", senza.is_empty(), ", ".join(senza))
+		return
 	var conti := {"nord": 0, "sud": 0, "est": 0, "ovest": 0, "cuore": 0}
 	for s in pianta["sponde"]:
 		var x := float(s["centro"][0])
@@ -122,8 +139,9 @@ func _le_quote_hanno_un_nome(pianta: Dictionary) -> void:
 	_conta("l'arena ha almeno tre quote diverse", quote.size() >= 3,
 			"%d quote" % quote.size())
 	var dislivello := float(pianta["misura"]["quote"][-1]) - float(pianta["misura"]["quote"][0])
-	_conta("il dislivello sta fra 6 e 12 metri", dislivello >= 6.0 and dislivello <= 12.0,
-			"%.1f m" % dislivello)
+	if _di_oggi:
+		_conta("il dislivello sta fra 6 e 12 metri", dislivello >= 6.0 and dislivello <= 12.0,
+				"%.1f m" % dislivello)
 
 
 func _dove(p: Array, quota: Variant) -> Vector3:
@@ -152,7 +170,8 @@ func _la_scena_dice_la_stessa_cosa(pianta: Dictionary) -> void:
 
 	var giocatore: Giocatore = _arena.call("giocatore")
 	_conta("il giocatore parte dentro l'arena",
-			absf(giocatore.global_position.x) < 40.0 and absf(giocatore.global_position.z) < 40.0,
+			absf(giocatore.global_position.x) < float(pianta["misura"]["larghezza"]) * 0.5
+			and absf(giocatore.global_position.z) < float(pianta["misura"]["profondita"]) * 0.5,
 			str(giocatore.global_position))
 	_conta("si comincia con la regola nuova", bool(_arena.call("solo_sponde")),
 			"si comincia da «rimbalza tutto»")
@@ -166,15 +185,17 @@ func _la_scena_dice_la_stessa_cosa(pianta: Dictionary) -> void:
 ## ricuoce, il bot cammina dentro il muro e non se ne accorge nessuno: è il motivo
 ## per cui accanto alla rete c'è l'impronta della pianta da cui è nata.
 func _la_rete_di_cammino(pianta: Dictionary) -> void:
-	_conta("la rete di cammino esiste", ResourceLoader.exists(RETE), RETE)
+	var rete := Mappe.rete(Arena.mappa)
+	var impronta := Mappe.impronta(Arena.mappa)
+	_conta("la rete di cammino esiste", ResourceLoader.exists(rete), rete)
 
 	var scheda := {}
-	if FileAccess.file_exists(IMPRONTA):
-		var letto: Variant = JSON.parse_string(FileAccess.get_file_as_string(IMPRONTA))
+	if FileAccess.file_exists(impronta):
+		var letto: Variant = JSON.parse_string(FileAccess.get_file_as_string(impronta))
 		if letto is Dictionary:
 			scheda = letto as Dictionary
 	_conta("la rete è cotta dalla pianta di oggi",
-			String(scheda.get("impronta", "")) == FileAccess.get_sha256(PIANTA),
+			String(scheda.get("impronta", "")) == FileAccess.get_sha256(Mappe.pianta(Arena.mappa)),
 			"la pianta è cambiata dopo la cottura: rilancia tools/cuoci_percorsi.gd")
 
 	var mappa: RID = _arena.get_world_3d().navigation_map
@@ -211,6 +232,10 @@ func _la_rete_di_cammino(pianta: Dictionary) -> void:
 			continue
 		if not _ci_si_arriva(mappa, casa, _dove(zona["etichetta"], float(zona["quota"]) + 0.4)):
 			isolate.append(String(zona["nome"]))
+	# Una mappa a posti ha i suoi punti di ricomparsa in ognuno: valgono loro.
+	for r: Dictionary in pianta.get("ricomparse", []):
+		if not _ci_si_arriva(mappa, casa, _dove(r["dove"], float(r["quota"]) + 0.4)):
+			isolate.append(String(r["nome"]))
 	_conta("tutte le zone con un nome si raggiungono a piedi", isolate.is_empty(),
 			", ".join(isolate))
 
@@ -312,9 +337,9 @@ func _ci_si_arriva(mappa: RID, da: Vector3, a: Vector3, tolleranza := ARRIVO) ->
 func _lavversario_ti_raggiunge(pianta: Dictionary) -> void:
 	var giocatore: Giocatore = _arena.call("giocatore")
 	var partenze: Array = pianta["partenze"]
-	# Tre traversate, scelte per essere le più scomode: la diagonale intera, il
-	# ballatoio (sette metri più in alto, e ci si sale solo dalle terrazze) e il
-	# fondo del corridoio del mattone.
+	# Tre traversate, scelte sulla palestra per essere le più scomode: la diagonale
+	# intera, il ballatoio (sette metri più in alto, e ci si sale solo dalle terrazze) e
+	# il fondo del corridoio del mattone. Sulle altre mappe sono tre coppie di posti.
 	for coppia in [[0, 3], [4, 5], [2, 0]]:
 		var casa: int = coppia[0]
 		var lontano: int = coppia[1]
@@ -774,7 +799,7 @@ func _la_sonda_parla() -> void:
 	var riga: String = sonda.riga("prova")
 	sonda.fermati("prova")
 	sonda.queue_free()
-	for pezzo in ["scena=arena", "fps=", "peggiore=", "lenti=", "avv=", "dardi=", "schermo=", "tiri=", "segno=", "presi=", "punti=", "posto=", "fine=prova"]:
+	for pezzo in ["scena=arena", "fps=", "peggiore=", "lenti=", "avv=", "dardi=", "schermo=", "tiri=", "segno=", "presi=", "punti=", "posto=", "mappa=%s" % Arena.mappa, "fine=prova"]:
 		_conta("la riga della sonda dice «%s»" % pezzo, riga.contains(pezzo), riga)
 	var fps := float(riga.get_slice("fps=", 1).get_slice("&", 0))
 	_conta("i fotogrammi al secondo della sonda sono un numero vero", fps > 0.0, riga)
@@ -837,7 +862,8 @@ func _il_cronometro_chiude() -> void:
 	# le ha chiude subito sul podio. È la controprova di `prova_aspetto`, che con le tribune
 	# la festa la vuole. Si tolgono dalla scena e si rimettono alla fine.
 	var tribune := _arena.get_node_or_null("tribune")
-	_conta("l'arena ha le tribune (la premessa della controprova qui sotto)", tribune != null)
+	if _di_oggi:
+		_conta("l'arena ha le tribune (la premessa della controprova qui sotto)", tribune != null)
 	if tribune != null:
 		_arena.remove_child(tribune)
 	_arena.call("imposta_durata", 3.0)
@@ -905,7 +931,10 @@ func _il_cronometro_chiude() -> void:
 ## il poligono e l'angolo continuano a volere lo sparring partner di prima.
 func _la_caccia() -> void:
 	var giocatore: Giocatore = _arena.call("giocatore")
-	var partenze: Array = (Arena.carica_pianta(PIANTA))["partenze"]
+	var partenze: Array = (Arena.carica_pianta(Mappe.pianta(Arena.mappa)))["partenze"]
+	if _dove(partenze[0]["dove"], 0.0).distance_to(_dove(partenze[3]["dove"], 0.0)) < 45.0:
+		print("  --   la caccia vuole due partenze lontane: su questa mappa non si prova")
+		return
 	giocatore.global_position = _dove(partenze[0]["dove"], float(partenze[0]["quota"]) + 0.4)
 	var bot := Avversario.crea(_arena, _dove(partenze[3]["dove"],
 			float(partenze[3]["quota"]) + 0.4), 0)
@@ -991,9 +1020,15 @@ func _la_rinascita_sicura() -> void:
 			stretti += 1
 		if NavigationServer3D.map_get_closest_point(mappa, dove).distance_to(dove) > 1.0:
 			fuori_rete += 1
-	_conta("i posti per rinascere sono almeno diciotto, su almeno tre quote",
-			posti.size() >= 18 and quote.size() >= 3,
-			"%d posti, %d quote" % [posti.size(), quote.size()])
+	if _di_oggi:
+		_conta("i posti per rinascere sono almeno diciotto, su almeno tre quote",
+				posti.size() >= 18 and quote.size() >= 3,
+				"%d posti, %d quote" % [posti.size(), quote.size()])
+	else:
+		var scritti: Array = (_arena.call("pianta") as Dictionary)["ricomparse"]
+		_conta("si rinasce nei punti scritti nella pianta, su più quote",
+				posti.size() == scritti.size() and quote.size() >= 2,
+				"%d posti su %d, %d quote" % [posti.size(), scritti.size(), quote.size()])
 	_conta("in ogni posto per rinascere ci sta un corpo", stretti == 0, "%d posti stretti" % stretti)
 	_conta("la rete di cammino arriva a ogni posto", fuori_rete == 0,
 			"%d posti fuori rete" % fuori_rete)

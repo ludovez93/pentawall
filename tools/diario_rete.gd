@@ -11,10 +11,9 @@ extends SceneTree
 ##   una lettera: il pezzo di rete a cui quel posto appartiene. Stessa lettera,
 ##   stesso pezzo — e fra lettere diverse non si passa a piedi.
 ##
-## Uso:  godot --path . -s tools/diario_rete.gd
+## Uso:  godot --path . -s tools/diario_rete.gd [-- mappa=piana]
 
 const PASSO := 2.0
-const META := 40.0
 const VICINO := 1.4
 const ARRIVO := 2.6
 const LETTERE := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -27,6 +26,10 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	Arena.mappa = Mappe.da_riga()
+	if Arena.mappa == "":
+		quit(1)
+		return
 	_arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(_arena)
 	# La mappa di navigazione si sincronizza nel giro della fisica, e prima di
@@ -39,22 +42,24 @@ func _lavora() -> void:
 	var mappa: RID = _arena.get_world_3d().navigation_map
 	NavigationServer3D.map_force_update(mappa)
 
-	for quota in [0.4, 3.9, 7.4, -1.6]:
-		_disegna(mappa, quota)
+	# Una tavola per ogni quota della pianta, quaranta centimetri sopra il pavimento.
+	var misura: Dictionary = (_arena.call("pianta") as Dictionary)["misura"]
+	for quota in misura["quote"]:
+		_disegna(mappa, float(quota) + 0.4, float(misura["larghezza"]) * 0.5, float(misura["profondita"]) * 0.5)
 
 	quit()
 
 
-func _disegna(mappa: RID, quota: float) -> void:
+func _disegna(mappa: RID, quota: float, meta_x: float, meta_z: float) -> void:
 	# Prima si raccolgono i posti dove c'è rete, poi si guarda chi parla con chi.
 	var posti: Array[Vector3] = []
 	var caselle: Array = []
 	var righe := 0
-	var z := -META
-	while z <= META:
+	var z := -meta_z
+	while z <= meta_z:
 		var riga: Array[int] = []
-		var x := -META
-		while x <= META:
+		var x := -meta_x
+		while x <= meta_x:
 			var punto := Vector3(x, quota, z)
 			var sopra := NavigationServer3D.map_get_closest_point(mappa, punto)
 			if sopra.distance_to(punto) > VICINO:

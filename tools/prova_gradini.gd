@@ -10,9 +10,10 @@ extends SceneTree
 ## allora guardavano rimbalzi, punti e fotogrammi: nessuno camminava sulle rampe
 ## (`LEARNED.md` § 58). Qui si cammina.
 ##
-## Uso:  godot --headless --path . -s tools/prova_gradini.gd
-
-const RETE_IMPRONTA := "res://arene/palestra_cammino.json"
+## Uso:  godot --headless --path . -s tools/prova_gradini.gd [-- mappa=piana]
+##
+## Senza argomento prova la mappa di oggi. La stanza dei tre gradini non è di nessuna mappa;
+## rampe, bordi sul vuoto e rete valgono per tutte, e gli scivoli per chi li ha.
 
 ## I tre gradini della stanza di prova: due si salgono, il terzo è la controprova —
 ## due centimetri sopra il tetto, e deve restare un muro.
@@ -35,6 +36,10 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	Arena.mappa = Mappe.da_riga()
+	if Arena.mappa == "":
+		quit(1)
+		return
 	await _il_gradino_si_sale()
 	await _nelle_rampe()
 	_la_rete_non_chiede_troppo()
@@ -145,8 +150,9 @@ func _nelle_rampe() -> void:
 		await physics_frame
 	var pianta: Dictionary = arena.call("pianta")
 	_nessun_pavimento_sopra(arena, pianta)
-	_nessun_bordo_sul_vuoto(arena)
+	_nessun_bordo_sul_vuoto(arena, pianta)
 	await _le_rampe_si_salgono(arena, pianta)
+	await _gli_scivoli_si_scendono(arena, pianta)
 	arena.queue_free()
 	await process_frame
 
@@ -207,8 +213,14 @@ func _le_rampe_si_salgono(arena: Node3D, pianta: Dictionary) -> void:
 		var lunga := piede.distance_to(cima)
 		var in_cima := 0
 		var su_un_gradino: Array[String] = []
-		for s in [0.0, -2.0, 2.0]:
+		# Le due righe di lato a due metri dall'asse, o dentro la rampa se è più stretta.
+		var fianco := minf(2.0, float(r["larghezza"]) * 0.5 - 0.6)
+		for s in [0.0, -fianco, fianco]:
 			var via: Vector2 = piede - d * 1.5 + lato * s
+			# Una riga che parte dentro un muro, o dove non c'è pavimento, non dice niente.
+			if _vuoto_sotto(spazio, Vector3(via.x, q_piede + 0.3, via.y)) \
+					or not _aria(spazio, Vector3(via.x, q_piede + 0.9, via.y)):
+				continue
 			g.global_position = Vector3(via.x, q_piede + 0.1, via.y)
 			g.velocity = Vector3.ZERO
 			g.punta(rad_to_deg(atan2(-d.x, -d.y)), 0.0)
@@ -228,6 +240,39 @@ func _le_rampe_si_salgono(arena: Node3D, pianta: Dictionary) -> void:
 	g.comandi = null
 
 
+## **Uno scivolo si scende e non si risale.** Dalla cima, spingendo in avanti, si arriva in
+## fondo; dal fondo, spingendo verso la cima, si resta giù.
+func _gli_scivoli_si_scendono(arena: Node3D, pianta: Dictionary) -> void:
+	var g: Giocatore = arena.call("giocatore")
+	var comandi := _avanti()
+	g.comandi = comandi
+	for r in pianta.get("scivoli", []):
+		var giu: bool = float(r["quota_da"]) > float(r["quota_a"])
+		var cima := _punto(r["da"] if giu else r["a"])
+		var piede := _punto(r["a"] if giu else r["da"])
+		var q_cima := maxf(float(r["quota_da"]), float(r["quota_a"]))
+		var q_piede := minf(float(r["quota_da"]), float(r["quota_a"]))
+		var d := (piede - cima).normalized()
+		var esiti := {}
+		for verso in [1.0, -1.0]:
+			var via: Vector2 = cima - d if verso > 0.0 else piede + d * 2.0
+			g.global_position = Vector3(via.x, (q_cima if verso > 0.0 else q_piede) + 0.1, via.y)
+			g.velocity = Vector3.ZERO
+			g.punta(rad_to_deg(atan2(-d.x * verso, -d.y * verso)), 0.0)
+			await physics_frame
+			await _sali(g, via, d * verso, cima.distance_to(piede) + 2.0)
+			# Di corsa giù da uno scivolo si vola: si guarda dove si atterra.
+			g.comandi = null
+			var partito := Time.get_ticks_msec()
+			while not g.is_on_floor() and Time.get_ticks_msec() - partito < 2000:
+				await physics_frame
+			g.comandi = comandi
+			esiti[verso] = g.global_position.y
+		_conta("«%s» si scende" % r["nome"], absf(float(esiti[1.0]) - q_piede) < 0.6, "a quota %.1f" % esiti[1.0])
+		_conta("«%s» non si risale" % r["nome"], float(esiti[-1.0]) < q_cima - 1.0, "a quota %.1f" % esiti[-1.0])
+	g.comandi = null
+
+
 ## **Da dove si sta in piedi non si cade nel vuoto.** Sotto l'arena non c'è niente, e
 ## chi esce dal pavimento cade per sempre. Dal telefono, il 21/11/2026: *«l'ultima
 ## partita mi ha fatto cadere nel vuoto ancora una volta»*. Era la fascia di 80 cm fra i
@@ -238,48 +283,70 @@ func _le_rampe_si_salgono(arena: Node3D, pianta: Dictionary) -> void:
 ## 84): per ogni piano su cui si sta in piedi si guardano le quattro colonne accanto, e
 ## se alla stessa altezza c'è aria e sotto non c'è niente, quello è un bordo sul vuoto.
 ## La mappa fine, per sapere dove, la fa `tools/scansione_buchi.gd`.
-func _nessun_bordo_sul_vuoto(arena: Node3D) -> void:
+func _nessun_bordo_sul_vuoto(arena: Node3D, pianta: Dictionary) -> void:
 	var spazio := arena.get_world_3d().direct_space_state
 	var passo := 0.25
-	var mezza := 39.9
-	var n := int(mezza * 2.0 / passo) + 1
+	var mezza := Vector2(float(pianta["misura"]["larghezza"]), float(pianta["misura"]["profondita"])) * 0.5 \
+			- Vector2(0.1, 0.1)
+	var alto := float(pianta["misura"]["quote"][-1]) + 0.6
+	var basso := float(pianta["misura"]["quote"][0]) - 0.6
+	# Nelle mappe a posti il recinto ha gli angoli tagliati e cade dentro la griglia: si parte dai
+	# pavimenti, non dalla cima dei suoi muri, dove nessuno arriva.
+	var piani: Array[PackedVector2Array] = []
+	if Posti.e_a_posti(pianta):
+		for zona: Dictionary in pianta["zone"]:
+			piani.append(Posti.contorno(zona["poligono"]))
 	var bordi: Array[String] = []
-	for i in n:
-		for j in n:
-			var x := -mezza + i * passo
-			var z := -mezza + j * passo
-			for h in _piani_in_piedi(spazio, x, z):
+	for i in int(mezza.x * 2.0 / passo) + 1:
+		for j in int(mezza.y * 2.0 / passo) + 1:
+			var x := -mezza.x + i * passo
+			var z := -mezza.y + j * passo
+			if not piani.is_empty() and not piani.any(func(p: PackedVector2Array) -> bool:
+					return Geometry2D.is_point_in_polygon(Vector2(x, z), p)):
+				continue
+			for h in _piani_in_piedi(spazio, x, z, basso, alto):
 				for v: Vector2 in [Vector2(passo, 0), Vector2(-passo, 0), Vector2(0, passo), Vector2(0, -passo)]:
 					var accanto := Vector3(x + v.x, h + 0.3, z + v.y)
 					if not _aria(spazio, accanto):
 						continue
-					var giu := PhysicsRayQueryParameters3D.create(accanto,
-							Vector3(accanto.x, -30.0, accanto.z), Strati.SOLIDO)
-					if spazio.intersect_ray(giu).is_empty() and bordi.size() < 400:
+					if _vuoto_sotto(spazio, accanto) and bordi.size() < 400:
 						bordi.append("(%.2f, %.2f) a quota %.1f" % [accanto.x, accanto.z, h])
 	_conta("da dove si sta in piedi non si cade nel vuoto", bordi.is_empty(),
 			"%d bordi sul vuoto, per esempio %s" % [bordi.size(), ", ".join(bordi.slice(0, 4))])
 
 
 ## Le quote su cui si sta in piedi in una colonna: pendenza sotto i 45°, un corpo di
-## spazio sopra la testa, sotto i tetti delle ali (7,6: sopra ci sono le fasce dei soffitti).
-func _piani_in_piedi(spazio: PhysicsDirectSpaceState3D, x: float, z: float) -> Array[float]:
+## spazio sopra la testa, fra il pavimento più basso e quello più alto della pianta (nella
+## palestra 7,6: sopra ci sono le fasce dei soffitti).
+func _piani_in_piedi(spazio: PhysicsDirectSpaceState3D, x: float, z: float, basso: float,
+		alto: float) -> Array[float]:
 	var fuori: Array[float] = []
 	var da := 30.0
 	for k in 16:
-		var giu := PhysicsRayQueryParameters3D.create(Vector3(x, da, z), Vector3(x, -6.0, z),
+		var giu := PhysicsRayQueryParameters3D.create(Vector3(x, da, z), Vector3(x, basso - 3.4, z),
 				Strati.SOLIDO)
 		var colpo := spazio.intersect_ray(giu)
 		if colpo.is_empty():
 			break
 		var y: float = (colpo["position"] as Vector3).y
-		if (colpo["normal"] as Vector3).y > 0.7 and y < 7.6 and y > -2.6:
+		if (colpo["normal"] as Vector3).y > 0.7 and y < alto and y > basso:
 			var su := PhysicsRayQueryParameters3D.create(Vector3(x, y + 0.05, z),
 					Vector3(x, y + Giocatore.ALTEZZA_CORPO, z), Strati.SOLIDO)
 			if spazio.intersect_ray(su).is_empty() and _aria(spazio, Vector3(x, y + 0.05, z)):
 				fuori.append(y)
 		da = y - 0.02
 	return fuori
+
+
+## Sotto non c'è niente: cinque raggi, a due centimetri l'uno dall'altro. Uno solo passa anche nel
+## filo fra due pavimenti che si toccano di sbieco, dove un corpo non passa.
+func _vuoto_sotto(spazio: PhysicsDirectSpaceState3D, punto: Vector3) -> bool:
+	for v in [Vector3.ZERO, Vector3(0.02, 0, 0), Vector3(-0.02, 0, 0), Vector3(0, 0, 0.02), Vector3(0, 0, -0.02)]:
+		var da: Vector3 = punto + v
+		if not spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, Vector3(da.x, -30.0, da.z),
+				Strati.SOLIDO)).is_empty():
+			return false
+	return true
 
 
 func _aria(spazio: PhysicsDirectSpaceState3D, punto: Vector3) -> bool:
@@ -322,7 +389,7 @@ func _muro_davanti(spazio: PhysicsDirectSpaceState3D, g: Giocatore, d: Vector2) 
 ## 04/10/2026 era cotta con 40 cm mentre il corpo ne saliva 12, e la strada degli
 ## avversari passava dove i piedi si fermavano.
 func _la_rete_non_chiede_troppo() -> void:
-	var scheda: Variant = JSON.parse_string(FileAccess.get_file_as_string(RETE_IMPRONTA))
+	var scheda: Variant = JSON.parse_string(FileAccess.get_file_as_string(Mappe.impronta(Arena.mappa)))
 	var scalino := -1.0
 	if scheda is Dictionary and (scheda as Dictionary).has("cotta_per"):
 		scalino = float(scheda["cotta_per"].get("scalino", -1.0))
