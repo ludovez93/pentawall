@@ -103,6 +103,8 @@ func _l_arena_pronta(ingresso: Node) -> void:
 	_conta("e la partita parte col fischio", float(pronta.call("conto_alla_rovescia")) > 0.0)
 	_conta("con la musica della partita", Suoni.brano() == "musica_partita", Suoni.brano())
 	_conta("la camera è quella di chi gioca", root.get_camera_3d() == giocatore.camera())
+	_conta("e i colpi si vedono: le scintille sono entrate con l'arena", Scintille.attivo != null
+			and pronta.is_ancestor_of(Scintille.attivo))
 	_conta("e l'ingresso se n'è andato", not is_instance_valid(ingresso))
 	pronta.queue_free()
 	await process_frame

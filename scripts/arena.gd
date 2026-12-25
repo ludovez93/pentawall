@@ -620,10 +620,9 @@ func entra_in_campo() -> void:
 	# Il primo colpo di una partita costava un fotogramma intero: si scalda lo
 	# shader del bagliore appena la scena si apre (LEARNED.md § 26 e 27).
 	Proiettile.scalda(self, _giocatore.camera())
-	# E le cose nuove della tappa 8: particelle e lampo dello sparo.
+	# E le cose nuove della tappa 8: le particelle.
 	if Scintille.attivo != null:
 		Scintille.attivo.scalda(_giocatore.camera())
-	_giocatore.corpo().scalda(_giocatore.camera())
 
 	_comandi.rigioca_richiesta.connect(rigioca)
 	_comandi.lancio_richiesto.connect(_lancia_la_tua)
@@ -2378,10 +2377,10 @@ func _ricompari(chi: Node3D, _da: Object) -> void:
 	# toccata, ed è quello che costa il colpo (tappa 11, blocco D1).
 	var posto := _posto_in_gara(chi) if _gara else _dove_ricomparire(chi)
 	var dove: Vector3 = posto["dove"]
-	# Chi sparisce lascia uno sbuffo, e dove riappare sale una colonna di luce nel
-	# suo colore (tappa 8, blocco G): senza, chi ricompare dall'altra parte
-	# dell'arena compare e basta, e non si capisce che cosa è successo.
-	Scintille.spento(chi.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	# Chi esce si gonfia e scoppia dov'era (tappa 18, passo 5), e dove riappare sale una
+	# colonna di luce nel suo colore (tappa 8, blocco G): senza, chi ricompare dall'altra
+	# parte dell'arena compare e basta, e non si capisce che cosa è successo.
+	Scintille.uscita(chi.call("corpo"))
 	var riga := _riga_di(chi)
 	var colore := Corpo.colore_di(String(_concorrenti[riga]["nome"]) if riga >= 0 else "TU")
 	if chi == _giocatore:

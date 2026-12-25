@@ -506,7 +506,7 @@ func _un_fotogramma() -> void:
 ## disegna la prima volta, e in partita quel momento era tutto insieme; qui è a
 ## pezzi, mentre il palco continua a girare. Dentro ci vanno anche le cose che in
 ## partita nascono dopo: un avversario col suo contorno e la targhetta, il dardo, le
-## scintille, il lampo dello sparo. Tutto si disegna con la luce e l'ambiente
+## scintille. Tutto si disegna con la luce e l'ambiente
 ## dell'arena, così gli shader escono già nella variante che userà la partita.
 func _scalda_l_arena(arena: Node) -> void:
 	var occhio := Camera3D.new()
@@ -555,7 +555,7 @@ func _scalda_l_arena(arena: Node) -> void:
 				(su as Node3D).visible = true
 			su = su.get_parent()
 
-	# Il primo fotogramma: dardo, scintille e lampo dello sparo, due volte — davanti
+	# Il primo fotogramma: dardo e scintille, due volte — davanti
 	# all'occhio, lassù lontano da ogni lampada, e davanti alla camera del giocatore,
 	# che sta sotto le lampade: in partita volano in tutti e due i posti, e per il
 	# motore sono due varianti. Le scintille vivono nella loro simulazione: per
@@ -567,7 +567,6 @@ func _scalda_l_arena(arena: Node) -> void:
 			scintille.process_mode = Node.PROCESS_MODE_ALWAYS
 			scintille.scalda(camera)
 		Proiettile.scalda(arena, camera)
-		giocatore.corpo().scalda(camera)
 	await _un_fotogramma()
 	await _un_fotogramma()
 

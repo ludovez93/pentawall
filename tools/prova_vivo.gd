@@ -123,8 +123,14 @@ func _il_blaster_di_chi_gioca() -> void:
 	_conta("a cartone chi gioca tiene la canna in su", canna.call().y > 0.8, str(canna.call()))
 	_conta("e gli avversari la tengono sulla mira",
 			(altro.get("_blaster") as Node3D).global_transform.basis.z.normalized().dot(avanti) > 0.95)
-	_conta("la nuca di chi porta il berretto ha i capelli",
-			corpo.find_child("Capelli", true, false) != null and altro.find_child("Capelli", true, false) == null)
+	# Tappa 18: casco, tuta, zaino, numero e nome stanno nella mesh del corpo, e i colori dei
+	# vertici (la luce cotta) si leggono solo col materiale comune `divise.tres`.
+	for c: Corpo in [corpo, altro]:
+		var pelle := c._pezzi_di_pelle()
+		_conta("%s è un pezzo solo, casco e zaino compresi" % c.chi, pelle.size() == 1
+				and c.find_children("*", "Label3D", true, false).is_empty(), "%d pezzi" % pelle.size())
+		_conta("e la sua luce cotta si vede", ((pelle[0] as MeshInstance3D).material_override
+				as BaseMaterial3D).vertex_color_use_as_albedo)
 	corpo.spara()
 	_conta("al colpo la canna è già sulla mira", canna.call().dot(avanti) > 0.95, str(canna.call()))
 	var bocca := corpo.bocca()
@@ -477,9 +483,34 @@ func _l_arena() -> void:
 	var prima_colpo := scintille.accese("colpo")
 	Scintille.colpo(giocatore.global_position + Vector3(0, 1, -2), Vector3.UP, Color.WHITE)
 	_conta("un colpo fa schizzare le particelle", scintille.accese("colpo") > prima_colpo)
+	await _i_colpi_di_gomma(scintille, giocatore, bots)
 
 	arena.queue_free()
 	await process_frame
+
+
+## **I colpi di gomma** (tappa 18, passo 5): lo schizzo dice chi ha preso il colpo e lo scoppio chi l'ha
+## tirato; chi esce si gonfia e scoppia; le palline saltano solo nella vasca; e niente nasce giocando.
+func _i_colpi_di_gomma(scintille: Scintille, giocatore: Giocatore, bots: Array) -> void:
+	var nodi_prima := scintille.get_child_count()
+	var preso := bots[1] as Avversario
+	var riserve: Dictionary = scintille.get("_riserve")
+	var schizzo := riserve["colpo"]["nodi"][int(riserve["colpo"]["prossimo"])] as CPUParticles3D
+	var scoppio := riserve["scoppio"]["nodi"][int(riserve["scoppio"]["prossimo"])] as CPUParticles3D
+	Scintille.preso(preso, giocatore.global_position + Vector3(0, 1, -3), giocatore)
+	_conta("lo schizzo ha il colore di chi è stato preso", schizzo.color_initial_ramp.colors[0]
+			.is_equal_approx(Corpo.colore_di(preso.personaggio)), preso.personaggio)
+	_conta("e lo scoppio quello di chi ha tirato",
+			floori(scoppio.anim_offset_min * 16.0) == int(Scintille.SCOPPI["TU"]))
+	var gonfio := (scintille.get("_gonfi") as Dictionary)[preso.personaggio] as MeshInstance3D
+	_conta("premessa: nessun gonfiabile in giro", not gonfio.visible)
+	Scintille.uscita(preso.corpo())
+	_conta("chi esce lascia un gonfiabile coi suoi colori", gonfio.visible)
+	await _aspetta(Scintille.SI_GONFIA + 0.12)
+	_conta("che scoppia in palline e pezzi di gomma", not gonfio.visible and scintille.accese("botto") > 0)
+	_conta("la vasca di palline è il catino, a filo del fondo", scintille.nella_vasca(Vector3(7.0, -2.0, 0.0))
+			and not scintille.nella_vasca(Vector3(7.0, 0.0, 0.0)) and not scintille.nella_vasca(Vector3(30.0, -2.0, 0.0)))
+	_conta("e in tutto questo non è nato niente", scintille.get_child_count() == nodi_prima)
 
 
 ## **I quattro potenziamenti nuovi** (tappa 11, blocco B): ognuno si prende passandoci

@@ -17,9 +17,13 @@ extends SceneTree
 ##       godot --path . -s tools/misura_scatti.gd
 ##       godot --path . -s tools/misura_scatti.gd -- senza-fuoco
 ##       godot --path . -s tools/misura_scatti.gd -- arena partita
+##       godot --path . -s tools/misura_scatti.gd -- arena partita insieme [mappa=piana]
 ##
 ## Con `partita` entrano in campo i cinque avversari della tappa 6: è il caso
 ## vero, e va misurato **insieme** a quello senza, o non si sa di chi è il costo.
+##
+## Con `insieme` (tappa 18, passo 5) è il caso peggiore: i cinque stanno davanti alla camera, e tutti e
+## sei sparano nello stesso fotogramma, ogni mezzo secondo, e si prendono. Uno su tre esce.
 
 const SECONDI := 12.0
 const SOGLIA_LISCIO := 0.020   ## 20 ms: sopra, il movimento smette di essere liscio
@@ -41,6 +45,8 @@ func _lavora() -> void:
 	var col_fuoco := not argomenti.has("senza-fuoco")
 	var con_partita := argomenti.has("partita")
 
+	if quale == "arena":
+		Arena.mappa = Mappe.da_riga()
 	var scena: Node = load("res://scenes/%s.tscn" % quale).instantiate()
 	root.add_child(scena)
 	for i in 60:
@@ -56,7 +62,15 @@ func _lavora() -> void:
 			await process_frame
 		quanti_bot = (scena.call("avversari") as Array).size()
 
+	var insieme := argomenti.has("insieme")
+	var prossima := 0.0
+	if insieme:
+		for bot: Avversario in scena.call("avversari"):
+			bot.set_physics_process(false)
+		scena.set("_prossima_riscelta", INF)
+
 	var tempi := []
+	var pezzi := 0
 	var colpi := 0
 	var picco_al_colpo := 0
 	# Non basta sapere **quanti** fotogrammi sono lenti: serve sapere cosa stava
@@ -74,12 +88,22 @@ func _lavora() -> void:
 		var passo := float(adesso - ultimo) / 1000000.0
 		ultimo = adesso
 		tempi.append(passo)
+		pezzi = maxi(pezzi, RenderingServer.viewport_get_render_info(root.get_viewport_rid(),
+				RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		# Ci si muove sempre: una scena ferma misura la scena più facile, non
 		# quella vera — ed è **muovendosi** che il difetto è stato riportato.
-		giocatore.gira(0.011, 0.0)
-		giocatore.velocity.x = 4.0 * sin(float(tempi.size()) * 0.05)
+		if insieme:
+			prossima -= passo
+			if prossima <= 0.0:
+				prossima = 0.5
+				_tutti_insieme(scena, giocatore)
+				colpi += 6
+				da_quando_ha_sparato = -1
+		else:
+			giocatore.gira(0.011, 0.0)
+			giocatore.velocity.x = 4.0 * sin(float(tempi.size()) * 0.05)
 		da_quando_ha_sparato += 1
-		if col_fuoco and giocatore.spara():
+		if col_fuoco and not insieme and giocatore.spara():
 			colpi += 1
 			da_quando_ha_sparato = 0
 		# Il fotogramma **subito dopo** un colpo è quello in cui nascono le nove
@@ -113,6 +137,7 @@ func _lavora() -> void:
 		quale, "a raffica" if col_fuoco else "spento", colpi, quanti_bot])
 	print("fotogrammi: %d in %.1f s  (media %.1f al secondo)" % [
 		tempi.size(), SECONDI, float(tempi.size()) / SECONDI])
+	print("pezzi disegnati, al massimo: ", pezzi)
 	print("tempo per fotogramma — mediana %.1f ms, media %.1f ms, 95° %.1f ms, PEGGIORE %.1f ms" % [
 		mediana * 1000.0, media * 1000.0, novantacinque * 1000.0, peggiore * 1000.0])
 	print("sopra i 20 ms: %d fotogrammi (%.1f%%)   sopra i 50 ms: %d (%.1f%%)" % [
@@ -124,3 +149,29 @@ func _lavora() -> void:
 		for riga in diario:
 			print(riga)
 	quit(0)
+
+
+## I sei in fila davanti alla camera, tutti interi tranne chi sta per uscire, e una salva sola.
+func _tutti_insieme(arena: Node, tu: Giocatore) -> void:
+	var dove := Vector3(-40.0, 0.05, 6.0) if Arena.mappa == "piana" else Vector3(-18.0, 0.05, 0.0)
+	var a := deg_to_rad(255.0 if Arena.mappa == "piana" else 270.0)
+	var avanti := Vector3(-sin(a), 0, -cos(a))
+	var destra := Vector3(cos(a), 0, -sin(a))
+	tu.global_position = dove
+	tu.ferma()
+	tu.punta(rad_to_deg(a), -3.0)
+	tu.set("_immunita", 0.0)
+	var bot: Array = arena.call("avversari")
+	for k in bot.size():
+		(bot[k] as Avversario).global_position = dove + avanti * [8.0, 11.0, 14.0, 16.0, 19.0][k] + destra * [0.6, 2.6, -1.8, 4.4, -5.4][k]
+		(bot[k] as Avversario).set("_immunita", 0.0)
+	tu.set("_ricarica", 0.0)
+	tu.spara()
+	for k in bot.size():
+		var chi := bot[k] as Avversario
+		var preda: Node3D = bot[k + 1] if k + 1 < bot.size() else tu
+		var da := chi._bocca()
+		var esclusi: Array[RID] = [chi.get_rid()]
+		Proiettile.lancia(arena, da, (preda.global_position + Vector3(0, 1.0, 0) - da).normalized(), esclusi, chi) \
+				.colpito.connect(chi._su_colpo)
+		chi.corpo().spara()

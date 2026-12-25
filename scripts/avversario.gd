@@ -384,7 +384,7 @@ func incassa(muri: int, da: Object = null) -> bool:
 	# perché due scritte non si coprono mai (tappa 14).
 	_nome_zitto = Comandi.VITA_ETICHETTA
 	if _corpo != null:
-		_corpo.colpito()
+		_corpo.colpito(da)
 	var valgono := Balistica.punti_del_colpo(muri)
 	centrato.emit(valgono, muri)
 	preso_da.emit(da, valgono, muri)
@@ -1186,7 +1186,7 @@ func _costruisci() -> void:
 	# Sta sopra la testa a ogni distanza: centrato sul suo punto, da lontano scendeva a
 	# coprire la faccia.
 	_targhetta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_targhetta.position = Vector3(0, ALTEZZA_CORPO + 0.12, 0)
+	_targhetta.position = Vector3(0, ALTEZZA_CORPO + 0.62, 0)
 	_targhetta.outline_modulate = Color(0.04, 0.06, 0.18, 0.92)
 	# L'anello lime a terra (tappa 14).
 	_anello = Corpo.anello_a_terra(Color(ALONI[alone_scelto]["colore"]))

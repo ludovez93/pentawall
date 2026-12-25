@@ -123,6 +123,7 @@ func _ready() -> void:
 	_comandi.pulsante_di_scena("ALONE", Color(0.45, 0.55, 0.35), cambia_alone)
 	_comandi.pulsante_di_scena("POLIGONO", Color(0.35, 0.4, 0.55), torna_al_poligono)
 
+	add_child(Scintille.new())
 	_giocatore = Giocatore.new()
 	add_child(_giocatore)
 	_giocatore.global_position = PARTENZA

@@ -85,6 +85,7 @@ func _ready() -> void:
 	# tappa 3 — che resta finché il telefono non ha risposto sulle sponde.
 	_comandi.pulsante_di_scena("ARENA", Color(0.35, 0.45, 0.7), vai_all_arena)
 	_comandi.pulsante_di_scena("ANGOLO", Color(0.35, 0.4, 0.55), vai_all_angolo)
+	add_child(Scintille.new())
 	_giocatore = Giocatore.new()
 	add_child(_giocatore)
 	_giocatore.global_position = PARTENZA_GIOCATORE

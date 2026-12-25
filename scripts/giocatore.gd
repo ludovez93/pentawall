@@ -415,7 +415,7 @@ func incassa(muri: int, da: Object = null) -> bool:
 		return false
 	_immunita = IMMUNITA
 	if _corpo != null:
-		_corpo.colpito()
+		_corpo.colpito(da)
 	var valgono := Balistica.punti_del_colpo(muri)
 	incassato.emit(valgono, muri)
 	preso_da.emit(da, valgono, muri)

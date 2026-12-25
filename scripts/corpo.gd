@@ -16,26 +16,28 @@ extends Node3D
 ## - **il busto mira mentre le gambe corrono** (`Torsione`): si può correre di lato e
 ##   all'indietro continuando a puntare il blaster dove si guarda;
 ## - **salta e spara** con le animazioni del suo file;
-## - porta **lo zaino** coi colori della squadra, il numero e il nome.
+## - porta **la divisa della lega dei caschi** (tappa 18): casco, tuta, salvagente, zaino col
+##   numero e il nome. È tutto nella mesh del corpo, con una texture sola per tutti e sei.
 ##
 ## Non tocca la fisica né le regole: chi lo porta resta una capsula per il motore,
 ## e il dardo continua a partire dalla canna di sempre. Cambia solo cosa si vede.
 ##
-## Tutto il materiale è libero (`assets/LICENZE.md`): corpi, animazioni e blaster Kenney (CC0).
+## Tutto il materiale è libero (`assets/LICENZE.md`): corpi e animazioni Kenney (CC0), caschi,
+## divise e blaster nostri (`ricerca-grezza/stato-2026-12-25/tappa18/passo4/attrezzi`).
 
-const BLASTER := "res://assets/models/kenney/blaster/blaster-a.glb"
+const BLASTER := "res://assets/models/caschi/blaster.glb"
 
 ## **Chi è chi.** I due colori della squadra: lo zaino, la targhetta, le particelle. Il
 ## contorno lime dice «avversario», il corpo (`FACCE`) dice **quale**. Le tute evitano i tre
 ## colori che parlano — l'arancio del dardo, il ciano delle sponde, il lime del contorno — e
 ## il viola dell'arena. *Scelte di lavorazione del 03/10/2026, rifacibili.*
 const PERSONAGGI := {
-	"TU": {"tuta": Color(0.13, 0.36, 0.95), "secondo": Color(0.95, 0.95, 0.97)},
-	"BRACE": {"tuta": Color(0.84, 0.12, 0.20), "secondo": Color(0.12, 0.12, 0.14)},
-	"QUARZO": {"tuta": Color(0.90, 0.91, 0.95), "secondo": Color(0.26, 0.30, 0.46)},
-	"LAMPO": {"tuta": Color(0.98, 0.80, 0.12), "secondo": Color(0.12, 0.12, 0.14)},
-	"NEBBIA": {"tuta": Color(0.90, 0.30, 0.64), "secondo": Color(0.96, 0.96, 0.98)},
-	"TORO": {"tuta": Color(0.15, 0.15, 0.18), "secondo": Color(0.84, 0.12, 0.20)},
+	"TU": {"tuta": Color("1f55f2"), "secondo": Color("ffd23a")},
+	"BRACE": {"tuta": Color("d3182e"), "secondo": Color("1e1b24")},
+	"QUARZO": {"tuta": Color("0b8a58"), "secondo": Color("bdf2d5")},
+	"LAMPO": {"tuta": Color("ffc81c"), "secondo": Color("201d26")},
+	"NEBBIA": {"tuta": Color("f25fae"), "secondo": Color("ffd6ea")},
+	"TORO": {"tuta": Color("2a2733"), "secondo": Color("eedbaf")},
 }
 
 ## L'altezza dei corpi del gioco (la capsula del giocatore e dell'avversario, che sono alte
@@ -47,30 +49,15 @@ const ALTEZZA_CORPO := 1.8
 ## metri, e larghi quasi il doppio di un corpo umano: a quindici metri si leggono come una
 ## sagoma, non come un bastone (Fable, `fable-c2.md`). Ognuno è scelto sui colori della sua
 ## tuta.
-const CARTONE := "res://assets/models/kenney/mini/"
+const CARTONE := "res://assets/models/caschi/"
 const ALTEZZA_CARTONE := 0.6713
-## NEBBIA era `character-female-f`, che ha già uno zainetto suo sulla schiena: bucava
-## quello col numero (tappa 14). Adesso è `female-a`, e le sei teste sono tutte diverse:
-## berretto, pelato, capelli lunghi neri, codini, crocchia e occhiali, ciuffo.
+const SCALA := ALTEZZA_CORPO / ALTEZZA_CARTONE
+## Dalla tappa 18 ognuno ha il casco che disegna il suo nome: stella, fiamma, saetta,
+## cristallo, nuvola, corna. Sotto ci sono gli stessi corpi Kenney, con le stesse ossa.
 const FACCE := {
-	"TU": "character-male-c", "BRACE": "character-male-b", "QUARZO": "character-female-e",
-	"LAMPO": "character-female-b", "NEBBIA": "character-female-a", "TORO": "character-male-d",
+	"TU": "casco-tu", "BRACE": "casco-brace", "QUARZO": "casco-quarzo",
+	"LAMPO": "casco-lampo", "NEBBIA": "casco-nebbia", "TORO": "casco-toro",
 }
-## **I numeri sulla schiena** (tappa 14): il 7 di TU l'ha scelto Ludovico il 14/11/2026,
-## gli altri sono di lavorazione.
-const NUMERI := {"TU": 7, "BRACE": 3, "QUARZO": 9, "LAMPO": 11, "NEBBIA": 5, "TORO": 8}
-## Lo zaino, nelle unità del modello (alto 0,67): misura, quota del centro sopra l'osso
-## del busto, e quanto sta dietro l'osso la schiena.
-const ZAINO := Vector3(0.27, 0.215, 0.13)
-const ZAINO_QUOTA := 0.045
-const ZAINO_SCHIENA := 0.055
-const ZAINO_PATTA := 0.03
-const ZAINO_FASCIA := 0.054
-const DARDO_ZAINO := Color(1.0, 0.45, 0.10)
-const PUNTA_ZAINO := Color(0.10, 0.14, 0.34)
-## I capelli sotto il berretto: il rosso del ciuffo che il modello ha davanti, in ombra. Lo
-## stesso rosso pieno, da dietro, sembrava pelle; castani, di fianco erano due capigliature.
-const NUCA := Color(0.60, 0.27, 0.14)
 
 ## La corsa del cartone: il passo della sua libreria si mescola a questa velocità (a occhio
 ## sugli scatti: è una prova).
@@ -111,7 +98,13 @@ const VELOCITA_SCATTO := 6.3
 const LIMITE_INDIETRO := deg_to_rad(110.0)
 const GIRO_MASSIMO_GAMBE := deg_to_rad(80.0)
 
-const DURATA_LAMPO_BOCCA := 0.06
+## **Il colpo sul corpo e il rinculo** (tappa 18, passo 5): secondi e radianti.
+const SCOSSA := 0.38
+const PIEGA_COLPO := 0.45
+const RINCULO := 0.20
+const PIEGA_SPARO := 0.10
+## Da quanto si vola prima che toccare terra sia un tonfo (secondi): un gradino non lo è.
+const VOLO_DA_TONFO := 0.30
 
 ## **Il ritmo delle animazioni** (04/10/2026). In Compatibility uno scheletro che si
 ## muove costa tre volte: l'albero delle animazioni lo calcola, lo scheletro rimanda
@@ -144,6 +137,15 @@ static func _leggi(percorso: String) -> Resource:
 		_letti[percorso] = load(percorso)
 	return _letti[percorso]
 
+## La mesh di un concorrente, casco e zaino compresi. Senza le ossa sta com'è nel file, a braccia larghe:
+## è il gonfiabile che scoppia quando si esce (`Scintille`).
+static func mesh_di(nome: String) -> Mesh:
+	var modello := (_leggi(CARTONE + String(FACCE[nome]) + ".glb") as PackedScene).instantiate()
+	var mesh := (modello.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	modello.free()
+	return mesh
+
+
 var chi := "BRACE"
 
 var _modello: Node3D
@@ -151,8 +153,12 @@ var _scheletro: Skeleton3D
 var _albero: AnimationTree
 var _torsione: Torsione
 var _blaster: Node3D
-var _lampo_bocca: MeshInstance3D
-var _vita_lampo_bocca := 0.0
+## Fra chi porta il corpo e il modello: è lui che si piega e si schiaccia.
+var _perno: Node3D
+var _scossa := 0.0
+var _verso_scossa := Vector3.BACK
+var _rinculo := 0.0
+var _in_volo_da := 0.0
 var _angolo_gambe := 0.0
 var _in_aria := 0.0
 ## Quanti fotogrammi sono passati dall'ultimo passo dell'animazione, e quanto tempo.
@@ -169,7 +175,6 @@ var _radar_acceso := false
 var _coperto := true
 ## Il FANTASMA: i materiali veri dei pezzi, messi da parte finché il corpo è un velo.
 var _materiali_veri := {}
-var _scritte_di_schiena: Array[Label3D] = []
 ## Il blaster di chi gioca: 0 sulla mira, 1 in su; e da quanto non tira.
 var _canna_su := 0.0
 var _da_quando_non_tira := INF
@@ -201,11 +206,8 @@ func _process(delta: float) -> void:
 		_scheletro.advance(_accumulato)
 		_accumulato = 0.0
 		_turno = 0
-	if _vita_lampo_bocca > 0.0:
-		_vita_lampo_bocca -= delta
-		var quota := clampf(_vita_lampo_bocca / DURATA_LAMPO_BOCCA, 0.0, 1.0)
-		_lampo_bocca.visible = _vita_lampo_bocca > 0.0
-		_lampo_bocca.scale = Vector3.ONE * (0.6 + 0.6 * (1.0 - quota))
+	if _scossa > 0.0 or _rinculo > 0.0:
+		_molleggia(delta)
 
 
 ## Ogni quanti fotogrammi questo corpo fa un passo d'animazione: dipende da dove sta
@@ -234,6 +236,9 @@ func _ogni() -> int:
 ## pendenza della mira (positiva in su, in radianti). Si chiama una volta per
 ## fotogramma.
 func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -> void:
+	if a_terra and _in_volo_da > VOLO_DA_TONFO:
+		Scintille.tonfo(global_position)
+	_in_volo_da = 0.0 if a_terra else _in_volo_da + delta
 	if tiene_la_canna_in_su():
 		_da_quando_non_tira += delta
 		var su := 1.0 if _da_quando_non_tira > TIENE_LA_MIRA else 0.0
@@ -274,45 +279,53 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	_albero.set("parameters/mira/blend_position", clampf(pendenza / deg_to_rad(55.0), -1.0, 1.0))
 
 
-## Lo sparo: il busto rincula e alla bocca del blaster si accende un lampo.
+## Lo sparo: il blaster scalcia, il busto va indietro con lui e dalla bocca esce uno sbuffo d'aria.
 func spara() -> void:
 	if tiene_la_canna_in_su():
 		_da_quando_non_tira = 0.0
 		_punta_il_blaster(0.0)
 	_albero.set("parameters/sparo/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
-	if _lampo_bocca != null:
-		_lampo_bocca.global_position = bocca()
-		_lampo_bocca.visible = true
-		_vita_lampo_bocca = DURATA_LAMPO_BOCCA
+	Scintille.sparo(bocca(), _blaster.global_transform.basis.z.normalized())
+	_rinculo = 1.0
 
 
-## Scalda il lampo dello sparo: si disegna una volta, trasparente, davanti alla
-## camera, così il primo colpo vero trova lo shader già pronto (`LEARNED.md` § 26).
-func scalda(camera: Camera3D) -> void:
-	if camera == null or _lampo_bocca == null:
-		return
-	var pelle := _lampo_bocca.material_override as StandardMaterial3D
-	var colore := pelle.albedo_color
-	pelle.albedo_color = Color(colore.r, colore.g, colore.b, 0.0)
-	_lampo_bocca.global_position = camera.global_position - camera.global_transform.basis.z * 0.6
-	_lampo_bocca.visible = true
-	var chi := get_instance_id()
-	get_tree().create_timer(0.2).timeout.connect(func() -> void:
-		var io := instance_from_id(chi) as Corpo
-		pelle.albedo_color = colore
-		if io != null and is_instance_valid(io) and io._vita_lampo_bocca <= 0.0:
-			io._lampo_bocca.visible = false)
+## Il colpo incassato: il corpo si schiaccia, si piega dalla parte opposta a chi ha tirato e torna
+## molleggiando, come un gonfiabile preso a pugni. Schizzo e scoppio li mette il dardo (`Scintille`).
+func colpito(da: Object = null) -> void:
+	_scossa = SCOSSA
+	_verso_scossa = Vector3.BACK
+	if da is Node3D:
+		var via := global_position - (da as Node3D).global_position
+		via.y = 0.0
+		if via.length_squared() > 0.001:
+			_verso_scossa = (global_transform.basis.orthonormalized().inverse() * via).normalized()
 
 
-## Il colpo incassato: sul petto scoppia la stella con due sbuffi (`Impatto`).
-func colpito() -> void:
-	Impatto.crea(self, global_position + Vector3(0.0, ALTEZZA_CORPO * 0.62, 0.0))
+## La molla del colpo e il contraccolpo dello sparo, sul perno ai piedi: non toccano la mira, che il
+## gioco misura dalla canna sua, né la capsula.
+func _molleggia(delta: float) -> void:
+	_scossa = maxf(_scossa - delta, 0.0)
+	_rinculo = maxf(_rinculo - delta / RINCULO, 0.0)
+	var t := 1.0 - _scossa / SCOSSA
+	var forza := exp(-3.6 * t) if _scossa > 0.0 else 0.0
+	var schiaccia := forza * cos(t * TAU * 1.6)
+	var piega := forza * cos(t * TAU * 0.9) * PIEGA_COLPO
+	var alto := 1.0 - 0.27 * schiaccia
+	if tiene_la_canna_in_su():
+		# Chi gioca si ha davanti: allungato o piegato indietro, il suo casco finiva sopra il mirino.
+		alto = minf(alto, 1.0)
+		piega *= 0.4
+	var asse := Vector3.UP.cross(_verso_scossa).normalized()
+	var busto := Basis(asse, piega) * Basis(Vector3.RIGHT, PIEGA_SPARO * _rinculo * _rinculo)
+	_perno.basis = busto * Basis.from_scale(Vector3(1.0 + 0.22 * schiaccia, alto, 1.0 + 0.22 * schiaccia))
+	_punta_il_blaster(_canna_su)
 
 
-## Il lampeggio dell'immunità, acceso e spento da chi la conta: il corpo sparisce e ricompare.
+## Il lampeggio dell'immunità, acceso e spento da chi la conta: il corpo sparisce e ricompare. Mentre
+## accusa il colpo no: partiva dal corpo spento, e la botta non si vedeva.
 func lampeggia(acceso: bool) -> void:
 	if _modello != null:
-		_modello.visible = not acceso
+		_modello.visible = not acceso or _scossa > 0.0
 
 
 ## Se il corpo in questo momento si vede: chi è appena ricomparso lampeggia, e quello che
@@ -373,6 +386,8 @@ func contorni(scuro: Color, acceso: Color, quota_filo: float) -> Array:
 		var filo := pelle_contorno(scuro)
 		var esterno := pelle_contorno(acceso)
 		filo.next_pass = esterno
+		# Il filo sopra il contorno acceso, sempre: a pari distanza l'ordine lo decideva il caso.
+		filo.render_priority = 1
 		_passate_di(pezzo)[0] = filo
 		fuori.append({"materiale": filo, "quota": quota_filo / _scala})
 		fuori.append({"materiale": esterno, "quota": 1.0 / _scala})
@@ -464,9 +479,6 @@ func fantasma(acceso: bool) -> void:
 			pezzo.material_override = _materiali_veri.get(pezzo)
 	if not acceso:
 		_materiali_veri.clear()
-	# Numero e nome sulla schiena sono scritte, non pezzi: da fantasma spariscono.
-	for scritta in _scritte_di_schiena:
-		scritta.visible = not acceso
 
 
 func e_fantasma() -> bool:
@@ -527,49 +539,6 @@ func _e_blaster(pezzo: Node) -> bool:
 
 # ------------------------------------------------------------------ costruzione
 
-func _prepara_il_lampo_bocca() -> void:
-	# Il lampo alla bocca: un disco caldo che si apre e sparisce in sei centesimi.
-	# Resta **sotto la soglia del bagliore** — sopra ci va solo il dardo, che nasce
-	# proprio lì e deve essere lui la cosa più luminosa.
-	_lampo_bocca = MeshInstance3D.new()
-	var disco := QuadMesh.new()
-	# Più largo dalla tappa 14 (era 0,34): in terza persona il lampo deve vedersi da dietro
-	# la spalla, e dura sempre sei centesimi.
-	disco.size = Vector2(0.62, 0.62)
-	_lampo_bocca.mesh = disco
-	_lampo_bocca.material_override = _pelle_lampo_bocca()
-	_lampo_bocca.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_lampo_bocca.top_level = true
-	_lampo_bocca.visible = false
-	add_child(_lampo_bocca)
-
-
-static var _pelle_bocca: StandardMaterial3D = null
-
-
-static func _pelle_lampo_bocca() -> StandardMaterial3D:
-	if _pelle_bocca != null:
-		return _pelle_bocca
-	var sfumatura := Gradient.new()
-	sfumatura.set_color(0, Color(1.0, 0.95, 0.80, 1.0))
-	sfumatura.set_color(1, Color(1.0, 0.80, 0.45, 0.0))
-	var disco := GradientTexture2D.new()
-	disco.width = 64
-	disco.height = 64
-	disco.fill = GradientTexture2D.FILL_RADIAL
-	disco.fill_from = Vector2(0.5, 0.5)
-	disco.fill_to = Vector2(1.0, 0.5)
-	disco.gradient = sfumatura
-	_pelle_bocca = StandardMaterial3D.new()
-	_pelle_bocca.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_pelle_bocca.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_pelle_bocca.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_pelle_bocca.albedo_texture = disco
-	_pelle_bocca.albedo_color = Color(0.98, 0.94, 0.86, 1.0)
-	_pelle_bocca.disable_receive_shadows = true
-	return _pelle_bocca
-
-
 ## Solo chi gioca: gli altri si guardano da davanti, e lì la canna puntata è la minaccia.
 func tiene_la_canna_in_su() -> bool:
 	return chi == "TU"
@@ -585,8 +554,12 @@ func _punta_il_blaster(quanto: float) -> void:
 	var canna := Vector3(-0.27, 0.93, 0.25).normalized()
 	var fianco := Vector3(0.93, 0.27, 0.0).cross(canna).normalized()
 	var su := mira * Quaternion(Basis(fianco, canna.cross(fianco), canna).orthonormalized())
-	_blaster.transform = Transform3D(Basis(mira.slerp(su, smoothstep(0.0, 1.0, quanto))).scaled(
-			Vector3.ONE * MISURA_BLASTER_CARTONE), PRESA_CARTONE)
+	# Il calcio dello sparo: indietro lungo la canna, muso in su, e si accorcia come una cosa di gomma.
+	var calcio := _rinculo * _rinculo
+	var dritto := Basis(mira.slerp(su, smoothstep(0.0, 1.0, quanto)))
+	_blaster.transform = Transform3D(dritto * Basis(Vector3.RIGHT, -0.62 * calcio) * Basis.from_scale(
+			Vector3(1.0 + 0.22 * calcio, 1.0 + 0.22 * calcio, 1.0 - 0.26 * calcio) * MISURA_BLASTER_CARTONE),
+			PRESA_CARTONE - dritto.z * 0.11 * calcio)
 
 
 func _costruisci() -> void:
@@ -594,9 +567,12 @@ func _costruisci() -> void:
 	_modello = (_leggi(CARTONE + file + ".glb") as PackedScene).instantiate()
 	# Nel file guarda verso +Z; da noi avanti è −Z.
 	_modello.rotation.y = PI
-	_scala = ALTEZZA_CORPO / ALTEZZA_CARTONE
+	_scala = SCALA
 	_modello.scale = Vector3.ONE * _scala
-	add_child(_modello)
+	_perno = Node3D.new()
+	_perno.name = "Perno"
+	add_child(_perno)
+	_perno.add_child(_modello)
 	_scheletro = _modello.find_child("Skeleton3D", true, false) as Skeleton3D
 
 	var attacco := BoneAttachment3D.new()
@@ -606,8 +582,6 @@ func _costruisci() -> void:
 	_blaster = (_leggi(BLASTER) as PackedScene).instantiate()
 	_punta_il_blaster(1.0 if tiene_la_canna_in_su() else 0.0)
 	attacco.add_child(_blaster)
-	_prepara_il_lampo_bocca()
-	_zaino_sulla_schiena()
 
 	var lettore := _modello.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var libreria := lettore.get_animation_library(&"")
@@ -626,115 +600,6 @@ func _costruisci() -> void:
 	_scheletro.add_child(_torsione)
 	# Albero e scheletro vanno avanti solo quando lo dice il ritmo (`_process`).
 	_scheletro.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-
-
-## **Lo zaino porta-dardi, col numero e il nome** (tappa 14, blocco A). La schiena è
-## quello che chi gioca guarda per tutta la partita, ed era un blocco liscio: adesso porta
-## uno zaino nei colori della squadra con tre dardi che spuntano, il numero grande e il
-## nome sopra — la maglia numerata di chi gioca a punti. Lo zaino è una mesh sola nel
-## getto di `Giocattolo` (colori sui vertici, il materiale dei moduli); numero e nome sono
-## due scritte senza luce. Tutto appeso all'osso del busto: si piega con la mira.
-func _zaino_sulla_schiena() -> void:
-	var dati: Dictionary = PERSONAGGI.get(chi, PERSONAGGI["BRACE"])
-	var attacco := BoneAttachment3D.new()
-	attacco.bone_name = "torso"
-	attacco.name = "Schiena"
-	_scheletro.add_child(attacco)
-
-	var tinta: Color = dati["tuta"]
-	var secondo: Color = dati["secondo"]
-	var getto := Giocattolo.Getto.new()
-	var centro := Vector3(0.0, ZAINO_QUOTA, -(ZAINO_SCHIENA + ZAINO.z * 0.5))
-	var cima := centro.y + ZAINO.y * 0.5
-	# Il sacco, la patta di sopra che sporge, la tasca bassa e le due cinghie ai lati.
-	getto.scatola(ZAINO, 0.028, tinta, Transform3D(Basis(), centro), 2, 0.3)
-	getto.scatola(Vector3(ZAINO.x + 0.016, ZAINO_PATTA, ZAINO.z + 0.016), 0.014, PUNTA_ZAINO,
-			Transform3D(Basis(), Vector3(0.0, cima - ZAINO_PATTA * 0.5 + 0.004, centro.z)), 2)
-	# La fascia del nome, in basso: il numero sta sopra, dove lo schermo non lo taglia.
-	getto.scatola(Vector3(ZAINO.x + 0.012, ZAINO_FASCIA, ZAINO.z + 0.012), 0.014, PUNTA_ZAINO,
-			Transform3D(Basis(), Vector3(0.0, centro.y - ZAINO.y * 0.5 + ZAINO_FASCIA * 0.5 - 0.004, centro.z)), 2)
-	for lato in [-1.0, 1.0]:
-		getto.scatola(Vector3(0.026, ZAINO.y * 0.78, ZAINO.z * 0.7), 0.01, secondo,
-				Transform3D(Basis(), Vector3(lato * (ZAINO.x * 0.5 + 0.004), centro.y - 0.012, centro.z)), 1)
-	# I tre dardi, gambo blu e punta arancio come quelli veri: escono dallo spigolo sinistro
-	# dello zaino, a ventaglio e fuori dalla testa (tappa 16). Davanti alla nuca sembravano
-	# chiodi piantati nel collo.
-	for k in 3:
-		var piega := Basis(Vector3.RIGHT, deg_to_rad(-14.0)) \
-				* Basis(Vector3.FORWARD, deg_to_rad(30.0 + 21.0 * float(k)))
-		var piede := Vector3(0.098 + 0.012 * float(k), cima - 0.018 - 0.020 * float(k),
-				centro.z + 0.030 - 0.03 * float(k))
-		getto.tondo(0.025, 0.150, 0.006, Giocattolo.BLU, Transform3D(piega, piede), 10)
-		getto.tondo(0.030, 0.052, 0.018, DARDO_ZAINO,
-				Transform3D(piega, piede + piega * Vector3(0.0, 0.135, 0.0)), 10)
-	_nuca()
-	var sacco := MeshInstance3D.new()
-	sacco.name = "Zaino"
-	sacco.mesh = getto.mesh()
-	# Una pelle per corpo, non una per tutti: contorno, radar e fantasma appendono le loro
-	# passate al materiale, e con una pelle sola il contorno di un avversario finiva
-	# sullo zaino di tutti. Lo shader è lo stesso dei moduli dell'arena.
-	sacco.material_override = Giocattolo._materiale_dei_moduli()
-	sacco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	attacco.add_child(sacco)
-
-	var faccia := centro.z - ZAINO.z * 0.5 - 0.003
-	var chiaro := Color(0.97, 0.97, 1.0)
-	var numero := _scritta_di_schiena(str(int(NUMERI.get(chi, 0))), 0.125,
-			chiaro if tinta.get_luminance() < 0.6 else Color(0.06, 0.09, 0.22),
-			Color(0.04, 0.06, 0.16) if tinta.get_luminance() < 0.6 else chiaro)
-	numero.name = "Numero"
-	numero.position = Vector3(0.0, centro.y + (ZAINO_FASCIA - ZAINO_PATTA) * 0.5, faccia)
-	attacco.add_child(numero)
-	var nome := _scritta_di_schiena(chi, 0.042, chiaro, Color(0.04, 0.06, 0.16))
-	nome.name = "Nome"
-	nome.position = Vector3(0.0, centro.y - ZAINO.y * 0.5 + ZAINO_FASCIA * 0.5 - 0.004, faccia - 0.007)
-	attacco.add_child(nome)
-
-
-## **I capelli sulla nuca** di chi porta il berretto (tappa 16): senza, da dietro la testa è
-## un mattone di pelle liscia nel centro dello schermo per tutta la partita.
-func _nuca() -> void:
-	if String(FACCE.get(chi, "")) != "character-male-c":
-		return
-	var attacco := BoneAttachment3D.new()
-	attacco.bone_name = "head"
-	attacco.name = "Nuca"
-	_scheletro.add_child(attacco)
-	var tinta := NUCA
-	var getto := Giocattolo.Getto.new()
-	getto.scatola(Vector3(0.392, 0.150, 0.150), 0.045, tinta,
-			Transform3D(Basis(), Vector3(0.0, 0.150, -0.118)), 2, 0.25)
-	for k in 5:
-		getto.scatola(Vector3(0.082, 0.120 + (0.022 if k % 2 == 0 else 0.0), 0.07), 0.030,
-				tinta.darkened(0.10 if k % 2 == 0 else 0.0),
-				Transform3D(Basis(), Vector3(-0.140 + 0.070 * float(k), 0.085, -0.150)), 2, 0.3)
-	var ciuffo := MeshInstance3D.new()
-	ciuffo.name = "Capelli"
-	ciuffo.mesh = getto.mesh()
-	# Una pelle sua, come lo zaino: contorno e fantasma ci appendono le loro passate.
-	ciuffo.material_override = Giocattolo._materiale_dei_moduli()
-	ciuffo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	attacco.add_child(ciuffo)
-
-
-## Una scritta sulla schiena, alta `alta` unità del modello: guarda all'indietro, senza
-## luce, col contorno scuro, una faccia sola (da davanti la copre il corpo).
-func _scritta_di_schiena(testo: String, alta: float, colore: Color, bordo: Color) -> Label3D:
-	var scritta := Label3D.new()
-	scritta.text = testo
-	scritta.font = Comandi.carattere_titolo()
-	scritta.font_size = 96
-	scritta.pixel_size = alta / 96.0
-	scritta.outline_size = 14
-	scritta.modulate = colore
-	scritta.outline_modulate = bordo
-	scritta.shaded = false
-	scritta.double_sided = false
-	scritta.alpha_cut = Label3D.ALPHA_CUT_DISCARD
-	scritta.rotation.y = PI
-	_scritte_di_schiena.append(scritta)
-	return scritta
 
 
 ## **L'anello a terra** (tappa 14): un cerchio piatto sotto i piedi, lime sotto ogni

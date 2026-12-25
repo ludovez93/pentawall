@@ -330,7 +330,7 @@ static func _blocco(arena: Arena, getto: Giocattolo.Getto, posto: Transform3D, t
 	# La fascia si arrotonda a due passi e il cuscino a tre: con gli stessi passi le facce
 	# degli spigoli venivano parallele, e qualcuna nello stesso piano (`prova_aspetto`).
 	getto.scatola(Vector3(0.5, 1.24, 1.24), 0.45, BIANCO, posto * Giocattolo._su(0.6 + 0.01), 2)
-	Apertura.solido(arena, posto, [[Apertura.scatola(misura), Giocattolo._su(0.6)]], nome)
+	Apertura.solido(arena, posto, [[Apertura.scatola(misura), Giocattolo._su(0.6)]], nome).set_meta(&"tinta", tinta)
 
 
 ## Un pouf tondo col cuscino in cima.
@@ -338,7 +338,7 @@ static func _pouf(arena: Arena, getto: Giocattolo.Getto, posto: Transform3D, tin
 		altra: Color, nome: String) -> void:
 	getto.tondo(1.0, 1.0, 0.3, tinta, posto * Giocattolo._su(0.01))
 	getto.tondo(0.86, 0.22, 0.1, altra, posto * Giocattolo._su(0.95))
-	Apertura.solido(arena, posto, [[Apertura.cilindro(1.0, 1.15), Giocattolo._su(0.575)]], nome)
+	Apertura.solido(arena, posto, [[Apertura.cilindro(1.0, 1.15), Giocattolo._su(0.575)]], nome).set_meta(&"tinta", tinta)
 
 
 ## Una ciambella gonfiabile in piedi: si tira nel buco.
@@ -355,7 +355,7 @@ static func _ciambella(arena: Arena, getto: Giocattolo.Getto, posto: Transform3D
 		[Apertura.scatola(Vector3(lato, 2.0 * grande, lato)), Giocattolo._su(centro) * Transform3D(Basis(), Vector3(grande, 0, 0))],
 		[Apertura.scatola(Vector3(2.0 * grande, lato, lato)), Giocattolo._su(centro + grande)],
 		[Apertura.scatola(Vector3(2.0 * grande, lato, lato)), Giocattolo._su(centro - grande)],
-	], nome)
+	], nome).set_meta(&"tinta", tinta)
 
 
 ## Un arco gonfiabile da attraversare, a mezzo anello, coi piedi di un altro colore.
@@ -374,7 +374,7 @@ static func _arco(arena: Arena, getto: Giocattolo.Getto, posto: Transform3D, tin
 		[Apertura.scatola(gamba), Transform3D(Basis(), Vector3(-grande, 0.8, 0))],
 		[Apertura.scatola(gamba), Transform3D(Basis(), Vector3(grande, 0.8, 0))],
 		[Apertura.scatola(Vector3(2.0, 0.8, piccolo * 2.0)), Giocattolo._su(grande + 0.02)],
-	], nome)
+	], nome).set_meta(&"tinta", tinta)
 
 
 ## Un pallone da spiaggia a spicchi, appoggiato a terra.

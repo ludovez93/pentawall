@@ -176,27 +176,32 @@ func _avanza(delta: float) -> void:
 	for tratto in tratti:
 		global_position = tratto.a
 		if tratto.bersaglio:
+			# Si chiede prima se è al riparo: incassare il colpo ce lo mette.
+			var incassa: bool = tratto.corpo != null and tratto.corpo.has_method("incassa")
+			var al_riparo: bool = incassa and tratto.corpo.has_method("immune") and tratto.corpo.call("immune")
 			colpito.emit(tratto.corpo, tratto.a, tratto.normale, _muri)
-			_accendi_lampo(tratto.a)
-			# Contro chi si può colpire schizza la gommapiuma; contro un muro che
-			# ferma, il dardo si spegne in uno sbuffo (tappa 8, blocco G).
-			if tratto.corpo != null and tratto.corpo.has_method("incassa"):
-				Scintille.colpo(tratto.a, tratto.normale, colore_riservato)
+			if incassa and not al_riparo:
+				Scintille.preso(tratto.corpo, tratto.a, tiratore)
 			else:
-				Scintille.spento(tratto.a, tratto.normale)
+				_accendi_lampo(tratto.a)
+				# Su chi è al riparo il dardo si spegne e basta; da un muro ne schizza un pezzo.
+				if incassa:
+					Scintille.spento(tratto.a, tratto.normale)
+				else:
+					Scintille.fermato(tratto.corpo, tratto.a, tratto.normale)
 			_spegni()
 			return
 		if tratto.muro:
 			if tratto.esaurito:
 				# Sesto muro: il dardo muore qui. È il limite che dà il nome al gioco.
 				_accendi_lampo(tratto.a)
-				Scintille.spento(tratto.a, tratto.normale)
+				Scintille.fermato(tratto.corpo, tratto.a, tratto.normale)
 				_spegni()
 				return
 			_muri += 1
 			_verso = _verso.bounce(tratto.normale).normalized()
 			_coda = tratto.a
-			_accendi_lampo(tratto.a)
+			_accendi_lampo(tratto.a, Scintille.SCOPPIO_DI_SPONDA)
 			# Il suono sta qui e non nella scena: così ogni posto in cui si spara
 			# — poligono, angolo, arena — conta i muri allo stesso modo.
 			Suoni.rimbalzo(tratto.a, _muri)
@@ -221,9 +226,10 @@ func _spegni() -> void:
 const DURATA_LAMPO := 0.12
 
 
-func _accendi_lampo(punto: Vector3) -> void:
+func _accendi_lampo(punto: Vector3, casella := Scintille.SCOPPIO_DEL_DARDO) -> void:
 	_lampo_acceso = DURATA_LAMPO
 	_lampo.global_position = punto
+	(_lampo.material_override as StandardMaterial3D).uv1_offset = _casella(casella)
 
 
 ## La scia: un segmento corto dietro al dardo, che si accorcia da sola dopo un
@@ -369,7 +375,15 @@ static func _pelle_lampo() -> StandardMaterial3D:
 	var materiale := _materiale_piatto(Color(2.4, 2.4, 2.4))
 	materiale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	materiale.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	# Uno scoppio a punte del foglio dei colpi (tappa 18): fino ad allora era un quadrato bianco.
+	materiale.albedo_texture = load(Scintille.FOGLIO)
+	materiale.uv1_scale = Vector3.ONE / float(Scintille.CASELLE)
+	materiale.uv1_offset = _casella(Scintille.SCOPPIO_DEL_DARDO)
 	return materiale
+
+
+static func _casella(quale: int) -> Vector3:
+	return Vector3(quale % Scintille.CASELLE, quale / Scintille.CASELLE, 0.0) / float(Scintille.CASELLE)
 
 
 func _costruisci() -> void:

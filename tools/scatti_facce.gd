@@ -16,7 +16,7 @@ const FOTO := 512
 ## Quanto è largo il quadro rispetto alla testa (dal collo alla cima: la testa a cartone è
 ## più larga che alta, e sopra ci sono berretto e capelli), di quanto si gira il
 ## personaggio (di tre quarti) e da quanto in alto lo si guarda.
-const AGIO := 1.7
+const AGIO := 2.25
 const TRE_QUARTI := 22.0
 const DALL_ALTO := 6.0
 const CAMPO := 18.0
@@ -77,7 +77,7 @@ func _lavora() -> void:
 		var cima := Corpo.ALTEZZA_CORPO
 		var alta := (cima - collo.y) * AGIO
 		# Il centro un poco sopra la metà: entrano berretto e crocchia, e sotto un filo di spalle.
-		var centro := Vector3(collo.x, (collo.y + cima) * 0.5 + 0.05, collo.z)
+		var centro := Vector3(collo.x, (collo.y + cima) * 0.5 + 0.20, collo.z)
 		var lontano := alta * 0.5 / tan(deg_to_rad(CAMPO * 0.5))
 		var verso := Vector3(0.0, sin(deg_to_rad(DALL_ALTO)), -cos(deg_to_rad(DALL_ALTO)))
 		camera.look_at_from_position(centro + verso * lontano, centro)
