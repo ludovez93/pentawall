@@ -176,23 +176,29 @@ static func impronta(arena: Arena) -> String:
 	var pianta := arena.pianta()
 	var righe := PackedStringArray()
 	for m: Dictionary in pianta["muri"]:
-		righe.append("%s %s %s %.2f %.2f %.1f %s" % [m["nome"], _due(m["centro"]), _due(m["misura"]), float(m["quota"]),
-				float(m["alto"]), float(m.get("giro", 0.0)), m["tinta"]])
+		righe.append("%s %s %s %.2f %.2f %.1f %s" % [m["nome"], _due(m["centro"]), _due(m["misura"]), _tondo(m["quota"]),
+				_tondo(m["alto"]), _tondo(m.get("giro", 0.0), 10.0), m["tinta"]])
 	for s: Dictionary in pianta["sponde"]:
-		righe.append("%s %s %.2f %s %.1f" % [s["nome"], _due(s["centro"]), float(s["quota"]), _due(s["faccia"]), float(s.get("giro", 0.0))])
+		righe.append("%s %s %.2f %s %.1f" % [s["nome"], _due(s["centro"]), _tondo(s["quota"]), _due(s["faccia"]), _tondo(s.get("giro", 0.0), 10.0)])
 	for z: Dictionary in pianta["zone"]:
-		righe.append("%.2f %s" % [float(z["quota"]), " ".join((z["poligono"] as Array).map(_due))])
+		righe.append("%.2f %s" % [_tondo(z["quota"]), " ".join((z["poligono"] as Array).map(_due))])
 	for r: Dictionary in pianta["rampe"]:
-		righe.append("%s %s %.2f %.2f %.2f" % [_due(r["da"]), _due(r["a"]), float(r["larghezza"]), float(r["quota_da"]), float(r["quota_a"])])
+		righe.append("%s %s %.2f %.2f %.2f" % [_due(r["da"]), _due(r["a"]), _tondo(r["larghezza"]), _tondo(r["quota_da"]), _tondo(r["quota_a"])])
 	for o in Gonfiabile.in_campo:
 		var posto: Transform3D = o["posto"]
-		righe.append("%s %.2f %.2f %.1f" % [o["tipo"], posto.origin.x, posto.origin.z, rad_to_deg(posto.basis.get_euler().y)])
+		righe.append("%s %.2f %.2f %.1f" % [o["tipo"], _tondo(posto.origin.x), _tondo(posto.origin.z), _tondo(rad_to_deg(posto.basis.get_euler().y), 10.0)])
 	righe.append(FileAccess.get_sha256(Palle.PERCORSO) + FileAccess.get_sha256(Bandiere.PERCORSO))
 	return "\n".join(righe).sha256_text()
 
 
 static func _due(p: Array) -> String:
-	return "%.2f;%.2f" % [float(p[0]), float(p[1])]
+	return "%.2f;%.2f" % [_tondo(p[0]), _tondo(p[1])]
+
+
+## Arrotonda qui, e non nella scrittura: a metà strada (3,625) Windows sale e Linux scende, e l'impronta cotta sul PC su
+## GitHub risultava di un'altra pianta (25/12/2026).
+static func _tondo(numero: Variant, parti := 100.0) -> float:
+	return roundf(float(numero) * parti) / parti
 
 
 ## Se un pavimento passa sopra un muro alla quota della sua cima: si guarda in quindici punti dell'impronta, sui pezzi
