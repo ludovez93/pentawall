@@ -337,6 +337,18 @@ func _il_cammino(arena: Arena) -> void:
 		if not _ci_si_arriva(mappa, posti[0]["dove"], a) or not _ci_si_arriva(mappa, a, posti[0]["dove"]):
 			rotte.append("%d in %s" % [i, a])
 	_conta("a piedi si va e si torna da tutti i %d posti in cui si ricompare" % posti.size(), rotte.is_empty(), ", ".join(rotte))
+	# E da dove ci si vuole andare: ogni sfera, e di qua e di là di ogni ponte passandoci sopra. Una
+	# bocca stretta fra due paletti lasciava fuori un'isola intera, e non se ne accorgeva nessuno.
+	var chiusi := PackedStringArray()
+	for s: Dictionary in arena.sfere_della_pianta():
+		if not _ci_si_arriva(mappa, posti[0]["dove"], s["dove"]):
+			chiusi.append("la sfera in %s" % s["dove"])
+	for p: Dictionary in arena.pianta().get("ponti", []):
+		var da := Vector3(float(p["da"][0]), float(p["quota"]), float(p["da"][1]))
+		var a := Vector3(float(p["a"][0]), float(p["quota"]), float(p["a"][1]))
+		if _lunga(mappa, da, a) > da.distance_to(a) + 4.0:
+			chiusi.append(String(p["nome"]))
+	_conta("si arriva a ogni sfera, e ogni ponte si passa", chiusi.is_empty(), ", ".join(chiusi))
 	_conta("controprova: fuori dal recinto non ci si arriva", not _ci_si_arriva(mappa, posti[0]["dove"],
 			Vector3(0, 0.4, float(arena.pianta()["misura"]["profondita"]) * 0.5 + 8.0)))
 	# Scivoli e cadute: passaggi a senso unico in discesa, e la strada ci passa davvero.
@@ -406,12 +418,17 @@ func _la_tabella(arena: Arena) -> void:
 	var manca := _mancano(arena, vista, elementi, occhi)
 	_conta("da %d camere a caso tutto quello che si vede è acceso" % occhi.size(), manca[0] == 0,
 			"%d mancanze, la prima: %s" % [manca[0], manca[1]])
+	# Si cerca in tutte le celle, non nelle camere a caso: sulla mappa alta sono due celle su cento, e a
+	# prenderne una con 250 tiri era fortuna.
 	var spenti := {}
-	for occhio in occhi:
-		var qui := vista.da_qui(occhio)
-		for p: Dictionary in arena.pianta()["posti"]:
-			if qui & (1 << noti.find(p["nome"])) == 0:
-				spenti[p["nome"]] = occhio
+	for x in vista._quante.x:
+		for y in vista._quante.y:
+			for z in vista._quante.z:
+				var occhio := vista._da + vista._passo * (Vector3(x, y, z) + Vector3.ONE * 0.5)
+				var qui := vista.da_qui(occhio)
+				for p: Dictionary in arena.pianta()["posti"]:
+					if qui & (1 << noti.find(p["nome"])) == 0:
+						spenti[p["nome"]] = occhio
 	_conta("e da qualche parte un posto intero è spento", not spenti.is_empty(), "si vede tutto da dappertutto")
 	print("         posti spenti da qualche camera: %s" % str(spenti))
 

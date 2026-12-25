@@ -226,7 +226,8 @@ static func _dentro_dal_bordo(arena: Arena, c: Dictionary) -> Vector2:
 	return dentro if arena._piano_alla_quota((p + q) * 0.5 + dentro * 0.4, float(c["quota"])) else -dentro
 
 
-## Dalla cima di uno scivolo al suo piede.
+## Dalla cima di uno scivolo al suo piede: un metro e mezzo oltre, o chi scende gira prima di aver
+## passato le sponde e ci resta contro.
 static func _discesa_dello_scivolo(arena: Node3D, r: Dictionary) -> void:
 	var da := _punto2(r["da"])
 	var a := _punto2(r["a"])
@@ -240,7 +241,7 @@ static func _discesa_dello_scivolo(arena: Node3D, r: Dictionary) -> void:
 		q_a = float(r["quota_da"])
 	var verso := (a - da).normalized()
 	_discesa(arena, Vector3(da.x - verso.x, q_da, da.y - verso.y),
-			Vector3(a.x + verso.x, q_a, a.y + verso.y), "scivolo")
+			Vector3(a.x + verso.x * 1.4, q_a, a.y + verso.y * 1.4), "scivolo")
 
 
 # ------------------------------------------------------------------ le forme
@@ -642,8 +643,9 @@ static func _gradoni(g: Giocattolo.Getto, r: Dictionary, colore: Color) -> void:
 		for h in [y, base]:
 			for v: Vector2 in [p + lato, q + lato, q - lato, p - lato]:
 				spigoli.append(Vector3(v.x, h, v.y))
+		# L'alzata nel colore del posto, più scura: da davanti di una gradinata si vedono solo quelle.
 		_solido_a_spigoli(g, spigoli, pavimento_di(colore, 1).lightened(0.1 if k % 2 == 0 else 0.0),
-				Giocattolo.corpo_calmo(colore).lightened(0.2))
+				pavimento_di(colore, 1).darkened(0.25))
 
 
 static func _muri(arena: Arena, c: Cantiere) -> void:
@@ -670,7 +672,7 @@ static func _muri(arena: Arena, c: Cantiere) -> void:
 					_strati(g, _pianta_del_muro(misura, posto), float(m["quota"]),
 							float(m["quota"]) + float(m["alto"]))
 				else:
-					_muro(g, misura, posto, colore, c.corpo(m["tinta"]), 0.05 if m["tipo"] == "gradinata" else 0.0),
+					_muro(g, misura, posto, colore, c.corpo(m["tinta"]), 0.05 if resta_pieno(m) else 0.0),
 					resta_pieno(m))
 			continue
 		# Il muro fra due posti, a metà: la parte che guarda il posto di `tinta_dietro` è sua.
@@ -695,8 +697,8 @@ static func resta_pieno(m: Dictionary) -> bool:
 
 
 ## Un muro liscio: il corpo scuro e il cappello nel colore del posto, che sporge appena. Le teste
-## del cappello restano in pari col muro: le ingoiano i piloni. Dove non ce n'è (le gradinate)
-## sporgono anche loro, di `testa`.
+## del cappello restano in pari col muro: le ingoiano i piloni. Dove non ce n'è (le gradinate, i
+## fianchi delle salite della GROTTA) sporgono anche loro, di `testa`.
 static func _muro(g: Giocattolo.Getto, misura: Vector3, posto: Transform3D, colore: Color, corpo: Color,
 		testa := 0.0) -> void:
 	var cappello := minf(CAPPELLO, misura.y * 0.25)

@@ -257,6 +257,8 @@ var _gia_schivati := {}
 var _percorso := PackedVector3Array()
 var _passo := 0
 var _prossimo_percorso := 0.0
+## Da quanto si segue la stessa strada.
+var _eta_strada := 0.0
 var _stava_camminando := false
 var _fermo_da := 0.0
 
@@ -813,8 +815,11 @@ func _gira_per_l_arena(delta: float) -> void:
 		if _duello_da > DUELLO:
 			_tregua = TREGUA
 			_eta_notizia = MEMORIA
+	# Arrivato dov'era, o fin dove porta la strada: chi si è visto l'ultima volta a mezz'aria sopra uno
+	# scivolo non si raggiunge, e ci si restava fermi in cima ad aspettare.
 	if a_posti and not _vede and not radar and ha_notizia() \
-			and global_position.distance_to(_notizia) < PASSO_PRESO * 1.5:
+			and (global_position.distance_to(_notizia) < PASSO_PRESO * 1.5 or (_eta_notizia > 1.0
+			and not _percorso.is_empty() and global_position.distance_to(_percorso[-1]) < PASSO_PRESO)):
 		_eta_notizia = MEMORIA
 	if _gli_va_addosso() or ha_notizia():
 		_ronda = Vector3.ZERO
@@ -919,9 +924,11 @@ func _direzione_tattica(delta: float) -> Vector3:
 ## vuota, e allora comanda la tattica di sempre.
 func _aggiorna_il_percorso(delta: float) -> void:
 	_prossimo_percorso -= delta
+	_eta_strada += delta
 	if _prossimo_percorso > 0.0:
 		return
 	_prossimo_percorso = RICALCOLO_PERCORSO
+	_eta_strada = 0.0
 	if not in_gara() and (bersaglio == null or not is_instance_valid(bersaglio)):
 		_percorso = PackedVector3Array()
 		return
@@ -990,7 +997,10 @@ func _controlla_se_sono_incastrato(delta: float) -> void:
 		return
 	_fermo_da = 0.0
 	_passo += 1
-	_prossimo_percorso = maxf(_prossimo_percorso, 1.0)
+	# In una mappa a posti la strada si rimanda una volta sola: chi scivola giù dalla mesa ha ancora
+	# quella di lassù, e a rimandarla ogni mezzo secondo non la rifaceva più.
+	if not a_posti or _eta_strada < 1.0:
+		_prossimo_percorso = maxf(_prossimo_percorso, 1.0)
 	if is_on_floor():
 		velocity.y = Giocatore.SPINTA_SALTO
 
