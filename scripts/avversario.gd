@@ -67,6 +67,9 @@ const ALTEZZA_SPALLE := 1.55
 const RAGGIO_CORPO := 0.42
 const ALTEZZA_CORPO := 1.8
 
+## `Corpo.dirada` di chi copre: quello che sta a meno di 2,4 m dalla camera sparisce, a 2,9 è pieno.
+const DIRADATO := 1.1
+
 const IMMUNITA := 0.8           ## secondi di pace dopo un colpo incassato
 const CONTRACCOLPO := 3.4       ## m/s di spinta all'indietro quando incassa
 
@@ -285,6 +288,8 @@ var _lampo_tacca := 0.0
 var _anello: MeshInstance3D
 var _nome_zitto := 0.0
 var _fantasma := false
+## Quanto è diradato (`dirada`): 0 pieno.
+var _rado := 0.0
 ## La festa del podio (tappa 14, blocco F): fermo, senza contorno, e salta sul posto.
 var _festa := false
 var _festa_senza_nome := false
@@ -452,6 +457,20 @@ func fantasma(acceso: bool) -> void:
 	_fantasma = acceso
 	if _corpo != null:
 		_corpo.fantasma(acceso)
+
+
+## **Chi sta fra la camera e chi gioca si dirada** (tappa 18, passo 8): al via della GARA quattro avversari
+## coprivano mezzo schermo e tutto il personaggio. Lo decide `Giocatore._dirada_chi_copre`.
+func dirada(copre: bool, delta: float) -> void:
+	if not copre and _rado == 0.0:
+		return
+	_rado = move_toward(_rado, 1.0 if copre else 0.0, delta / 0.15)
+	_corpo.dirada(_rado * DIRADATO)
+
+
+## Se è più rado che pieno: serve ai collaudi.
+func diradato() -> bool:
+	return _rado > 0.5
 
 
 ## Dove mira adesso: il punto **davanti** al bersaglio, non il bersaglio.
@@ -1174,6 +1193,7 @@ func _costruisci() -> void:
 		for contorno in _corpo.contorni(Color(0.03, 0.03, 0.06),
 				Color(ALONI[alone_scelto]["colore"]), SPESSORE_FILO):
 			_contorni.append(contorno as Dictionary)
+	_corpo.prepara_a_diradarsi()
 
 	# Il nome sopra la testa: risponde a «chi mi ha preso?» e a «chi sto colpendo?». Ha
 	# misura fissa sullo schermo e si legge fino a quaranta metri (tappa 12, D1): quando

@@ -5,7 +5,7 @@ extends RefCounted
 ## non diradato, e se del casco sta nell'inquadratura almeno un quinto, **grande sullo schermo almeno quanto
 ## tutto il casco nella vista di sempre**: con le spalle al muro se ne vede la cima, da vicino. E non deve
 ## coprire più di un sesto dello schermo (accostata alla nuca, la camera lo faceva grande mezzo schermo), né
-## il mirino, né avere davanti un solido (quello che a ridosso della camera è diradato non conta).
+## il mirino, né avere davanti un solido o un avversario (quello che a ridosso della camera è diradato non conta).
 ## **Senza schermo l'inquadratura è quadrata** (1280 × 1280), non quella del telefono: ai lati si vede meno e
 ## il casco pesa il doppio. Per un collaudo va bene, è più severo; i numeri da riferire si prendono con la
 ## finestra, a 874 × 402.
@@ -49,6 +49,11 @@ static func perche_no(tu: Giocatore) -> String:
 	var urto := tu.get_world_3d().direct_space_state.intersect_ray(raggio)
 	if not urto.is_empty() and camera.global_position.distance_to(urto["position"]) > maxf(Arena.sfumato_fino(), 0.3):
 		return "coperto"
+	# E gli avversari (passo 8): in GARA uno accanto alla camera copriva mezzo schermo, e la misura diceva zero.
+	raggio.collision_mask = Strati.COMBATTENTI
+	urto = tu.get_world_3d().direct_space_state.intersect_ray(raggio)
+	if not urto.is_empty() and not (urto["collider"].has_method("diradato") and urto["collider"].call("diradato")):
+		return "dietro a un avversario"
 	return ""
 
 

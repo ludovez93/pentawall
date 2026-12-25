@@ -486,9 +486,10 @@ func fantasma(acceso: bool) -> void:
 
 
 ## **Il corpo a puntini** (tappa 18, passo 7): quando la camera di chi gioca gli finisce addosso, il corpo si
-## consuma da vicino a lontano invece di sparire di colpo. 0 è pieno, 1 non resta quasi niente. È lo stesso
-## puntinato dei muri (`Arena._sfuma_da_vicino`), su una copia dei suoi materiali: chi non ci si trova mai
-## tiene i suoi, che non scartano pixel.
+## consuma da vicino a lontano invece di sparire di colpo. 0 è pieno; con 1 sparisce quello che sta a meno di
+## 2,2 m dalla camera, e mezzo metro oltre è pieno. È lo stesso puntinato dei muri (`Arena._sfuma_da_vicino`),
+## su una copia dei suoi materiali: chi non ci si trova mai tiene i suoi, che non scartano pixel. La copia non
+## ha contorno.
 func dirada(quanto: float) -> void:
 	if e_fantasma() or _modello == null:
 		return
@@ -506,9 +507,9 @@ func dirada(quanto: float) -> void:
 			pezzo.material_override = rado
 
 
-## Le copie a puntini, solo per il corpo di chi gioca. Ognuna ha un gemello spento, così l'ingresso ne
-## scalda lo shader con tutto il resto.
-func prepara_a_diradarsi() -> void:
+## Le copie a puntini. Quelle del corpo di chi gioca hanno un gemello spento, così l'ingresso ne scalda lo
+## shader con tutto il resto; gli avversari usano lo stesso, e non ne hanno bisogno.
+func prepara_a_diradarsi(coi_gemelli := false) -> void:
 	for nodo in _tutti(_modello):
 		var pezzo := nodo as MeshInstance3D
 		if pezzo == null or not (pezzo.get_active_material(0) is BaseMaterial3D):
@@ -517,7 +518,7 @@ func prepara_a_diradarsi() -> void:
 		rado.next_pass = null
 		rado.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 		_radi[pezzo] = rado
-	for pezzo: MeshInstance3D in _radi:
+	for pezzo: MeshInstance3D in _radi if coi_gemelli else {}:
 		var gemello := MeshInstance3D.new()
 		gemello.mesh = pezzo.mesh
 		gemello.material_override = _radi[pezzo]
@@ -557,8 +558,8 @@ func _pezzi_di_pelle() -> Array[MeshInstance3D]:
 
 
 func _passate_di(pezzo: MeshInstance3D) -> Array:
-	# Da fantasma il materiale del pezzo è il velo: le passate sono di quello vero.
-	var materiale: Material = _materiali_veri.get(pezzo, pezzo.material_override)
+	# Da fantasma il materiale del pezzo è il velo, e a puntini è la copia: le passate sono di quello vero.
+	var materiale: Material = _materiali_veri.get(pezzo, _pieni.get(pezzo, pezzo.material_override))
 	if not _passate.has(materiale):
 		_passate[materiale] = [null, null]
 	return _passate[materiale]

@@ -439,6 +439,7 @@ func in_festa(accesa: bool) -> void:
 		Arena.avvicina(global_position)
 		_rado = 0.0
 		_corpo.dirada(0.0)
+		_dirada_chi_copre(1.0, false)
 		_corpo_visibile.visible = true
 		_arma.visible = false
 		_linea.nascondi()
@@ -710,6 +711,7 @@ func _aggiorna_camera(delta: float) -> void:
 		_rado = 1.0
 	_corpo_visibile.visible = quota < 0.7 and _rado < 1.0
 	_corpo.dirada(_rado)
+	_dirada_chi_copre(delta, quota < 0.7 and _camera.current)
 	_canna.position = Vector3(0.38, -0.24, -0.85).lerp(Vector3(0.30, -0.26, -1.05), quota)
 	# Il blaster davanti agli occhi serve solo in prima persona: in terza persona
 	# il blaster è quello che il corpo tiene in mano.
@@ -720,6 +722,23 @@ func _aggiorna_camera(delta: float) -> void:
 	_arma.position = Vector3(0.38, -0.28, -0.45).lerp(Vector3(0.24, -0.27, -0.62), quota) \
 			+ Vector3(0.0, 0.015, 0.07) * calcio
 	_arma.rotation.x = 0.16 * calcio
+
+
+## **Chi copre si dirada** (tappa 18, passo 8): gli avversari a meno di tre metri dalla camera, ma solo chi sta
+## **dietro** a chi gioca. Uno davanti è un bersaglio, e resta com'è anche a un passo: quando il braccio è corto,
+## davanti può voler dire a due metri dalla camera. Chi è già diradato ha trenta centimetri di vantaggio, o sul
+## confine il contorno si accenderebbe e spegnerebbe.
+const COPRE_FINO_A := 3.0
+
+func _dirada_chi_copre(delta: float, attivo: bool) -> void:
+	var occhio := _camera.global_position
+	var avanti := -_camera.global_transform.basis.z
+	var mio := (_casco() - occhio).dot(avanti)
+	for chi: Node3D in get_tree().get_nodes_in_group(&"avversari"):
+		var suo := chi.global_position + Vector3(0, ALTEZZA_CORPO * 0.5, 0) - occhio
+		var largo := 0.3 if chi.call("diradato") else 0.0
+		chi.call("dirada", attivo and suo.length() < COPRE_FINO_A + largo
+				and suo.dot(avanti) < mio - 0.6 + largo, delta)
 
 
 ## **Il pavimento non si dirada** (tappa 13, blocco A). Di solito il pavimento più vicino
@@ -1095,7 +1114,7 @@ func _costruisci() -> void:
 	# una sfera gialla per casco. Per il motore resta la capsula di sopra.
 	_corpo = Corpo.crea("TU")
 	_corpo_visibile.add_child(_corpo)
-	_corpo.prepara_a_diradarsi()
+	_corpo.prepara_a_diradarsi(true)
 	# L'anello bianco a terra di chi gioca (tappa 14).
 	_anello_a_terra = Corpo.anello_a_terra(Color(0.97, 0.97, 1.0))
 	_corpo_visibile.add_child(_anello_a_terra)

@@ -6,7 +6,8 @@ extends SceneTree
 ## - **accanto a uno stipite** saltava da una spalla all'altra fino a sedici volte in quattro secondi, e il mirino con
 ##   lei. Si va avanti e indietro di lato in sessanta punti della mappa;
 ## - **alla rinascita** per un fotogramma stava dentro un muro. Si rinasce come fa rinascere un dardo, cioè dopo che il
-##   passo di chi gioca è già fatto.
+##   passo di chi gioca è già fatto;
+## - **gli avversari** fra la camera e chi gioca coprivano mezzo schermo. Si diradano, e quelli davanti no.
 ##
 ## La partita sta in un `SubViewport` della forma del telefono: senza schermo la finestra di Godot è quadrata, e la
 ## camera sceglie la spalla dalla forma dell'inquadratura.
@@ -82,6 +83,7 @@ func _lavora() -> void:
 	_tu.comandi = _dita
 	_conta("(la premessa: l'inquadratura ha la forma del telefono)",
 			_tu.get_viewport().get_visible_rect().size == Vector2(SCHERMO))
+	await _chi_copre_si_dirada()
 	for bot in _arena.avversari():
 		_via(bot)
 	await _sotto_le_rampe()
@@ -236,6 +238,91 @@ func _alla_rinascita(punti: Array[Vector3]) -> void:
 	_conta("rinascendo, già dal primo fotogramma la camera non sta in un muro", guai.is_empty(),
 			"%d su %d: %s" % [guai.size(), PUNTI, ", ".join(guai.slice(0, 4))])
 	ultimo.queue_free()
+
+
+# ------------------------------------------------------------------ chi copre
+
+func _chi_copre_si_dirada() -> void:
+	var bot := _arena.avversari()[0]
+	for altro in _arena.avversari():
+		_via(altro)
+	_tu.set("_immunita", 0.0)
+	# Dove chi gioca ha tutto il braccio, e davanti niente.
+	var posto: Dictionary = {}
+	for r: Dictionary in _arena.get("_rinascite"):
+		_mettiti(r["dove"], _arena.call("_verso_libero", r["dove"]))
+		for i in 40:
+			await physics_frame
+			await process_frame
+		if (_tu.get("_braccio") as SpringArm3D).get_hit_length() > Giocatore.BRACCIO_TERZA - 0.05:
+			posto = r
+			break
+	_conta("(la premessa: c'è un posto col braccio intero)", not posto.is_empty())
+	var tu_giu := _tu.global_position
+	var indietro := _tu.global_transform.basis.z
+	# La sua pelle è una passata in più dei suoi materiali: si guarda se c'è.
+	await _guarda_il_bot(bot, tu_giu + indietro * 1.6)
+	var dietro := [bot.diradato(), _col_contorno(bot), _a_puntini(bot)]
+	_conta("un avversario fra la camera e chi gioca si dirada", dietro == [true, false, true], str(dietro))
+	_conta("e il suo nome resta", (bot.get("_targhetta") as Label3D).visible)
+	bot.corpo().radar(true, Color.GREEN)
+	await _guarda_il_bot(bot, tu_giu - indietro * 1.2)
+	var davanti := [bot.diradato(), _col_contorno(bot), _a_puntini(bot)]
+	_conta("lo stesso, un passo davanti a chi gioca, è pieno e col suo contorno", davanti == [false, true, false], str(davanti))
+	_conta("e il radar acceso mentre era diradato sta sulla sua pelle vera", (bot.corpo().get("_passate") as Dictionary).keys().all(
+			func(m: Material) -> bool: return (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED))
+	bot.corpo().radar(false, Color.GREEN)
+	# Spalle al muro: il braccio è corto, e uno davanti può stare a due metri dalla camera.
+	_tu.set_physics_process(false)
+	(_tu.get("_braccio") as SpringArm3D).spring_length = 1.0
+	await _guarda_il_bot(bot, tu_giu - indietro * 1.2)
+	var vicino := _tu.camera().global_position.distance_to(bot.global_position + Vector3(0, 0.9, 0))
+	_conta("anche a camera vicina uno davanti resta pieno (%.1f m)" % vicino, not bot.diradato() and _col_contorno(bot)
+			and vicino < Giocatore.COPRE_FINO_A)
+	_tu.set_physics_process(true)
+	# A partita finita la camera è un'altra: nessuno resta a puntini.
+	await _guarda_il_bot(bot, tu_giu + indietro * 1.6)
+	_conta("(la premessa: è di nuovo diradato)", bot.diradato())
+	_tu.in_festa(true)
+	_conta("con la festa tornano tutti pieni", not bot.diradato() and _col_contorno(bot))
+	_tu.in_festa(false)
+	# Niente da compilare in partita: la copia a puntini di ogni avversario ha lo shader di quella di chi gioca, che
+	# l'ingresso ha già scaldato.
+	var miei := _shader_radi(_tu.corpo())
+	var nuovi := PackedStringArray()
+	for altro in _arena.avversari():
+		for chiave: String in _shader_radi(altro.corpo()):
+			if not miei.has(chiave):
+				nuovi.append(altro.personaggio)
+	_conta("a puntini nessuno porta uno shader nuovo", nuovi.is_empty() and not miei.is_empty(), ", ".join(nuovi))
+	_via(bot)
+
+
+func _guarda_il_bot(bot: Avversario, dove: Vector3) -> void:
+	bot.global_position = dove
+	bot.process_mode = Node.PROCESS_MODE_INHERIT
+	bot.set_physics_process(false)
+	bot.set("_immunita", 0.0)
+	for i in 20:
+		await process_frame
+
+
+func _col_contorno(bot: Avversario) -> bool:
+	return bot.corpo().contorni_accesi() and _pelli(bot).all(func(m: Material) -> bool: return m.next_pass != null)
+
+
+func _a_puntini(bot: Avversario) -> bool:
+	return _pelli(bot).all(func(m: Material) -> bool:
+		return (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER)
+
+
+## I materiali che si vedono addosso, blaster a parte: il contorno non ce l'ha.
+func _pelli(bot: Avversario) -> Array:
+	return bot.corpo().call("_pezzi_di_pelle").map(func(p: MeshInstance3D) -> Material: return p.material_override)
+
+
+func _shader_radi(corpo: Corpo) -> Array:
+	return (corpo.get("_radi") as Dictionary).values().map(func(m: Material) -> String: return Scorta.chiave_di(m))
 
 
 # ------------------------------------------------------------------ gli arnesi
