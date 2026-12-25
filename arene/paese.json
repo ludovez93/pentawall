@@ -1,0 +1,3923 @@
+{
+ "nome": "mappa_paese",
+ "titolo": "PENTAWALL - IL PAESE: la piazza",
+ "nota": "Generata da fai_paese.py insieme alla scena: solidi e case escono dallo stesso elenco.",
+ "aperta": true,
+ "vestito": "paese",
+ "misura": {
+  "larghezza": 43.6,
+  "profondita": 38,
+  "quote": [
+   0,
+   3.6,
+   4.8
+  ]
+ },
+ "posti": [
+  {
+   "nome": "PIAZZA",
+   "quota": 0,
+   "colore": "#C9BFB2",
+   "segno": "la torre dell'orologio",
+   "luce": "sole del pomeriggio",
+   "etichetta": [
+    2.6,
+    8.4
+   ],
+   "poligono": [
+    [
+     -7.2,
+     -18.2
+    ],
+    [
+     14.4,
+     -18.2
+    ],
+    [
+     14.4,
+     -1.2
+    ],
+    [
+     13.7,
+     2.9
+    ],
+    [
+     13.0,
+     8.6
+    ],
+    [
+     13.4,
+     11.4
+    ],
+    [
+     11.9,
+     15.8
+    ],
+    [
+     11.6,
+     19.7
+    ],
+    [
+     -19.1,
+     19.7
+    ],
+    [
+     -19.1,
+     2.4
+    ],
+    [
+     -14.4,
+     2.4
+    ],
+    [
+     -14.4,
+     -7.2
+    ],
+    [
+     -7.2,
+     -7.2
+    ]
+   ]
+  },
+  {
+   "nome": "VICOLO",
+   "quota": 0,
+   "colore": "#CDB894",
+   "segno": "il ponte coperto",
+   "luce": "sole del pomeriggio",
+   "etichetta": [
+    -16.4,
+    -5
+   ],
+   "poligono": [
+    [
+     -19.1,
+     -11.2
+    ],
+    [
+     -7.2,
+     -11.2
+    ],
+    [
+     -7.2,
+     -7.2
+    ],
+    [
+     -14.4,
+     -7.2
+    ],
+    [
+     -14.4,
+     2.4
+    ],
+    [
+     -19.1,
+     2.4
+    ]
+   ]
+  },
+  {
+   "nome": "ORTO",
+   "quota": 0,
+   "colore": "#8FA05A",
+   "segno": "il grande albero",
+   "luce": "sole del pomeriggio",
+   "etichetta": [
+    18.6,
+    10.6
+   ],
+   "poligono": [
+    [
+     14.4,
+     -1.2
+    ],
+    [
+     24.5,
+     -1.2
+    ],
+    [
+     24.5,
+     19.7
+    ],
+    [
+     11.6,
+     19.7
+    ],
+    [
+     11.9,
+     15.8
+    ],
+    [
+     13.4,
+     11.4
+    ],
+    [
+     13.0,
+     8.6
+    ],
+    [
+     13.7,
+     2.9
+    ]
+   ]
+  }
+ ],
+ "zone": [
+  {
+   "nome": "la piazza",
+   "posto": "PIAZZA",
+   "quota": 0.0,
+   "base": -0.6,
+   "tinta": "piazza",
+   "poligono": [
+    [
+     -19.1,
+     -11.2
+    ],
+    [
+     24.5,
+     -11.2
+    ],
+    [
+     24.5,
+     19.7
+    ],
+    [
+     -19.1,
+     19.7
+    ]
+   ]
+  },
+  {
+   "nome": "la terrazza",
+   "posto": "PIAZZA",
+   "quota": 3.6,
+   "base": -0.3,
+   "tinta": "piazza",
+   "poligono": [
+    [
+     -7.2,
+     -18
+    ],
+    [
+     14.4,
+     -18
+    ],
+    [
+     14.4,
+     -10.8
+    ],
+    [
+     9.6,
+     -10.8
+    ],
+    [
+     9.6,
+     -10.32
+    ],
+    [
+     4.8,
+     -10.32
+    ],
+    [
+     4.8,
+     -10.8
+    ],
+    [
+     -7.2,
+     -10.8
+    ]
+   ]
+  },
+  {
+   "nome": "il sagrato",
+   "posto": "PIAZZA",
+   "quota": 4.8,
+   "base": 3.3,
+   "tinta": "piazza",
+   "poligono": [
+    [
+     9.6,
+     -18
+    ],
+    [
+     14.4,
+     -18
+    ],
+    [
+     14.4,
+     -14.4
+    ],
+    [
+     9.6,
+     -14.4
+    ],
+    [
+     9.6,
+     -14.7
+    ],
+    [
+     9.12,
+     -14.7
+    ],
+    [
+     9.12,
+     -17.7
+    ],
+    [
+     9.6,
+     -17.7
+    ]
+   ]
+  },
+  {
+   "nome": "il ballatoio",
+   "posto": "PIAZZA",
+   "quota": 3.6,
+   "base": 3.42,
+   "sospesa": true,
+   "tinta": "piazza",
+   "poligono": [
+    [
+     -7.2,
+     -10.8
+    ],
+    [
+     -4.2,
+     -10.8
+    ],
+    [
+     -4.2,
+     2.77
+    ],
+    [
+     -7.2,
+     2.77
+    ]
+   ]
+  }
+ ],
+ "rampe": [
+  {
+   "nome": "lo scalone",
+   "posto": "PIAZZA",
+   "da": [
+    7.2,
+    -3.12
+   ],
+   "a": [
+    7.2,
+    -10.32
+   ],
+   "larghezza": 4.8,
+   "quota_da": 0.0,
+   "quota_a": 3.6,
+   "tinta": "piazza",
+   "piena": true,
+   "base": -0.3
+  },
+  {
+   "nome": "gli scalini del sagrato",
+   "posto": "PIAZZA",
+   "da": [
+    6.72,
+    -16.2
+   ],
+   "a": [
+    9.12,
+    -16.2
+   ],
+   "larghezza": 3.0,
+   "quota_da": 3.6,
+   "quota_a": 4.8,
+   "tinta": "piazza",
+   "piena": true,
+   "base": 3.3
+  },
+  {
+   "nome": "la scala del ballatoio",
+   "posto": "PIAZZA",
+   "da": [
+    -5.7,
+    8.29
+   ],
+   "a": [
+    -5.7,
+    2.77
+   ],
+   "larghezza": 3.0,
+   "quota_da": 0.0,
+   "quota_a": 3.6,
+   "tinta": "piazza",
+   "piena": false
+  }
+ ],
+ "scivoli": [],
+ "muri": [
+  {
+   "nome": "LOCANDA, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -10.8,
+    -2.4
+   ],
+   "misura": [
+    4.752,
+    9.6
+   ],
+   "quota": 8.1,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "LOCANDA, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -10.8,
+    -2.4
+   ],
+   "misura": [
+    2.448,
+    9.6
+   ],
+   "quota": 9.833,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "LOCANDA",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -10.8,
+    -2.4
+   ],
+   "misura": [
+    7.2,
+    9.6
+   ],
+   "quota": 0,
+   "alto": 8.1,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "BOTTEGA, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    19.2,
+    -6.0
+   ],
+   "misura": [
+    9.6,
+    6.336
+   ],
+   "quota": 7.2,
+   "alto": 2.133,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "BOTTEGA, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    19.2,
+    -6.0
+   ],
+   "misura": [
+    9.6,
+    3.264
+   ],
+   "quota": 9.333,
+   "alto": 2.133,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "BOTTEGA",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    19.2,
+    -6.0
+   ],
+   "misura": [
+    9.6,
+    9.6
+   ],
+   "quota": 0,
+   "alto": 7.2,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "BOTTEGA, balcone",
+   "posto": "PIAZZA",
+   "tipo": "parapetto",
+   "centro": [
+    13.775,
+    -6.0
+   ],
+   "misura": [
+    1.25,
+    5.0
+   ],
+   "quota": 3.42,
+   "alto": 1.35,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "terrazza, parapetto",
+   "posto": "PIAZZA",
+   "tipo": "parapetto",
+   "centro": [
+    0.3,
+    -10.95
+   ],
+   "misura": [
+    9.0,
+    0.4
+   ],
+   "quota": 3.6,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "terrazza, parapetto 2",
+   "posto": "PIAZZA",
+   "tipo": "parapetto",
+   "centro": [
+    12.0,
+    -10.95
+   ],
+   "misura": [
+    4.8,
+    0.4
+   ],
+   "quota": 3.6,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "pilastro",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    4.8,
+    -10.95
+   ],
+   "misura": [
+    0.56,
+    0.56
+   ],
+   "quota": 3.6,
+   "alto": 1.32,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "pilastro 2",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    9.6,
+    -10.95
+   ],
+   "misura": [
+    0.56,
+    0.56
+   ],
+   "quota": 3.6,
+   "alto": 1.32,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "pilastro 3",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    4.8,
+    -3.35
+   ],
+   "misura": [
+    0.62,
+    0.62
+   ],
+   "quota": 0,
+   "alto": 1.15,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "pilastro 4",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    9.6,
+    -3.35
+   ],
+   "misura": [
+    0.62,
+    0.62
+   ],
+   "quota": 0,
+   "alto": 1.15,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "sagrato, parapetto",
+   "posto": "PIAZZA",
+   "tipo": "parapetto",
+   "centro": [
+    12.0,
+    -14.6
+   ],
+   "misura": [
+    4.8,
+    0.34
+   ],
+   "quota": 4.8,
+   "alto": 1.1,
+   "giro": -0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA DEL FORNO, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -3.6,
+    -21.6
+   ],
+   "misura": [
+    4.752,
+    7.2
+   ],
+   "quota": 10.8,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA DEL FORNO, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -3.6,
+    -21.6
+   ],
+   "misura": [
+    2.448,
+    7.2
+   ],
+   "quota": 12.533,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA DEL FORNO",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -3.6,
+    -21.6
+   ],
+   "misura": [
+    7.2,
+    7.2
+   ],
+   "quota": 3.6,
+   "alto": 7.2,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA LUNGA, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    4.8,
+    -21.6
+   ],
+   "misura": [
+    9.6,
+    4.752
+   ],
+   "quota": 10.98,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA LUNGA, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    4.8,
+    -21.6
+   ],
+   "misura": [
+    9.6,
+    2.448
+   ],
+   "quota": 12.713,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA LUNGA",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    4.8,
+    -21.6
+   ],
+   "misura": [
+    9.6,
+    7.2
+   ],
+   "quota": 3.6,
+   "alto": 7.38,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "TORRE",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    12.0,
+    -20.4
+   ],
+   "misura": [
+    4.5,
+    4.5
+   ],
+   "quota": 3.6,
+   "alto": 20,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA ALTA, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -10.8,
+    -15.6
+   ],
+   "misura": [
+    4.752,
+    9.6
+   ],
+   "quota": 10.8,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA ALTA, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -10.8,
+    -15.6
+   ],
+   "misura": [
+    2.448,
+    9.6
+   ],
+   "quota": 12.533,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA ALTA",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -10.8,
+    -15.6
+   ],
+   "misura": [
+    7.2,
+    9.6
+   ],
+   "quota": 0,
+   "alto": 10.8,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA DELL'ANGOLO, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    18.0,
+    -15.6
+   ],
+   "misura": [
+    4.752,
+    9.6
+   ],
+   "quota": 10.8,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA DELL'ANGOLO, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    18.0,
+    -15.6
+   ],
+   "misura": [
+    2.448,
+    9.6
+   ],
+   "quota": 12.533,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "CASA DELL'ANGOLO",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    18.0,
+    -15.6
+   ],
+   "misura": [
+    7.2,
+    9.6
+   ],
+   "quota": 3.6,
+   "alto": 7.2,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "ballatoio, ringhiera",
+   "posto": "PIAZZA",
+   "tipo": "parapetto",
+   "centro": [
+    -4.22,
+    -4.2
+   ],
+   "misura": [
+    0.2,
+    13.2
+   ],
+   "quota": 3.6,
+   "alto": 1.32,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "ponte, ringhiera",
+   "posto": "PIAZZA",
+   "tipo": "parapetto",
+   "centro": [
+    -7.19,
+    -9.0
+   ],
+   "misura": [
+    0.18,
+    3.6
+   ],
+   "quota": 3.6,
+   "alto": 1.32,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "ballatoio, palo",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -4.26,
+    -7.05
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "ballatoio, palo 2",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -4.26,
+    -3.9
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "ballatoio, palo 3",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -4.26,
+    -0.75
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "ballatoio, palo 4",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -4.26,
+    2.25
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "ponte, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -5.65,
+    -9.0
+   ],
+   "misura": [
+    5.1,
+    4.6
+   ],
+   "quota": 7.2,
+   "alto": 0.8,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 1, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -23.4,
+    -10.8
+   ],
+   "misura": [
+    9.6,
+    6.336
+   ],
+   "quota": 7.2,
+   "alto": 2.133,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 1, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -23.4,
+    -10.8
+   ],
+   "misura": [
+    9.6,
+    3.264
+   ],
+   "quota": 9.333,
+   "alto": 2.133,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 1",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -23.4,
+    -10.8
+   ],
+   "misura": [
+    9.6,
+    9.6
+   ],
+   "quota": 0,
+   "alto": 7.2,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 2, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -22.2,
+    -2.4
+   ],
+   "misura": [
+    4.752,
+    7.2
+   ],
+   "quota": 10.44,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 2, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -22.2,
+    -2.4
+   ],
+   "misura": [
+    2.448,
+    7.2
+   ],
+   "quota": 12.173,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 2",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -22.2,
+    -2.4
+   ],
+   "misura": [
+    7.2,
+    7.2
+   ],
+   "quota": 0,
+   "alto": 10.44,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 3, tetto",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -23.4,
+    4.8
+   ],
+   "misura": [
+    9.6,
+    4.752
+   ],
+   "quota": 7.2,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 3, tetto 2",
+   "posto": "PIAZZA",
+   "tipo": "tetto",
+   "centro": [
+    -23.4,
+    4.8
+   ],
+   "misura": [
+    9.6,
+    2.448
+   ],
+   "quota": 8.933,
+   "alto": 1.733,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "PONENTE 3",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -23.4,
+    4.8
+   ],
+   "misura": [
+    9.6,
+    7.2
+   ],
+   "quota": 0,
+   "alto": 7.2,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "vicolo, muro in fondo",
+   "posto": "VICOLO",
+   "tipo": "parete",
+   "centro": [
+    -16.5,
+    -10.95
+   ],
+   "misura": [
+    4.2,
+    0.5
+   ],
+   "quota": 0.0,
+   "alto": 3.4,
+   "giro": -0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "muro di mezzogiorno, ponente",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -9.25,
+    19.4
+   ],
+   "misura": [
+    17.5,
+    0.5
+   ],
+   "quota": 0.0,
+   "alto": 2.9,
+   "giro": -0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "muro di mezzogiorno, levante",
+   "posto": "ORTO",
+   "tipo": "parete",
+   "centro": [
+    14.65,
+    19.4
+   ],
+   "misura": [
+    18.7,
+    0.5
+   ],
+   "quota": 0.0,
+   "alto": 2.9,
+   "giro": -0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "muro di levante",
+   "posto": "ORTO",
+   "tipo": "parete",
+   "centro": [
+    24.2,
+    9.2
+   ],
+   "misura": [
+    20.8,
+    0.5
+   ],
+   "quota": 0.0,
+   "alto": 2.9,
+   "giro": 90.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "muro di ponente",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -18.2,
+    13.95
+   ],
+   "misura": [
+    11.3,
+    0.5
+   ],
+   "quota": 0.0,
+   "alto": 2.9,
+   "giro": -90.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "pilastro 5",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    -0.5,
+    19.4
+   ],
+   "misura": [
+    0.95,
+    0.95
+   ],
+   "quota": 0,
+   "alto": 3.9,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "pilastro 6",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    5.3,
+    19.4
+   ],
+   "misura": [
+    0.95,
+    0.95
+   ],
+   "quota": 0,
+   "alto": 3.9,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "cancello chiuso",
+   "posto": "PIAZZA",
+   "tipo": "parete",
+   "centro": [
+    2.4,
+    19.4
+   ],
+   "misura": [
+    4.8,
+    0.2
+   ],
+   "quota": 0,
+   "alto": 3.2,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "siepe",
+   "posto": "PIAZZA",
+   "tipo": "siepe",
+   "centro": [
+    -12.9,
+    18.45
+   ],
+   "misura": [
+    10.2,
+    1.5
+   ],
+   "quota": 0,
+   "alto": 1.5,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "siepe 2",
+   "posto": "ORTO",
+   "tipo": "siepe",
+   "centro": [
+    14.45,
+    18.4
+   ],
+   "misura": [
+    4.3,
+    1.6
+   ],
+   "quota": 0,
+   "alto": 1.5,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "siepe 3",
+   "posto": "ORTO",
+   "tipo": "siepe",
+   "centro": [
+    23.15,
+    2.3
+   ],
+   "misura": [
+    1.7,
+    6.2
+   ],
+   "quota": 0,
+   "alto": 1.5,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "siepe 4",
+   "posto": "ORTO",
+   "tipo": "siepe",
+   "centro": [
+    23.15,
+    12.75
+   ],
+   "misura": [
+    1.7,
+    4.7
+   ],
+   "quota": 0,
+   "alto": 1.5,
+   "giro": 0.0,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "orto, muretto",
+   "posto": "ORTO",
+   "tipo": "parapetto",
+   "centro": [
+    13.55,
+    5.75
+   ],
+   "misura": [
+    5.743,
+    0.5
+   ],
+   "quota": 0.0,
+   "alto": 1.2,
+   "giro": -97.001,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "orto, muretto 2",
+   "posto": "ORTO",
+   "tipo": "parapetto",
+   "centro": [
+    13.05,
+    13.5
+   ],
+   "misura": [
+    4.531,
+    0.5
+   ],
+   "quota": 0.0,
+   "alto": 1.2,
+   "giro": -112.036,
+   "tinta": "piazza"
+  },
+  {
+   "nome": "orto, steccato",
+   "posto": "ORTO",
+   "tipo": "steccato",
+   "centro": [
+    18.65,
+    12.8
+   ],
+   "misura": [
+    4.9,
+    0.12
+   ],
+   "quota": 0,
+   "alto": 0.95,
+   "giro": -4.6,
+   "tinta": "piazza"
+  }
+ ],
+ "rocce": [],
+ "soffitti": [],
+ "aperture": [],
+ "ponti": [],
+ "cadute": [],
+ "ripari": [
+  {
+   "nome": "panca",
+   "posto": "PIAZZA",
+   "tipo": "panca",
+   "dove": [
+    1.6,
+    -17.3
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.3,
+      0.6,
+      0.6
+     ],
+     "centro": [
+      0,
+      0.3,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    4.4,
+    -17.2
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 2",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    -0.4,
+    -17.2
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 3",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    13.9,
+    -17.5
+   ],
+   "quota": 4.8,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 4",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    10.1,
+    -17.5
+   ],
+   "quota": 4.8,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "tavolo",
+   "posto": "PIAZZA",
+   "tipo": "tavolo",
+   "dove": [
+    13.2,
+    -12.7
+   ],
+   "quota": 3.6,
+   "giro": 90,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.4,
+      1.0,
+      1.3
+     ],
+     "centro": [
+      0,
+      0.5,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    10.2,
+    -13.9
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 2",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    10.4,
+    -11.6
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    -4.6,
+    -17.0
+   ],
+   "quota": 3.6,
+   "giro": -6,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 3",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    -3.5,
+    -16.9
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 5",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    -2.4,
+    -11.6
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 6",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    3.0,
+    -11.6
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "lampione",
+   "posto": "PIAZZA",
+   "tipo": "palo",
+   "dove": [
+    0.4,
+    -11.5
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.14,
+     "alto": 3.5,
+     "centro": [
+      0,
+      1.75,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botti sul cavalletto",
+   "posto": "PIAZZA",
+   "tipo": "riparo",
+   "dove": [
+    -6.5,
+    4.0
+   ],
+   "quota": 0.0,
+   "giro": 90,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.7,
+      1.55,
+      0.9
+     ],
+     "centro": [
+      0,
+      0.775,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "panca 2",
+   "posto": "PIAZZA",
+   "tipo": "panca",
+   "dove": [
+    -6.75,
+    -2.4
+   ],
+   "quota": 0.0,
+   "giro": 90,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.3,
+      0.6,
+      0.6
+     ],
+     "centro": [
+      0,
+      0.3,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 4",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    -6.6,
+    0.9
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "sacco",
+   "posto": "PIAZZA",
+   "tipo": "sacco",
+   "dove": [
+    -6.65,
+    -5.4
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.39,
+     "alto": 0.806,
+     "centro": [
+      0,
+      0.403,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 7",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    -6.7,
+    -6.5
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.378,
+     "alto": 0.7200000000000001,
+     "centro": [
+      0,
+      0.36000000000000004,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 5",
+   "posto": "VICOLO",
+   "tipo": "botte",
+   "dove": [
+    -14.9,
+    -0.4
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 6",
+   "posto": "VICOLO",
+   "tipo": "botte",
+   "dove": [
+    -14.9,
+    0.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.396,
+     "alto": 1.0230000000000001,
+     "centro": [
+      0,
+      0.5115000000000001,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "sacco 2",
+   "posto": "VICOLO",
+   "tipo": "sacco",
+   "dove": [
+    -7.75,
+    -7.65
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.36,
+     "alto": 0.744,
+     "centro": [
+      0,
+      0.372,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "la fontana",
+   "posto": "PIAZZA",
+   "tipo": "fontana",
+   "dove": [
+    2.6,
+    4.4
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 2.3,
+     "alto": 1.18,
+     "centro": [
+      0,
+      0.59,
+      0
+     ]
+    },
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 3.5,
+     "centro": [
+      0,
+      1.75,
+      0
+     ]
+    },
+    {
+     "forma": "cilindro",
+     "raggio": 0.95,
+     "alto": 0.3,
+     "centro": [
+      0,
+      2.25,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "mercato, la frutta",
+   "posto": "PIAZZA",
+   "tipo": "bancarella",
+   "dove": [
+    0.2,
+    -9.55
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.6,
+      0.98,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.49,
+      0.48
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.6,
+      1.38,
+      0.98
+     ],
+     "centro": [
+      0,
+      0.69,
+      -0.47
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.88,
+      0.3,
+      2.5
+     ],
+     "centro": [
+      0,
+      3.22,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "mercato, il pane",
+   "posto": "PIAZZA",
+   "tipo": "bancarella",
+   "dove": [
+    11.6,
+    1.0
+   ],
+   "quota": 0.0,
+   "giro": -78,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.6,
+      0.98,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.49,
+      0.48
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.6,
+      1.38,
+      0.98
+     ],
+     "centro": [
+      0,
+      0.69,
+      -0.47
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.88,
+      0.3,
+      2.5
+     ],
+     "centro": [
+      0,
+      3.22,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "mercato, le verdure",
+   "posto": "PIAZZA",
+   "tipo": "bancarella",
+   "dove": [
+    -1.9,
+    -2.6
+   ],
+   "quota": 0.0,
+   "giro": 24,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.2,
+      0.98,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.49,
+      0.48
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.2,
+      1.38,
+      0.98
+     ],
+     "centro": [
+      0,
+      0.69,
+      -0.47
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.4800000000000004,
+      0.3,
+      2.5
+     ],
+     "centro": [
+      0,
+      3.22,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "mercato, le stoffe",
+   "posto": "PIAZZA",
+   "tipo": "bancarella",
+   "dove": [
+    9.6,
+    11.9
+   ],
+   "quota": 0.0,
+   "giro": -122,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.4,
+      0.98,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.49,
+      0.48
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.4,
+      1.38,
+      0.98
+     ],
+     "centro": [
+      0,
+      0.69,
+      -0.47
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      3.6799999999999997,
+      0.3,
+      2.5
+     ],
+     "centro": [
+      0,
+      3.22,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "il carretto",
+   "posto": "PIAZZA",
+   "tipo": "riparo",
+   "dove": [
+    6.3,
+    9.2
+   ],
+   "quota": 0.0,
+   "giro": -72,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.45,
+      3.0
+     ],
+     "centro": [
+      0,
+      0.725,
+      -0.1
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 2",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    10.6,
+    -9.8
+   ],
+   "quota": 0.0,
+   "giro": 4,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 3",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    11.95,
+    -9.95
+   ],
+   "quota": 0.0,
+   "giro": -7,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 4",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    11.2,
+    -9.85
+   ],
+   "quota": 1.29,
+   "giro": 12,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 7",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    13.6,
+    -9.7
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 5",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    5.9,
+    0.2
+   ],
+   "quota": 0.0,
+   "giro": 30,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 8",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    4.75,
+    -0.3
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 6",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    -3.2,
+    9.6
+   ],
+   "quota": 0.0,
+   "giro": 16,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 7",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    -1.85,
+    9.5
+   ],
+   "quota": 0.0,
+   "giro": -8,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 8",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    -2.5,
+    9.55
+   ],
+   "quota": 1.29,
+   "giro": 40,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.08,
+      1.07,
+      1.08
+     ],
+     "centro": [
+      0,
+      0.535,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 9",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    -0.75,
+    9.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 10",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    13.7,
+    -0.7
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "sacco 3",
+   "posto": "PIAZZA",
+   "tipo": "sacco",
+   "dove": [
+    13.5,
+    -1.75
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.868,
+     "centro": [
+      0,
+      0.434,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 8",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    13.75,
+    -4.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.462,
+     "alto": 0.8800000000000001,
+     "centro": [
+      0,
+      0.44000000000000006,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 9",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    13.95,
+    -6.4
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.39899999999999997,
+     "alto": 0.76,
+     "centro": [
+      0,
+      0.38,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 10",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    -3.4,
+    -10.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 11",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    3.9,
+    -10.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "lampione 2",
+   "posto": "PIAZZA",
+   "tipo": "palo",
+   "dove": [
+    -2.6,
+    2.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.14,
+     "alto": 3.5,
+     "centro": [
+      0,
+      1.75,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "lampione 3",
+   "posto": "PIAZZA",
+   "tipo": "palo",
+   "dove": [
+    9.9,
+    -2.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.14,
+     "alto": 3.5,
+     "centro": [
+      0,
+      1.75,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "lampione 4",
+   "posto": "PIAZZA",
+   "tipo": "palo",
+   "dove": [
+    8.0,
+    16.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.14,
+     "alto": 3.5,
+     "centro": [
+      0,
+      1.75,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "lampione 5",
+   "posto": "PIAZZA",
+   "tipo": "palo",
+   "dove": [
+    -9.0,
+    13.9
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.14,
+     "alto": 3.5,
+     "centro": [
+      0,
+      1.75,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassette",
+   "posto": "PIAZZA",
+   "tipo": "cassette",
+   "dove": [
+    2.55,
+    -9.6
+   ],
+   "quota": 0.0,
+   "giro": 90,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.52,
+      0.28,
+      0.46
+     ],
+     "centro": [
+      0,
+      0.14,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassette 2",
+   "posto": "PIAZZA",
+   "tipo": "cassette",
+   "dove": [
+    13.45,
+    2.3
+   ],
+   "quota": 0.0,
+   "giro": 80,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.52,
+      0.28,
+      0.46
+     ],
+     "centro": [
+      0,
+      0.14,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassette 3",
+   "posto": "PIAZZA",
+   "tipo": "cassette",
+   "dove": [
+    -3.95,
+    -3.8
+   ],
+   "quota": 0.0,
+   "giro": 114,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.52,
+      0.28,
+      0.46
+     ],
+     "centro": [
+      0,
+      0.14,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassette 4",
+   "posto": "PIAZZA",
+   "tipo": "cassette",
+   "dove": [
+    11.6,
+    13.7
+   ],
+   "quota": 0.0,
+   "giro": 58,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.52,
+      0.28,
+      0.46
+     ],
+     "centro": [
+      0,
+      0.14,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassette 5",
+   "posto": "PIAZZA",
+   "tipo": "cassette",
+   "dove": [
+    0.35,
+    9.2
+   ],
+   "quota": 0.0,
+   "giro": 80,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.76,
+      0.28,
+      0.46
+     ],
+     "centro": [
+      0,
+      0.14,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "tavolo 2",
+   "posto": "PIAZZA",
+   "tipo": "tavolo",
+   "dove": [
+    -12.0,
+    5.4
+   ],
+   "quota": 0.0,
+   "giro": 8,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.4,
+      1.0,
+      1.3
+     ],
+     "centro": [
+      0,
+      0.5,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "panca 3",
+   "posto": "PIAZZA",
+   "tipo": "panca",
+   "dove": [
+    -12.17,
+    6.65
+   ],
+   "quota": 0.0,
+   "giro": 8,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.3,
+      0.6,
+      0.6
+     ],
+     "centro": [
+      0,
+      0.3,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "panca 4",
+   "posto": "PIAZZA",
+   "tipo": "panca",
+   "dove": [
+    -11.83,
+    4.15
+   ],
+   "quota": 0.0,
+   "giro": 8,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.3,
+      0.6,
+      0.6
+     ],
+     "centro": [
+      0,
+      0.3,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 11",
+   "posto": "PIAZZA",
+   "tipo": "botte",
+   "dove": [
+    -14.0,
+    3.1
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 12",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    -9.6,
+    3.1
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 13",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    -7.75,
+    3.0
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.39899999999999997,
+     "alto": 0.76,
+     "centro": [
+      0,
+      0.38,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 9",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    -17.9,
+    5.0
+   ],
+   "quota": 0.0,
+   "giro": 6,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 10",
+   "posto": "PIAZZA",
+   "tipo": "cassa",
+   "dove": [
+    -17.85,
+    5.05
+   ],
+   "quota": 1.29,
+   "giro": 24,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.9720000000000001,
+      0.9630000000000001,
+      0.9720000000000001
+     ],
+     "centro": [
+      0,
+      0.48150000000000004,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "sacco 4",
+   "posto": "PIAZZA",
+   "tipo": "sacco",
+   "dove": [
+    -17.95,
+    3.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.39,
+     "alto": 0.806,
+     "centro": [
+      0,
+      0.403,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 14",
+   "posto": "PIAZZA",
+   "tipo": "vaso",
+   "dove": [
+    -18.1,
+    7.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "aiuola",
+   "posto": "PIAZZA",
+   "tipo": "aiuola",
+   "dove": [
+    -13.0,
+    13.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 2.05,
+     "alto": 0.62,
+     "centro": [
+      0,
+      0.31,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "albero 2",
+   "posto": "PIAZZA",
+   "tipo": "tronco",
+   "dove": [
+    -13.0,
+    13.2
+   ],
+   "quota": 0.45,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.55,
+     "alto": 6.0,
+     "centro": [
+      0,
+      3.0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "aiuola 2",
+   "posto": "ORTO",
+   "tipo": "aiuola",
+   "dove": [
+    18.6,
+    6.8
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 2.05,
+     "alto": 0.62,
+     "centro": [
+      0,
+      0.31,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "albero 3",
+   "posto": "ORTO",
+   "tipo": "tronco",
+   "dove": [
+    18.6,
+    6.8
+   ],
+   "quota": 0.45,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.55,
+     "alto": 6.0,
+     "centro": [
+      0,
+      3.0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "carretto dei fiori",
+   "posto": "ORTO",
+   "tipo": "riparo",
+   "dove": [
+    18.3,
+    0.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      1.2,
+      1.3
+     ],
+     "centro": [
+      0,
+      0.6,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      0.3,
+      1.5
+     ],
+     "centro": [
+      0,
+      3.0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 15",
+   "posto": "ORTO",
+   "tipo": "vaso",
+   "dove": [
+    16.6,
+    0.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 16",
+   "posto": "ORTO",
+   "tipo": "vaso",
+   "dove": [
+    20.4,
+    0.1
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vaso 17",
+   "posto": "ORTO",
+   "tipo": "vaso",
+   "dove": [
+    21.4,
+    0.3
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.42,
+     "alto": 0.8,
+     "centro": [
+      0,
+      0.4,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "sasso",
+   "posto": "ORTO",
+   "tipo": "riparo",
+   "dove": [
+    21.4,
+    14.65
+   ],
+   "quota": 0.0,
+   "giro": 30,
+   "scala": 1.0,
+   "tinta": "piazza",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.5,
+      1.05,
+      1.4
+     ],
+     "centro": [
+      0,
+      0.525,
+      0
+     ]
+    }
+   ]
+  }
+ ],
+ "segni": [],
+ "sponde": [
+  {
+   "nome": "vicolo, la sponda dell'angolo",
+   "centro": [
+    -17.25,
+    -9.45
+   ],
+   "quota": 1.65,
+   "faccia": [
+    2.5,
+    2.1
+   ],
+   "giro": 45
+  },
+  {
+   "nome": "vicolo, la sponda sul muro",
+   "centro": [
+    -18.38,
+    -0.9
+   ],
+   "quota": 1.75,
+   "faccia": [
+    2.0,
+    1.9
+   ],
+   "giro": 90
+  },
+  {
+   "nome": "piazza, accanto al forno",
+   "centro": [
+    -17.35,
+    11.4
+   ],
+   "quota": 1.75,
+   "faccia": [
+    4.0,
+    2.5
+   ],
+   "giro": 90
+  },
+  {
+   "nome": "piazza, a fianco dello scalone",
+   "centro": [
+    3.25,
+    -7.1
+   ],
+   "quota": 1.6,
+   "faccia": [
+    2.8,
+    2.2
+   ],
+   "giro": -62
+  },
+  {
+   "nome": "terrazza, sul muro",
+   "centro": [
+    -6.98,
+    -15.6
+   ],
+   "quota": 5.4,
+   "faccia": [
+    2.4,
+    2.0
+   ],
+   "giro": 90
+  },
+  {
+   "nome": "orto, contro il muro",
+   "centro": [
+    21.0,
+    17.7
+   ],
+   "quota": 1.75,
+   "faccia": [
+    4.0,
+    2.5
+   ],
+   "giro": 156
+  },
+  {
+   "nome": "orto, a levante",
+   "centro": [
+    23.5,
+    7.4
+   ],
+   "quota": 1.65,
+   "faccia": [
+    3.2,
+    2.3
+   ],
+   "giro": -90
+  }
+ ],
+ "partenze": [
+  {
+   "nome": "PIAZZA 1",
+   "dove": [
+    2.2,
+    14.6
+   ],
+   "quota": 0.0,
+   "giro": 3.0
+  },
+  {
+   "nome": "ORTO 1",
+   "dove": [
+    17.0,
+    9.8
+   ],
+   "quota": 0.0,
+   "giro": 90.0
+  },
+  {
+   "nome": "VICOLO 1",
+   "dove": [
+    -16.5,
+    -6.6
+   ],
+   "quota": 0.0,
+   "giro": 180.0
+  },
+  {
+   "nome": "PIAZZA 2",
+   "dove": [
+    12.0,
+    -6.4
+   ],
+   "quota": 0.0,
+   "giro": 90.0
+  },
+  {
+   "nome": "TERRAZZA 1",
+   "dove": [
+    -1.0,
+    -14.4
+   ],
+   "quota": 3.6,
+   "giro": 180.0
+  },
+  {
+   "nome": "PIAZZA 3",
+   "dove": [
+    -8.6,
+    8.6
+   ],
+   "quota": 0.0,
+   "giro": -60.0
+  }
+ ],
+ "ricomparse": [
+  {
+   "nome": "PIAZZA 1",
+   "dove": [
+    2.2,
+    14.6
+   ],
+   "quota": 0.0,
+   "giro": 3.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 2",
+   "dove": [
+    12.0,
+    -6.4
+   ],
+   "quota": 0.0,
+   "giro": 90.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 3",
+   "dove": [
+    -8.6,
+    8.6
+   ],
+   "quota": 0.0,
+   "giro": -60.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 4",
+   "dove": [
+    6.6,
+    16.4
+   ],
+   "quota": 0.0,
+   "giro": 20.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 5",
+   "dove": [
+    -5.2,
+    14.8
+   ],
+   "quota": 0.0,
+   "giro": -30.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 6",
+   "dove": [
+    -1.6,
+    -6.6
+   ],
+   "quota": 0.0,
+   "giro": 200.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 7",
+   "dove": [
+    9.4,
+    5.6
+   ],
+   "quota": 0.0,
+   "giro": 70.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 8",
+   "dove": [
+    -16.0,
+    6.4
+   ],
+   "quota": 0.0,
+   "giro": -90.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 9",
+   "dove": [
+    7.6,
+    -1.6
+   ],
+   "quota": 0.0,
+   "giro": 180.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 10",
+   "dove": [
+    -11.6,
+    9.0
+   ],
+   "quota": 0.0,
+   "giro": -70.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PORTICO",
+   "dove": [
+    -5.6,
+    -0.9
+   ],
+   "quota": 0.0,
+   "giro": 180.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "TERRAZZA 1",
+   "dove": [
+    -1.0,
+    -14.4
+   ],
+   "quota": 3.6,
+   "giro": 180.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "TERRAZZA 2",
+   "dove": [
+    6.2,
+    -13.4
+   ],
+   "quota": 3.6,
+   "giro": 200.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "TERRAZZA 3",
+   "dove": [
+    2.4,
+    -15.6
+   ],
+   "quota": 3.6,
+   "giro": 150.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "SAGRATO",
+   "dove": [
+    12.0,
+    -16.2
+   ],
+   "quota": 4.8,
+   "giro": 170.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "BALLATOIO",
+   "dove": [
+    -5.6,
+    -2.2
+   ],
+   "quota": 3.6,
+   "giro": 180.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "VICOLO 1",
+   "dove": [
+    -16.5,
+    -6.6
+   ],
+   "quota": 0.0,
+   "giro": 180.0,
+   "posto": "VICOLO"
+  },
+  {
+   "nome": "VICOLO 2",
+   "dove": [
+    -16.6,
+    0.8
+   ],
+   "quota": 0.0,
+   "giro": 0.0,
+   "posto": "VICOLO"
+  },
+  {
+   "nome": "VICOLO 3",
+   "dove": [
+    -11.4,
+    -9.1
+   ],
+   "quota": 0.0,
+   "giro": -90.0,
+   "posto": "VICOLO"
+  },
+  {
+   "nome": "ORTO 1",
+   "dove": [
+    17.0,
+    9.8
+   ],
+   "quota": 0.0,
+   "giro": 90.0,
+   "posto": "ORTO"
+  },
+  {
+   "nome": "ORTO 2",
+   "dove": [
+    16.0,
+    15.6
+   ],
+   "quota": 0.0,
+   "giro": 40.0,
+   "posto": "ORTO"
+  },
+  {
+   "nome": "ORTO 3",
+   "dove": [
+    20.6,
+    3.6
+   ],
+   "quota": 0.0,
+   "giro": 140.0,
+   "posto": "ORTO"
+  },
+  {
+   "nome": "ORTO 4",
+   "dove": [
+    15.8,
+    3.6
+   ],
+   "quota": 0.0,
+   "giro": 160.0,
+   "posto": "ORTO"
+  },
+  {
+   "nome": "ORTO 5",
+   "dove": [
+    19.4,
+    15.4
+   ],
+   "quota": 0.0,
+   "giro": 60.0,
+   "posto": "ORTO"
+  },
+  {
+   "nome": "PIAZZA 11",
+   "dove": [
+    1.0,
+    -0.6000000000000001
+   ],
+   "quota": 0.0,
+   "giro": 120.0,
+   "posto": "PIAZZA"
+  },
+  {
+   "nome": "PIAZZA 12",
+   "dove": [
+    -10.6,
+    13.6
+   ],
+   "quota": 0.0,
+   "giro": -50.0,
+   "posto": "PIAZZA"
+  }
+ ],
+ "bersagli": [
+  {
+   "nome": "DIETRO LA LOCANDA",
+   "posto": "VICOLO",
+   "dove": [
+    -13.2,
+    -10.0
+   ],
+   "quota": 0.0,
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "IN FONDO ALL'ORTO",
+   "posto": "ORTO",
+   "dove": [
+    17.8,
+    17.6
+   ],
+   "quota": 0.0,
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "DIETRO L'ALBERO",
+   "posto": "PIAZZA",
+   "dove": [
+    -15.9,
+    16.6
+   ],
+   "quota": 0.0,
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "SOTTO LA TERRAZZA",
+   "posto": "PIAZZA",
+   "dove": [
+    7.4,
+    -16.9
+   ],
+   "quota": 3.6,
+   "solo_di_sponda": true
+  }
+ ],
+ "sfere": [
+  {
+   "tipo": "doppio",
+   "nome": "SAGRATO",
+   "dove": [
+    12.6,
+    -15.6
+   ],
+   "quota": 4.8
+  },
+  {
+   "tipo": "turbo",
+   "nome": "SELCIATO",
+   "dove": [
+    -7.6,
+    11.2
+   ],
+   "quota": 0.0
+  },
+  {
+   "tipo": "fulmine",
+   "nome": "GOMITO DEL VICOLO",
+   "dove": [
+    -16.4,
+    -8.1
+   ],
+   "quota": 0.0
+  },
+  {
+   "tipo": "ladro",
+   "nome": "ORTO",
+   "dove": [
+    20.6,
+    9.8
+   ],
+   "quota": 0.0
+  },
+  {
+   "tipo": "radar",
+   "nome": "PONTE",
+   "dove": [
+    -5.7,
+    -9.0
+   ],
+   "quota": 3.6
+  },
+  {
+   "tipo": "fantasma",
+   "nome": "FIANCO DELLO SCALONE",
+   "dove": [
+    11.9,
+    -7.9
+   ],
+   "quota": 0.0
+  }
+ ],
+ "bonus": [
+  {
+   "nome": "SULLA TORRE",
+   "posto": "PIAZZA",
+   "valore": 200,
+   "spento": 90,
+   "dove": [
+    12.0,
+    -17.72
+   ],
+   "quota": 9.5,
+   "giro": 0.0
+  },
+  {
+   "nome": "SUL FRONTONE",
+   "posto": "PIAZZA",
+   "valore": 100,
+   "spento": 60,
+   "dove": [
+    13.92,
+    -6.0
+   ],
+   "quota": 9.4,
+   "giro": -90.0
+  },
+  {
+   "nome": "NEL VICOLO",
+   "posto": "VICOLO",
+   "valore": 100,
+   "spento": 60,
+   "dove": [
+    -18.3,
+    -6.8
+   ],
+   "quota": 3.5,
+   "giro": 90.0
+  },
+  {
+   "nome": "NELL'ORTO",
+   "posto": "ORTO",
+   "valore": 100,
+   "spento": 60,
+   "dove": [
+    23.66,
+    13.2
+   ],
+   "quota": 3.5,
+   "giro": -90.0
+  },
+  {
+   "nome": "SUL TETTO DELLA LOCANDA",
+   "posto": "PIAZZA",
+   "valore": 200,
+   "spento": 90,
+   "dove": [
+    -10.8,
+    2.95
+   ],
+   "quota": 9.7,
+   "giro": 0.0
+  }
+ ],
+ "insegne": []
+}

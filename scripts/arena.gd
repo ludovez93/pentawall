@@ -475,7 +475,7 @@ func _sfuma_da_vicino() -> void:
 		# Un posto cotto porta con sé i suoi tratti e il suo gemello (`Vestito`).
 		if pezzo.has_meta(Vestito.COTTO):
 			_a_tratti.append(Vestito.tratti(pezzo))
-			var rado := Vestito.materiale_rado()
+			var rado := Vestito.rado_di(pezzo)
 			if not _sfumati.has(rado):
 				_sfumati.append(rado)
 			await _respiro()

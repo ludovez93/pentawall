@@ -42,7 +42,7 @@ func _initialize() -> void:
 		# Il pezzo di confine di un vicino già vestito ce l'ha lui: qui sarebbe peso morto.
 		if p["gruppo"] != posto and p["gruppo"] in posti and FileAccess.file_exists(Vestito.percorso(mappa, p["gruppo"])):
 			continue
-		ha_pavimento = ha_pavimento or p["strato"] == "pavimento"
+		ha_pavimento = ha_pavimento or p["strato"] == "pavimento" or Vestito.SUOLI.has(p["strato"])
 		var dati := []
 		dati.resize(Mesh.ARRAY_MAX)
 		dati[Mesh.ARRAY_VERTEX] = _pezzo(numeri, p["punti"]).to_vector3_array()
@@ -69,7 +69,7 @@ func _initialize() -> void:
 				(p["tratti"] as Array).size() / 2])
 	var dove := Vestito.percorso(mappa, posto)
 	var esito := ResourceSaver.save(v, dove, ResourceSaver.FLAG_COMPRESS)
-	if ha_pavimento:
+	if ha_pavimento and FileAccess.file_exists("%s/%s_luce.png" % [da, posto.to_lower()]):
 		DirAccess.copy_absolute("%s/%s_luce.png" % [da, posto.to_lower()], ProjectSettings.globalize_path(dove.replace(".res", "_luce.png")))
 	print("%s: %s, %d KB" % [dove, error_string(esito), FileAccess.get_file_as_bytes(dove).size() / 1024])
 	quit(0 if esito == OK else 1)

@@ -28,6 +28,15 @@ const FORME := "res://assets/giocattolo/cotto.gdshader"
 const FORME_RADE := "res://assets/giocattolo/cotto_rado.gdshader"
 const PAVIMENTO := "res://assets/giocattolo/cotto_pavimento.gdshader"
 
+## **Un posto vero** (tappa 19, IL PAESE): case, tetti e alberi con la loro superficie, presa da un'immagine a strati. Lo
+## strato del pezzo dice quale pelle prende: `paese` è pieno, `fronde` sono foglie, erba e teli, `selciato` ed `erba` i
+## pavimenti, che usano lo shader di sempre con un'altra immagine al posto del tappeto. Chi gioca sulle altre mappe non
+## carica niente di tutto questo.
+const PAESE := "res://assets/paese/paese.gdshader"
+const PAESE_RADO := "res://assets/paese/paese_rado.gdshader"
+const SUPERFICI := "res://assets/paese/strati_paese.png"
+const SUOLI := {"selciato": "res://assets/paese/selciato.png", "erba": "res://assets/paese/erba.png"}
+
 ## L'impronta della pianta da cui è nato.
 @export var impronta := ""
 @export var posto := ""
@@ -86,8 +95,12 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 				pezzo.set_meta(Posti.GRUPPO, gruppo)
 			if dati["strato"] == "pavimento":
 				pezzo.material_override = _pavimento(arena.mappa_aperta(), v.posto)
+			elif SUOLI.has(dati["strato"]):
+				pezzo.material_override = _suolo(arena.mappa_aperta(), dati["strato"])
+			elif dati["strato"] == "fronde":
+				pezzo.material_override = _materiale(PAESE_RADO)
 			else:
-				pezzo.material_override = _materiale(FORME)
+				pezzo.material_override = _materiale(PAESE if dati["strato"] == "paese" else FORME)
 				if (dati["tratti"] as PackedInt32Array).size() > 0:
 					pezzo.set_meta(COTTO, dati)
 			arena.add_child(pezzo)
@@ -158,7 +171,8 @@ static func _registra(mesh: ArrayMesh, dati: Dictionary) -> void:
 	getto.indici = arrays[Mesh.ARRAY_INDEX]
 	for i in (dati["nomi"] as PackedStringArray).size():
 		var gruppi: Array = dati["gruppi"][i]
-		if gruppi[0] == dati["gruppo"]:
+		# Un nome senza triangoli è una voce della pianta che si vede dentro un'altra forma (il muro di una casa).
+		if gruppi[0] == dati["gruppo"] and dati["a"][i] > dati["da"][i]:
 			Posti.elementi.append({"nome": dati["nomi"][i], "gruppi": gruppi, "getto": getto,
 					"da": dati["da"][i], "a": dati["a"][i]})
 
@@ -193,7 +207,7 @@ static func tratti(pezzo: MeshInstance3D) -> Posti.Tratti:
 	for k in coppie.size() / 2:
 		suoi.append(Vector2i(coppie[2 * k], coppie[2 * k + 1]))
 		scatole.append(AABB(angoli[2 * k], angoli[2 * k + 1]))
-	return Posti.Tratti.new(pezzo, mesh, vertici.slice(0, radi * 12), suoi, scatole, materiale_rado())
+	return Posti.Tratti.new(pezzo, mesh, vertici.slice(0, radi * 12), suoi, scatole, rado_di(pezzo))
 
 
 ## I primi `quanti` indici di un pezzo da `vertici` vertici, per un pezzo che ne ha solo `suoi`. Il motore vuole
@@ -219,10 +233,17 @@ static func materiale_rado() -> ShaderMaterial:
 	return _materiale(FORME_RADE)
 
 
+## La pelle diradata che va con quella di un pezzo.
+static func rado_di(pezzo: MeshInstance3D) -> ShaderMaterial:
+	return _materiale(PAESE_RADO) if pezzo.material_override == _materiali.get(PAESE) else materiale_rado()
+
+
 static func _materiale(shader: String) -> ShaderMaterial:
 	if not _materiali.has(shader):
 		var m := ShaderMaterial.new()
 		m.shader = load(shader)
+		if shader in [PAESE, PAESE_RADO]:
+			m.set_shader_parameter("superfici", load(SUPERFICI))
 		_materiali[shader] = m
 	return _materiali[shader]
 
@@ -234,3 +255,16 @@ static func _pavimento(mappa: String, nome: String) -> ShaderMaterial:
 	m.set_shader_parameter("tappeto", load(Giocattolo.TAPPETO))
 	m.set_shader_parameter("luce", load(percorso(mappa, nome).replace(".res", "_luce.png")))
 	return m
+
+
+## Il pavimento di un posto vero: la sua immagine in coordinate del mondo, e la luce di tutta la mappa in un'immagine
+## sola, vista dall'alto, che sta accanto al primo posto.
+static func _suolo(mappa: String, strato: String) -> ShaderMaterial:
+	var chiave := "%s %s" % [mappa, strato]
+	if not _materiali.has(chiave):
+		var m := ShaderMaterial.new()
+		m.shader = load(PAVIMENTO)
+		m.set_shader_parameter("tappeto", load(SUOLI[strato]))
+		m.set_shader_parameter("luce", load(percorso(mappa, "PIAZZA").replace(".res", "_luce.png")))
+		_materiali[chiave] = m
+	return _materiali[chiave]

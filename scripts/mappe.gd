@@ -27,6 +27,8 @@ static var elenco: Array[Dictionary] = [
 			"apertura": false, "modi": [Modalita.SCONTRO]},
 	{"chiave": "alta", "nome": "ALTA", "riga": "SEI POSTI, SU CINQUE PIANI", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
+	{"chiave": "paese", "nome": "IL PAESE", "riga": "CASE, VICOLI E UNA FONTANA", "cartella": "res://arene",
+			"apertura": false, "modi": [Modalita.SCONTRO]},
 ]
 
 ## **La mappa finta dei collaudi**: due posti, un'apertura, una rampa, e una forma per tipo. Sta
