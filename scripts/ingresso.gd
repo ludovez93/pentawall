@@ -35,6 +35,9 @@ const MISURA_VETRINA := Vector2i(128, 72)
 ## Chi ha appena cambiato mappa dal banco di prova ritrova il banco aperto: si passa dall'una
 ## all'altra senza rifare ogni volta i cinque tocchi.
 static var banco_al_ritorno := false
+## Chi ha già toccato GIOCA e cambia modalità mentre l'arena si prepara entra lo stesso: la Home si
+## ricarica per preparare l'altra mappa, e il tocco non si perde.
+static var gioca_al_ritorno := false
 
 var _versione := "locale"
 var _riga_versione: Button
@@ -97,7 +100,8 @@ func _ready() -> void:
 			Mappe.scegli(quale as String)
 	Arena.mappa = Mappe.per(Modalita.scelta())
 	_scrivi_la_versione()
-	_gioca_chiesto = Arena.banco_scheda
+	_gioca_chiesto = Arena.banco_scheda or gioca_al_ritorno
+	gioca_al_ritorno = false
 	add_child(Suoni.new())
 	Suoni.musica("musica_ingresso")
 	_prepara_l_arena()
@@ -367,6 +371,7 @@ func _riga_delle_modalita() -> void:
 			# Le mappe nuove sono solo dello SCONTRO: cambiando modalità può cambiare l'arena, e
 			# quella che si sta preparando si butta.
 			if Mappe.per(quale) != Arena.mappa:
+				gioca_al_ritorno = _gioca_chiesto
 				get_tree().reload_current_scene())
 		riga.add_child(pulsante)
 		_modalita.append(pulsante)
@@ -462,8 +467,8 @@ func _entra() -> void:
 ## quanto manca. Premuto GIOCA, l'arena pronta passa sullo schermo.
 func _prepara_l_arena() -> void:
 	# Prima il palco: che il primo disegno dell'ingresso arrivi intero.
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await _un_fotogramma()
+	await _un_fotogramma()
 	_vetrina = SubViewport.new()
 	_vetrina.size = MISURA_VETRINA
 	_vetrina.own_world_3d = true
@@ -486,6 +491,14 @@ func _prepara_l_arena() -> void:
 	_scrivi_l_attesa()
 	if _gioca_chiesto:
 		_entra()
+
+
+## Il fotogramma dopo. Se intanto la Home si è ricaricata (un'altra mappa), questa sta per sparire: ci si
+## ferma su un segnale che non arriva più.
+func _un_fotogramma() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		await tree_entered
 
 
 ## **Il riscaldamento**: ogni pezzo dell'arena si disegna una volta nella vetrina,
@@ -555,14 +568,14 @@ func _scalda_l_arena(arena: Node) -> void:
 			scintille.scalda(camera)
 		Proiettile.scalda(arena, camera)
 		giocatore.corpo().scalda(camera)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await _un_fotogramma()
+	await _un_fotogramma()
 
 	var fatti := 0
 	for chiave in gruppi:
 		for pezzo in gruppi[chiave]:
 			(pezzo as GeometryInstance3D).visible = true
-		await get_tree().process_frame
+		await _un_fotogramma()
 		for pezzo in gruppi[chiave]:
 			(pezzo as GeometryInstance3D).visible = false
 		fatti += 1

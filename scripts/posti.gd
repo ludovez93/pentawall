@@ -31,6 +31,8 @@ extends RefCounted
 
 ## Il metadato con cui una mesh, o una cosa da prendere, dice il suo gruppo.
 const GRUPPO := &"gruppo"
+## E quello con cui porta, fino al diradato, il suo getto e dove comincia ogni elemento (`Tratti`).
+const TRATTI := &"tratti"
 
 const TONDI := ["pilone", "paletto"]
 ## Lo spessore di una rampa non piena.
@@ -65,6 +67,7 @@ static func solidi(arena: Arena) -> void:
 		var corpo := _corpo(arena, "zona", i, [Muratura.GRUPPO_MURI, Muratura.GRUPPO_PAVIMENTI])
 		for pezzo: PackedVector2Array in arena.pezzi_della_zona(i):
 			_prismi(corpo, pezzo, float(zone[i]["base"]), float(zone[i]["quota"]))
+	await arena._respiro()
 	for voce in ["rampe", "scivoli"]:
 		var tutte: Array = pianta.get(voce, [])
 		for i in tutte.size():
@@ -77,6 +80,7 @@ static func solidi(arena: Arena) -> void:
 				_discesa_dello_scivolo(arena, tutte[i])
 	for c: Dictionary in pianta.get("cadute", []):
 		_discesa_della_caduta(arena, c)
+	await arena._respiro()
 	var muri: Array = pianta["muri"]
 	for i in muri.size():
 		var corpo := _corpo(arena, "muro", i, [Muratura.GRUPPO_MURI, Arena.GRUPPO_PARETI])
@@ -91,6 +95,7 @@ static func solidi(arena: Arena) -> void:
 		for i in tutte.size():
 			_prismi(_corpo(arena, voce[0], i, [Muratura.GRUPPO_MURI]),
 					contorno(tutte[i]["poligono"]), float(tutte[i][voce[1]]), float(tutte[i][voce[2]]))
+	await arena._respiro()
 	# Quello che sta in campo, e gli archi: solidi come un muro, ma non fanno da paravento quando
 	# si cuoce la tabella (l'arco e la ciambella hanno un buco che le loro scatole non dicono).
 	for voce in ["ripari", "segni"]:
@@ -382,6 +387,8 @@ static func _dal_confine(p: Vector2, poligono: PackedVector2Array) -> float:
 class Cantiere:
 	var pianta: Dictionary
 	var getti := {}
+	## Per ogni getto, da che vertice a che vertice va ogni elemento (`Tratti`).
+	var tratti := {}
 	var tinte := {}
 	var confini := {}
 
@@ -401,9 +408,11 @@ class Cantiere:
 				getti[g] = {}
 			if not getti[g].has(strato):
 				getti[g][strato] = Giocattolo.Getto.new()
+				tratti[getti[g][strato]] = [0]
 			var getto: Giocattolo.Getto = getti[g][strato]
 			var da := getto.indici.size()
 			disegna.call(getto)
+			(tratti[getto] as Array).append(getto.vertici.size())
 			if Posti.registra and g == gruppi[0]:
 				Posti.elementi.append({"nome": nome, "gruppi": gruppi, "getto": getto, "da": da,
 						"a": getto.indici.size()})
@@ -417,6 +426,89 @@ class Cantiere:
 		return fuori
 
 
+## **Un pezzo grande che si dirada a tratti** (25/12/2026). Quello che sta a ridosso della camera si
+## dirada (`Arena._sfuma_da_vicino`), e il materiale che lo fa scarta pixel: sull'iPhone è caro, e
+## per questo la palestra lo dà solo ai pezzi vicini. Qui un pezzo è il posto intero, e chi gioca ci
+## sta sempre dentro: sarebbe acceso sempre, su tutto.
+##
+## Allora il pezzo ha un gemello diradato con gli stessi vertici, tutti schiacciati in un punto —
+## triangoli senza area, che la scheda butta via. Quando la camera entra nella scatola di un
+## elemento (un muro, un pilone, un riparo), le sue posizioni passano dal pezzo al gemello, e tornano
+## quando ne esce: si diradano solo quei triangoli, e il resto del posto resta pieno.
+class Tratti:
+	var _pieno: ArrayMesh
+	var _rado: ArrayMesh
+	var _gemello: MeshInstance3D
+	var _tutto := AABB()
+	var _scatole: Array[AABB] = []
+	var _da := PackedInt32Array()
+	var _punti := PackedByteArray()
+	var _accesi := PackedByteArray()
+	var _quanti := 0
+
+	## `getto` è quello da cui è nato il pezzo, `tratti` i vertici dove comincia ogni elemento.
+	func _init(pezzo: MeshInstance3D, getto: Giocattolo.Getto, tratti: Array, materiale: Material) -> void:
+		var vertici := getto.vertici
+		_pieno = pezzo.mesh as ArrayMesh
+		_punti = vertici.to_byte_array()
+		_da = PackedInt32Array(tratti)
+		for k in _da.size() - 1:
+			if _da[k + 1] <= _da[k]:
+				_scatole.append(AABB())
+				continue
+			var basso := vertici[_da[k]]
+			var alto := basso
+			for i in range(_da[k] + 1, _da[k + 1]):
+				basso = basso.min(vertici[i])
+				alto = alto.max(vertici[i])
+			var scatola := AABB(basso, alto - basso)
+			_scatole.append(scatola.grow(Arena.SFUMA_A))
+			_tutto = scatola if k == 0 else _tutto.merge(scatola)
+		_tutto = _tutto.grow(Arena.SFUMA_A)
+		_accesi.resize(_scatole.size())
+		_accesi.fill(0)
+		_rado = getto.mesh()
+		_sposta(_rado, 0, vertici.size(), false)
+		_gemello = MeshInstance3D.new()
+		_gemello.mesh = _rado
+		_gemello.material_override = materiale
+		_gemello.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_gemello.visible = false
+		pezzo.add_child(_gemello)
+
+	## Dalla camera di chi gioca, a ogni fotogramma: si tocca solo quello che cambia.
+	func guarda(occhio: Vector3, acceso: bool) -> void:
+		if not is_instance_valid(_gemello):
+			return
+		var qui := acceso and _tutto.has_point(occhio)
+		if not qui and _quanti == 0:
+			return
+		for k in _scatole.size():
+			var vicino := 1 if qui and _scatole[k].has_point(occhio) else 0
+			if vicino == _accesi[k]:
+				continue
+			_accesi[k] = vicino
+			_quanti += 1 if vicino == 1 else -1
+			_sposta(_pieno, _da[k], _da[k + 1], vicino == 0)
+			_sposta(_rado, _da[k], _da[k + 1], vicino == 1)
+		_gemello.visible = _quanti > 0
+
+	## Le posizioni vere di un tratto, o tutte in un punto. Una posizione sono tre numeri da quattro
+	## byte, e nella memoria della scheda stanno tutte in fila, prima del resto.
+	func _sposta(mesh: ArrayMesh, da: int, a: int, vere: bool) -> void:
+		if a <= da:
+			return
+		var byte := _punti.slice(da * 12, a * 12)
+		if not vere:
+			byte.fill(0)
+		mesh.surface_update_vertex_region(0, da * 12, byte)
+
+
+## Ogni quante voci della pianta la costruzione lascia passare un fotogramma, quando si prepara dietro
+## l'ingresso: trecento muri in uno solo erano 154 millesimi sul PC, e la Home restava ferma.
+const VOCI_PER_FOTOGRAMMA := 30
+
+
 static func veste(arena: Arena) -> void:
 	var pianta := arena.pianta()
 	var c := Cantiere.new(pianta)
@@ -425,15 +517,17 @@ static func veste(arena: Arena) -> void:
 	_pavimenti(arena, c)
 	_rampe(c)
 	await arena._respiro()
-	_muri(c)
+	await _muri(arena, c)
 	_rocce(c)
 	await arena._respiro()
-	_in_campo(c)
+	await _in_campo(arena, c)
 	_archi_e_strisce(arena, c)
+	await arena._respiro()
 	_sponde(arena, c)
 	await arena._respiro()
-	_posa(arena, c)
+	await _posa(arena, c)
 	_fuori(arena, c)
+	await arena._respiro()
 
 
 ## Sopra e sotto il tappeto, che vicino alla camera **non si dirada** (`Arena.sfuma`): diradato, da
@@ -539,8 +633,12 @@ static func _gradoni(g: Giocattolo.Getto, r: Dictionary, colore: Color) -> void:
 				Giocattolo.corpo_calmo(colore).lightened(0.2))
 
 
-static func _muri(c: Cantiere) -> void:
+static func _muri(arena: Arena, c: Cantiere) -> void:
+	var fatti := 0
 	for m: Dictionary in c.pianta["muri"]:
+		fatti += 1
+		if fatti % VOCI_PER_FOTOGRAMMA == 0:
+			await arena._respiro()
 		var misura := misura_del_muro(m)
 		var posto := posto_del_muro(m)
 		var dove := Vector2(posto.origin.x, posto.origin.z)
@@ -639,9 +737,14 @@ static func _fianchi(g: Giocattolo.Getto, poligono: PackedVector2Array, basso: f
 
 ## I ripari nella mesh del loro posto; i segni, che si vedono sopra i muri da mezza mappa, in un
 ## gruppo ciascuno: senza, chi vede una mongolfiera si disegna tutto quello che le sta sotto.
-static func _in_campo(c: Cantiere) -> void:
+static func _in_campo(arena: Arena, c: Cantiere) -> void:
+	var fatti := 0
 	for voce in ["ripari", "segni"]:
 		for o: Dictionary in c.pianta.get(voce, []):
+			# Un gonfiabile a spigoli tondi costa come tre muri.
+			fatti += 1
+			if fatti % (VOCI_PER_FOTOGRAMMA / 3) == 0:
+				await arena._respiro()
 			var gruppo: String = o["posto"] if voce == "ripari" else "segno %s" % o["nome"]
 			var colore := c.tinta(o.get("tinta", o["posto"]))
 			c.metti(o["nome"], [gruppo], "muri", func(g: Giocattolo.Getto) -> void:
@@ -771,6 +874,10 @@ static func _posa(arena: Arena, c: Cantiere) -> void:
 			pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pezzo.add_to_group(Giocattolo.GRUPPO)
 			pezzo.set_meta(GRUPPO, g)
+			if getto.indici.size() > 3000:
+				await arena._respiro()
+			if not strato.begins_with("pavimento"):
+				pezzo.set_meta(TRATTI, [getto, c.tratti[getto]])
 			arena.add_child(pezzo)
 
 

@@ -336,7 +336,7 @@ func _ready() -> void:
 	if bool(Mappe.dati(_mappa)["apertura"]):
 		_pianta = Apertura.apri(_pianta)
 	_ambiente()
-	_costruisci()
+	await _costruisci()
 	await _respiro()
 	_prepara_le_rinascite()
 	await _respiro()
@@ -350,7 +350,7 @@ func _ready() -> void:
 		await _respiro()
 		_pubblico()
 		await Aspetto.veste(self)
-	_sfuma_da_vicino()
+	await _sfuma_da_vicino()
 	# Le bandiere della GARA nascono sempre, spente: così l'arena preparata dietro
 	# l'ingresso le scalda con tutto il resto, qualunque modalità si scelga dopo.
 	_bandiere = Bandiere.new()
@@ -447,6 +447,8 @@ func _luce_per_vertice() -> void:
 const SFUMA_DA := 1.8
 const SFUMA_A := 2.5
 static var _sfumabili: Array[MeshInstance3D] = []
+## Nelle mappe a posti un pezzo è un posto intero: si diradano i suoi elementi (`Posti.Tratti`).
+static var _a_tratti: Array[Posti.Tratti] = []
 static var _pieni: Array[Material] = []
 static var _diradati: Array[Material] = []
 static var _scatole: Array[AABB] = []
@@ -468,6 +470,10 @@ func _sfuma_da_vicino() -> void:
 			continue
 		if pezzo.get_parent() is StaticBody3D and pezzo.get_parent().has_meta(&"zona"):
 			continue
+		# La sabbia e il canyon intorno a una mappa a posti: la camera non ci arriva mai, ma nella
+		# loro scatola ci sta sempre.
+		if Posti.e_a_posti(_pianta) and pezzo.is_in_group(Giocattolo.GRUPPO) and not pezzo.has_meta(Posti.GRUPPO):
+			continue
 		if pieno is ShaderMaterial:
 			if (pieno as ShaderMaterial).shader != null 					and (pieno as ShaderMaterial).shader.code.contains("uniform float sfuma_da") 					and not _sfumati.has(pieno):
 				_sfumati.append(pieno)
@@ -484,6 +490,12 @@ func _sfuma_da_vicino() -> void:
 			gemello.material_override = copia
 			gemello.visible = false
 			add_child(gemello)
+		if pezzo.has_meta(Posti.TRATTI):
+			var suoi: Array = pezzo.get_meta(Posti.TRATTI)
+			pezzo.remove_meta(Posti.TRATTI)
+			_a_tratti.append(Posti.Tratti.new(pezzo, suoi[0], suoi[1], copie[pieno]))
+			await _respiro()
+			continue
 		_sfumabili.append(pezzo)
 		_pieni.append(pieno)
 		_diradati.append(copie[pieno])
@@ -517,6 +529,8 @@ static func avvicina(occhio: Vector3) -> void:
 		if vicino != _accesi[i] and is_instance_valid(_sfumabili[i]):
 			_accesi[i] = vicino
 			_sfumabili[i].material_override = _diradati[i] if vicino == 1 else _pieni[i]
+	for tratti in _a_tratti:
+		tratti.guarda(occhio, acceso)
 
 
 ## Fin dove, davanti alla camera, i pezzi sono diradati: la mira comincia da lì. Senza
@@ -541,6 +555,7 @@ static func _non_sfumare_piu() -> void:
 			(materiale as ShaderMaterial).set_shader_parameter(&"sfuma_a", 0.001)
 	_sfumati.clear()
 	_sfumabili.clear()
+	_a_tratti.clear()
 	_pieni.clear()
 	_diradati.clear()
 	_scatole.clear()
@@ -552,6 +567,10 @@ static func _non_sfumare_piu() -> void:
 func _respiro() -> void:
 	if _in_preparazione:
 		await get_tree().process_frame
+		if not is_inside_tree():
+			# La Home si è ricaricata a metà (un'altra mappa): quest'arena sta per sparire. Ci si ferma
+			# qui, su un segnale che non arriva più, invece di finirla tutta in un fotogramma.
+			await preparata
 
 
 ## **L'arena entra in campo**: la resa del telefono, la sonda, i suoni,
@@ -637,7 +656,7 @@ func _costruisci() -> void:
 	for zona in zone:
 		_pezzi.append(_ritaglia_le_rampe(_contorno(zona["poligono"]), float(zona["quota"])))
 	if Posti.e_a_posti(_pianta):
-		Posti.solidi(self)
+		await Posti.solidi(self)
 	else:
 		_solidi_della_palestra(zone)
 

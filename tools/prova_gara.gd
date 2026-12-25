@@ -487,17 +487,21 @@ func _dieci_gare() -> void:
 	var tu := _arena.giocatore()
 	var chiuse := 0
 	var durate: Array[String] = []
+	var peggio := 0
+	var limite := int((TETTO / ACCELERA + 20.0) * 1000.0)
 	for g in GARE:
 		_arena.avvia_sfida()
 		tu.process_mode = Node.PROCESS_MODE_DISABLED
 		tu.global_position = Vector3(0, -40, 0)
-		var scadenza := Time.get_ticks_msec() + int((TETTO / ACCELERA + 20.0) * 1000.0)
+		var inizio := Time.get_ticks_msec()
+		var scadenza := inizio + limite
 		while Time.get_ticks_msec() < scadenza and not bool(_arena.get("_finita")):
 			await process_frame
 		var primo: Dictionary = _arena.classifica()[0]
 		if int(primo["bandiere"]) >= _arena.bandiere().quante():
 			chiuse += 1
 		durate.append("%.0f" % _arena.orologio())
+		peggio = maxi(peggio, Time.get_ticks_msec() - inizio)
 		_arena.chiudi_sfida()
 		tu.process_mode = Node.PROCESS_MODE_INHERIT
 		await process_frame
@@ -507,6 +511,8 @@ func _dieci_gare() -> void:
 	_conta("dieci gare accelerate fra soli avversari arrivano tutte in fondo", chiuse == GARE,
 			"%d su %d" % [chiuse, GARE])
 	print("         durate: %s s" % " · ".join(durate))
+	# Su una macchina lenta la scadenza scatta prima della gara: qui si vede quanto manca.
+	print("         la più lunga ha preso %.0f s d'orologio, la scadenza è a %.0f" % [peggio / 1000.0, limite / 1000.0])
 
 
 # ------------------------------------------------------------------ la home

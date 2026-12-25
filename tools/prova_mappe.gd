@@ -33,12 +33,21 @@ func _lavora() -> void:
 	Mappe.file = "user://mappa_prova_%d.cfg" % OS.get_process_id()
 	_la_scelta()
 	await _la_home()
+	await _il_tocco_su_gioca()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Mappe.file))
 	await _la_mappa_di_serie()
 	Posti.registra = true
 	Arena.mappa = quale
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
+	# La rete di cammino entra nella mappa di navigazione qualche giro di fisica dopo, e quanti dipende
+	# dalla macchina: si aspetta che la mappa sia stata rifatta.
+	var mappa := root.get_world_3d().navigation_map
+	var giro := NavigationServer3D.map_get_iteration_id(mappa)
 	root.add_child(arena)
+	var scadenza := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < scadenza and (NavigationServer3D.map_get_iteration_id(mappa) <= giro
+			or NavigationServer3D.map_get_path(mappa, arena._dove_partenza(0), arena._dove_partenza(1), true).is_empty()):
+		await physics_frame
 	for i in 4:
 		await process_frame
 		await physics_frame
@@ -48,7 +57,7 @@ func _lavora() -> void:
 	await _il_cammino(arena)
 	await _la_tabella(arena)
 	Posti.registra = false
-	_conta("le prove sono arrivate in fondo", _in_fondo == 8, "%d su 8" % _in_fondo)
+	_conta("le prove sono arrivate in fondo", _in_fondo == 9, "%d su 9" % _in_fondo)
 	print("\n%d prove, %d errori" % [_prove, _errori])
 	quit(1 if _errori > 0 else 0)
 
@@ -148,6 +157,51 @@ func _la_home() -> void:
 	Mappe.elenco.erase(Mappe.FINTA)
 	Modalita._scelta = modalita_di_prima
 	_in_fondo += 1
+
+
+## Chi tocca GIOCA mentre l'arena si prepara e poi cambia modalità: la Home si ricarica, perché cambia
+## la mappa, e la partita parte lo stesso. La controprova: senza GIOCA non parte da sola.
+func _il_tocco_su_gioca() -> void:
+	var modalita_di_prima := Modalita.scelta()
+	Mappe.elenco.append(Mappe.FINTA)
+	Mappe.scegli("finta")
+	for toccato in [true, false]:
+		Modalita._scelta = Modalita.SCONTRO
+		change_scene_to_file("res://scenes/ingresso.tscn")
+		var home := await _la_scena_nuova(null)
+		# A metà della preparazione, come un dito: nel primo fotogramma non tocca nessuno.
+		for i in 12:
+			await process_frame
+		_conta("(la premessa: l'arena si sta ancora preparando)", home.get("_arena_pronta") == null)
+		if toccato:
+			home.call("_comincia")
+		((home.get("_modalita") as Array)[Modalita.GARA] as Button).pressed.emit()
+		home = await _la_scena_nuova(home)
+		var scadenza := Time.get_ticks_msec() + 60000
+		while Time.get_ticks_msec() < scadenza and current_scene == home and home.get("_arena_pronta") == null:
+			await process_frame
+		if toccato:
+			_conta("GIOCA e poi GARA mentre si prepara: la Home si ricarica e la gara parte sulla mappa di serie",
+					current_scene is Arena and (current_scene as Arena).mappa_aperta() == Mappe.DI_SERIE
+					and (current_scene as Arena).in_gara(), str(current_scene))
+		else:
+			_conta("controprova: senza GIOCA la Home resta lì, con l'arena pronta", current_scene == home, str(current_scene))
+		current_scene.queue_free()
+		await process_frame
+		await process_frame
+	Modalita.scegli(modalita_di_prima)
+	Mappe.elenco.erase(Mappe.FINTA)
+	_in_fondo += 1
+
+
+## La Home appena caricata, diversa da `prima`.
+func _la_scena_nuova(prima: Node) -> Node:
+	var vecchia := prima.get_instance_id() if prima != null else 0
+	var scadenza := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < scadenza and not (current_scene is Ingresso
+			and current_scene.get_instance_id() != vecchia and current_scene.get("_gioca") != null):
+		await process_frame
+	return current_scene
 
 
 func _pulsante(home: Node) -> Button:
@@ -276,8 +330,6 @@ func _il_cammino(arena: Arena) -> void:
 	_conta("la rete è cotta dalla pianta di oggi", scheda is Dictionary
 			and scheda["impronta"] == FileAccess.get_sha256(Mappe.pianta(arena.mappa_aperta())), "rilancia tools/cuoci_percorsi.gd")
 	var mappa := arena.get_world_3d().navigation_map
-	await physics_frame
-	NavigationServer3D.map_force_update(mappa)
 	var posti: Array = arena.get("_rinascite")
 	var rotte := PackedStringArray()
 	for i in posti.size():

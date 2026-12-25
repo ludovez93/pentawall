@@ -360,6 +360,7 @@ func _manda(n: int, voce: String, conto: Array, lavori: PackedFloat64Array,
 			+ "&pesati=%d&chiamate=%d&gpu=%.1f&scala=%.2f&msaa=%d") % [
 		voce, n, float(conto[0]), _mediano(costi), _mediano(lavori), massimo, ordinati.size(),
 		int(round(float(conto[1]))), float(conto[2]), vp.scaling_3d_scale, vp.msaa_3d]
+	testo += "&mappa=%s" % String(arena.call("mappa_aperta"))
 	if ultima:
 		testo += "&ultima=1"
 	if sonda != null:
