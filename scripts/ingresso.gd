@@ -610,12 +610,20 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 
 	var fatti := 0
 	for chiave in gruppi:
+		# Il gemello diradato di un posto (`Posti.Tratti`) sta sotto il suo pezzo, che ha già avuto il suo turno ed è
+		# spento: senza riaccenderlo il gemello non si disegnava, e il suo shader si compilava in partita (25/12/2026:
+		# 358 millesimi al VIA nell'ALTA, cinque programmi).
+		var padri := []
 		for pezzo in gruppi[chiave]:
 			(pezzo as GeometryInstance3D).visible = true
+			var padre := (pezzo as Node).get_parent() as GeometryInstance3D
+			if padre != null and not padre.visible:
+				padre.visible = true
+				padri.append(padre)
 		await _un_fotogramma()
 		if giro != _giro:
 			return
-		for pezzo in gruppi[chiave]:
+		for pezzo in gruppi[chiave] + padri:
 			(pezzo as GeometryInstance3D).visible = false
 		fatti += 1
 		_quota = 0.15 + 0.85 * float(fatti) / float(gruppi.size())
