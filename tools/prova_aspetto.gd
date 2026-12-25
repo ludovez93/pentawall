@@ -1,18 +1,17 @@
 extends SceneTree
 
-## Collaudo delle varianti dell'aspetto (tappa 10, blocchi C e D).
+## Collaudo dell'aspetto: il PARCO GONFIABILE (tappa 10, blocchi C e D; tappa 11, C2). Dalla
+## tappa 17 (25/12/2026) è l'unico: le altre sei varianti se ne sono andate.
 ##
-## Le varianti si provano dal telefono, una dopo l'altra, col pulsante del banco di
-## prova: se una si rompe in silenzio — un gruppo rinominato, un pezzo che non nasce —
-## il confronto si fa contro una variante a metà e nessuno se ne accorge. Qui si
-## costruisce l'arena in ognuna e si guarda che ci sia quello che la distingue. La
-## variante di oggi deve restare quella di prima.
+## Un pezzo che non nasce o un gruppo rinominato non danno errori: l'arena si apre a metà, e
+## se ne accorge chi gioca. Qui si costruisce e si guarda che ci sia tutto quello che la fa.
+## In più il criterio del blocco D: **ogni modulo copre la sua scatola**. Quello che si vede
+## e quello che ferma il dardo devono coincidere entro pochi centimetri, o un dardo si ferma
+## nel vuoto davanti a un muro, o ci entra dentro. E **niente facce doppie**
+## (`tools/facce_doppie.gd`): due facce nello stesso piano, di colori diversi, lampeggiano.
 ##
-## Per l'arena-giocattolo c'è in più il criterio del blocco D: **ogni modulo copre la sua
-## scatola**. Quello che si vede e quello che ferma il dardo devono coincidere entro
-## pochi centimetri, o un dardo si ferma nel vuoto davanti a un muro, o ci entra dentro.
-## E **niente facce doppie** (`tools/facce_doppie.gd`): due facce nello stesso piano, di
-## colori diversi, lampeggiano.
+## E **chi aveva salvato una variante che non c'è più apre il GONFIABILE**: il file della
+## scelta è rimasto sui telefoni, con dentro un numero da 0 a 6.
 ##
 ## Uso:  godot --headless --path . -s tools/prova_aspetto.gd
 
@@ -35,191 +34,146 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var di_prima := Aspetto.scelta()
-	for variante in Aspetto.NOMI.size():
-		Aspetto.scegli(variante)
-		var arena: Node3D = load("res://scenes/arena.tscn").instantiate()
-		root.add_child(arena)
-		for i in 3:
-			await process_frame
-		for i in 2:
-			await physics_frame
-		_guarda(arena, variante)
-		if variante == Aspetto.GIOCATTOLO:
-			_copre_le_scatole(arena)
-			_niente_facce_doppie(arena)
-		if variante == Aspetto.GONFIABILE:
-			_copre_le_scatole(arena, "GONFIABILE")
-			_niente_facce_doppie(arena, "GONFIABILE")
-			_i_piani_sono_interi(arena)
-			_le_ombre_sono_di_questa_pianta(arena)
-			await _la_festa_del_podio(arena)
-		if variante == Aspetto.PISTA:
-			# Le gomme sono tonde su una scatola: fra due gomme la gomma sta fino a mezzo
-			# metro dietro la faccia del muro. Il resto della pista copre come i moduli.
-			_copre_le_scatole(arena, "PISTA", 0.5)
-			_niente_facce_doppie(arena, "PISTA")
-		arena.queue_free()
-		await process_frame
-	Aspetto.scegli(di_prima)
+	await _i_telefoni_di_prima()
+	var arena := await _apri()
+	_guarda(arena)
+	_copre_le_scatole(arena)
+	_niente_facce_doppie(arena)
+	_i_piani_sono_interi(arena)
+	_le_ombre_sono_di_questa_pianta(arena)
+	await _la_festa_del_podio(arena)
+	arena.queue_free()
+	await process_frame
 	print("\n%d prove, %d errori" % [_prove, _errori])
 	quit(1 if _errori > 0 else 0)
 
 
-func _guarda(arena: Node3D, variante: int) -> void:
-	var nome := Aspetto.NOMI[variante]
-	var soffitti := 0
-	var lucernari := 0
-	var serie := 0
+func _apri() -> Node3D:
+	var arena: Node3D = load("res://scenes/arena.tscn").instantiate()
+	root.add_child(arena)
+	for i in 3:
+		await process_frame
+	for i in 2:
+		await physics_frame
+	return arena
+
+
+## **I telefoni che avevano salvato una variante.** Fino al 25/12/2026 la scelta stava in
+## `user://aspetto.cfg` (`variante=` da 0 a 6, `giro=`): il gioco non lo legge più, ma il
+## file resta sui telefoni. Si scrive il file di allora, con ogni numero, coi due giri, fuori
+## misura e rovinato, si apre l'arena vera e si guarda che sia il GONFIABILE. Sul codice di
+## prima la stessa prova dava rosso sei volte su sette (25/12/2026).
+const SCELTA_DI_PRIMA := "user://aspetto.cfg"
+
+
+func _i_telefoni_di_prima() -> void:
+	var c_era := FileAccess.file_exists(SCELTA_DI_PRIMA)
+	var di_prima := FileAccess.get_file_as_bytes(SCELTA_DI_PRIMA) if c_era else PackedByteArray()
+	var casi := {}
+	for variante in 7:
+		casi["la variante %d" % variante] = "[aspetto]\n\nvariante=%d\ngiro=1\n" % variante
+	casi["la variante 4 di ottobre, senza giro"] = "[aspetto]\n\nvariante=4\n"
+	casi["un numero che non è mai esistito"] = "[aspetto]\n\nvariante=99\ngiro=7\n"
+	casi["un file rovinato"] = "[aspe\u0001tto\nvariante===\"PISTA\n]]giro"
+	casi["un file vuoto"] = ""
+	for caso: String in casi:
+		var file := FileAccess.open(SCELTA_DI_PRIMA, FileAccess.WRITE)
+		file.store_string(casi[caso])
+		file.close()
+		var arena := await _apri()
+		var manca := _che_cosa_manca(arena)
+		_conta("un telefono che aveva salvato %s apre il GONFIABILE" % caso, manca == "", manca)
+		arena.queue_free()
+		await process_frame
+	if c_era:
+		var file := FileAccess.open(SCELTA_DI_PRIMA, FileAccess.WRITE)
+		file.store_buffer(di_prima)
+		file.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCELTA_DI_PRIMA))
+
+
+## Quello che distingue il GONFIABILE dalle altre sei, e che la sonda lo dica: vuoto se c'è tutto.
+func _che_cosa_manca(arena: Node3D) -> String:
+	var manca: Array[String] = []
+	for pezzo in ["oggetti_gonfiabili", "vasca_di_palline", "palloni", "tribune"]:
+		if arena.get_node_or_null(pezzo) == null:
+			manca.append(pezzo)
+	if _solido_in(arena, Vector3(0.0, 6.0, -40.4)):
+		manca.append("il perimetro basso")
+	var sonda: Sonda = arena.get("_sonda")
+	if not sonda.riga("prova").contains("&aspetto=5&"):
+		manca.append("aspetto=5 nella sonda")
+	return ", ".join(manca)
+
+
+## **L'arena aperta** (tappa 11, blocco C2): niente tetto e il cielo, il perimetro a 4 metri,
+## i pezzi di GIOCATTOLO e quelli del gonfiabile, gli oggetti in campo, le sponde tutte. E
+## **dai piani alti non si cade fuori**: lungo ogni orlo di terrazza, passerella o ballatoio
+## che tocca il perimetro, un raggio a 60 centimetri sopra il pavimento verso fuori trova il
+## parapetto. La controprova tira gli stessi raggi a 1,4 metri, sopra il parapetto: lì
+## l'arena è aperta, e devono passare.
+func _guarda(arena: Node3D) -> void:
 	var cielo := false
-	var nebbia := false
-	var torri := 0
 	var lampade := 0
-	var giocattolo := {}
+	var oggetti := 0
+	var sponde := 0
+	var muri := 0
+	var pezzi := {}
 	for figlio in arena.get_children():
-		if figlio.is_in_group(Arena.GRUPPO_SOFFITTI):
-			soffitti += 1
-		if figlio is MeshInstance3D and figlio.is_in_group(Arena.GRUPPO_LUCERNARI):
-			lucernari += 1
-		if figlio is MultiMeshInstance3D:
-			serie += 1
 		if figlio is WorldEnvironment:
-			var ambiente := (figlio as WorldEnvironment).environment
-			cielo = ambiente.background_mode == Environment.BG_SKY
-			nebbia = ambiente.fog_enabled
+			cielo = (figlio as WorldEnvironment).environment.background_mode == Environment.BG_SKY
 		if figlio is OmniLight3D:
 			lampade += 1
-			if (figlio as OmniLight3D).omni_range >= 60.0:
-				torri += 1
+		if figlio.is_in_group(Apertura.GRUPPO_OGGETTI):
+			oggetti += 1
+		if figlio.is_in_group(Muratura.GRUPPO_SPONDE):
+			sponde += 1
 		if figlio.is_in_group(Giocattolo.GRUPPO):
-			giocattolo[String(figlio.name)] = figlio
-	if variante != Aspetto.GIOCATTOLO and variante != Aspetto.GONFIABILE and variante != Aspetto.PISTA:
-		_conta("%s: soffitti e lucernari si ritrovano per gruppo" % nome,
-				soffitti >= 5 and lucernari >= 20, "%d soffitti, %d lucernari" % [soffitti, lucernari])
-	var ombre := 0
-	var giocatore: Node = arena.call("giocatore")
-	for figlio in giocatore.get_children():
-		if figlio is MeshInstance3D and (figlio as MeshInstance3D).mesh is QuadMesh:
-			ombre += 1
-	match variante:
-		Aspetto.OGGI:
-			_conta("OGGI è l'arena di prima: niente cielo, niente nebbia, niente pezzi in serie, niente ombra",
-					not cielo and not nebbia and serie == 0 and ombre == 0 and giocattolo.is_empty(),
-					"cielo %s, nebbia %s, %d in serie, %d ombre, %d pezzi giocattolo"
-					% [cielo, nebbia, serie, ombre, giocattolo.size()])
-		Aspetto.PALAZZETTO:
-			_conta("PALAZZETTO: capriate e materassini (almeno sei serie), nebbia, ombra",
-					serie >= 6 and nebbia and ombre == 1, "%d in serie, %d ombre" % [serie, ombre])
-		Aspetto.ORA_BLU:
-			_conta("ORA BLU: il cielo, quattro torri faro, nebbia, ombra",
-					cielo and torri == 4 and nebbia and ombre == 1,
-					"cielo %s, %d torri, %d ombre" % [cielo, torri, ombre])
-		Aspetto.SALA_LASER:
-			_conta("SALA LASER: condotti e strisce in serie, nebbia, ombra",
-					serie >= 3 and nebbia and ombre == 1, "%d in serie, %d ombre" % [serie, ombre])
-		Aspetto.GIOCATTOLO:
-			_guarda_il_giocattolo(arena, giocattolo, soffitti, lucernari, cielo, lampade, ombre)
-			_conta("GIOCATTOLO, controprova dell'arena aperta: a 6 metri il perimetro c'è ancora",
-					_solido_in(arena, Vector3(0.0, 6.0, -40.4)), "")
-		Aspetto.GONFIABILE:
-			_guarda_l_arena_aperta(arena, nome, giocattolo, soffitti, lucernari, cielo, lampade,
-					["terreno_e_pali", "vasca_di_palline", "oggetti_gonfiabili", "rampe", "fuori_0"])
-		Aspetto.PISTA:
-			_guarda_l_arena_aperta(arena, nome, giocattolo, soffitti, lucernari, cielo, lampade,
-					["terreno_e_pali", "muri_della_pista", "muri_di_gomme", "tribune",
-					"oggetti_della_pista", "rampe", "fuori_0"])
-
-
-func _guarda_il_giocattolo(arena: Node3D, pezzi: Dictionary, soffitti: int, lucernari: int,
-		cielo: bool, lampade: int, ombre: int) -> void:
-	# A cielo aperto: niente soffitti né fasce, **nemmeno nella fisica** (un dardo non deve
-	# fermarsi nel vuoto a otto metri), niente lucernari né lampade, il cielo.
-	var tetto_fisico := 0
-	var spazio := arena.get_world_3d().direct_space_state
+			pezzi[String(figlio.name)] = figlio
+			if String(figlio.name).begins_with("muri"):
+				muri += 1
+	# A cielo aperto **anche nella fisica**: un dardo non deve fermarsi nel vuoto dove nel
+	# 1999 c'era il soffitto (otto metri sulle ali, dodici sul cuore).
+	var tetto := 0
 	for dove in [Vector3(-29.1, 8.3, -29.1), Vector3(0, 12.3, 0), Vector3(29.1, 8.3, 0),
 			Vector3(-29.1, 8.3, 0), Vector3(0, 12.3, 29.1), Vector3(-18.2, 10.0, 0)]:
-		var domanda := PhysicsPointQueryParameters3D.new()
-		domanda.position = dove
-		domanda.collision_mask = Strati.TIRO
-		tetto_fisico += spazio.intersect_point(domanda).size()
-	_conta("GIOCATTOLO: niente tetto (soffitti, fasce, lucernari), nemmeno nella collisione",
-			soffitti == 0 and lucernari == 0 and tetto_fisico == 0,
-			"%d soffitti, %d lucernari, %d punti del tetto ancora solidi" % [soffitti, lucernari, tetto_fisico])
-	_conta("GIOCATTOLO: il cielo e il sole, nessuna lampada", cielo and lampade == 0,
-			"cielo %s, %d lampade" % [cielo, lampade])
-	var muri := 0
-	for nome in pezzi:
-		if String(nome).begins_with("muri"):
-			muri += 1
+		tetto += 1 if _solido_in(arena, dove) else 0
+	_conta("niente tetto, nemmeno nella collisione, il cielo e nessuna lampada",
+			tetto == 0 and cielo and lampade == 0,
+			"%d punti solidi, cielo %s, %d lampade" % [tetto, cielo, lampade])
+	_conta("il perimetro è a 4 metri (a 3,5 c'è, a 6 no)",
+			_solido_in(arena, Vector3(0.0, 3.5, -40.4)) and not _solido_in(arena, Vector3(0.0, 6.0, -40.4)), "")
 	var mancano: Array[String] = []
 	for nome in ["decalcomanie", "rampe", "paraurti", "pance", "fuori_0", "fuori_1", "fuori_2",
-			"fuori_3", "dardi_a_terra", "palloni", "cavi"]:
+			"fuori_3", "dardi_a_terra", "palloni", "cavi", "terreno_e_pali", "vasca_di_palline",
+			"oggetti_gonfiabili"]:
 		if not pezzi.has(nome):
 			mancano.append(nome)
-	_conta("GIOCATTOLO: i muri in settori (almeno nove), e tutti gli altri pezzi",
-			muri >= 9 and mancano.is_empty(), "%d settori di muri, mancano %s" % [muri, mancano])
+	_conta("i muri in settori (almeno nove), e tutti gli altri pezzi", muri >= 9 and mancano.is_empty(),
+			"%d settori di muri, mancano %s" % [muri, mancano])
+	# Venticinque e non più trenta: dal 23/10/2026 gli oggetti che ingombravano porte e
+	# cannoni della PALLA si saltano (da 42 a 32).
+	_conta("almeno venticinque oggetti in campo", oggetti >= 25, "%d oggetti" % oggetti)
+	print("         %d oggetti in campo" % oggetti)
 	var quadri := 0
 	if pezzi.has("decalcomanie"):
 		quadri = (pezzi["decalcomanie"] as MeshInstance3D).mesh.surface_get_array_len(0) / 4
-	_conta("GIOCATTOLO: le decalcomanie (almeno venti grafiche)", quadri >= 20, "%d grafiche" % quadri)
-	var sponde := 0
-	for figlio in arena.get_children():
-		if figlio.is_in_group(Muratura.GRUPPO_SPONDE):
-			sponde += 1
+	_conta("le decalcomanie (almeno venti grafiche)", quadri >= 20, "%d grafiche" % quadri)
 	var pianta: Dictionary = arena.call("pianta")
-	_conta("GIOCATTOLO: le sponde ci sono tutte, compresa quella sopra la buca",
+	_conta("le sponde ci sono tutte, compresa quella sopra la buca",
 			sponde == (pianta["sponde"] as Array).size(),
 			"%d sponde su %d" % [sponde, (pianta["sponde"] as Array).size()])
-	_conta("GIOCATTOLO: l'ombra sotto i corpi", ombre == 1, "%d ombre" % ombre)
-
-
-## **Le prove dell'arena aperta** (tappa 11, blocco C2): niente tetto e il cielo, il
-## perimetro a 4 metri, i pezzi della direzione e gli oggetti in campo, le sponde tutte, i
-## corpi a cartone, la rete di cammino sua. E **dai piani alti non si cade fuori**: lungo
-## ogni orlo di terrazza, passerella o ballatoio che tocca il perimetro, un raggio a 60
-## centimetri sopra il pavimento verso fuori trova il parapetto. La controprova tira gli
-## stessi raggi a 1,4 metri, sopra il parapetto: lì l'arena è aperta, e devono passare.
-func _guarda_l_arena_aperta(arena: Node3D, nome: String, pezzi: Dictionary, soffitti: int,
-		lucernari: int, cielo: bool, lampade: int, voluti: Array) -> void:
-	var tetto_fisico := 0
-	for dove in [Vector3(-29.1, 8.3, -29.1), Vector3(0, 12.3, 0), Vector3(29.1, 8.3, 0)]:
-		tetto_fisico += 1 if _solido_in(arena, dove) else 0
-	_conta("%s: niente tetto, nemmeno nella collisione, il cielo e nessuna lampada" % nome,
-			soffitti == 0 and lucernari == 0 and tetto_fisico == 0 and cielo and lampade == 0,
-			"%d soffitti, %d lucernari, %d punti solidi, cielo %s, %d lampade"
-			% [soffitti, lucernari, tetto_fisico, cielo, lampade])
-	_conta("%s: il perimetro è a 4 metri (a 3,5 c'è, a 6 no)" % nome,
-			_solido_in(arena, Vector3(0.0, 3.5, -40.4)) and not _solido_in(arena, Vector3(0.0, 6.0, -40.4)), "")
-	var mancano: Array[String] = []
-	for voluto in voluti:
-		if not pezzi.has(voluto):
-			mancano.append(voluto)
-	var oggetti := 0
-	for figlio in arena.get_children():
-		if figlio.is_in_group(Apertura.GRUPPO_OGGETTI):
-			oggetti += 1
-	# Venticinque e non più trenta: dal 23/10/2026 gli oggetti che ingombravano porte e
-	# cannoni della PALLA si saltano (PISTA da 33 a 27, GONFIABILE da 42 a 32).
-	_conta("%s: i pezzi della direzione, e almeno venticinque oggetti in campo" % nome,
-			mancano.is_empty() and oggetti >= 25, "mancano %s, %d oggetti" % [mancano, oggetti])
-	print("         %d oggetti in campo" % oggetti)
-	var sponde := 0
-	for figlio in arena.get_children():
-		if figlio.is_in_group(Muratura.GRUPPO_SPONDE):
-			sponde += 1
-	var pianta: Dictionary = arena.call("pianta")
-	_conta("%s: le sponde ci sono tutte" % nome, sponde == (pianta["sponde"] as Array).size(),
-			"%d sponde su %d" % [sponde, (pianta["sponde"] as Array).size()])
-	var corpo: Corpo = (arena.call("giocatore") as Giocatore).corpo()
-	_conta("%s: i corpi sono a cartone" % nome, bool(corpo.get("_cartone")), "")
-	_conta("%s: la rete di cammino è la sua" % nome,
-			ResourceLoader.exists(Aspetto.rete(Arena.RETE)) and Aspetto.rete(Arena.RETE) != Arena.RETE,
-			Aspetto.rete(Arena.RETE))
+	var ombre := 0
+	for figlio in (arena.call("giocatore") as Node).get_children():
+		if figlio is MeshInstance3D and (figlio as MeshInstance3D).mesh is QuadMesh:
+			ombre += 1
+	_conta("l'ombra sotto i corpi", ombre == 1, "%d ombre" % ombre)
 	var bassi := _raggi_dal_bordo(arena, pianta, 0.6)
-	_conta("%s: dai piani alti non si cade fuori (raggi a 60 cm verso il perimetro)" % nome,
+	_conta("dai piani alti non si cade fuori (raggi a 60 cm verso il perimetro)",
 			int(bassi[0]) >= 40 and int(bassi[1]) == 0, "%d raggi, %d passano" % bassi)
 	var alti := _raggi_dal_bordo(arena, pianta, 1.4)
-	_conta("%s, controprova: sopra il parapetto l'arena è aperta (raggi a 1,4 m)" % nome,
+	_conta("controprova: sopra il parapetto l'arena è aperta (raggi a 1,4 m)",
 			int(alti[1]) > int(alti[0]) / 2, "%d raggi, %d passano" % alti)
 
 
@@ -267,24 +221,24 @@ func _solido_in(arena: Node3D, dove: Vector3) -> bool:
 ## fisica colpisce proprio quel muro, il pezzo che si vede deve cominciare fra `DIETRO`
 ## dietro e `DAVANTI` davanti. La controprova sposta un settore di trenta centimetri: lo
 ## stesso controllo deve accorgersene.
-func _copre_le_scatole(arena: Node3D, nome := "GIOCATTOLO", dietro := DIETRO) -> void:
+func _copre_le_scatole(arena: Node3D) -> void:
 	var visibili := []
 	for figlio in arena.get_children():
 		if figlio is MeshInstance3D and figlio.is_in_group(Giocattolo.GRUPPO) \
 				and String(figlio.name).begins_with("muri"):
 			visibili.append([figlio, (figlio as MeshInstance3D).mesh.generate_triangle_mesh()])
-	var esito := _confronta(arena, visibili, dietro)
-	_conta("%s: ogni modulo copre la sua scatola (vista e fisica entro -%d/+%d cm)"
-			% [nome, int(dietro * 100), int(DAVANTI * 100)],
+	var esito := _confronta(arena, visibili)
+	_conta("ogni modulo copre la sua scatola (vista e fisica entro -%d/+%d cm)"
+			% [int(DIETRO * 100), int(DAVANTI * 100)],
 			int(esito[0]) >= 200 and int(esito[1]) == 0,
 			"%d raggi, %d fuori misura, peggiore %.3f m (%s)" % esito)
 	print("         %d raggi, peggiore %.3f m" % [int(esito[0]), float(esito[2])])
 	# La controprova: un settore spostato in diagonale di trenta centimetri.
 	var spostato: MeshInstance3D = visibili[0][0]
 	spostato.position += Vector3(0.3, 0.0, 0.3)
-	var storto := _confronta(arena, visibili, minf(dietro, 0.25))
+	var storto := _confronta(arena, visibili)
 	spostato.position -= Vector3(0.3, 0.0, 0.3)
-	_conta("%s, controprova: un settore spostato di 30 cm non passa" % nome,
+	_conta("controprova: un settore spostato di 30 cm non passa",
 			int(storto[1]) > 0, "%d raggi, %d fuori misura" % [int(storto[0]), int(storto[1])])
 
 
@@ -294,11 +248,11 @@ func _copre_le_scatole(arena: Node3D, nome := "GIOCATTOLO", dietro := DIETRO) ->
 ## dell'arena-giocattolo, che si vedono (senza un solido subito davanti). La controprova
 ## mette un settore di muri accanto a una sua copia spostata di venti centimetri e tinta
 ## di rosso: le cime delle due stanno in pari, e il controllo deve accorgersene.
-func _niente_facce_doppie(arena: Node3D, nome := "GIOCATTOLO") -> void:
+func _niente_facce_doppie(arena: Node3D) -> void:
 	var esito: Dictionary = FacceDoppie.cerca(arena)
-	_conta("%s: niente facce doppie fra colori diversi (stesso piano, stesso verso, si coprono)" % nome,
+	_conta("niente facce doppie fra colori diversi (stesso piano, stesso verso, si coprono)",
 			int(esito["da_correggere"]) == 0, "%d coppie" % int(esito["da_correggere"]))
-	print("         %d triangoli, %d coppie fra pezzi dello stesso colore o dell'arena di prima"
+	print("         %d triangoli, %d coppie fra pezzi dello stesso colore"
 			% [int(esito["triangoli"]), int(esito["coppie"]) - int(esito["da_correggere"])])
 	var settore: MeshInstance3D = null
 	for figlio in arena.get_children():
@@ -319,7 +273,7 @@ func _niente_facce_doppie(arena: Node3D, nome := "GIOCATTOLO") -> void:
 	rosso.vertex_color_use_as_albedo = true
 	(prova.get_child(1) as MeshInstance3D).material_override = rosso
 	var storto: Dictionary = FacceDoppie.cerca(prova)
-	_conta("%s, controprova: un settore e la sua copia spostata di 20 cm non passano" % nome,
+	_conta("controprova: un settore e la sua copia spostata di 20 cm non passano",
 			int(storto["da_correggere"]) > 0, "%d coppie" % int(storto["da_correggere"]))
 	arena.remove_child(prova)
 	prova.queue_free()
@@ -370,9 +324,9 @@ func _le_ombre_sono_di_questa_pianta(arena: Node3D) -> void:
 			sbagliati += 1
 		if (girata.get_pixelv(punto).r > 0.5) != al_sole:
 			sbagliati_girata += 1
-	_conta("GONFIABILE: le ombre cotte sono quelle di questa pianta (se no: tools/cuoci_ombre.gd)",
+	_conta("le ombre cotte sono quelle di questa pianta (se no: tools/cuoci_ombre.gd)",
 			provati > 400 and sbagliati < provati / 50, "%d sbagliati su %d" % [sbagliati, provati])
-	_conta("GONFIABILE, controprova: le ombre di un'altra pianta si riconoscono",
+	_conta("controprova: le ombre di un'altra pianta si riconoscono",
 			sbagliati_girata > provati / 10, "%d sbagliati su %d" % [sbagliati_girata, provati])
 	print("       ombre: %d sbagliati su %d, girate %d" % [sbagliati, provati, sbagliati_girata])
 
@@ -383,7 +337,7 @@ func _le_ombre_sono_di_questa_pianta(arena: Node3D) -> void:
 ## sul ballatoio, sopra una colonna: lo stesso conto deve vederlo.
 func _i_piani_sono_interi(arena: Node3D) -> void:
 	var bucati := piani_bucati(arena)
-	_conta("GONFIABILE: niente spunta dal pavimento sopra i muri che lo reggono",
+	_conta("niente spunta dal pavimento sopra i muri che lo reggono",
 			bucati.is_empty(), ", ".join(PackedStringArray(bucati.keys())))
 	var cubetto := MeshInstance3D.new()
 	cubetto.name = "muri_controprova"
@@ -391,7 +345,7 @@ func _i_piani_sono_interi(arena: Node3D) -> void:
 	cubetto.position = Vector3(0.0, 7.3, 23.05)
 	cubetto.add_to_group(Giocattolo.GRUPPO)
 	arena.add_child(cubetto)
-	_conta("GONFIABILE, controprova: un cubetto sopra una colonna del portico si vede",
+	_conta("controprova: un cubetto sopra una colonna del portico si vede",
 			piani_bucati(arena).has("portico, colonna 2"), "")
 	arena.remove_child(cubetto)
 	cubetto.queue_free()
@@ -446,7 +400,7 @@ static func _nell_impronta(m: Dictionary, p: Vector3, margine: float) -> bool:
 			and absf(locale.y) <= float(m["misura"][1]) * 0.5 + margine
 
 
-func _confronta(arena: Node3D, visibili: Array, dietro := DIETRO) -> Array:
+func _confronta(arena: Node3D, visibili: Array) -> Array:
 	var spazio := arena.get_world_3d().direct_space_state
 	var muri: Array = (arena.call("pianta") as Dictionary)["muri"]
 	var raggi := 0
@@ -501,7 +455,7 @@ func _confronta(arena: Node3D, visibili: Array, dietro := DIETRO) -> Array:
 							vista = minf(vista, da.distance_to(pezzo.global_transform * (tocco["position"] as Vector3)))
 					raggi += 1
 					var scarto := fisica - vista
-					if scarto < -dietro or scarto > DAVANTI:
+					if scarto < -DIETRO or scarto > DAVANTI:
 						storti += 1
 						dove_storti[String(m.get("nome", ""))] = true
 					if absf(scarto) > peggiore:
@@ -527,7 +481,7 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 	var tribune := arena.get_node_or_null("tribune")
 	await _gioca_fino_alla_fine(arena, giocatore)
 	var inizio := Time.get_ticks_msec()
-	_conta("GONFIABILE: finito lo scontro parte la festa, e il podio aspetta",
+	_conta("finito lo scontro parte la festa, e il podio aspetta",
 			bool(arena.call("in_festa")) and (comandi.get("_podio") == null
 			or not (comandi.get("_podio") as Control).visible), "in festa: %s" % arena.call("in_festa"))
 	var camera := arena.get_viewport().get_camera_3d()
@@ -601,7 +555,7 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 	for i in 12:
 		await process_frame
 	arena.call("_finisci_la_partita", true)
-	_conta("GONFIABILE, in gara: niente festa, il podio sale subito",
+	_conta("in gara: niente festa, il podio sale subito",
 			not bool(arena.call("in_festa")) and (comandi.get("_podio") as Control).visible, "")
 	arena.call("chiudi_sfida")
 	arena.call("imposta_modalita", Modalita.SCONTRO)

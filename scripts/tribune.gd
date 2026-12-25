@@ -236,21 +236,43 @@ static func _spettatore(getto: Giocattolo.Getto, posto: Transform3D, rng: Random
 	var pelle: Color = PELLI[rng.randi() % PELLI.size()]
 	var capelli: Color = CAPELLI[rng.randi() % CAPELLI.size()]
 	var alto := rng.randf_range(0.92, 1.08)
-	Pista._cubo(getto, Vector3(0.62, 0.66 * alto, 0.40), maglia, posto * Giocattolo._su(0.33 * alto))
-	Pista._cubo(getto, Vector3(0.50, 0.46, 0.46), pelle, posto * Giocattolo._su(0.66 * alto + 0.25))
+	_cubo(getto, Vector3(0.62, 0.66 * alto, 0.40), maglia, posto * Giocattolo._su(0.33 * alto))
+	_cubo(getto, Vector3(0.50, 0.46, 0.46), pelle, posto * Giocattolo._su(0.66 * alto + 0.25))
 	# I capelli sporgono dalla testa da tutte le parti: con la fronte in pari le due facce
 	# lampeggiavano (`tools/facce_doppie.gd`).
-	Pista._cubo(getto, Vector3(0.54, 0.18, 0.52), capelli,
+	_cubo(getto, Vector3(0.54, 0.18, 0.52), capelli,
 			posto * Transform3D(Basis(), Vector3(0, 0.66 * alto + 0.50, -0.02)))
 	if rng.randf() < 0.34:
 		for lato in [-1.0, 1.0]:
-			Pista._cubo(getto, Vector3(0.14, 0.52, 0.14), maglia,
+			_cubo(getto, Vector3(0.14, 0.52, 0.14), maglia,
 					posto * Transform3D(Basis(Vector3.BACK, lato * -0.35),
 					Vector3(lato * 0.26, 0.66 * alto + 0.22, 0.0)))
 			# Le mani non arrivano a quelle del vicino: alla stessa quota, sovrapposte,
 			# erano due facce in pari.
-			Pista._cubo(getto, Vector3(0.14, 0.16, 0.16), pelle,
+			_cubo(getto, Vector3(0.14, 0.16, 0.16), pelle,
 					posto * Transform3D(Basis(), Vector3(lato * 0.30, 0.66 * alto + 0.54, 0.0)))
+
+
+## Una scatola a spigoli vivi, dodici triangoli: per le cose piccole e lontane.
+static func _cubo(getto: Giocattolo.Getto, misura: Vector3, tinta: Color, posto: Transform3D) -> void:
+	var m := misura * 0.5
+	var giro := posto.basis.orthonormalized()
+	for asse in 3:
+		for segno in [-1.0, 1.0]:
+			var u := (asse + 1) % 3
+			var v := (asse + 2) % 3
+			var fuori := Vector3.ZERO
+			fuori[asse] = segno
+			var primo := getto.vertici.size()
+			for angolo in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p := Vector3.ZERO
+				p[asse] = m[asse] * segno
+				p[u] = m[u] * angolo.x
+				p[v] = m[v] * angolo.y
+				getto.vertici.append(posto * p)
+				getto.normali.append(giro * fuori)
+				getto.colori.append(tinta)
+			getto._quadro(primo, giro * fuori)
 
 
 ## Il tabellone: uno schermo navy in piedi in mezzo alla tribuna, con la cornice chiara,

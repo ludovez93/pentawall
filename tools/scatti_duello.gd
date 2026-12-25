@@ -17,7 +17,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	Aspetto._scelta = Aspetto.GONFIABILE
 	Arena.modo_partita = true
 	_arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(_arena)

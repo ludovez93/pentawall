@@ -71,8 +71,8 @@ var _ultimo_cannone := -1
 static var _da_evitare: Array = []
 
 
-## **Un oggetto in `p` ingombra la PALLA?** Le prove dell'arena aperta (GONFIABILE, PISTA)
-## posano i loro oggetti in campo prima che porte e cannoni esistessero: il collaudo li ha
+## **Un oggetto in `p` ingombra la PALLA?** Il GONFIABILE posava i suoi oggetti in campo prima
+## che porte e cannoni esistessero: il collaudo li ha
 ## trovati sopra cinque cannoni e nella corsia di una porta (23/10/2026). Un oggetto largo
 ## `mezzo` non sta a meno di 2,6 m da un cannone né nella corsia davanti a una porta (dieci
 ## metri e mezzo, larga quanto la porta più un margine), porta compresa.

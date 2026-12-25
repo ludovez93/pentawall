@@ -123,7 +123,7 @@ const MARGINE_FRECCIA := 110.0
 const LARGO_PALLINI := 212.0
 ## Di quanti punti di schermo l'etichetta parte sopra il colpo: grande (tappa 11), la
 ## scritta coprirebbe chi l'ha preso.
-var _alza_etichette := 70.0 if Aspetto.corpi_a_cartone() else 26.0
+const ALZA_ETICHETTE := 70.0
 var _prossima_etichetta := 0
 var _quota_ricarica := 0.0
 var _tasto_fuoco: Button
@@ -511,7 +511,7 @@ func _muovi_le_etichette(delta: float) -> void:
 		var quota := 1.0 - float(voce["vita"]) / VITA_ETICHETTA
 		var dove: Vector2 = camera.unproject_position(voce["punto"])
 		etichetta.position = dove - etichetta.size * 0.5 \
-				- Vector2(0.0, _alza_etichette + SALITA_ETICHETTA * quota
+				- Vector2(0.0, ALZA_ETICHETTE + SALITA_ETICHETTA * quota
 				+ (SOPRA_LE_TACCHE if _tacche >= 0 else 0.0))
 		etichetta.modulate.a = clampf((1.0 - quota) * 2.2, 0.0, 1.0)
 		# I punti saltano (tappa 14): nascono grandi una volta e mezza e tornano alla loro

@@ -19,8 +19,7 @@ const GRUPPO_MURI := &"muri_opachi"
 ## Il gruppo delle sponde: le superfici su cui si rimbalza.
 const GRUPPO_SPONDE := &"sponde"
 
-## Il gruppo dei pavimenti: la vestizione ci mette sopra il parquet, non la
-## superficie dei muri della stessa tinta (tappa 8, blocco E).
+## Il gruppo dei pavimenti.
 const GRUPPO_PAVIMENTI := &"pavimenti"
 
 ## Quanto sporge un pannello-sponda dalla parete. Sottile apposta: un pannello
@@ -41,22 +40,11 @@ static var _carattere: Font = null
 
 
 ## Un muro: si vede, ci si cammina contro, e **ferma il dardo**.
-##
-## `smusso` arrotonda gli spigoli di quel raggio, in metri (tappa 8, blocco E: la
-## regola delle forme del 12/09/2026, *«le forme sono tutte quadrate e linee
-## perfette, troppo no?»*). **La collisione resta la scatola**: si cambia l'aspetto,
-## non il gioco — un dardo che si ferma su un muro si ferma dove si fermava.
 static func muro(genitore: Node, centro: Vector3, misura: Vector3, colore: Color,
-		giro := Vector3.ZERO, smusso := 0.0) -> StaticBody3D:
+		giro := Vector3.ZERO) -> StaticBody3D:
 	var corpo := _corpo(genitore, centro, misura, giro, Strati.OSTACOLO)
 	corpo.add_to_group(GRUPPO_MURI)
-	if smusso > 0.0:
-		var pezzo := MeshInstance3D.new()
-		pezzo.mesh = scatola_smussata(misura, smusso)
-		pezzo.material_override = opaco(colore, misura)
-		corpo.add_child(pezzo)
-	else:
-		_pelle(corpo, misura, opaco(colore, misura))
+	_pelle(corpo, misura, opaco(colore, misura))
 	return corpo
 
 

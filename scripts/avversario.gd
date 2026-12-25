@@ -1055,11 +1055,8 @@ func _su_colpo(corpo: Object, _punto: Vector3, _normale: Vector3, muri: int) -> 
 		ha_centrato.emit(Balistica.punti_del_colpo(muri), muri)
 
 
-## Il lampo del colpo (blocco B) e il lampeggio dell'immunità: li fa la divisa
-## del corpo (`tuta.gdshader`), che per un decimo di secondo **sfonda la soglia del
-## bagliore** e poi lampeggia finché dura la pace. È l'eccezione dichiarata alla
-## regola «sopra l'uno ci va solo il dardo»: dura quanto l'urto, ed è l'urto.
-## Senza, si vedrebbe un avversario incassare un colpo e non succedere niente.
+## Il lampeggio dell'immunità: finché dura la pace il corpo sparisce e ricompare. Il colpo
+## appena preso lo dice la stella sul petto (`Corpo.colpito`).
 func _lampeggia() -> void:
 	if _corpo != null:
 		_corpo.lampeggia(_immunita > 0.0 and fmod(_immunita, 0.16) > 0.08)
@@ -1094,25 +1091,22 @@ func _costruisci() -> void:
 				Color(ALONI[alone_scelto]["colore"]), SPESSORE_FILO):
 			_contorni.append(contorno as Dictionary)
 
-	# Il nome sopra la testa: risponde a «chi mi ha preso?» e a «chi sto colpendo?». In
-	# tutte le arene ha misura fissa e si legge fino a quaranta metri (tappa 12, D1): nella
-	# palestra spariva a quindici col contorno, e chi colpivi da lontano era una figurina
-	# senza nome. I muri lo coprono come coprono il corpo.
+	# Il nome sopra la testa: risponde a «chi mi ha preso?» e a «chi sto colpendo?». Ha
+	# misura fissa sullo schermo e si legge fino a quaranta metri (tappa 12, D1): quando
+	# spariva a quindici col contorno, chi colpivi da lontano era una figurina senza nome.
+	# I muri lo coprono come coprono il corpo. E dietro ha la targhetta scura (tappa 14):
+	# «BRACE» era bianco sul cielo.
 	_targhetta = targhetta(personaggio)
-	a_misura_fissa(_targhetta)
-	_targhetta.position = Vector3(0, ALTEZZA_CORPO + 0.32, 0)
 	_aspetto.add_child(_targhetta)
-	# L'anello lime a terra e la targhetta scura dietro il nome (tappa 14), coi corpi a
-	# cartone dell'arena aperta: «BRACE» era bianco sul cielo.
-	if Aspetto.corpi_a_cartone():
-		_anello = Corpo.anello_a_terra(Color(ALONI[alone_scelto]["colore"]))
-		_aspetto.add_child(_anello)
-		_targhetta.outline_size = 46
-		# Il nome sta sopra la testa a ogni distanza: ha misura fissa sullo schermo, e
-		# centrato sul suo punto da lontano scendeva a coprire la faccia.
-		_targhetta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		_targhetta.position.y = ALTEZZA_CORPO + 0.12
-		_targhetta.outline_modulate = Color(0.04, 0.06, 0.18, 0.92)
+	_targhetta.outline_size = 46
+	# Sta sopra la testa a ogni distanza: centrato sul suo punto, da lontano scendeva a
+	# coprire la faccia.
+	_targhetta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_targhetta.position = Vector3(0, ALTEZZA_CORPO + 0.12, 0)
+	_targhetta.outline_modulate = Color(0.04, 0.06, 0.18, 0.92)
+	# L'anello lime a terra (tappa 14).
+	_anello = Corpo.anello_a_terra(Color(ALONI[alone_scelto]["colore"]))
+	_aspetto.add_child(_anello)
 	_quota_targhetta = _targhetta.position.y
 
 	# La canna del gioco: da qui parte il dardo, come sempre. Il lampo alla bocca lo
@@ -1130,21 +1124,17 @@ static func targhetta(nome: String) -> Label3D:
 	etichetta.text = nome
 	etichetta.font = Comandi.carattere_titolo()
 	etichetta.font_size = 72
-	etichetta.pixel_size = 0.0036
 	etichetta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	etichetta.modulate = Color(1, 1, 1, 0.95)
-	etichetta.outline_size = 16
 	etichetta.outline_modulate = Color(0.02, 0.02, 0.06, 0.85)
 	etichetta.shaded = false
 	etichetta.alpha_cut = Label3D.ALPHA_CUT_DISCARD
-	# Nelle prove dell'arena aperta (tappa 11) il nome ha la stessa misura sullo schermo
-	# a qualunque distanza: a quindici metri, alto 26 centimetri, non si leggeva.
-	if Aspetto.corpi_a_cartone():
-		a_misura_fissa(etichetta)
+	a_misura_fissa(etichetta)
 	return etichetta
 
 
-## La targhetta alla stessa misura sullo schermo a qualunque distanza.
+## Una scritta alla stessa misura sullo schermo a qualunque distanza (tappa 11): alto 26
+## centimetri, a quindici metri un nome non si leggeva.
 static func a_misura_fissa(etichetta: Label3D) -> void:
 	etichetta.fixed_size = true
 	etichetta.pixel_size = 0.0007
@@ -1257,15 +1247,6 @@ static func disegno_delle_tacche(quante: int, lampo: bool) -> Texture2D:
 	return _disegni_tacche[chiave]
 
 
-## La pelle del contorno: la capsula vista **da dentro** e cresciuta di poco, senza
-## luci di scena addosso — così il contorno è identico nella grotta verde e nel
-## tempio rosso, esattamente come il dardo. Resta **sotto la soglia del bagliore**:
-## sopra l'uno ci va solo il dardo, e un avversario non deve mai brillare più del
-## colpo che gli stai tirando.
-static func _pelle_alone(colore: Color) -> StandardMaterial3D:
-	return Corpo.pelle_contorno(colore)
-
-
 ## Il contorno, fotogramma per fotogramma: spessore fermo sullo schermo e
 ## dissolvenza oltre la portata. Sono le due cose che lo tengono un **segnale**
 ## invece che una decorazione che cresce e cala da sola.
@@ -1323,16 +1304,3 @@ func _aggiorna_i_contorni() -> void:
 			var alto := 0.12 * largo * (1.0 + 4.0 * clampf(distanza / ANELLO_PIENO_FINO_A - 1.0, 0.0, 1.0))
 			_anello.scale = Vector3(largo, alto, largo)
 			_anello.position.y = maxf(0.035, 0.1 * alto)
-
-
-## Un corpo vero al posto della capsula (tappa 7). `contorni` sono i gusci del
-## contorno costruiti attorno al corpo nuovo: da qui in poi sono quelli che si
-## aggiornano fotogramma per fotogramma, al posto di quelli della capsula.
-func vesti_con(corpo: Node3D, contorni: Array) -> void:
-	for figlio in _aspetto.get_children():
-		if figlio != _canna:
-			figlio.visible = false
-	_aspetto.add_child(corpo)
-	_contorni.clear()
-	for contorno in contorni:
-		_contorni.append(contorno as Dictionary)

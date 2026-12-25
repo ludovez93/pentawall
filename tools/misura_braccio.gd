@@ -12,9 +12,9 @@ extends SceneTree
 ## nasconde (`Giocatore._aggiorna_camera`).
 ##
 ## Con `scatti` (vuole la finestra) salva anche uno scatto per posto in
-## `scatti/E0-<variante>/`, alla misura del telefono.
-##   godot --headless --path . -s tools/misura_braccio.gd -- <variante>
-##   godot --path . --resolution 1280x585 -s tools/misura_braccio.gd -- <variante> scatti
+## `scatti/E0-5/`, alla misura del telefono.
+##   godot --headless --path . -s tools/misura_braccio.gd
+##   godot --path . --resolution 1280x585 -s tools/misura_braccio.gd -- scatti
 
 const SOGLIA := 2.2
 
@@ -25,16 +25,13 @@ func _initialize() -> void:
 
 func _lavora() -> void:
 	var argomenti := OS.get_cmdline_user_args()
-	var di_prima := Aspetto.scelta()
-	if argomenti.size() > 0 and argomenti[0].is_valid_int():
-		Aspetto.scegli(int(argomenti[0]))
 	var scatti := argomenti.has("scatti")
-	var cartella := "res://scatti/E0-%d" % Aspetto.scelta()
+	var cartella := "res://scatti/E0-%d" % Aspetto.NUMERO
 	if scatti:
 		DirAccess.make_dir_recursive_absolute(cartella)
 		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		root.scaling_3d_scale = 0.75
-	print("E0: il braccio della camera alle ricomparse, in %s" % Aspetto.nome())
+	print("E0: il braccio della camera alle ricomparse, in %s" % Aspetto.NOME)
 	Arena.modo_partita = true
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
@@ -42,7 +39,6 @@ func _lavora() -> void:
 	while Time.get_ticks_msec() < scadenza and not (bool(arena.get("_sfida"))
 			and bool(arena.call("_si_puo_segnare"))):
 		await process_frame
-	Aspetto.scegli(di_prima)
 	# Gli avversari fuori dai piedi e fuori dagli scatti.
 	for uno in arena.avversari():
 		(uno as Avversario).bersaglio = null

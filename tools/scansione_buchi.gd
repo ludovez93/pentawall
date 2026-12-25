@@ -11,8 +11,7 @@ extends SceneTree
 ## se alla stessa altezza c'è aria e, scendendo dritti da lì, non si incontra niente,
 ## quella colonna è un **bordo sul vuoto**. I bordi vicini si raccolgono in buchi.
 ##
-## Uso:  godot --headless --path . -s tools/scansione_buchi.gd -- <variante>
-##       (senza numero, la variante salvata; quella di prima si rimette alla fine)
+## Uso:  godot --headless --path . -s tools/scansione_buchi.gd
 
 const PASSO := 0.1
 ## Spostata di qualche centimetro dai numeri tondi: una colonna esattamente sul filo fra
@@ -31,10 +30,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var di_prima := Aspetto.scelta()
-	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if not argomenti.is_empty() else di_prima
-	Aspetto.scegli(variante)
 	var arena: Node3D = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	for i in 6:
@@ -99,14 +94,13 @@ func _lavora() -> void:
 	buchi.sort_custom(func(p, q): return int(p["n"]) > int(q["n"]))
 
 	print("%s: %d colonne di bordo sul vuoto, %d buchi (%d ms)" % [
-			Aspetto.NOMI[variante], bordi.size(), buchi.size(), Time.get_ticks_msec() - inizio])
+			Aspetto.NOME, bordi.size(), buchi.size(), Time.get_ticks_msec() - inizio])
 	for b in buchi:
 		var da: Vector2 = b["da"]
 		var a: Vector2 = b["a"]
 		print("  %5d colonne   x %6.2f..%6.2f   z %6.2f..%6.2f   (%.1f × %.1f m)   da quota %.2f..%.2f   accanto a %s" % [
 				b["n"], da.x, a.x, da.y, a.y, a.x - da.x + PASSO, a.y - da.y + PASSO,
 				b["quota_min"], b["quota_max"], ", ".join((b["chi"] as Dictionary).keys())])
-	Aspetto.scegli(di_prima)
 	quit()
 
 

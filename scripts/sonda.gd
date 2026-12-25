@@ -315,9 +315,9 @@ func riga(motivo := "") -> String:
 	# punti della pagina e `dpr` la densità: da soli non dicono quanti pixel si disegnano.
 	var tela := DisplayServer.window_get_size()
 	testo += "&tela=%dx%d" % [tela.x, tela.y]
-	# La variante dell'aspetto (tappa 10): le partite di misura si confrontano per
-	# variante, e la zero è l'arena di prima.
-	testo += "&aspetto=%d" % Aspetto.scelta()
+	# L'aspetto: uno solo dalla tappa 17, col numero che aveva fra le varianti, perché le
+	# partite di prima si confrontino con quelle di adesso.
+	testo += "&aspetto=%d" % Aspetto.NUMERO
 	# La modalità (tappa 11, blocco D): una gara e uno scontro non pesano uguale.
 	if arena != null and arena.has_method("modalita"):
 		testo += "&modo=%s" % Modalita.NOMI[int(arena.call("modalita"))].to_lower()

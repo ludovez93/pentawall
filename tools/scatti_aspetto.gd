@@ -1,11 +1,11 @@
 extends SceneTree
 
-## Attrezzo di lavorazione: fotografa una variante dell'aspetto (tappa 10, blocco C)
-## sempre dalle stesse inquadrature, con l'interfaccia della partita, alle misure del
-## telefono e con la resa del telefono. Le direzioni si scelgono su questi scatti, non
-## su un campionario: stessa arena, stessi posti, cambia solo l'aspetto.
-##   godot --path . --resolution 854x390 -s tools/scatti_aspetto.gd -- <variante>
-## Gli scatti escono come `A<variante>-<n>-<posto>.png`.
+## Attrezzo di lavorazione: fotografa l'arena (tappa 10, blocco C) sempre dalle stesse
+## inquadrature, con l'interfaccia della partita, alle misure del telefono e con la resa del
+## telefono. È il metro di ogni prima e dopo: con `--fixed-fps 60` due giri uguali danno le
+## stesse immagini al pixel.
+##   godot --path . --resolution 854x390 --fixed-fps 60 -s tools/scatti_aspetto.gd
+## Gli scatti escono come `A5-<n>-<posto>.png` (5 è `Aspetto.NUMERO`).
 
 const CARTELLA := "res://scatti"
 
@@ -32,12 +32,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if argomenti.size() > 0 else Aspetto.scelta()
-	# La scelta di chi lavora su questo PC si rimette com'era alla fine: i collaudi
-	# costruiscono l'arena nella variante salvata, e devono trovare quella di oggi.
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(variante)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	Arena.modo_partita = true
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
@@ -60,9 +54,8 @@ func _lavora() -> void:
 		giocatore.velocity = Vector3.ZERO
 		giocatore.punta(float(posto["giro"]), float(posto["pendenza"]))
 		await _riposa(14)
-		await _scatta("A%d-%d-%s.png" % [variante, i, posto["nome"]])
-	print("fatto: variante %d (%s)" % [variante, Aspetto.nome()])
-	Aspetto.scegli(di_prima)
+		await _scatta("A%d-%d-%s.png" % [Aspetto.NUMERO, i, posto["nome"]])
+	print("fatto")
 	quit()
 
 

@@ -44,8 +44,6 @@ func _righe(quale: int, quante: int) -> Vector2i:
 
 
 func _lavora(quale: int, quante: int) -> void:
-	# Senza `scegli`: scriverebbe la variante nelle preferenze del PC.
-	Aspetto._scelta = Aspetto.GONFIABILE
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	for i in 6:

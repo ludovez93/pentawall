@@ -21,7 +21,7 @@ extends SceneTree
 ##
 ## Uso (vuole la finestra):
 ##   godot --path . --resolution 1280x585 --fixed-fps 30
-##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [variante] [senza_leva] [video] [avversari]
+##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [senza_leva] [video] [avversari]
 ## Esce con 0 se verde, con 1 se rosso. `senza_leva` è la controprova: deve dare rosso.
 ## `avversari` vale per la GARA: senza, gli avversari si tolgono al VIA e la prova dice solo
 ## se la strada si corre col pollice; con, restano in pista ed è la gara com'è nel gioco
@@ -39,7 +39,7 @@ extends SceneTree
 ##   l'inquadratura e senza muri in mezzo) entro 15 m — dove si spegne il contorno — ed
 ##   entro 40 m, dove si spegne il nome nell'arena aperta. La distanza è quella della
 ##   camera dal mezzo del corpo, la stessa con cui l'avversario spegne contorno e nome.
-## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-<variante>/`, da
+## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da
 ## montare con ffmpeg a 30 al secondo. Il registratore di Godot (`--write-movie`) non va:
 ## scrive alla misura base del progetto, 1280 × 720, e taglia i lati dello schermo del
 ## telefono (provato il 24/10/2026). Con `--fixed-fps` il salvataggio non tocca il tempo
@@ -145,17 +145,14 @@ func _lavora() -> void:
 	_non_spara = argomenti.has("non_spara")
 	_non_schiva = argomenti.has("non_schiva")
 	_con_avversari = _modo == "gara" and argomenti.has("avversari")
-	var aspetto_di_prima := Aspetto.scelta()
 	var modalita_di_prima := Modalita.scelta()
-	if argomenti.size() > 1 and argomenti[1].is_valid_int():
-		Aspetto.scegli(int(argomenti[1]))
 	var quale: int = {"gara": Modalita.GARA, "palla": Modalita.PALLA, "scontro": Modalita.SCONTRO}[_modo]
 	Input.emulate_mouse_from_touch = false
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75
-	print("pilotato: %s in %s%s" % [_modo, Aspetto.nome(), " (senza leva)" if _senza_leva else ""])
+	print("pilotato: %s in %s%s" % [_modo, Aspetto.NOME, " (senza leva)" if _senza_leva else ""])
 	if argomenti.has("video"):
-		_video = "res://scatti/pilotato-%s-%d" % [_modo, Aspetto.scelta()]
+		_video = "res://scatti/pilotato-%s-%d" % [_modo, Aspetto.NUMERO]
 		_registra()
 
 	# La Home: si tocca la modalità, poi GIOCA quando l'arena è pronta.
@@ -176,7 +173,7 @@ func _lavora() -> void:
 	while Time.get_ticks_msec() < scadenza and not (current_scene is Arena):
 		await process_frame
 	if not (current_scene is Arena):
-		_fine("GIOCA non ha aperto l'arena", aspetto_di_prima, modalita_di_prima)
+		_fine("GIOCA non ha aperto l'arena", modalita_di_prima)
 		return
 	_arena = current_scene as Arena
 	_tu = _arena.giocatore()
@@ -237,7 +234,7 @@ func _lavora() -> void:
 		_rosso = "non finita in %d secondi" % int(limite)
 	_alza_tutto()
 	await _riposa(20)
-	_fine("", aspetto_di_prima, modalita_di_prima)
+	_fine("", modalita_di_prima)
 
 
 func _un_fotogramma(passo: float) -> void:
@@ -738,8 +735,6 @@ func _nome_del_pezzo(corpo: Object) -> String:
 	var nodo := corpo as Node
 	if nodo.is_in_group(Arena.GRUPPO_RAMPE):
 		return "rampa"
-	if nodo.is_in_group(Arena.GRUPPO_SOFFITTI):
-		return "terrazza"
 	if nodo.has_meta(&"muro"):
 		var muri: Array = (_arena.get("_pianta") as Dictionary)["muri"]
 		return "muro «%s»" % String((muri[int(nodo.get_meta(&"muro"))] as Dictionary).get("nome", "?"))
@@ -986,7 +981,7 @@ func _trascina(dito: int, punto: Vector2) -> void:
 # ------------------------------------------------------------------ servizio
 
 func _scala() -> float:
-	return _tu.camera().fov / float(_tu.get("_campo_terza"))
+	return _tu.camera().fov / Giocatore.CAMPO_TERZA
 
 
 func _punto(frazione: Vector2) -> Vector2:
@@ -1022,11 +1017,10 @@ func _registra() -> void:
 		n += 1
 
 
-func _fine(errore: String, aspetto_di_prima: int, modalita_di_prima: int) -> void:
+func _fine(errore: String, modalita_di_prima: int) -> void:
 	_finito = true
 	if errore != "":
 		_rosso = errore
-	Aspetto.scegli(aspetto_di_prima)
 	Modalita.scegli(modalita_di_prima)
 	match _modo:
 		"gara":

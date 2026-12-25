@@ -1,7 +1,9 @@
 class_name Giocattolo
 extends RefCounted
 
-## **L'arena-giocattolo** (tappa 10, blocco D): la variante «GIOCATTOLO» dell'aspetto.
+## **L'arena-giocattolo** (tappa 10, blocco D): i moduli imbottiti, il cielo, il canyon e
+## l'attrezzo con cui si costruiscono (`Getto`). Dalla tappa 11 è il fondo su cui veste il
+## PARCO GONFIABILE (`Gonfiabile`), che è l'aspetto del gioco (`Aspetto`).
 ##
 ## Il riferimento l'ha scelto Ludovico il 04/10/2026: NERF Superblast
 ## (`ricerca-grezza/riferimenti-2026/nerf-superblast/`). Quello che lo fa, e che qui si
@@ -76,22 +78,18 @@ const COPPIE := {
 	"moquette": [VIOLA, GIALLO],
 }
 
-## I pavimenti: il campo azzurro-lilla di Superblast, il catino più blu, i piani alti
-## quasi bianchi (così una quota si legge dall'altra), le rampe gialle col bordo blu.
-const CAMPO := Color(0.60, 0.68, 1.0)
-const CATINO := Color(0.38, 0.50, 1.0)
-const IN_ALTO := Color(0.90, 0.90, 1.0)
-const RAMPA := Color(1.0, 0.72, 0.20)
 const CORDOLO := Color(1.0, 0.86, 0.30)
-## **L'arena più calma** (tappa 14), nel PARCO GONFIABILE: i pavimenti erano la cosa più
-## chiara e più larga dello schermo (lavanda a 163-167 su 255, rampe gialle a 160-176), e
-## personaggi e segnali ci sparivano sopra. Qui il campo scende di un terzo e le rampe
-## lasciano il giallo, che è vicino all'oro dei punti, per un ocra spento: il colore pieno
-## resta ai bordi, ai segni e a chi gioca.
-const CAMPO_CALMO := Color(0.43, 0.46, 0.69)
-const CATINO_CALMO := Color(0.29, 0.35, 0.65)
-const IN_ALTO_CALMO := Color(0.66, 0.67, 0.82)
-const RAMPA_CALMA := Color(0.88, 0.52, 0.24)
+## I pavimenti, una tinta per quota: il campo, il catino più blu, i piani alti più chiari
+## (così una quota si legge dall'altra), le rampe ocra.
+## **L'arena è calma** (tappa 14): i pavimenti erano la cosa più chiara e più larga dello
+## schermo (lavanda a 163-167 su 255, rampe gialle a 160-176), e personaggi e segnali ci
+## sparivano sopra. Il campo è sceso di un terzo e le rampe hanno lasciato il giallo, che è
+## vicino all'oro dei punti, per un ocra spento: il colore pieno resta ai bordi, ai segni e
+## a chi gioca.
+const CAMPO := Color(0.43, 0.46, 0.69)
+const CATINO := Color(0.29, 0.35, 0.65)
+const IN_ALTO := Color(0.66, 0.67, 0.82)
+const RAMPA := Color(0.88, 0.52, 0.24)
 ## **Il corpo dei pannelli è indaco scuro** (tappa 14): arancio, blu, rosso e viola pieni su
 ## superfici di dieci metri erano la cosa più satura dello schermo. Spegnerli non basta —
 ## un arancione spento è marrone, e l'arena sembrava di cartone. Il corpo va nella
@@ -117,8 +115,7 @@ static func calmo(colore: Color) -> Color:
 ## Le rocce del canyon: strati di terracotta, la cima più chiara.
 const ROCCE := [Color(0.86, 0.42, 0.22), Color(0.93, 0.54, 0.28), Color(0.80, 0.34, 0.20)]
 const CIMA_ROCCIA := Color(0.97, 0.68, 0.42)
-const FOSCHIA := Color(0.72, 0.86, 1.0)
-## **Il canyon del PARCO GONFIABILE** (tappa 16, blocco B): le rocce avevano lo stesso arancio
+## **Il canyon sta dietro all'arena** (tappa 16, blocco B): le rocce avevano lo stesso arancio
 ## dei bordi dei muri, e l'arena ci si perdeva dentro. L'arancio schiarito con l'azzurro fa
 ## grigio: le vicine vanno verso un rosa di polvere, le lontane verso il lilla dell'orizzonte.
 const ROCCE_VICINE := 0.48
@@ -134,17 +131,13 @@ const SETTORE := MEZZA_PIANTA * 2.0 / 3.0
 
 # ------------------------------------------------------------------ gli agganci
 
-## Prima della luce per vertice: tetto, muri, pavimenti, rampe, fuori, dardi a terra.
-## Quando l'arena si prepara dietro l'ingresso, un passo per fotogramma: tutta insieme,
-## sul PC, era mezzo secondo di palco fermo (misurato il 05/10/2026, muri 258 ms).
-## Senza `imbottiti` muri e palloni restano a chi veste dopo (la PISTA della tappa 11):
-## di GIOCATTOLO si tengono tappetini, rampe, bordi, cielo, canyon e dardi a terra.
-static func veste(arena: Arena, imbottiti := true) -> void:
+## Prima della luce per vertice: muri, pavimenti, rampe, fuori, dardi a terra. Quando
+## l'arena si prepara dietro l'ingresso, un passo per fotogramma: tutta insieme, sul PC,
+## era mezzo secondo di palco fermo (misurato il 05/10/2026, muri 258 ms).
+static func veste(arena: Arena) -> void:
 	var pianta: Dictionary = arena.pianta()
-	_togli_il_tetto(arena)
 	var materiale := _materiale_dei_moduli()
-	if imbottiti:
-		await _muri(arena, pianta, materiale)
+	await _muri(arena, pianta, materiale)
 	_pavimenti(arena)
 	_rampe(arena, materiale)
 	await arena._respiro()
@@ -155,11 +148,10 @@ static func veste(arena: Arena, imbottiti := true) -> void:
 	await arena._respiro()
 	_dardi_a_terra(arena, pianta, materiale)
 	_appesi(arena, pianta, materiale)
-	if imbottiti:
-		_palloni(arena, materiale)
+	_palloni(arena, materiale)
 
 
-## Dopo le luci: il cielo, il sole, niente lampade.
+## Dopo le luci: il cielo e il sole.
 static func illumina(arena: Node3D, ambiente: Environment) -> void:
 	var pelle := PanoramaSkyMaterial.new()
 	pelle.panorama = load(CIELO)
@@ -174,42 +166,25 @@ static func illumina(arena: Node3D, ambiente: Environment) -> void:
 	# Molta luce dal cielo e poca dal sole: in Superblast l'arancio resta arancio anche
 	# sul fianco in ombra. Con 0,70 di cielo e 0,62 di sole diventava marrone.
 	ambiente.ambient_light_color = Color(0.90, 0.94, 1.0)
-	ambiente.ambient_light_energy = 0.80
+	# Le ombre a terra sono cotte (tappa 16, blocco B): un po' più di sole e di cielo che in
+	# GIOCATTOLO, perché l'ombra scurisca lei e non tutta la scena.
+	ambiente.ambient_light_energy = 0.87
 	ambiente.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	# Lineare: i colori escono come sono scritti, saturi, come in Superblast. Con ACES
 	# l'arancio e il blu si spegnevano verso il grigio.
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	ambiente.fog_enabled = false
-	# Nel PARCO GONFIABILE le ombre a terra sono cotte (tappa 16, blocco B): un po' più di
-	# sole e di cielo, perché l'ombra scurisca lei e non tutta la scena.
-	var parco := Aspetto.scelta() == Aspetto.GONFIABILE
-	if parco:
-		ambiente.ambient_light_energy = 0.87
-		# Il bagliore è del dardo, e glielo dà la soglia. Col fiorire a 0,12 ci finiva dentro
-		# un ottavo dell'immagine intera, e tutto era un filo sfocato (`glow.glsl` di 4.7.2).
-		ambiente.glow_bloom = 0.0
+	# Il bagliore è del dardo, e glielo dà la soglia. Col fiorire a 0,12 ci finiva dentro
+	# un ottavo dell'immagine intera, e tutto era un filo sfocato (`glow.glsl` di 4.7.2).
+	ambiente.glow_bloom = 0.0
 	for figlio in arena.get_children():
-		if figlio is OmniLight3D:
-			arena.remove_child(figlio)
-			figlio.queue_free()
-		elif figlio is DirectionalLight3D:
+		if figlio is DirectionalLight3D:
 			var sole := figlio as DirectionalLight3D
 			sole.light_color = Color(1.0, 0.95, 0.86)
-			sole.light_energy = 0.46 if parco else 0.40
+			sole.light_energy = 0.46
 			# Alto e da sud-ovest: le cime piene di luce, i fianchi a metà.
 			sole.rotation_degrees = Vector3(-56.0, -40.0, 0.0)
 			sole.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-
-
-# ------------------------------------------------------------------ il tetto
-
-## A cielo aperto: via soffitti, fasce e lucernari, **anche dalla collisione** — o i
-## dardi si fermerebbero nel vuoto a otto o dodici metri.
-static func _togli_il_tetto(arena: Node3D) -> void:
-	for figlio in arena.get_children():
-		if figlio.is_in_group(Arena.GRUPPO_SOFFITTI) or figlio.is_in_group(Arena.GRUPPO_LUCERNARI):
-			arena.remove_child(figlio)
-			figlio.queue_free()
 
 
 # ------------------------------------------------------------------ i muri
@@ -296,18 +271,17 @@ static func _modulo(getto: Getto, m: Dictionary, posto: Transform3D,
 	var coppia: Array = COPPIE.get(String(m.get("tinta", "")), COPPIE["ocra"])
 	var corpo: Color = coppia[0]
 	var bordo: Color = coppia[1]
-	if Aspetto.scelta() == Aspetto.GONFIABILE:
-		# Il colore dell'ala passa al bordo, e il corpo va nell'indaco scuro dell'arena.
-		bordo = VIOLA if bordo == GIALLO else (corpo if bordo == BLU else bordo)
-		corpo = corpo_calmo(corpo)
+	# Il colore dell'ala passa al bordo, e il corpo va nell'indaco scuro dell'arena.
+	bordo = VIOLA if bordo == GIALLO else (corpo if bordo == BLU else bordo)
+	corpo = corpo_calmo(corpo)
 	var lx := float(m["misura"][0])
 	var lz := float(m["misura"][1])
 	var alto := float(m["alto"])
 	var quota := float(m["quota"])
 	var abbassa := SOTTO_IL_PIANO if coperto else 0.0
 	if Arena._e_tondo(nome) and absf(lx - lz) < 0.01:
-		# Nel PARCO GONFIABILE (tappa 11) i piloni alti sono colonne gonfiabili.
-		if Aspetto.scelta() == Aspetto.GONFIABILE and alto >= 5.0 and not coperto:
+		# I piloni alti sono colonne gonfiabili (tappa 11).
+		if alto >= 5.0 and not coperto:
 			Gonfiabile.pilone(getto, lx * 0.5, alto, corpo, bordo, posto, abbassa, not regge)
 		else:
 			_pilone(getto, lx * 0.5, alto, quota, corpo, bordo, posto, abbassa)
@@ -537,23 +511,14 @@ static func _pavimenti(arena: Node3D) -> void:
 			continue
 		var quota := float(zone[int(figlio.get_meta(&"zona"))]["quota"])
 		var colore := CATINO if quota < -1.0 else (IN_ALTO if quota > 1.0 else CAMPO)
-		if Aspetto.scelta() == Aspetto.GONFIABILE:
-			colore = CATINO_CALMO if quota < -1.0 else (IN_ALTO_CALMO if quota > 1.0 else CAMPO_CALMO)
-		if not pronti.has(colore) and Aspetto.scelta() == Aspetto.GONFIABILE:
+		if not pronti.has(colore):
 			pronti[colore] = Gonfiabile.pavimento(tessuto, colore, quota > 1.0)
-		elif not pronti.has(colore):
-			var m := StandardMaterial3D.new()
-			m.albedo_texture = tessuto
-			m.albedo_color = colore
-			m.roughness = 0.85
-			m.metallic_specular = 0.2
-			pronti[colore] = m
 		for pezzo in figlio.get_children():
 			if pezzo is MeshInstance3D:
 				(pezzo as MeshInstance3D).material_override = pronti[colore]
 
 
-## Le rampe: uno scivolo giallo coi bordi blu, come quelli di Superblast. La lastra di
+## Le rampe: uno scivolo gonfiabile coi bordi blu (`Gonfiabile.scivolo`). La lastra di
 ## prima e i suoi cordoli se ne vanno; la collisione resta.
 static func _rampe(arena: Node3D, materiale: Material) -> void:
 	var getto := Getto.new()
@@ -568,19 +533,7 @@ static func _rampe(arena: Node3D, materiale: Material) -> void:
 			elif pezzo is MeshInstance3D:
 				corpo.remove_child(pezzo)
 				pezzo.queue_free()
-		# Lo scivolo è un centimetro più stretto della scatola per lato, e i bordi blu
-		# cominciano due centimetri sopra il suo fondo e finiscono due oltre i suoi capi: i
-		# fianchi dello scivolo stavano in pari con quelli delle piattaforme, e il fondo dei
-		# bordi col fondo dello scivolo.
-		# Nel PARCO GONFIABILE (tappa 11, C3b) lo scivolo e un materasso ad aria a cuscini.
-		if Aspetto.scelta() == Aspetto.GONFIABILE:
-			Gonfiabile.scivolo(getto, misura, corpo.transform, RAMPA_CALMA, BLU)
-		else:
-			getto.scatola(misura - Vector3(0.02, 0.0, 0.0), 0.1, RAMPA, corpo.transform)
-			for lato in [-1.0, 1.0]:
-				getto.scatola(Vector3(0.26, misura.y + 0.06, misura.z + 0.04), 0.1, BLU,
-						corpo.transform * Transform3D(Basis(),
-								Vector3(lato * (misura.x * 0.5 - 0.11), 0.05, 0.0)))
+		Gonfiabile.scivolo(getto, misura, corpo.transform, RAMPA, BLU)
 		# Le frecce in salita: una V bianca a terra ogni due metri. La rampa va da `da` ad
 		# `a`, che è il suo -Z, e non sempre `a` sta più in alto: se scende, la V si gira.
 		var salita := Basis() if (-corpo.transform.basis.z).y > 0.0 else Basis(Vector3.UP, PI)
@@ -709,7 +662,6 @@ static func _rampa_in(pianta: Dictionary, dove: Vector2, quota: float) -> bool:
 static func _fuori(arena: Node3D, materiale: Material) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	var parco := Aspetto.scelta() == Aspetto.GONFIABILE
 	var getti: Array[Getto] = [Getto.new(), Getto.new(), Getto.new(), Getto.new()]
 	# Le rocce: un anello di formazioni larghe e stratificate fra 68 e 87 metri dal
 	# centro, che si toccano e fanno la parete del canyon; alte abbastanza da spuntare
@@ -719,24 +671,20 @@ static func _fuori(arena: Node3D, materiale: Material) -> void:
 	for k in quante:
 		var angolo := TAU * float(k) / float(quante) + rng.randf_range(-0.08, 0.08)
 		var distanza := rng.randf_range(68.0, 87.0)
-		# Nel PARCO GONFIABILE il canyon sta undici metri più in là (tappa 14): fuori
-		# dal perimetro ci sono le tribune, e una roccia ci entrava dentro fino a coprire
-		# il tabellone. Gli stessi tiri a caso, la stessa figura.
-		if parco:
-			distanza += 11.0
+		# Il canyon sta undici metri più in là (tappa 14): fuori dal perimetro ci sono le
+		# tribune, e una roccia ci entrava dentro fino a coprire il tabellone. Gli stessi
+		# tiri a caso, la stessa figura.
+		distanza += 11.0
 		var centro := Vector2(cos(angolo), sin(angolo)) * distanza
-		var lontano := clampf((distanza - 68.0) / 36.0, 0.0, 1.0) * 0.2
-		if parco:
-			lontano = ROCCE_VICINE
 		_roccia(getti[_quadrante(centro)], centro, rng.randf_range(14.5, 20.6),
-				rng.randf_range(26.7, 41.2), lontano, rng)
+				rng.randf_range(26.7, 41.2), ROCCE_VICINE, rng)
 	# Un secondo anello, più lontano e più chiaro: la profondità.
 	for k in 12:
 		var angolo := TAU * (float(k) + 0.5) / 12.0 + rng.randf_range(-0.1, 0.1)
 		var distanza := rng.randf_range(127.0, 164.0)
 		var centro := Vector2(cos(angolo), sin(angolo)) * distanza
 		_roccia(getti[_quadrante(centro)], centro, rng.randf_range(21.8, 31.5),
-				rng.randf_range(36.4, 55.8), ROCCE_LONTANE if parco else 0.45, rng)
+				rng.randf_range(36.4, 55.8), ROCCE_LONTANE, rng)
 	# I pali della luce: sugli angoli e a metà dei lati, appena fuori dal perimetro.
 	for dove in [Vector2(-47, -47), Vector2(47, -47), Vector2(47, 47), Vector2(-47, 47),
 			Vector2(0, -48.5), Vector2(48.5, 0), Vector2(0, 48.5), Vector2(-48.5, 0)]:
@@ -768,9 +716,7 @@ static func _roccia(getto: Getto, centro: Vector2, raggio: float, alto: float, l
 		var r := (grezzi[k] * 2.0 + grezzi[(k + 1) % lati] + grezzi[(k + lati - 1) % lati]) * 0.25
 		var a := TAU * float(k) / float(lati)
 		forma.append(Vector2(cos(a) * allungo, sin(a)).rotated(giro) * r)
-	var aria := FOSCHIA
-	if Aspetto.scelta() == Aspetto.GONFIABILE:
-		aria = POLVERE if lontano < 0.6 else ORIZZONTE
+	var aria := POLVERE if lontano < 0.6 else ORIZZONTE
 	var strati := rng.randi_range(4, 7)
 	var y := -2.0
 	var scala := raggio

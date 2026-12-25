@@ -52,8 +52,6 @@ func _lavora() -> void:
 	var argomenti := OS.get_cmdline_user_args()
 	var scala := float(argomenti[0]) if argomenti.size() > 0 else 0.65
 	var prova := argomenti.size() > 1 and argomenti[1] == "prova"
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(Aspetto.GONFIABILE)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	Arena.modo_partita = true
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
@@ -70,18 +68,15 @@ func _lavora() -> void:
 	var giocatore: Giocatore = arena.call("giocatore")
 	if argomenti.size() > 1 and argomenti[1] == "schiene":
 		await _schiene(arena, giocatore)
-		Aspetto.scegli(di_prima)
 		quit()
 		return
 	await _riposa(int(PARTITA * 30.0))
 	if argomenti.size() > 1 and argomenti[1] == "presa":
 		await _presa(arena, giocatore, argomenti[2] if argomenti.size() > 2 else "dopo")
-		Aspetto.scegli(di_prima)
 		quit()
 		return
 	if argomenti.size() > 1 and argomenti[1] == "sequenza":
 		await _sequenza(arena, giocatore, argomenti[2] if argomenti.size() > 2 else "dopo")
-		Aspetto.scegli(di_prima)
 		quit()
 		return
 	if argomenti.size() > 1 and argomenti[1] in ["parola", "doppio", "podio", "dondolio", "lampo"]:
@@ -92,7 +87,6 @@ func _lavora() -> void:
 			"dondolio": await _dondolio(arena, giocatore, nome)
 			"lampo": await _lampo(arena, giocatore, nome)
 			"podio": await _podio(arena, nome, argomenti.size() > 3 and argomenti[3] == "secondo")
-		Aspetto.scegli(di_prima)
 		quit()
 		return
 	if prova:
@@ -111,7 +105,6 @@ func _lavora() -> void:
 				break
 			await _riposa(45)
 		print("blocco A: %s, scala %.2f" % ["scatto fatto" if fatto else "NESSUN COLPO A SEGNO", scala])
-	Aspetto.scegli(di_prima)
 	quit()
 
 

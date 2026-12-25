@@ -16,8 +16,7 @@ extends SceneTree
 ## solo nel mezzo, perché una faccia può stare dentro a metà). Il collaudo è in
 ## `prova_aspetto.gd`; qui si stampa l'elenco, per sapere dove guardare.
 ##
-## Uso:  godot --headless --path . -s tools/facce_doppie.gd -- <variante>
-##       (senza numero, la variante salvata)
+## Uso:  godot --headless --path . -s tools/facce_doppie.gd
 
 
 func _initialize() -> void:
@@ -25,10 +24,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var di_prima := Aspetto.scelta()
-	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if not argomenti.is_empty() else di_prima
-	Aspetto.scegli(variante)
 	var arena: Node3D = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	for i in 3:
@@ -38,14 +33,13 @@ func _lavora() -> void:
 	var inizio := Time.get_ticks_msec()
 	var esito := cerca(arena)
 	print("%s: %d triangoli, %d coppie di facce doppie che si vedono, %.3f m² (%d ms)" % [
-			Aspetto.NOMI[variante], esito["triangoli"], esito["coppie"], esito["area"],
+			Aspetto.NOME, esito["triangoli"], esito["coppie"], esito["area"],
 			Time.get_ticks_msec() - inizio])
 	print("  di cui fra colori diversi con dentro un pezzo dell'arena-giocattolo: %d" % esito["da_correggere"])
 	for g: Dictionary in esito["gruppi"]:
 		print("  %8.4f m²  %4d  %s  /  %s   normale %s   scarto %.1f mm   per esempio a %s%s" % [
 				g["area"], g["coppie"], g["a"], g["b"], g["normale"], float(g["scarto"]) * 1000.0,
 				g["dove"], "   << DA CORREGGERE" if g["da_correggere"] else ""])
-	Aspetto.scegli(di_prima)
 	quit()
 
 

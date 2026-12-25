@@ -177,7 +177,6 @@ func _il_terzo_colpo() -> void:
 	_conta("a pari punti valgono uguale, e a zero è la più piccola",
 			Pillole.valore_di(50, [50, 50, 0]) == 100 and Pillole.valore_di(0, [0, 0, 0]) == 25)
 
-	Aspetto._scelta = Aspetto.GONFIABILE
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	while arena.giocatore() == null or arena.giocatore().comandi == null:

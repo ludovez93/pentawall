@@ -108,15 +108,12 @@ func _i_corpi() -> void:
 ## quando non tira, sulla mira al colpo, e la bocca è la punta della canna. Il dardo si vede
 ## uscire da lì, ma la sua strada resta quella della mira.
 func _il_blaster_di_chi_gioca() -> void:
-	var di_prima := Aspetto.scelta()
-	Aspetto._scelta = Aspetto.GONFIABILE
 	var palco := Node3D.new()
 	root.add_child(palco)
 	var corpo := Corpo.crea("TU")
 	palco.add_child(corpo)
 	var altro := Corpo.crea("BRACE")
 	palco.add_child(altro)
-	Aspetto._scelta = di_prima
 	for i in 4:
 		await process_frame
 		corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
@@ -297,13 +294,13 @@ func _con_le_ombre(pelle: Material) -> bool:
 
 
 func _l_arena() -> void:
-	print("  (aspetto: %s)" % Aspetto.nome())
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	for i in 3:
 		await process_frame
 
-	# Le superfici: i pavimenti hanno parquet o moquette, non la grana di prova.
+	# Le superfici: i pavimenti hanno il tappetino con le ombre cotte (tappa 16), non la grana
+	# di prova con cui nascono.
 	var vestiti := 0
 	var pavimenti := 0
 	for corpo in arena.get_tree().get_nodes_in_group(Muratura.GRUPPO_PAVIMENTI):
@@ -311,11 +308,7 @@ func _l_arena() -> void:
 			if figlio is MeshInstance3D:
 				pavimenti += 1
 				var pelle := (figlio as MeshInstance3D).material_override
-				var m := pelle as StandardMaterial3D
-				if m != null and m.albedo_texture != null and m.albedo_texture != Muratura.grana():
-					vestiti += 1
-				# Nel PARCO GONFIABILE il tappetino con le ombre cotte (tappa 16).
-				elif _con_le_ombre(pelle) and pelle.get_shader_parameter("tappeto") != null \
+				if _con_le_ombre(pelle) and pelle.get_shader_parameter("tappeto") != null \
 						and pelle.get_shader_parameter("ombre") != null:
 					vestiti += 1
 	_conta("tutti i pavimenti sono vestiti", pavimenti > 0 and vestiti == pavimenti,
@@ -345,8 +338,8 @@ func _l_arena() -> void:
 			"%d su %d" % [per_vertice, pezzi])
 	var del_corpo := 0
 	for nodo in (arena.call("giocatore") as Giocatore).corpo().find_children("*", "MeshInstance3D", true, false):
-		# Il materiale che il pezzo usa davvero: il corpo a cartone delle prove (tappa 11) usa
-		# quelli del suo file, senza nessun materiale messo sopra.
+		# Il materiale che il pezzo usa davvero: il corpo usa quelli del suo file, senza nessun
+		# materiale messo sopra.
 		var m := (nodo as MeshInstance3D).get_active_material(0) as BaseMaterial3D
 		if m != null and m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL:
 			del_corpo += 1
@@ -823,7 +816,7 @@ func _la_camera(arena: Node) -> void:
 			var scarto: Vector3 = giocatore.global_position - (dove as Vector3)
 			if Vector2(scarto.x, scarto.z).length() > 0.1:
 				spostati += 1
-			var spalla := testa.global_transform * Vector3(Giocatore.SPALLA_TERZA, 0.22, 0.0)
+			var spalla := testa.global_transform * Vector3(Giocatore.SPALLA_TERZA, Giocatore.SOPRA_TERZA, 0.0)
 			if absf(spalla.x) > 40.0 or absf(spalla.z) > 40.0:
 				nel_muro += 1
 			var c := giocatore.camera().global_position

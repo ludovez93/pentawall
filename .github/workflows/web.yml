@@ -145,11 +145,12 @@ jobs:
           # nella palla basta ancora un colpo.
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_duello.gd
 
-      - name: Collauda le varianti dell'aspetto
+      - name: Collauda l'aspetto
         run: |
           set -euo pipefail
-          # La tappa 10: ogni variante si costruisce con i pezzi che la distinguono,
-          # e quella di oggi resta l'arena di prima.
+          # Il parco gonfiabile nasce con tutti i suoi pezzi, ogni modulo copre la scatola
+          # che ferma il dardo, e chi aveva salvato una variante che non c'e' piu' lo apre
+          # lo stesso.
           "$GODOT" --headless --path . -s tools/prova_aspetto.gd
 
       - name: Esporta per il browser

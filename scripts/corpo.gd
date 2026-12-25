@@ -3,10 +3,11 @@ extends Node3D
 
 ## Un concorrente con un corpo vero, che si muove (tappa 8, blocco D).
 ##
-## Fino al 03/10/2026 in partita c'erano capsule che scivolavano: niente gambe,
-## niente faccia, nessuna animazione. I corpi buoni c'erano già — gli umani di
-## Quaternius, scelti da Ludovico il 12/09/2026 — ma vivevano solo nell'attrezzo
-## degli scatti. Qui diventano il corpo di tutti: tuo e dei cinque avversari.
+## Fino al 03/10/2026 in partita c'erano capsule che scivolavano: niente gambe, niente
+## faccia, nessuna animazione. Dalla tappa 11 il corpo di tutti — tuo e dei cinque
+## avversari — è **a cartone**: i Kenney Mini Characters, testa grossa quanto il busto e
+## faccia dipinta. Gli umani di Quaternius della tappa 8 se ne sono andati con le varianti
+## dell'aspetto (tappa 17, blocco 0).
 ##
 ## Cosa fa:
 ## - **corre con la velocità vera dei piedi**: fermo, corsetta e scatto si mescolano
@@ -14,51 +15,38 @@ extends Node3D
 ##   pattinano;
 ## - **il busto mira mentre le gambe corrono** (`Torsione`): si può correre di lato e
 ##   all'indietro continuando a puntare il blaster dove si guarda;
-## - **salta, spara, accusa il colpo** con le animazioni della libreria;
-## - porta **la divisa** (`tuta.gdshader`): tuta, inserti, guanti, scarpe.
+## - **salta e spara** con le animazioni del suo file;
+## - porta **lo zaino** coi colori della squadra, il numero e il nome.
 ##
 ## Non tocca la fisica né le regole: chi lo porta resta una capsula per il motore,
 ## e il dardo continua a partire dalla canna di sempre. Cambia solo cosa si vede.
 ##
-## Tutto il materiale è libero (`assets/LICENZE.md`): corpi, capelli e animazioni
-## Quaternius (CC0), blaster Kenney (CC0).
+## Tutto il materiale è libero (`assets/LICENZE.md`): corpi, animazioni e blaster Kenney (CC0).
 
-const MODELLI := "res://assets/models/quaternius/base/"
-const ANIMAZIONI := "res://assets/models/quaternius/UAL1_Standard.glb"
-const CAPELLI := "res://assets/models/quaternius/capelli/"
-const TUTA := "res://assets/materials/tuta.gdshader"
 const BLASTER := "res://assets/models/kenney/blaster/blaster-a.glb"
 
-## **Chi è chi.** Sei facce diverse, riconoscibili a vista: il contorno lime dice
-## «avversario», il corpo dice **quale**. Le tute evitano i tre colori che parlano —
-## l'arancio del dardo, il ciano delle sponde, il lime del contorno — e il viola del
-## neon dell'arena. *Scelte di lavorazione del 03/10/2026, rifacibili.*
+## **Chi è chi.** I due colori della squadra: lo zaino, la targhetta, le particelle. Il
+## contorno lime dice «avversario», il corpo (`FACCE`) dice **quale**. Le tute evitano i tre
+## colori che parlano — l'arancio del dardo, il ciano delle sponde, il lime del contorno — e
+## il viola dell'arena. *Scelte di lavorazione del 03/10/2026, rifacibili.*
 const PERSONAGGI := {
-	"TU": {"sesso": "Male", "tuta": Color(0.13, 0.36, 0.95), "secondo": Color(0.95, 0.95, 0.97),
-			"capelli": ["Hair_SimpleParted"], "tinta_capelli": Color(0.55, 0.36, 0.22)},
-	"BRACE": {"sesso": "Male", "tuta": Color(0.84, 0.12, 0.20), "secondo": Color(0.12, 0.12, 0.14),
-			"capelli": ["Hair_Buzzed", "Hair_Beard"], "tinta_capelli": Color(0.16, 0.12, 0.10)},
-	"QUARZO": {"sesso": "Female", "tuta": Color(0.90, 0.91, 0.95), "secondo": Color(0.26, 0.30, 0.46),
-			"capelli": ["Hair_Buns"], "tinta_capelli": Color(1.0, 0.92, 0.78)},
-	"LAMPO": {"sesso": "Female", "tuta": Color(0.98, 0.80, 0.12), "secondo": Color(0.12, 0.12, 0.14),
-			"capelli": ["Hair_BuzzedFemale"], "tinta_capelli": Color(0.14, 0.11, 0.10)},
-	"NEBBIA": {"sesso": "Female", "tuta": Color(0.90, 0.30, 0.64), "secondo": Color(0.96, 0.96, 0.98),
-			"capelli": ["Hair_Long"], "tinta_capelli": Color(0.42, 0.18, 0.14)},
-	"TORO": {"sesso": "Male", "tuta": Color(0.15, 0.15, 0.18), "secondo": Color(0.84, 0.12, 0.20),
-			"capelli": ["Hair_SimpleParted", "Hair_Beard"], "tinta_capelli": Color(0.28, 0.20, 0.14)},
+	"TU": {"tuta": Color(0.13, 0.36, 0.95), "secondo": Color(0.95, 0.95, 0.97)},
+	"BRACE": {"tuta": Color(0.84, 0.12, 0.20), "secondo": Color(0.12, 0.12, 0.14)},
+	"QUARZO": {"tuta": Color(0.90, 0.91, 0.95), "secondo": Color(0.26, 0.30, 0.46)},
+	"LAMPO": {"tuta": Color(0.98, 0.80, 0.12), "secondo": Color(0.12, 0.12, 0.14)},
+	"NEBBIA": {"tuta": Color(0.90, 0.30, 0.64), "secondo": Color(0.96, 0.96, 0.98)},
+	"TORO": {"tuta": Color(0.15, 0.15, 0.18), "secondo": Color(0.84, 0.12, 0.20)},
 }
 
-## L'altezza del modello nel file, e quella dei corpi del gioco (la capsula del
-## giocatore e dell'avversario, che sono alte uguali).
-const ALTEZZA_MODELLO := 1.8
+## L'altezza dei corpi del gioco (la capsula del giocatore e dell'avversario, che sono alte
+## uguali); quella del modello nel suo file è `ALTEZZA_CARTONE`.
 const ALTEZZA_CORPO := 1.8
 
-## **I corpi a cartone** (tappa 11, blocco C2, 11/10/2026): nelle prove dell'arena aperta
-## (`Aspetto.corpi_a_cartone`) i sei hanno i Kenney Mini Characters (CC0, nel repository
-## dal 12/09/2026): testa grossa quanto il busto, faccia dipinta, sette ossa. Alti come
-## la capsula, cioè 1,8 metri, e larghi quasi il doppio dei corpi di oggi: a quindici
-## metri si leggono come una sagoma, non come un bastone (Fable, `fable-c2.md`). Ognuno
-## è scelto sui colori della sua tuta.
+## **I corpi a cartone** (tappa 11, blocco C2, 11/10/2026): i Kenney Mini Characters (CC0),
+## testa grossa quanto il busto, faccia dipinta, sette ossa. Alti come la capsula, cioè 1,8
+## metri, e larghi quasi il doppio di un corpo umano: a quindici metri si leggono come una
+## sagoma, non come un bastone (Fable, `fable-c2.md`). Ognuno è scelto sui colori della sua
+## tuta.
 const CARTONE := "res://assets/models/kenney/mini/"
 const ALTEZZA_CARTONE := 0.6713
 ## NEBBIA era `character-female-f`, che ha già uno zainetto suo sulla schiena: bucava
@@ -111,10 +99,10 @@ const BRACCIO_GIU := -50.0
 const BRACCIO_DRITTO := 0.0
 const BRACCIO_SU := 50.0
 
-## Le velocità a cui le due corse della libreria **appoggiano i piedi senza
-## scivolare**, misurate sui piedi del modello il 03/10/2026 (escursione del piede
-## a terra diviso il tempo d'appoggio): la corsetta a 3,5 m/s, lo scatto a 6,3.
-## Il gioco corre a 7,62: lo scatto si accelera di un quinto, e regge.
+## Le velocità a cui corsetta e scatto **appoggiano i piedi senza scivolare**, misurate il
+## 03/10/2026 sui corpi umani di allora (escursione del piede a terra diviso il tempo
+## d'appoggio): la corsetta a 3,5 m/s, lo scatto a 6,3. Il gioco corre a 7,62: lo scatto si
+## accelera di un quinto, e regge.
 const VELOCITA_CORSETTA := 3.5
 const VELOCITA_SCATTO := 6.3
 
@@ -122,13 +110,6 @@ const VELOCITA_SCATTO := 6.3
 ## si corre all'indietro, con il busto sulla mira.
 const LIMITE_INDIETRO := deg_to_rad(110.0)
 const GIRO_MASSIMO_GAMBE := deg_to_rad(80.0)
-
-## Le ossa del busto: è qui che vivono la mira, lo sparo e il colpo incassato,
-## mentre le gambe continuano a fare quello che dice la corsa.
-const OSSA_BUSTO := ["spine_02", "spine_03", "neck_01", "Head",
-		"clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
-		"clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
-const DITA := ["index", "middle", "pinky", "ring", "thumb"]
 
 const DURATA_LAMPO_BOCCA := 0.06
 
@@ -151,13 +132,10 @@ const RAGGIO_INQUADRATO := 1.2  ## un corpo è inquadrato se ne entra anche solo
 ## scheda video (`BancoScheda`), per misurare quanto vale il ritmo.
 static var ritmo_pieno := false
 
-static var _libreria: AnimationLibrary = null
-
-## **Modelli, capelli, blaster e la tuta, letti una volta per tutto il gioco**
+## **Modelli e blaster, letti una volta per tutto il gioco**
 ## (tappa 9). Con `load` restavano in memoria solo finché qualcuno li usava: chiuso
-## l'ingresso si buttavano, e il primo avversario in campo li rileggeva — 1,3 secondi
-## per il primo corpo femminile, misurato sul PC il 03/10/2026, di più sul telefono.
-## E con loro se ne andavano i loro shader, da ricompilare.
+## l'ingresso si buttavano, e il primo avversario in campo li rileggeva. E con loro se ne
+## andavano i loro shader, da ricompilare.
 static var _letti := {}
 
 
@@ -172,14 +150,11 @@ var _modello: Node3D
 var _scheletro: Skeleton3D
 var _albero: AnimationTree
 var _torsione: Torsione
-var _materiale: ShaderMaterial
 var _blaster: Node3D
 var _lampo_bocca: MeshInstance3D
 var _vita_lampo_bocca := 0.0
 var _angolo_gambe := 0.0
 var _in_aria := 0.0
-var _lampo := 0.0
-var _lampeggio := false
 ## Quanti fotogrammi sono passati dall'ultimo passo dell'animazione, e quanto tempo.
 ## Si parte «in ritardo», così il primo fotogramma in scena ha già la sua posa.
 var _turno := 1 << 20
@@ -194,13 +169,12 @@ var _radar_acceso := false
 var _coperto := true
 ## Il FANTASMA: i materiali veri dei pezzi, messi da parte finché il corpo è un velo.
 var _materiali_veri := {}
-## A cartone il modello è scalato di `_scala`, e le crescite dei materiali (contorno,
-## sagoma) stanno nello spazio del modello: si dividono per lei.
-var _cartone := false
 var _scritte_di_schiena: Array[Label3D] = []
 ## Il blaster di chi gioca: 0 sulla mira, 1 in su; e da quanto non tira.
 var _canna_su := 0.0
 var _da_quando_non_tira := INF
+## Il modello è scalato di `_scala`, e le crescite dei materiali (contorno, sagoma) stanno
+## nello spazio del modello: si dividono per lei.
 var _scala := 1.0
 
 
@@ -208,7 +182,6 @@ static func crea(nome: String) -> Corpo:
 	var corpo := Corpo.new()
 	corpo.chi = nome if PERSONAGGI.has(nome) else "BRACE"
 	corpo.name = "Corpo"
-	corpo._cartone = Aspetto.corpi_a_cartone()
 	corpo._costruisci()
 	return corpo
 
@@ -233,16 +206,6 @@ func _process(delta: float) -> void:
 		var quota := clampf(_vita_lampo_bocca / DURATA_LAMPO_BOCCA, 0.0, 1.0)
 		_lampo_bocca.visible = _vita_lampo_bocca > 0.0
 		_lampo_bocca.scale = Vector3.ONE * (0.6 + 0.6 * (1.0 - quota))
-	if _lampo > 0.0:
-		_lampo = maxf(_lampo - delta, 0.0)
-	if _materiale == null:
-		return
-	var luce := 0.0
-	if _lampo > 0.0:
-		luce = 2.2 * (_lampo / 0.12)
-	elif _lampeggio:
-		luce = 0.55
-	_materiale.set_shader_parameter("lampo", luce)
 
 
 ## Ogni quanti fotogrammi questo corpo fa un passo d'animazione: dipende da dove sta
@@ -341,22 +304,14 @@ func scalda(camera: Camera3D) -> void:
 			io._lampo_bocca.visible = false)
 
 
-## Il colpo incassato: il busto accusa e la divisa fa luce per un decimo di secondo.
+## Il colpo incassato: sul petto scoppia la stella con due sbuffi (`Impatto`).
 func colpito() -> void:
-	if _cartone:
-		# A cartone sul petto scoppia la stella con due sbuffi (`Impatto`). Il corpo non
-		# fa in tempo a piegarsi: chi è colpito ricompare subito altrove (`Arena._ricompari`).
-		Impatto.crea(self, global_position + Vector3(0.0, ALTEZZA_CORPO * 0.62, 0.0))
-		return
-	_albero.set("parameters/colpo/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
-	_lampo = 0.12
+	Impatto.crea(self, global_position + Vector3(0.0, ALTEZZA_CORPO * 0.62, 0.0))
 
 
-## Il lampeggio dell'immunità, acceso e spento da chi la conta.
+## Il lampeggio dell'immunità, acceso e spento da chi la conta: il corpo sparisce e ricompare.
 func lampeggia(acceso: bool) -> void:
-	_lampeggio = acceso
-	# A cartone la tuta non ha la luce: l'immunità fa sparire e ricomparire il corpo.
-	if _cartone and _modello != null:
+	if _modello != null:
 		_modello.visible = not acceso
 
 
@@ -403,10 +358,8 @@ static func _cerca_la_punta(blaster: Node3D) -> Vector3:
 	return scatola.get_center()
 
 
-## I due gusci del contorno, solo sulla pelle che si vede da fuori: corpo e capelli.
-## Occhi e sopracciglia stanno dentro la testa, e un contorno su di loro sarebbe
-## lavoro della scheda video per niente. `quota_filo` è lo spessore del filo scuro
-## rispetto al contorno acceso (lo decide chi porta il corpo). Torna
+## I due gusci del contorno, su ogni pezzo del corpo. `quota_filo` è lo spessore del filo
+## scuro rispetto al contorno acceso (lo decide chi porta il corpo). Torna
 ## `{materiale, quota}`; si accendono e si spengono con `accendi_contorni`.
 ##
 ## **Sono due passate in più dello stesso pezzo, non due copie** (04/10/2026). Fino ad
@@ -530,17 +483,16 @@ static func velo() -> StandardMaterial3D:
 	return _velo
 
 
-## I pezzi che si vedono da fuori: corpo e capelli. Occhi e sopracciglia stanno dentro
-## la testa, e il blaster è un'altra cosa. Il materiale di ognuno dev'essere solo suo,
-## perché le passate gli si appendono dietro: il corpo ha già la sua tuta, i capelli
-## la loro tinta, gli altri si duplicano.
+## I pezzi che si vedono da fuori: tutto meno il blaster, che è un'altra cosa. Il materiale
+## di ognuno dev'essere solo suo, perché le passate gli si appendono dietro: chi non ne ha
+## uno proprio prende una copia di quello del file.
 func _pezzi_di_pelle() -> Array[MeshInstance3D]:
 	var pezzi: Array[MeshInstance3D] = []
 	for nodo in _tutti(_modello):
 		if not (nodo is MeshInstance3D):
 			continue
 		var pezzo := nodo as MeshInstance3D
-		if pezzo.name.begins_with("Eye") or _e_blaster(pezzo):
+		if _e_blaster(pezzo):
 			continue
 		if pezzo.material_override == null:
 			pezzo.material_override = pezzo.get_active_material(0).duplicate()
@@ -569,186 +521,11 @@ func _ricomponi_le_passate() -> void:
 		coda.next_pass = sagoma if _radar_acceso and _coperto else null
 
 
-## **Il blaster dritto sulla mira.** La mano della posa di mira è girata come la
-## fa girare l'animazione, e un blaster appeso così com'è usciva con la canna verso
-## il soffitto (visto negli scatti del 03/10/2026). Qui lo si raddrizza una volta,
-## alla costruzione: si mette lo scheletro **nella posa di mira dritta** letta dalla
-## libreria, si guarda dove sta la mano, e si gira il blaster perché la canna vada
-## dove guarda il corpo e l'impugnatura scenda verso terra. Da lì in poi il blaster
-## segue la mano — rinculo, corsa, colpo incassato — senza altri conti.
-##
-## Tutto nello spazio del corpo e con le trasformazioni locali: il corpo qui non è
-## ancora nella scena, e la posa non dipende da cosa sta facendo l'animazione in
-## quel momento (un primo tentativo la leggeva al secondo fotogramma, e chi stava
-## già sparando si ritrovava il blaster girato di lato).
-const PRESA := Vector3(0.0, -0.035, -0.06)  ## dal polso al palmo: un filo sotto, un filo avanti
-const MISURA_BLASTER := 0.7
-
-
-func _fissa_il_blaster() -> void:
-	var mano := _scheletro.find_bone("hand_r")
-	var posa_di_mira := libreria().get_animation(&"Pistol_Aim_Neutral") if libreria() != null else null
-	if mano < 0 or posa_di_mira == null or _blaster == null:
-		return
-	# Le pose locali della posa di mira, osso per osso. Il conto della mano si fa a
-	# mano, risalendo la catena delle ossa: fuori dalla scena lo scheletro non
-	# ricalcola le sue pose globali, e si leggerebbe la posa di riposo, a braccia
-	# aperte (successo al primo tentativo: blaster con la canna al soffitto).
-	var locali := {}
-	for traccia in posa_di_mira.get_track_count():
-		var osso := _scheletro.find_bone(String(posa_di_mira.track_get_path(traccia)).get_slice(":", 1))
-		if osso < 0:
-			continue
-		var t: Transform3D = locali.get(osso, _scheletro.get_bone_rest(osso))
-		match posa_di_mira.track_get_type(traccia):
-			Animation.TYPE_ROTATION_3D:
-				var q := posa_di_mira.rotation_track_interpolate(traccia, 0.0)
-				t = Transform3D(Basis(q).scaled(t.basis.get_scale()), t.origin)
-			Animation.TYPE_POSITION_3D:
-				t.origin = posa_di_mira.position_track_interpolate(traccia, 0.0)
-		locali[osso] = t
-	var catena_ossa: Array[int] = []
-	var o := mano
-	while o >= 0:
-		catena_ossa.push_front(o)
-		o = _scheletro.get_bone_parent(o)
-	var mano_nello_scheletro := Transform3D()
-	for b in catena_ossa:
-		mano_nello_scheletro = mano_nello_scheletro * (locali.get(b, _scheletro.get_bone_rest(b)) as Transform3D)
-	# Dal corpo allo scheletro: il modello girato e scalato, l'armatura, lo scheletro.
-	var catena := _modello.transform
-	var nodo: Node = _scheletro
-	var passi: Array[Transform3D] = []
-	while nodo != _modello and nodo != null:
-		passi.push_front((nodo as Node3D).transform)
-		nodo = nodo.get_parent()
-	for passo in passi:
-		catena = catena * passo
-	var mano_nel_corpo := catena * mano_nello_scheletro
-	var scala := mano_nel_corpo.basis.get_scale().x
-	# La canna del blaster guarda verso +Z nel suo file; il corpo guarda verso −Z.
-	var voluta := Basis(Vector3.UP, PI).scaled(Vector3.ONE * MISURA_BLASTER * scala)
-	var presa := mano_nel_corpo.origin + PRESA
-	# Il blaster pende dall'attacco della mano, la cui posa è quella dell'osso nello
-	# scheletro: quindi la sua trasformazione locale si misura da lì.
-	_blaster.transform = mano_nel_corpo.affine_inverse() * Transform3D(voluta, presa)
-
-
 func _e_blaster(pezzo: Node) -> bool:
 	return _blaster != null and (pezzo == _blaster or _blaster.is_ancestor_of(pezzo))
 
 
 # ------------------------------------------------------------------ costruzione
-
-func _costruisci() -> void:
-	if _cartone:
-		_costruisci_a_cartone()
-		return
-	var dati: Dictionary = PERSONAGGI[chi]
-	var file := "Superhero_%s_FullBody" % String(dati["sesso"])
-	_modello = (_leggi(MODELLI + file + ".gltf") as PackedScene).instantiate()
-	# Nel file guarda verso +Z; da noi avanti è −Z.
-	_modello.rotation.y = PI
-	_modello.scale = Vector3.ONE * (ALTEZZA_CORPO / ALTEZZA_MODELLO)
-	add_child(_modello)
-	_scheletro = _modello.find_child("Skeleton3D", true, false) as Skeleton3D
-	_senza_rilievo(_modello)
-
-	_vesti(String(dati["sesso"]), dati)
-	for taglio in dati["capelli"]:
-		_pettina(String(taglio), dati["tinta_capelli"])
-	_arma()
-	_fissa_il_blaster()
-	_animazioni()
-
-	_torsione = Torsione.new()
-	_torsione.name = "Torsione"
-	_scheletro.add_child(_torsione)
-	# Albero e scheletro vanno avanti solo quando lo dice il ritmo (`_process`).
-	_scheletro.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-
-
-func _vesti(sesso: String, dati: Dictionary) -> void:
-	var grande: MeshInstance3D = null
-	var quanti := 0
-	# Il pezzo più grande è il corpo. Si contano i vertici, non le facce:
-	# `get_faces` costruisce l'elenco intero dei triangoli solo per contarli.
-	for nodo in _tutti(_modello):
-		if nodo is MeshInstance3D and (nodo as MeshInstance3D).mesh is ArrayMesh:
-			var mesh := (nodo as MeshInstance3D).mesh as ArrayMesh
-			var vertici := 0
-			for s in mesh.get_surface_count():
-				vertici += mesh.surface_get_array_len(s)
-			if vertici > quanti:
-				quanti = vertici
-				grande = nodo
-	if grande == null:
-		return
-	var vecchio := grande.get_active_material(0) as BaseMaterial3D
-	_materiale = ShaderMaterial.new()
-	_materiale.shader = _leggi(TUTA)
-	if vecchio != null:
-		_materiale.set_shader_parameter("base", vecchio.albedo_texture)
-		_materiale.set_shader_parameter("normale", vecchio.normal_texture)
-		_materiale.set_shader_parameter("rugosita", vecchio.roughness_texture)
-	_materiale.set_shader_parameter("maschera", _leggi(MODELLI + "Maschera_Testa_" + sesso + ".png"))
-	_materiale.set_shader_parameter("divisa", _leggi(MODELLI + "Maschera_Divisa_" + sesso + ".png"))
-	_materiale.set_shader_parameter("tuta", dati["tuta"])
-	_materiale.set_shader_parameter("secondo", dati["secondo"])
-	grande.material_override = _materiale
-
-
-## I capelli: nel pacchetto stanno a parte, fermi nella posa di riposo del corpo.
-## Si appendono all'osso della testa, spostati all'indietro di quanto la testa sta
-## avanti a riposo: così seguono la testa da qualunque posa.
-func _pettina(taglio: String, tinta: Color) -> void:
-	var testa := _scheletro.find_bone("Head")
-	if testa < 0:
-		return
-	var scena := _leggi(CAPELLI + taglio + ".gltf") as PackedScene
-	if scena == null:
-		return
-	var attacco := BoneAttachment3D.new()
-	attacco.bone_name = "Head"
-	_scheletro.add_child(attacco)
-	var pettinatura: Node3D = scena.instantiate()
-	pettinatura.transform = _scheletro.get_bone_global_rest(testa).affine_inverse()
-	attacco.add_child(pettinatura)
-	for nodo in _tutti(pettinatura):
-		if nodo is MeshInstance3D:
-			var pezzo := nodo as MeshInstance3D
-			var materiale := pezzo.get_active_material(0)
-			if materiale is BaseMaterial3D:
-				var tinto := (materiale as BaseMaterial3D).duplicate() as BaseMaterial3D
-				tinto.albedo_color = tinta
-				tinto.normal_enabled = false
-				pezzo.material_override = tinto
-
-
-## **Occhi, sopracciglia e capelli senza mappa del rilievo** (tappa 9). A due metri
-## sullo schermo di un telefono non si vede, ma ognuno dei tre modi in cui il
-## pacchetto la usava era uno shader suo — e sul telefono uno shader in più sono
-## cinque compilazioni. Senza, usano lo stesso del blaster. I materiali del modello
-## sono condivisi da tutti i corpi dello stesso sesso: si toccano una volta.
-static func _senza_rilievo(radice: Node) -> void:
-	for nodo in _tutti(radice):
-		if nodo is MeshInstance3D and (nodo as MeshInstance3D).mesh != null:
-			var pezzo := nodo as MeshInstance3D
-			for s in pezzo.mesh.get_surface_count():
-				var materiale := pezzo.get_active_material(s)
-				if materiale is BaseMaterial3D:
-					(materiale as BaseMaterial3D).normal_enabled = false
-
-
-func _arma() -> void:
-	var attacco := BoneAttachment3D.new()
-	attacco.bone_name = "hand_r"
-	attacco.name = "Mano"
-	_scheletro.add_child(attacco)
-	_blaster = (_leggi(BLASTER) as PackedScene).instantiate()
-	attacco.add_child(_blaster)
-	_prepara_il_lampo_bocca()
-
 
 func _prepara_il_lampo_bocca() -> void:
 	# Il lampo alla bocca: un disco caldo che si apre e sparisce in sei centesimi.
@@ -793,12 +570,9 @@ static func _pelle_lampo_bocca() -> StandardMaterial3D:
 	return _pelle_bocca
 
 
-# ------------------------------------------------------------------ a cartone
-
-## Solo chi gioca, e solo a cartone: gli altri si guardano da davanti, e lì la canna
-## puntata è la minaccia.
+## Solo chi gioca: gli altri si guardano da davanti, e lì la canna puntata è la minaccia.
 func tiene_la_canna_in_su() -> bool:
-	return _cartone and chi == "TU"
+	return chi == "TU"
 
 
 ## `quanto` va da 0 (canna sulla mira) a 1 (canna in su, col fianco del giocattolo girato
@@ -815,7 +589,7 @@ func _punta_il_blaster(quanto: float) -> void:
 			Vector3.ONE * MISURA_BLASTER_CARTONE), PRESA_CARTONE)
 
 
-func _costruisci_a_cartone() -> void:
+func _costruisci() -> void:
 	var file: String = FACCE.get(chi, FACCE["BRACE"])
 	_modello = (_leggi(CARTONE + file + ".glb") as PackedScene).instantiate()
 	# Nel file guarda verso +Z; da noi avanti è −Z.
@@ -845,13 +619,12 @@ func _costruisci_a_cartone() -> void:
 			["braccio-su", BRACCIO_SU]]:
 		if not libreria.has_animation(posa[0]):
 			libreria.add_animation(posa[0], _posa_del_braccio(radice_del_file, float(posa[1])))
-	_animazioni_a_cartone(libreria, radice_del_file)
+	_animazioni(libreria, radice_del_file)
 
 	_torsione = Torsione.new()
 	_torsione.name = "Torsione"
-	_torsione.ossa = ["torso"]
-	_torsione.quote = [1.0]
 	_scheletro.add_child(_torsione)
+	# Albero e scheletro vanno avanti solo quando lo dice il ritmo (`_process`).
 	_scheletro.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 
@@ -993,9 +766,15 @@ static func anello_a_terra(colore: Color) -> MeshInstance3D:
 static var _forma_anello: TorusMesh = null
 
 
-## Lo stesso albero dei corpi di oggi, con quello che il cartone ha: corsa (riposo, passo,
-## scatto), il salto, il braccio teso col blaster che segue la mira, e lo sparo.
-func _animazioni_a_cartone(libreria: AnimationLibrary, radice_del_file: String) -> void:
+## L'albero delle animazioni, costruito qui e non in una scena: è lo stesso per tutti e sei, e
+## scritto in codice si legge in un posto solo.
+##
+##     corsa (riposo · passo · scatto, secondo la velocità)
+##       └ passo (il ritmo dei piedi, negativo all'indietro)
+##           └ aria (si mescola al salto quando i piedi lasciano terra)
+##               └ busto (il braccio teso col blaster, che segue la mira)
+##                   └ sparo (colpo, solo la testa)
+func _animazioni(libreria: AnimationLibrary, radice_del_file: String) -> void:
 	_albero = AnimationTree.new()
 	_albero.name = "Animazioni"
 	_albero.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -1063,111 +842,10 @@ static func _posa_del_braccio(radice_del_file: String, gradi: float) -> Animatio
 	return posa
 
 
-## La libreria di animazioni, letta una volta per tutti: è un file da sette
-## megabyte e i sei corpi la condividono.
-static func libreria() -> AnimationLibrary:
-	if _libreria != null:
-		return _libreria
-	var scena: Node = (load(ANIMAZIONI) as PackedScene).instantiate()
-	var origine := scena.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if origine != null:
-		_libreria = origine.get_animation_library(&"")
-	scena.free()
-	return _libreria
-
-
-## L'albero delle animazioni, costruito qui e non in una scena: è lo stesso per
-## tutti e sei, e scritto in codice si legge in un posto solo.
-##
-##     corsa (fermo · corsetta · scatto, secondo la velocità)
-##       └ passo (il ritmo dei piedi, negativo all'indietro)
-##           └ aria (si mescola al salto quando i piedi lasciano terra)
-##               └ busto (la posa di mira sopra, dalla seconda vertebra in su)
-##                   └ sparo (colpo, solo il busto)
-##                       └ colpo (colpo incassato, solo il busto)
-func _animazioni() -> void:
-	_albero = AnimationTree.new()
-	_albero.name = "Animazioni"
-	_albero.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	_albero.add_animation_library(&"", libreria())
-	_modello.add_child(_albero)
-
-	var radice := AnimationNodeBlendTree.new()
-
-	var corsa := AnimationNodeBlendSpace1D.new()
-	corsa.min_space = 0.0
-	corsa.max_space = VELOCITA_SCATTO
-	corsa.add_blend_point(_animazione("Pistol_Idle"), 0.0, -1, &"fermo")
-	corsa.add_blend_point(_animazione("Jog_Fwd"), VELOCITA_CORSETTA, -1, &"corsetta")
-	corsa.add_blend_point(_animazione("Sprint"), VELOCITA_SCATTO, -1, &"scatto")
-	radice.add_node(&"corsa", corsa, Vector2(0, 0))
-
-	radice.add_node(&"passo", AnimationNodeTimeScale.new(), Vector2(200, 0))
-	radice.connect_node(&"passo", 0, &"corsa")
-
-	radice.add_node(&"in_volo", _animazione("Jump"), Vector2(200, 160))
-	radice.add_node(&"aria", AnimationNodeBlend2.new(), Vector2(400, 0))
-	radice.connect_node(&"aria", 0, &"passo")
-	radice.connect_node(&"aria", 1, &"in_volo")
-
-	var mira := AnimationNodeBlendSpace1D.new()
-	mira.min_space = -1.0
-	mira.max_space = 1.0
-	mira.add_blend_point(_animazione("Pistol_Aim_Down"), -1.0, -1, &"giu")
-	mira.add_blend_point(_animazione("Pistol_Aim_Neutral"), 0.0, -1, &"dritto")
-	mira.add_blend_point(_animazione("Pistol_Aim_Up"), 1.0, -1, &"su")
-	radice.add_node(&"mira", mira, Vector2(400, 160))
-
-	var busto := AnimationNodeBlend2.new()
-	_filtro_busto(busto, false)
-	radice.add_node(&"busto", busto, Vector2(600, 0))
-	radice.connect_node(&"busto", 0, &"aria")
-	radice.connect_node(&"busto", 1, &"mira")
-
-	var sparo := AnimationNodeOneShot.new()
-	sparo.fadein_time = 0.03
-	sparo.fadeout_time = 0.14
-	_filtro_busto(sparo, false)
-	radice.add_node(&"sparo", sparo, Vector2(800, 0))
-	radice.add_node(&"colpo_di_blaster", _animazione("Pistol_Shoot"), Vector2(800, 160))
-	radice.connect_node(&"sparo", 0, &"busto")
-	radice.connect_node(&"sparo", 1, &"colpo_di_blaster")
-
-	var colpo := AnimationNodeOneShot.new()
-	colpo.fadein_time = 0.03
-	colpo.fadeout_time = 0.10
-	_filtro_busto(colpo, true)
-	radice.add_node(&"colpo", colpo, Vector2(1000, 0))
-	radice.add_node(&"incassato", _animazione("Hit_Chest"), Vector2(1000, 160))
-	radice.connect_node(&"colpo", 0, &"sparo")
-	radice.connect_node(&"colpo", 1, &"incassato")
-
-	radice.connect_node(&"output", 0, &"colpo")
-	_albero.tree_root = radice
-	_albero.active = true
-	_albero.set("parameters/busto/blend_amount", 1.0)
-
-
 func _animazione(nome: String) -> AnimationNodeAnimation:
 	var nodo := AnimationNodeAnimation.new()
 	nodo.animation = StringName(nome)
 	return nodo
-
-
-## Il filtro del busto: le tracce delle ossa dalla seconda vertebra in su, dita
-## comprese. `con_vita` aggiunge la prima vertebra — il colpo incassato piega anche
-## lei.
-func _filtro_busto(nodo: AnimationNode, con_vita: bool) -> void:
-	nodo.filter_enabled = true
-	var ossa: Array = OSSA_BUSTO.duplicate()
-	if con_vita:
-		ossa.append("spine_01")
-	for lato in ["l", "r"]:
-		for dito in DITA:
-			for n in ["01", "02", "03"]:
-				ossa.append("%s_%s_%s" % [dito, n, lato])
-	for osso in ossa:
-		nodo.set_filter_path(NodePath("Armature/Skeleton3D:" + String(osso)), true)
 
 
 ## La pelle del contorno: la forma vista **da dentro** e cresciuta di poco, senza

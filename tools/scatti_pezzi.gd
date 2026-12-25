@@ -5,15 +5,15 @@ extends SceneTree
 ## l'altro, la sfumatura che scurisce verso le pieghe, il punto di luce sul colmo — e
 ## quelle tre cose non si giudicano in un fotogramma di gioco: si guardano a due metri.
 ##
-## I pezzi sono presi dalla pianta, non messi a mano, così da una variante all'altra
+## I pezzi sono presi dalla pianta, non messi a mano, così prima e dopo un ritocco
 ## l'inquadratura è la stessa: una colonna, uno scivolo (la prima rampa del catino) e la
 ## vasca di palline sul fondo del catino. La camera cerca da sé un posto da cui il pezzo
 ## si veda: in mezzo all'arena c'è sempre qualcosa davanti, e un punto scritto a mano
-## vale solo per una variante. L'interfaccia è sempre spenta.
+## vale solo finché la pianta non cambia. L'interfaccia è sempre spenta.
 ##
 ## Vuole la finestra: senza schermo il fotogramma non c'è e resta appeso.
-##   godot --path . --resolution 1280x720 -s tools/scatti_pezzi.gd [-- <variante>]
-## Gli scatti escono come `Z<variante>-<pezzo>.png`.
+##   godot --path . --resolution 1280x720 -s tools/scatti_pezzi.gd
+## Gli scatti escono come `Z5-<pezzo>.png`.
 
 const CARTELLA := "res://scatti"
 
@@ -26,10 +26,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if argomenti.size() > 0 else Aspetto.scelta()
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(variante)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	Arena.modo_partita = true
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
@@ -55,7 +51,7 @@ func _lavora() -> void:
 	_camera.make_current()
 
 	var pianta := arena.pianta()
-	var prefisso := "Z%d-" % variante
+	var prefisso := "Z%d-" % Aspetto.NUMERO
 
 	# 1. Una colonna intera: da lontano quanto è alta, così le cuciture si contano.
 	var colonna := _colonna(pianta)
@@ -85,8 +81,7 @@ func _lavora() -> void:
 	await _guarda(Vector3(-1.5, -1.9, -12.0), 3.0, 0.10)
 	await _scatta(prefisso + "3-vasca.png")
 
-	print("fatto: variante %d (%s)" % [variante, Aspetto.nome()])
-	Aspetto.scegli(di_prima)
+	print("fatto")
 	quit()
 
 

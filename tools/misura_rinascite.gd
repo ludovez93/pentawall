@@ -6,7 +6,7 @@ extends SceneTree
 ## Sei corpi messi a caso sui posti di rinascita (sempre gli stessi tiri), uno rinasce, e si
 ## conta quante volte il posto scelto dalla regola del gioco è in vista di qualcuno: vuol
 ## dire che un posto libero non c'era. Senza finestra.
-##   godot --headless --path . -s tools/misura_rinascite.gd -- <variante> [prove]
+##   godot --headless --path . -s tools/misura_rinascite.gd [-- <prove>]
 
 func _initialize() -> void:
 	_lavora()
@@ -14,10 +14,7 @@ func _initialize() -> void:
 
 func _lavora() -> void:
 	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if argomenti.size() > 0 else Aspetto.scelta()
-	var prove := int(argomenti[1]) if argomenti.size() > 1 else 300
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(variante)
+	var prove := int(argomenti[0]) if argomenti.size() > 0 else 300
 	Arena.modo_partita = true
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
@@ -25,7 +22,6 @@ func _lavora() -> void:
 	while Time.get_ticks_msec() < scadenza and not (bool(arena.get("_sfida"))
 			and bool(arena.call("_si_puo_segnare"))):
 		await process_frame
-	Aspetto.scegli(di_prima)
 	var corpi: Array[Node3D] = [arena.giocatore()]
 	for uno in arena.avversari():
 		(uno as Avversario).bersaglio = null
@@ -62,8 +58,8 @@ func _lavora() -> void:
 				if altro != chi and bool(arena.call("_in_vista", p["dove"], altro)):
 					posti_visti += 1
 					break
-	print("variante %d (%s): %d posti di rinascita; in %d rinascite su %d nessun posto era fuori vista (%.0f%%)%s" % [
-		variante, Aspetto.NOMI[variante], posti.size(), in_vista, prove,
+	print("%s: %d posti di rinascita; in %d rinascite su %d nessun posto era fuori vista (%.0f%%)%s" % [
+		Aspetto.NOME, posti.size(), in_vista, prove,
 		100.0 * float(in_vista) / float(prove),
 		"" if in_vista == 0 else ", e lì ti vedevano in media %.1f avversari" % (visti_in_media / float(in_vista))])
 	print("   controprova: in media %.1f posti su %d erano in vista di qualcuno" % [

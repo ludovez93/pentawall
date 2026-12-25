@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Attrezzo di lavorazione: le tre inquadrature delle prove della tappa 11, blocco C2
-## (Fable, `ricerca-grezza/stato-2026-10-11/fable-c2.md`), uguali per ogni variante, così
+## (Fable, `ricerca-grezza/stato-2026-10-11/fable-c2.md`), sempre uguali, così
 ## gli scatti si confrontano uno accanto all'altro:
 ##   1. dalla partenza dell'angolo nord-ovest, a terra, verso il catino: lo scatto «muro a
 ##      un passo» della diagnosi, che deve smettere di esserlo;
@@ -10,10 +10,10 @@ extends SceneTree
 ##   3. alle spalle, un avversario a dodici metri, nell'istante in cui il colpo va a segno.
 ## Più un quarto, di lavorazione: il primo piano del corpo di chi gioca.
 ## Gli avversari sono fermi (il loro corpo continua a respirare), messi sui punti di
-## rinascita che la camera vede: niente è scelto a mano, quindi niente cambia da una
-## variante all'altra se non l'arena.
-##   godot --path . --resolution 854x390 -s tools/scatti_prove.gd -- <variante>
-## Gli scatti escono come `P<variante>-<n>.png`.
+## rinascita che la camera vede: niente è scelto a mano, quindi niente cambia da un
+## giro all'altro se non l'arena.
+##   godot --path . --resolution 854x390 -s tools/scatti_prove.gd
+## Gli scatti escono come `P5-<n>.png`.
 
 const CARTELLA := "res://scatti"
 
@@ -23,10 +23,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if argomenti.size() > 0 else Aspetto.scelta()
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(variante)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	Arena.modo_partita = true
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
@@ -50,12 +46,12 @@ func _lavora() -> void:
 	var partenza: Dictionary = pianta["partenze"][0]
 	var da := Vector3(float(partenza["dove"][0]), float(partenza["quota"]), float(partenza["dove"][1]))
 	await _inquadra(arena, giocatore, avversari, spazio, da, Vector3(0, -2, 0), -4.0, 2, 10.0, 35.0)
-	await _scatta("P%d-1.png" % variante)
+	await _scatta("P%d-1.png" % Aspetto.NUMERO)
 
 	# 2. Dalla piattaforma dell'ocra verso sud-ovest.
 	await _inquadra(arena, giocatore, avversari, spazio, Vector3(-11.5, 3.5, -31.5),
 			Vector3(-40.0, 0.0, 0.0), -8.0, 2, 18.0, 32.0)
-	await _scatta("P%d-2.png" % variante)
+	await _scatta("P%d-2.png" % Aspetto.NUMERO)
 
 	# 3. Il colpo a segno, da dodici metri.
 	var coppia := _coppia(arena, spazio)
@@ -76,7 +72,7 @@ func _lavora() -> void:
 		while not preso[0] and Time.get_ticks_msec() < fine:
 			await process_frame
 		await _riposa(5)
-		await _scatta("P%d-3.png" % variante)
+		await _scatta("P%d-3.png" % Aspetto.NUMERO)
 		print("colpo %s" % ("a segno" if preso[0] else "mancato"))
 
 	# 4. Il primo piano di chi gioca, di tre quarti davanti, nel catino che è largo.
@@ -94,10 +90,9 @@ func _lavora() -> void:
 	camera.fov = 50.0
 	camera.make_current()
 	await _riposa(4)
-	await _scatta("P%d-4.png" % variante)
+	await _scatta("P%d-4.png" % Aspetto.NUMERO)
 
-	print("fatto: variante %d (%s)" % [variante, Aspetto.nome()])
-	Aspetto.scegli(di_prima)
+	print("fatto")
 	quit()
 
 
@@ -245,7 +240,7 @@ func _scatta(nome: String) -> void:
 
 
 ## Lo stesso istante con l'interfaccia spenta (tappa 11, C3a): il fondo su cui si disegnano
-## le direzioni dell'interfaccia. Solo con `pulito` dopo la variante.
+## le direzioni dell'interfaccia. Solo con `-- pulito`.
 func _senza_interfaccia(nome: String) -> void:
 	if not OS.get_cmdline_user_args().has("pulito"):
 		return

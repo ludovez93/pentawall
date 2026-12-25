@@ -9,16 +9,15 @@ sta nella cartella superiore e non è pubblicata qui.
 
 ## Stato
 
-**Tappa 8 — da prototipo a gioco.** Si apre sul tuo personaggio in piedi su una pedana al neon, con
-la musica; da **GIOCA** si entra in una **partita a sei da tre minuti** nell'arena intera: fischio
+**Tappa 17 — un aspetto solo, il parco gonfiabile.** Si apre sul tuo personaggio in piedi in un angolo
+dell'arena, con la musica; da **GIOCA** si entra in una **partita a sei da tre minuti** nell'arena intera: fischio
 d'inizio con l'annunciatore (3 · 2 · 1 · GO), classifica viva, palle colorate, ultimo minuto con la
 musica che cambia, e alla fine il **podio con RIGIOCA**.
 
-I sei concorrenti hanno **corpi veri**: divisa con inserti, guanti e scarpe, capelli, il blaster in
-mano, e animazioni vere — corrono avanti, di lato e all'indietro con il busto sulla mira, saltano,
-sparano e accusano i colpi. L'arena ha superfici vere (parquet, moquette, intonaco, mattoni,
-lamiera), spigoli smussati e piloni tondi, insegne al neon, le linee del campo nel catino, il
-tabellone sospeso, e **il pubblico sulle tribune**. Suoni registrati e musica, tutti liberi
+I sei concorrenti hanno **corpi a cartone** con la faccia, lo zaino col numero e il blaster in mano:
+corrono avanti, di lato e all'indietro con il busto sulla mira, saltano, sparano e accusano i colpi.
+L'arena è **a cielo aperto**, fatta di moduli imbottiti e gonfiabili, con la vasca di palline nel
+catino, il tabellone sospeso, il canyon intorno e **il pubblico sulle tribune**. Suoni registrati e musica, tutti liberi
 (`assets/LICENZE.md`).
 
 Gli avversari **cercano, non sanno**: ti attaccano quando ti vedono, vanno dove ti hanno visto

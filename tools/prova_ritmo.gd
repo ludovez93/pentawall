@@ -54,7 +54,7 @@ func _lavora() -> void:
 	arena.call("imposta_durata", DURATA)
 	arena.call("avvia_sfida")
 	print("partita da %.0f s in %s, un colpo del giocatore ogni %.0f s, livello %s"
-			% [DURATA, Aspetto.nome(), ritmo, String(Avversario.TARATURE[0]["nome"])])
+			% [DURATA, Aspetto.NOME, ritmo, String(Avversario.TARATURE[0]["nome"])])
 	for bonus: BersaglioBonus in arena.call("bersagli_bonus"):
 		bonus.preso.connect(_su_disco.bind(arena, bonus))
 

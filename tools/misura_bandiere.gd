@@ -16,8 +16,7 @@ extends SceneTree
 ## sulla rete di cammino. Fra tutte le combinazioni sceglie quella coi tratti più vicini a
 ## `TRATTO` metri **di cammino**, preferendo i posti più larghi.
 ##
-## Poi rifà i conti nelle altre varianti dell'aspetto (la loro rete, i loro oggetti in campo):
-## lunghezze dei tratti e posto libero intorno a ogni bandiera.
+## Poi stampa le lunghezze dei tratti e il posto libero intorno a ogni bandiera.
 ##
 ## Scrive `user://bandiere.json` (posti, tratti e strade, per l'immagine).
 ## Uso:  godot --headless --path . -s tools/misura_bandiere.gd
@@ -37,7 +36,7 @@ const PASSO := 1.0
 ## (sei posti in due file da tre: `PASSO_GRIGLIA`).
 const LIBERO := 2.5
 const LIBERO_GRIGLIA := 3.0
-## Nelle varianti, nessun oggetto solido entro tanto da una bandiera.
+## Nessun oggetto solido entro tanto da una bandiera.
 const INGOMBRO := 2.0
 ## La griglia è quella del gioco (`Bandiere.griglia_di_partenza`, a `Bandiere.PASSO_GRIGLIA`):
 ## a due metri i sei posti stanno tutti dentro i tre metri liberi intorno al centro (il più
@@ -54,8 +53,6 @@ const TRATTO := 40.0
 ## fuori misura, fino a cinque metri di spazio.
 const PESO_SPAZIO := 9.0
 const SPAZIO_PIENO := 5.0
-const SCELTA := Aspetto.GIOCATTOLO
-const VERIFICHE := [Aspetto.OGGI, Aspetto.GONFIABILE, Aspetto.PISTA]
 
 
 func _initialize() -> void:
@@ -63,54 +60,31 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var di_prima := Aspetto.scelta()
 	var esito := {}
-	var arena := await _apri(SCELTA)
+	var arena := await _apri()
 	var mappa := arena.get_world_3d().navigation_map
 	var pianta: Dictionary = arena.pianta()
 	var tappe: Array = []
 	for t in PERCORSO:
 		tappe.append(_candidati(arena, pianta, mappa, t))
-	# Via i posti che un oggetto di qualche variante ingombra, o che la sua rete non tocca:
-	# la scelta dell'aspetto è ancora aperta, e le bandiere devono stare bene in tutte.
+	# Via i posti che un oggetto in campo ingombra, o che la rete non tocca.
 	_scarta(arena, tappe)
-	arena.queue_free()
-	await process_frame
-	for v in VERIFICHE:
-		var altra := await _apri(v)
-		_scarta(altra, tappe)
-		altra.queue_free()
-		await process_frame
 	for t in PERCORSO.size():
 		print("%-9s %s: %d posti possibili" % [PERCORSO[t]["nome"], ", ".join(PERCORSO[t]["zone"]),
 				tappe[t].size()])
-	arena = await _apri(SCELTA)
-	mappa = arena.get_world_3d().navigation_map
 	var inizio := Time.get_ticks_msec()
 	var scelti := _scegli(tappe, mappa)
 	print("strade misurate in %d ms" % (Time.get_ticks_msec() - inizio))
 	var posti: Array[Vector3] = []
 	for s in scelti:
 		posti.append(s["dove"])
-	esito["scelta"] = Aspetto.NOMI[SCELTA]
 	esito["posti"] = []
 	for i in scelti.size():
 		var s: Dictionary = scelti[i]
 		esito["posti"].append({"nome": PERCORSO[i]["nome"], "zona": s["zona"],
 				"dove": [snappedf(s["dove"].x, 0.01), snappedf(s["dove"].y, 0.01), snappedf(s["dove"].z, 0.01)],
 				"spazio": snappedf(s["spazio"], 0.1)})
-	esito["varianti"] = {}
-	esito["varianti"][Aspetto.NOMI[SCELTA]] = _rapporto(arena, mappa, posti, true)
-	arena.queue_free()
-	await process_frame
-	await process_frame
-	for v in VERIFICHE:
-		var altra := await _apri(v)
-		esito["varianti"][Aspetto.NOMI[v]] = _rapporto(altra, altra.get_world_3d().navigation_map, posti, false)
-		altra.queue_free()
-		await process_frame
-		await process_frame
-	Aspetto.scegli(di_prima)
+	esito["rapporto"] = _rapporto(arena, mappa, posti)
 	var file := FileAccess.open("user://bandiere.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(esito, "  "))
 	file.close()
@@ -118,8 +92,7 @@ func _lavora() -> void:
 	quit()
 
 
-func _apri(variante: int) -> Arena:
-	Aspetto.scegli(variante)
+func _apri() -> Arena:
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	# Il primo fotogramma: prima la scena non è ancora dentro il mondo, e il mondo non c'è.
@@ -209,8 +182,8 @@ func _spazio(punto: Vector2, pezzo: PackedVector2Array, muri: Array, rampe: Arra
 	return quanto
 
 
-## Toglie da ogni tappa i posti che in questa variante hanno qualcosa nel raggio libero
-## (all'altezza del corpo) o che la sua rete di cammino non tocca.
+## Toglie da ogni tappa i posti che hanno qualcosa nel raggio libero (all'altezza del
+## corpo) o che la rete di cammino non tocca.
 func _scarta(arena: Arena, tappe: Array) -> void:
 	var mappa := arena.get_world_3d().navigation_map
 	for t in tappe.size():
@@ -224,7 +197,7 @@ func _scarta(arena: Arena, tappe: Array) -> void:
 
 
 ## Quante cose solide stanno in un cilindro intorno al posto, dai trenta centimetri sopra il
-## pavimento fino sopra la testa: muri, cassoni, gli oggetti in campo delle varianti.
+## pavimento fino sopra la testa: muri, cassoni, gli oggetti in campo.
 func _ingombri(arena: Arena, dove: Vector3, raggio: float) -> int:
 	var forma := CylinderShape3D.new()
 	forma.radius = raggio
@@ -313,8 +286,8 @@ func _scegli(tappe: Array, mappa: RID) -> Array:
 	return scelti
 
 
-## Tratti di cammino e posto libero intorno a ogni bandiera, nella variante aperta.
-func _rapporto(arena: Arena, mappa: RID, posti: Array[Vector3], con_strade: bool) -> Dictionary:
+## Tratti di cammino e posto libero intorno a ogni bandiera, e le strade.
+func _rapporto(arena: Arena, mappa: RID, posti: Array[Vector3]) -> Dictionary:
 	var tratti := []
 	var ingombri := []
 	var strade := []
@@ -328,12 +301,10 @@ func _rapporto(arena: Arena, mappa: RID, posti: Array[Vector3], con_strade: bool
 		var lungo := _lunghezza(mappa, da, a)
 		tratti.append(snappedf(lungo, 0.1))
 		totale += lungo
-		if con_strade:
-			var via := NavigationServer3D.map_get_path(mappa, da, a, true)
-			var punti := []
-			for p in via:
-				punti.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)])
-			strade.append(punti)
+		var punti := []
+		for p in NavigationServer3D.map_get_path(mappa, da, a, true):
+			punti.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)])
+		strade.append(punti)
 	# I sei posti della griglia, uno per uno: un corpo con un dito di margine.
 	var griglia := []
 	var stretti := []
@@ -341,12 +312,8 @@ func _rapporto(arena: Arena, mappa: RID, posti: Array[Vector3], con_strade: bool
 	for p in Bandiere.griglia_di_partenza(posti[0], verso):
 		griglia.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)])
 		stretti.append(_ingombri(arena, p, CORPO_IN_GRIGLIA))
-	var nome := Aspetto.NOMI[Aspetto.scelta()]
-	print("%-10s tratti %s  totale %.0f m, %.0f s di corsa a %.2f m/s; ingombri nel raggio libero: %s; nella griglia: %s" % [
-		nome, " ".join(tratti.map(func(t: float) -> String: return "%.0f" % t)), totale,
+	print("tratti %s  totale %.0f m, %.0f s di corsa a %.2f m/s; ingombri nel raggio libero: %s; nella griglia: %s" % [
+		" ".join(tratti.map(func(t: float) -> String: return "%.0f" % t)), totale,
 		totale / Giocatore.VELOCITA, Giocatore.VELOCITA, str(ingombri), str(stretti)])
-	var fuori := {"tratti": tratti, "totale": snappedf(totale, 0.1), "ingombri": ingombri,
-			"griglia": griglia, "ingombri_griglia": stretti}
-	if con_strade:
-		fuori["strade"] = strade
-	return fuori
+	return {"tratti": tratti, "totale": snappedf(totale, 0.1), "ingombri": ingombri,
+			"griglia": griglia, "ingombri_griglia": stretti, "strade": strade}

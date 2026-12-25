@@ -5,8 +5,8 @@ extends SceneTree
 ## guardano l'arena con gli avversari fermi; qui la partita gira davvero, e a ogni
 ## scatto il giocatore si mette alle spalle di un avversario che sta tirando a un
 ## altro, e spara anche lui: corpi, dardi, numeri e annunci come in una partita.
-##   godot --path . --resolution 854x390 -s tools/scatti_azione.gd -- <variante> [scatti]
-## Gli scatti escono come `Z<variante>-<n>.png`.
+##   godot --path . --resolution 854x390 -s tools/scatti_azione.gd [-- <scatti>]
+## Gli scatti escono come `Z5-<n>.png`.
 
 const CARTELLA := "res://scatti"
 const DIETRO := 6.0
@@ -18,10 +18,7 @@ func _initialize() -> void:
 
 func _lavora() -> void:
 	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if argomenti.size() > 0 else Aspetto.scelta()
-	var quanti := int(argomenti[1]) if argomenti.size() > 1 else 10
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(variante)
+	var quanti := int(argomenti[0]) if argomenti.size() > 0 else 10
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	Arena.modo_partita = true
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
@@ -59,11 +56,10 @@ func _lavora() -> void:
 		await _riposa(6)
 		giocatore.spara()
 		await _riposa(9)
-		await _scatta("Z%d-%d.png" % [variante, fatti])
+		await _scatta("Z%d-%d.png" % [Aspetto.NUMERO, fatti])
 		fatti += 1
 		await _riposa(90)
-	print("fatto: %d scatti, variante %d (%s)" % [fatti, variante, Aspetto.nome()])
-	Aspetto.scegli(di_prima)
+	print("fatto: %d scatti" % fatti)
 	quit()
 
 

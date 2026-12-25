@@ -19,8 +19,6 @@ func _initialize() -> void:
 func _lavora() -> void:
 	var argomenti := OS.get_cmdline_user_args()
 	var prefisso := argomenti[0] if argomenti.size() > 0 else "prova"
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(Aspetto.GIOCATTOLO)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	var arena: Node3D = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
@@ -45,6 +43,5 @@ func _lavora() -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/cime-%s-%d.png" % [CARTELLA, prefisso, n])
-	Aspetto.scegli(di_prima)
 	print("fatto: cime-%s" % prefisso)
 	quit()

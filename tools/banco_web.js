@@ -4,7 +4,7 @@
 //
 // Uso, dalla cartella dove servi `build/web` (python -m http.server 8765):
 //   node tools/banco_web.js <porta|indirizzo> [etichetta]
-// Con PW_VOCI=risoluzione,lampade si fanno solo quelle voci, in quell'ordine; con
+// Con PW_VOCI=risoluzione,bagliore si fanno solo quelle voci, in quell'ordine; con
 // PW_CALDO=10 il riscaldamento dura dieci secondi invece di novanta.
 // Con PW_SPEDISCI=1 le righe vanno davvero al Server 2 (di serie si intercettano).
 // Con PW_ANGLE=gl il browser usa OpenGL invece di Direct3D: compila più in fretta, ma

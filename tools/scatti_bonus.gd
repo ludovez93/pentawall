@@ -4,8 +4,8 @@ extends SceneTree
 ## vera del giocatore, alle misure e con la resa del telefono. Per ognuno: il giocatore
 ## davanti, sul pavimento, che lo guarda; uno scatto acceso, e uno appena preso (gira,
 ## poi grigio). Si guardano prima di pubblicare, non dopo.
-##   godot --path . --resolution 854x390 -s tools/scatti_bonus.gd -- <variante>
-## Gli scatti escono come `B<variante>-<n>-<valore>-<acceso|spento>.png`.
+##   godot --path . --resolution 854x390 -s tools/scatti_bonus.gd
+## Gli scatti escono come `B5-<n>-<valore>-<acceso|spento>.png`.
 
 const CARTELLA := "res://scatti"
 ## A che distanza e di quanto di lato ci si mette davanti al bersaglio: si prova il primo
@@ -19,10 +19,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if argomenti.size() > 0 else Aspetto.scelta()
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(variante)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	Arena.modo_partita = true
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
@@ -55,13 +51,12 @@ func _lavora() -> void:
 		var pendenza := rad_to_deg(atan2(verso.y, Vector2(verso.x, verso.z).length()))
 		giocatore.punta(giro, pendenza)
 		await _riposa(14)
-		await _scatta("B%d-%d-%d-acceso.png" % [variante, i, b.valore])
+		await _scatta("B%d-%d-%d-acceso.png" % [Aspetto.NUMERO, i, b.valore])
 		b.incassa(0, giocatore)
 		await _riposa(int(BersaglioBonus.GIRA * 60.0) + 10)
-		await _scatta("B%d-%d-%d-spento.png" % [variante, i, b.valore])
+		await _scatta("B%d-%d-%d-spento.png" % [Aspetto.NUMERO, i, b.valore])
 		b.riparti()
-	print("fatto: variante %d (%s)" % [variante, Aspetto.nome()])
-	Aspetto.scegli(di_prima)
+	print("fatto")
 	quit()
 
 

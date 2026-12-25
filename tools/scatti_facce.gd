@@ -28,8 +28,6 @@ func _initialize() -> void:
 
 func _lavora() -> void:
 	await process_frame
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(Aspetto.GONFIABILE)
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 
 	var studio := SubViewport.new()
@@ -95,6 +93,5 @@ func _lavora() -> void:
 		corpo.queue_free()
 		await process_frame
 
-	Aspetto.scegli(di_prima)
 	print("fatto.")
 	quit()

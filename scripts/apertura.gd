@@ -1,14 +1,14 @@
 class_name Apertura
 extends RefCounted
 
-## **L'arena aperta** (tappa 11, blocco C2, 11/10/2026): la prova di Fable per scegliere
-## su scatti veri (`ricerca-grezza/stato-2026-10-11/fable-c2.md`).
+## **L'arena aperta** (tappa 11, blocco C2, 11/10/2026; di Fable, scelta su scatti veri:
+## `ricerca-grezza/stato-2026-10-11/fable-c2.md`).
 ##
 ## La palestra del 1999 è chiusa: perimetro di 12 metri, più di cento metri di muro alto
 ## 8-9 dentro, e in 3 scatti su 10 lo schermo del telefono era un muro (`c1-diagnosi.png`).
 ## I giochi del riferimento hanno barriere alla vita, e sopra il campo, chi gioca e il
-## cielo. Qui la pianta **si apre in memoria**, per le varianti che lo chiedono
-## (`Aspetto.apre_l_arena`): il file non cambia, e le altre varianti non se ne accorgono.
+## cielo. Qui la pianta **si apre in memoria** quando l'arena nasce: il file tiene le altezze
+## della palestra chiusa, da cui la regola qui sotto ricava quelle di gioco.
 ##
 ## La regola, sulle altezze e mai sulle impronte (le quote dei pavimenti sono tarate sul
 ## salto e non si toccano):
@@ -197,7 +197,7 @@ static func _contorno(punti: Array) -> PackedVector2Array:
 
 # ------------------------------------------------------------------ quello che si vede
 
-## Quello che serve a tutte e due le prove: il terreno di fuori (a 12 metri il perimetro
+## Quello che l'apertura aggiunge: il terreno di fuori (a 12 metri il perimetro
 ## nascondeva che fuori non c'era niente) e i pali dei bonus.
 static func veste(arena: Arena, materiale: Material) -> void:
 	var getto := Giocattolo.Getto.new()
@@ -226,7 +226,7 @@ static func veste(arena: Arena, materiale: Material) -> void:
 ## sempre uguali (`seme`), a `distanza` l'uno dall'altro, e lontani da quello che un
 ## oggetto non deve toccare o coprire — muri (con un passaggio largo `passaggio` più il
 ## mezzo oggetto), rampe e orli dei pavimenti, partenze e rinascite, sfere, sponde. Il
-## catino resta libero: è della vasca o della pista, e della palla quando verrà.
+## catino resta libero: è della vasca di palline e della PALLA.
 static func posti_liberi(arena: Arena, quanti: int, distanza: float, mezzo: float,
 		passaggio: float, seme: int) -> Array[Vector2]:
 	var pianta := arena.pianta()
@@ -318,7 +318,7 @@ static func solido(arena: Node3D, posto: Transform3D, forme: Array, nome: String
 	return corpo
 
 
-## Gli oggetti messi in campo dalle prove: il collaudo li conta.
+## Gli oggetti messi in campo (`Gonfiabile`): il collaudo li conta.
 const GRUPPO_OGGETTI := &"oggetti in campo"
 
 

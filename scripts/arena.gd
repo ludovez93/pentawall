@@ -29,11 +29,6 @@ const RETE := "res://arene/palestra_cammino.res"
 const SPESSORE_PIANO := 0.6
 const SPESSORE_RAMPA := 0.45
 
-## I soffitti e le fasce, i lucernari e le loro lampade: le varianti dell'aspetto
-## (tappa 10) li ritrovano per nome, invece di riconoscerli dal colore.
-const GRUPPO_SOFFITTI := &"soffitti"
-const GRUPPO_LUCERNARI := &"lucernari"
-
 ## I muri della pianta e le rampe (tappa 10, blocco D): l'arena-giocattolo costruisce i
 ## suoi moduli sopra le loro scatole, e li ritrova qui. Ogni muro porta il suo posto
 ## nell'elenco della pianta (`muro`), ogni pavimento quello della sua zona (`zona`).
@@ -206,17 +201,12 @@ const TINTE := {
 	"ocra": Color(0.66, 0.47, 0.15),
 	"mattone": Color(0.58, 0.19, 0.20),
 	"tribuna": Color(0.19, 0.16, 0.38),
-	# Era (0.10, 0.10, 0.21): con la luce d'ambiente veniva nero, uguale al fondo
-	# dietro l'arena, e dal telefono «alcuni tetti non si vedono» (12/09/2026).
-	# Misurato con due scatti: schiarita si vede, con più luci restava nera.
-	"soffitto": Color(0.36, 0.34, 0.60),
 }
 
-const SPONDA := Color(0.09, 0.60, 0.64)
-## Nel PARCO GONFIABILE la lastra della sponda è più scura e più spenta (tappa 14): il
-## ciano pieno resta alla cornice, che è il segno. La lastra intera a pieno colore era la
-## forma più grossa e più accesa dello schermo.
-const SPONDA_CALMA := Color(0.10, 0.34, 0.42)
+## La lastra della sponda è scura e spenta (tappa 14): il ciano pieno resta alla cornice,
+## che è il segno. La lastra intera a pieno colore era la forma più grossa e più accesa
+## dello schermo.
+const SPONDA := Color(0.10, 0.34, 0.42)
 const NEON_SPONDA := Color(0.30, 0.99, 0.95)
 
 const CANDIDATI := [
@@ -298,6 +288,7 @@ var _pillole: Pillole
 ## Il tabellone sopra il catino, e ogni quanto si riscrive (quattro volte al secondo
 ## basta per un cronometro che cambia una volta al secondo).
 var _tabellone: Node3D
+var _mondo: WorldEnvironment
 var _prossimo_tabellone := 0.0
 var _tempo_vivo := 0.0
 ## Le palle colorate (tappa 8, blocco H).
@@ -341,25 +332,19 @@ func _ready() -> void:
 	# l'arena lascia passare un fotogramma: sul telefono l'arena intera costava un
 	# fotogramma solo da secondi, e così il palco continua a muoversi.
 	_pianta = carica_pianta()
-	# Le prove della tappa 11 aprono l'arena: la stessa pianta, coi muri più bassi.
-	if Aspetto.apre_l_arena():
-		_pianta = Apertura.apri(_pianta)
+	# L'arena aperta (tappa 11): la stessa pianta, coi muri più bassi.
+	_pianta = Apertura.apri(_pianta)
 	_ambiente()
 	_costruisci()
 	await _respiro()
 	_prepara_le_rinascite()
 	await _respiro()
-	# Le superfici vere al posto delle tinte piatte (tappa 8, blocco E): moquette,
-	# intonaco, mattoni e lamiera PBR, ognuna con il colore della sua tinta. Fino al
-	# 03/10/2026 vestivano solo l'angolo dell'attrezzo degli scatti.
-	Vestizione.vesti(self)
-	await _respiro()
-	_tabellone = Vestizione.arreda_arena(self, _pianta)
+	_tabellone = Vestizione.arreda_arena(self)
 	await _respiro()
 	_pubblico()
-	# L'aspetto (tappa 10): la variante scelta veste prima della luce per vertice, così
-	# i pezzi che aggiunge la calcolano sui vertici come tutti gli altri. L'arena-giocattolo
-	# lo fa a passi, un fotogramma l'uno quando si prepara dietro l'ingresso.
+	# L'aspetto (tappa 10): si veste prima della luce per vertice, così i pezzi che aggiunge
+	# la calcolano sui vertici come tutti gli altri. Lo fa a passi, un fotogramma l'uno quando
+	# si prepara dietro l'ingresso.
 	await Aspetto.veste(self)
 	_sfuma_da_vicino()
 	# Le bandiere della GARA nascono sempre, spente: così l'arena preparata dietro
@@ -380,7 +365,7 @@ func _ready() -> void:
 	await _respiro()
 	_rete_di_cammino()
 	_luci()
-	Aspetto.illumina(self)
+	Giocattolo.illumina(self, _mondo.environment)
 	_prepara_gli_anelli()
 	add_child(Scintille.new())
 	_potenziamenti = Potenziamenti.new()
@@ -420,12 +405,12 @@ func _ready() -> void:
 ## calcola su ogni pixel le otto lampade migliori di ogni pezzo, e con 23 lampade da 10-26
 ## metri di portata ogni pezzo ne ha quasi sempre otto. Qui i pezzi dell'arena le
 ## calcolano sui vertici e le sfumano: nel banco del telefono, da 46 a 11 ms. Si perdono
-## i riflessi bianchi delle lampade sulle lamiere di tribune e soffitti (scelta di
-## Ludovico, 04/10/2026: tornano finti nella tappa 10). Corpi, pubblico e quello che
-## nasce dopo (anelli, palle colorate, dardi) restano per pixel: sono piccoli sullo
-## schermo. Si cambia il materiale stesso: quelli di `Vestizione` li condividono tutti i
-## pezzi, e il palco dell'ingresso ne usa una copia sua. Va fatto prima della vetrina,
-## che così scalda gli shader nella variante della partita.
+## i riflessi bianchi sulle superfici lucide (scelta di Ludovico, 04/10/2026). Le lampade
+## non ci sono più — a cielo aperto la luce è un sole — e sui vertici resta: costa meno.
+## Corpi, pubblico e quello che nasce dopo (anelli, palle colorate, dardi) restano per
+## pixel: sono piccoli sullo schermo. Si cambia il materiale stesso, che i moduli
+## dell'arena condividono. Va fatto prima della vetrina, che così scalda gli shader nella
+## variante della partita.
 func _luce_per_vertice() -> void:
 	for nodo in find_children("*", "MeshInstance3D", true, false):
 		var materiale := (nodo as MeshInstance3D).material_override as BaseMaterial3D
@@ -666,16 +651,15 @@ func _costruisci() -> void:
 		var centro := Vector3(float(m["centro"][0]),
 				float(m["quota"]) + misura.y * 0.5, float(m["centro"][1]))
 		var nome := String(m.get("nome", ""))
-		# **La regola delle forme** (12/09/2026, tappa 8 blocco E): nessuno spigolo
-		# vivo. Colonne, piloni e pilastri diventano tondi; tutto il resto si smussa,
-		# di più le cose basse che si guardano da vicino (cassoni, casse, blocchi),
-		# di meno i muri alti. Lo decide il nome nella pianta, non la misura.
+		# Colonne, piloni e pilastri sono tondi, anche per i colpi: lo decide il nome nella
+		# pianta, non la misura. Qui nasce la scatola che ferma il dardo; quello che si vede
+		# lo mette `Giocattolo`, un modulo sopra ogni scatola.
 		var corpo: StaticBody3D
 		if _e_tondo(nome) and absf(misura.x - misura.z) < 0.01:
 			corpo = Muratura.pilone(self, centro, misura.x * 0.5, misura.y, _tinta(m["tinta"]))
 		else:
 			corpo = Muratura.muro(self, centro, misura, _tinta(m["tinta"]),
-					Vector3(0, float(m.get("giro", 0)), 0), _smusso_di(nome, misura))
+					Vector3(0, float(m.get("giro", 0)), 0))
 		corpo.add_to_group(GRUPPO_PARETI)
 		corpo.set_meta(&"muro", i)
 
@@ -683,7 +667,7 @@ func _costruisci() -> void:
 		var faccia := Vector2(float(s["faccia"][0]), float(s["faccia"][1]))
 		var dove := Vector3(float(s["centro"][0]), float(s["quota"]), float(s["centro"][1]))
 		Muratura.sponda(self, dove, faccia, _giro_sponda(s),
-				SPONDA_CALMA if Aspetto.scelta() == Aspetto.GONFIABILE else SPONDA, NEON_SPONDA)
+				SPONDA, NEON_SPONDA)
 
 	for b in _pianta["bersagli"]:
 		var dove := Vector3(float(b["dove"][0]), float(b["quota"]), float(b["dove"][1]))
@@ -698,38 +682,6 @@ func _costruisci() -> void:
 		bonus.conta = _si_puo_segnare
 		bonus.preso.connect(_su_bonus_preso.bind(bonus))
 		_bonus.append(bonus)
-
-	# Il soffitto: senza, l'arena e' a cielo aperto e la palestra del 1999 non lo
-	# era. E' anche il secondo modo in cui si capisce dove si e': alto sul cuore,
-	# alto sul ballatoio, piu' basso sulle ali.
-	for c in _pianta["soffitti"]:
-		var spessore := 0.6
-		var misura := Vector3(float(c["misura"][0]), spessore, float(c["misura"][1]))
-		Muratura.muro(self, Vector3(float(c["centro"][0]),
-				float(c["quota"]) + spessore * 0.5, float(c["centro"][1])),
-				misura, _tinta(c["tinta"])).add_to_group(GRUPPO_SOFFITTI)
-
-	# Le fasce: dove il soffitto sale da 8 a 12 metri — dalle ali al cuore e al
-	# lato sud — fra i due soffitti restava un gradino aperto di quattro metri, e
-	# da un'ala si guardava dentro il vuoto sopra l'altra («alcuni tetti non si
-	# vedono», dal telefono, 12/09/2026). Sono muri come gli altri, solo in alto.
-	for f in _pianta.get("fasce", []):
-		var misura := Vector3(float(f["misura"][0]), float(f["alto"]), float(f["misura"][1]))
-		Muratura.muro(self, Vector3(float(f["centro"][0]),
-				float(f["quota"]) + misura.y * 0.5, float(f["centro"][1])),
-				misura, _tinta(f["tinta"])).add_to_group(GRUPPO_SOFFITTI)
-
-	# I lucernari: nell'originale sono la cosa che dice «palestra» in mezzo
-	# secondo, e costano un rettangolo acceso l'uno.
-	for l in _pianta["lucernari"]:
-		Muratura.decoro(self, Vector3(float(l["dove"][0]), float(l["quota"]),
-				float(l["dove"][1])),
-				Vector3(float(l["misura"][0]), 0.12, float(l["misura"][1])),
-				Color(0.72, 0.52, 0.98), 0.72).add_to_group(GRUPPO_LUCERNARI)
-
-	# Le insegne della pianta le costruisce l'arredo (`Vestizione.arreda_arena`):
-	# dal 03/10/2026 sono oggetti — pannello, cornice al neon, scritta — e non più
-	# scritte sospese davanti al muro.
 
 
 ## **Dove un pavimento si vede.** Nella pianta i quattro passaggi diagonali passano
@@ -827,19 +779,9 @@ static func _ha_un_buco(pezzi: Array[PackedVector2Array]) -> bool:
 	return false
 
 
-## Tondi: colonne, piloni, pilastri. Tutto il resto è una scatola, smussata.
+## Tondi: colonne, piloni, pilastri. Tutto il resto è una scatola.
 static func _e_tondo(nome: String) -> bool:
 	return nome.contains("colonna") or nome.contains("pilone") or nome.contains("pilastro")
-
-
-## Di quanto si smussano gli spigoli di un muro, in metri.
-static func _smusso_di(nome: String, misura: Vector3) -> float:
-	var sottile := minf(misura.x, misura.z)
-	if nome.contains("cassone") or nome.contains("cassa") or nome.contains("blocco") 			or nome.contains("box"):
-		return 0.3
-	if nome.contains("perimetro") or nome.contains("faccia"):
-		return 0.18
-	return clampf(sottile * 0.3, 0.06, 0.16)
 
 
 ## Il cordolo: una riga chiara sul **bordo che dà sul vuoto** di ogni piano alto.
@@ -953,12 +895,11 @@ func _piano_alla_quota(dove: Vector2, quota: float) -> bool:
 ## Se il file non c'è, l'arena si apre lo stesso e il bot torna a fare quello che
 ## faceva prima: una rete che manca non deve togliere il gioco.
 func _rete_di_cammino() -> void:
-	var rete := Aspetto.rete(RETE)
-	if not ResourceLoader.exists(rete):
-		push_warning("la rete di cammino non c'è: %s — si gioca senza percorsi" % rete)
+	if not ResourceLoader.exists(RETE):
+		push_warning("la rete di cammino non c'è: %s — si gioca senza percorsi" % RETE)
 		return
 	var regione := NavigationRegion3D.new()
-	regione.navigation_mesh = load(rete)
+	regione.navigation_mesh = load(RETE)
 	add_child(regione)
 
 
@@ -1033,68 +974,26 @@ func quanto_pubblico() -> int:
 	return Pubblico.quante(get_node_or_null("pubblico"))
 
 
+## L'ambiente nasce col solo bagliore: cielo, sole e colori li mette `Giocattolo.illumina`,
+## gli stessi dell'ingresso.
 func _ambiente() -> void:
-	var mondo := WorldEnvironment.new()
+	_mondo = WorldEnvironment.new()
 	var ambiente := Environment.new()
-	ambiente.background_mode = Environment.BG_COLOR
-	ambiente.background_color = Color(0.04, 0.04, 0.09)
-	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	ambiente.ambient_light_color = Color(0.46, 0.42, 0.66)
-	ambiente.ambient_light_energy = 0.85
-	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
 	ambiente.glow_enabled = true
 	ambiente.glow_intensity = 1.1
-	ambiente.glow_bloom = 0.12
 	# Sopra questa soglia ci va **solo il dardo**: è la regola che tiene insieme
 	# «arena satura» e «dardo sempre leggibile».
 	ambiente.glow_hdr_threshold = 1.0
-	mondo.environment = ambiente
-	add_child(mondo)
+	_mondo.environment = ambiente
+	add_child(_mondo)
 
 
-## La luce di un posto coperto: **la fa il soffitto**.
-##
-## Col tetto chiuso il sole non entra piu' — nell'angolo entrava, perche' era un
-## angolo. Quindi la luce viene da dove viene in una palestra vera: dai lucernari.
-## Una lampada per lucernario, nessuna con le ombre (il primo dei quattro rimedi
-## di prestazione del piano), piu' una direzionale debole senza ombre che tiene
-## il volume: senza, le facce orientate diversamente prendono tutte la stessa
-## luce e l'arena diventa un disegno piatto.
+## Il sole, senza ombre: quelle a terra sono cotte (`Gonfiabile.pavimento`). Nessuna
+## lampada: a cielo aperto la luce è una, e sui vertici non costa niente.
 func _luci() -> void:
-	var riempimento := DirectionalLight3D.new()
-	riempimento.rotation_degrees = Vector3(-58.0, -34.0, 0.0)
-	riempimento.light_energy = 0.55
-	riempimento.light_color = Color(0.86, 0.80, 1.0)
-	riempimento.shadow_enabled = false
-	add_child(riempimento)
-
-	for l in _pianta["lucernari"]:
-		var alto := float(l["quota"])
-		# Sotto il lucernario, non dentro: una lampada annegata nel soffitto
-		# illumina il soffitto.
-		_lampada(Vector3(float(l["dove"][0]), alto - 1.2, float(l["dove"][1])),
-				Color(0.80, 0.74, 1.0), 4.6, alto + 14.0).add_to_group(GRUPPO_LUCERNARI)
-
-	# Le tre lampade di colore: sono quelle che danno un'aria a ogni zona, ed e'
-	# cosi' che un'ala si riconosce da lontano prima di leggerne l'insegna.
-	# Posti e portate cresciuti con l'arena (× 80/66, blocco E).
-	_lampada(Vector3(0, 5.0, -26.7), Color(0.98, 0.78, 0.42), 3.4, 31.5)
-	_lampada(Vector3(31.5, 4.2, 0), Color(1.0, 0.52, 0.46), 3.2, 29.0)
-	# Viola, il colore del neon: non ambra (una lampada arancione tingerebbe le
-	# pareti del colore del dardo) e non piu' lime, che dalla tappa 4 e' il colore
-	# riservato al contorno degli avversari (decisione 15).
-	_lampada(Vector3(-29.1, 4.0, -29.1), Vestizione.NEON, 2.6, 26.7)
-
-
-func _lampada(dove: Vector3, colore: Color, forza: float, portata: float) -> OmniLight3D:
-	var luce := OmniLight3D.new()
-	luce.position = dove
-	luce.light_color = colore
-	luce.light_energy = forza
-	luce.omni_range = portata
-	luce.shadow_enabled = false
-	add_child(luce)
-	return luce
+	var sole := DirectionalLight3D.new()
+	sole.shadow_enabled = false
+	add_child(sole)
 
 
 # ------------------------------------------------------------------ comandi
@@ -2971,8 +2870,7 @@ func _braccio_libero(spazio: PhysicsDirectSpaceState3D, occhi: Vector3, verso: V
 	domanda.shape = sfera
 	domanda.collision_mask = Strati.SOLIDO
 	domanda.exclude = [_giocatore.get_rid()]
-	var spalla := verso.cross(Vector3.UP) * Giocatore.SPALLA_TERZA \
-			+ Vector3.UP * float(_giocatore.get("_sopra_terza"))
+	var spalla := verso.cross(Vector3.UP) * Giocatore.SPALLA_TERZA + Vector3.UP * Giocatore.SOPRA_TERZA
 	domanda.transform = Transform3D(Basis.IDENTITY, occhi)
 	domanda.motion = spalla
 	var da := occhi + spalla * spazio.cast_motion(domanda)[0]

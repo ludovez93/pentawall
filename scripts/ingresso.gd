@@ -24,14 +24,13 @@ const TOCCHI_PER_APRIRE := 5
 const GIRO_CAMERA := 0.42
 const PERIODO_CAMERA := 14.0
 const CENTRO := Vector3(0.0, 1.0, 0.0)
+## Il tappeto della Home è più chiaro di quello dell'arena (`Giocattolo.CAMPO`): qui non ci
+## sono avversari né segnali da far leggere sopra.
+const TAPPETO_DELLA_HOME := Color(0.60, 0.68, 1.0)
 
 ## La vetrina dove l'arena si prepara: una finestra invisibile, piccola, col suo
 ## mondo. Ci si disegna l'arena un pezzo alla volta solo per compilarne gli shader.
 const MISURA_VETRINA := Vector2i(128, 72)
-
-## Chi ha appena cambiato l'aspetto dal banco di prova ritrova il banco aperto: si
-## confrontano le varianti una dopo l'altra, senza rifare ogni volta i cinque tocchi.
-static var banco_al_ritorno := false
 
 var _versione := "locale"
 var _riga_versione: Button
@@ -74,12 +73,6 @@ func _ready() -> void:
 			for voce in (scelte as String).split(",", false):
 				if BancoScheda.VOCI.has(voce):
 					Arena.voci_banco.append(voce)
-		# La variante dell'aspetto dall'indirizzo (`?aspetto=4`): è il pulsante ASPETTO
-		# del banco di prova, per chi misura dal browser senza toccare lo schermo.
-		var aspetto: Variant = JavaScriptBridge.eval(
-				"String(new URLSearchParams(window.location.search).get('aspetto') || '')", true)
-		if aspetto is String and (aspetto as String).is_valid_int():
-			Aspetto.scegli(int(aspetto))
 		# La scala della scena dall'indirizzo (`?scala=0.8`, tappa 14): la prova della
 		# risoluzione sul telefono. Senza, non cambia niente.
 		var scala: Variant = JavaScriptBridge.eval(
@@ -115,47 +108,22 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ il palco
 
-## Il palco: una pedana tonda al neon in una stanza buia, due luci di taglio nei
-## colori dell'arena e il personaggio in mezzo. Sta dietro all'interfaccia, nella
-## stessa finestra: è un mondo 3D come l'arena, solo più piccolo. Nelle varianti di
-## giorno è un angolo dell'arena (`_angolo_d_arena`).
+## Il palco: un angolo dell'arena (`_angolo_d_arena`) e il personaggio in mezzo. Sta dietro
+## all'interfaccia, nella stessa finestra: è un mondo 3D come l'arena, solo più piccolo.
 func _scena() -> void:
 	_palco = Node3D.new()
 	_palco.name = "palco"
 	add_child(_palco)
-	var di_giorno := Aspetto.scelta() in [Aspetto.GIOCATTOLO, Aspetto.GONFIABILE, Aspetto.PISTA]
 
 	var mondo := WorldEnvironment.new()
 	var ambiente := Environment.new()
-	ambiente.background_mode = Environment.BG_COLOR
-	ambiente.background_color = Color(0.03, 0.025, 0.07)
-	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	ambiente.ambient_light_color = Color(0.42, 0.38, 0.62)
-	ambiente.ambient_light_energy = 0.55
-	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
 	ambiente.glow_enabled = true
 	ambiente.glow_intensity = 0.9
-	ambiente.glow_bloom = 0.1
 	ambiente.glow_hdr_threshold = 1.0
-	ambiente.fog_enabled = true
-	ambiente.fog_light_color = Color(0.10, 0.07, 0.22)
-	ambiente.fog_density = 0.035
 	mondo.environment = ambiente
 	_palco.add_child(mondo)
-
-	var chiave := DirectionalLight3D.new()
-	chiave.rotation_degrees = Vector3(-38.0, 28.0, 0.0)
-	chiave.light_energy = 1.25
-	chiave.light_color = Color(1.0, 0.95, 0.92)
-	_palco.add_child(chiave)
-	# Le due luci di taglio: ciano da una parte, viola dall'altra, come i neon.
-	_luce(Vector3(-2.6, 2.4, -1.6), Color(0.35, 0.95, 1.0), 7.0)
-	_luce(Vector3(2.4, 2.6, -1.8), Vestizione.NEON, 7.0)
-	_luce(Vector3(0.0, 0.5, 1.8), Color(0.55, 0.45, 1.0), 1.8)
-	if di_giorno:
-		_angolo_d_arena(ambiente)
-	else:
-		_stanza_al_neon()
+	_palco.add_child(DirectionalLight3D.new())
+	_angolo_d_arena(ambiente)
 
 	_corpo = Corpo.crea("TU")
 	_palco.add_child(_corpo)
@@ -169,61 +137,9 @@ func _scena() -> void:
 	_camera.look_at_from_position(Vector3(-1.5, 1.55, 4.2), Vector3(0.0, 1.05, 0.0))
 
 
-## La stanza buia delle varianti al chiuso: pedana e anelli al neon, pavimento quasi nero,
-## strisce al neon sul fondo.
-func _stanza_al_neon() -> void:
-	# La pedana: un disco smussato scuro con l'anello al neon sul bordo.
-	var pedana := MeshInstance3D.new()
-	var disco := CylinderMesh.new()
-	disco.top_radius = 1.25
-	disco.bottom_radius = 1.32
-	disco.height = 0.22
-	disco.radial_segments = 48
-	pedana.mesh = disco
-	pedana.position = Vector3(0, -0.11, 0)
-	var lamiera := Vestizione.materiale_di("soffitto").duplicate() as StandardMaterial3D
-	lamiera.albedo_color = Color(0.16, 0.14, 0.26)
-	lamiera.emission_energy_multiplier = 0.0
-	pedana.material_override = lamiera
-	_palco.add_child(pedana)
-	for raggio in [1.27, 2.2, 3.4]:
-		var anello := MeshInstance3D.new()
-		var toro := TorusMesh.new()
-		toro.inner_radius = raggio - (0.035 if raggio > 1.3 else 0.05)
-		toro.outer_radius = raggio
-		toro.rings = 72
-		toro.ring_segments = 6
-		anello.mesh = toro
-		anello.scale = Vector3(1, 0.3, 1)
-		anello.position = Vector3(0, 0.0 if raggio < 1.3 else -0.2, 0)
-		anello.material_override = Muratura.acceso(Vestizione.NEON if raggio < 3.0
-				else Color(0.30, 0.99, 0.95), 0.9 if raggio < 1.3 else 0.5)
-		anello.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_palco.add_child(anello)
-	# Il pavimento della stanza, quasi nero, perché la pedana si stacchi.
-	var pavimento := MeshInstance3D.new()
-	var piano := PlaneMesh.new()
-	piano.size = Vector2(40, 40)
-	pavimento.mesh = piano
-	pavimento.position = Vector3(0, -0.21, 0)
-	pavimento.material_override = Muratura.tinta_unita(Color(0.06, 0.05, 0.11), 0.35)
-	_palco.add_child(pavimento)
-	# Sul fondo, le strisce al neon di una palestra lontana.
-	for i in 4:
-		var striscia := MeshInstance3D.new()
-		var tubo := BoxMesh.new()
-		tubo.size = Vector3(9.0, 0.06, 0.06)
-		striscia.mesh = tubo
-		striscia.position = Vector3(2.5, 0.5 + 1.2 * i, -7.5)
-		striscia.material_override = Muratura.acceso(Vestizione.NEON if i % 2 == 0
-				else Color(0.30, 0.99, 0.95), 0.75)
-		_palco.add_child(striscia)
-
-
-## **Di giorno la Home è un angolo dell'arena** (problema 8 di `PROBLEMI.md`, tappa 13
-## blocco C). Fino al 13/11/2026 la Home era la stanza buia al neon anche per le tre
-## varianti di giorno, e Home e arena sembravano due giochi. Adesso il personaggio sta nel
-## mondo in cui gioca: lo stesso cielo e lo stesso sole (`Giocattolo.illumina`), il tappeto
+## **La Home è un angolo dell'arena** (problema 8 di `PROBLEMI.md`, tappa 13 blocco C).
+## Fino al 13/11/2026 era una stanza buia al neon, e Home e arena sembravano due giochi.
+## Adesso il personaggio sta nel mondo in cui gioca: lo stesso cielo e lo stesso sole (`Giocattolo.illumina`), il tappeto
 ## a incastro del campo, una pedana imbottita e alle spalle i moduli imbottiti con le loro
 ## decalcomanie, fatti con le funzioni dell'arena (`Giocattolo._modulo`, `_decalchi`) e non
 ## disegnati a parte: quello che cambia nell'arena cambia anche qui.
@@ -231,7 +147,7 @@ func _angolo_d_arena(ambiente: Environment) -> void:
 	Giocattolo.illumina(_palco, ambiente)
 	var tappeto := StandardMaterial3D.new()
 	tappeto.albedo_texture = load(Giocattolo.TAPPETO)
-	tappeto.albedo_color = Giocattolo.CAMPO
+	tappeto.albedo_color = TAPPETO_DELLA_HOME
 	tappeto.roughness = 0.85
 	tappeto.metallic_specular = 0.2
 	# Quattro metri per giro, come i tappetini dell'arena.
@@ -249,11 +165,7 @@ func _angolo_d_arena(ambiente: Environment) -> void:
 	getto.tondo(1.3, 0.21, 0.08, Giocattolo.ARANCIO, Transform3D(Basis(), Vector3(0, -0.21, 0)), 40)
 	getto.tondo(1.36, 0.07, 0.03, Giocattolo.BLU, Transform3D(Basis(), Vector3(0, -0.205, 0)), 40)
 	# Alle spalle, i pezzi di un'ala dell'arena: il muro lungo, una barriera bassa di
-	# traverso, un cassone e un pilone. Nome, tinta e misure come nella pianta; nella PISTA
-	# diventano quello che diventano nella sua arena (`Pista._muri`): muretto, gomme,
-	# cassone, colonna.
-	var pista := Aspetto.scelta() == Aspetto.PISTA
-	var gomme := Giocattolo.Getto.new()
+	# traverso, un cassone e un pilone. Nome, tinta e misure come nella pianta.
 	var pannelli: Array[Dictionary] = []
 	for pezzo: Array in [
 			["ocra, il muro di fondo", "ocra", Vector2(13.0, 0.9), 3.4, Vector3(1.0, 0.0, -6.6), 0.0],
@@ -264,33 +176,10 @@ func _angolo_d_arena(ambiente: Environment) -> void:
 				"alto": pezzo[3], "quota": -0.21}
 		var posto := Transform3D(Basis(Vector3.UP, deg_to_rad(pezzo[5])),
 				pezzo[4] + Vector3(0, -0.21 + float(pezzo[3]) * 0.5, 0))
-		var misura: Vector2 = pezzo[2]
-		var alto := float(pezzo[3])
-		if not pista:
-			Giocattolo._modulo(getto, m, posto, pannelli, false)
-		elif Arena._e_tondo(String(pezzo[0])):
-			Pista._colonna(getto, misura.x * 0.5, alto, alto, posto, alto >= 5.0)
-		elif minf(misura.x, misura.y) >= 1.3:
-			Pista._cassone(getto, misura.x, misura.y, alto, posto, Pista.CASSONI[pezzo[1]], false)
-		elif alto >= 3.0:
-			Pista._muretto(getto, {"sponde": []}, misura.x, misura.y, alto, posto)
-		else:
-			Pista._muro_di_gomme(gomme, misura.x, misura.y, alto, posto)
+		Giocattolo._modulo(getto, m, posto, pannelli, false)
 	var materiale := Giocattolo._materiale_dei_moduli()
 	Giocattolo._posa(_palco, getto.mesh(), materiale, "angolo d'arena")
-	if pista:
-		Giocattolo._posa(_palco, gomme.mesh(), materiale, "gomme")
-	else:
-		Giocattolo._decalchi(_palco, {"sponde": []}, pannelli)
-
-
-func _luce(dove: Vector3, colore: Color, forza: float) -> void:
-	var luce := OmniLight3D.new()
-	luce.position = dove
-	luce.light_color = colore
-	luce.light_energy = forza
-	luce.omni_range = 7.0
-	_palco.add_child(luce)
+	Giocattolo._decalchi(_palco, {"sponde": []}, pannelli)
 
 
 ## Un velo scuro a sinistra, dove stanno il nome e GIOCA: il personaggio resta a
@@ -403,28 +292,6 @@ func _pulsanti() -> void:
 			func() -> void: _vai("res://scenes/poligono.tscn")))
 	_banco.add_child(_pulsante("ANGOLO", Vector2(170, 68), Color(0.35, 0.4, 0.55),
 			func() -> void: _vai("res://scenes/angolo.tscn")))
-	# L'aspetto (tappa 10): passa alla variante seguente e riprepara l'arena con
-	# quella. La scelta resta salvata, e GIOCA dalla Home la usa. Sta in un pulsante a
-	# sé, a destra del banco: sopra il banco, dal 23/10/2026, toccherebbe GIOCA, che è
-	# sceso per far posto alla riga delle modalità.
-	if Aspetto.NOMI.size() > 1:
-		var aspetto := _pulsante("ASPETTO · %s" % Aspetto.nome(), Vector2(300, 68),
-				Color(0.55, 0.35, 0.7), func() -> void:
-					Aspetto.avanti()
-					banco_al_ritorno = true
-					get_tree().reload_current_scene())
-		aspetto.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-		aspetto.offset_left = 700
-		aspetto.offset_right = 1000
-		aspetto.offset_top = -150
-		aspetto.offset_bottom = -82
-		aspetto.visible = false
-		add_child(aspetto)
-		_banco.visibility_changed.connect(func() -> void: aspetto.visible = _banco.visible)
-	if banco_al_ritorno:
-		banco_al_ritorno = false
-		_banco.visible = true
-
 	_riga_versione = _pulsante("", Vector2(238, 52), Color(0, 0, 0), _tocco)
 	_riga_versione.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_riga_versione.offset_left = -260
@@ -434,8 +301,8 @@ func _pulsanti() -> void:
 	_riga_versione.add_theme_font_size_override("font_size", 17)
 	_riga_versione.add_theme_font_override("font", Comandi.carattere_testo())
 	_riga_versione.add_theme_color_override("font_color", Color(1, 1, 1, 0.32))
-	# Sul pavimento chiaro della Home di giorno il bianco velato spariva: il contorno navy
-	# la tiene leggibile su tutti e due i fondi, discreta come prima.
+	# Sul pavimento chiaro della Home il bianco velato spariva: il contorno navy la tiene
+	# leggibile, discreta come prima.
 	_riga_versione.add_theme_color_override("font_outline_color", Color(Comandi.NAVY, 0.55))
 	_riga_versione.add_theme_constant_override("outline_size", 5)
 	for stato in ["normal", "hover", "focus", "pressed"]:
@@ -765,5 +632,4 @@ func _leggi_la_versione() -> void:
 func _scrivi_la_versione() -> void:
 	if _riga_versione != null:
 		_riga_versione.text = "versione %s" % _versione
-		if Aspetto.scelta() > 0:
-			_riga_versione.text += " · %s" % Aspetto.nome().to_lower()
+		_riga_versione.text += " · %s" % Aspetto.NOME.to_lower()

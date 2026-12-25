@@ -24,7 +24,6 @@ func _lavora() -> void:
 	var etichetta := argomenti[0] if argomenti.size() > 0 else "prova"
 	var quali := argomenti[1] if argomenti.size() > 1 else "abcdef"
 	seed(7)
-	Aspetto._scelta = Aspetto.GONFIABILE
 	DirAccess.make_dir_recursive_absolute(CARTELLA)
 	Arena.modo_partita = true
 	if not OS.get_environment("SCALA").is_empty():

@@ -3,10 +3,10 @@ extends SceneTree
 ## Attrezzo di lavorazione: **la Home accanto alla partita** (problema 8 di `PROBLEMI.md`,
 ## tappa 13 blocco C), alle misure del telefono. Tre scatti della Home in tre punti del giro
 ## della camera, poi GIOCA e uno scatto della partita: le due cose devono sembrare lo stesso
-## gioco. La variante si sceglie per il giro e poi si rimette quella di prima.
+## gioco.
 ##
 ## Vuole la finestra:
-##   godot --path . --resolution 1280x585 -s tools/scatti_home.gd -- <variante>
+##   godot --path . --resolution 1280x585 -s tools/scatti_home.gd
 
 const CARTELLA := "res://scatti"
 
@@ -16,10 +16,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
-	var variante := int(argomenti[0]) if argomenti.size() > 0 else Aspetto.GIOCATTOLO
-	var di_prima := Aspetto.scelta()
-	Aspetto.scegli(variante)
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75
 	var ingresso: Node = load("res://scenes/ingresso.tscn").instantiate()
@@ -32,7 +28,7 @@ func _lavora() -> void:
 	for tempo in [0.0, 3.5, 10.5]:
 		ingresso.set("_tempo", tempo)
 		await _riposa(3)
-		await _scatta("home-%d-%04.1f.png" % [variante, tempo])
+		await _scatta("home-%d-%04.1f.png" % [Aspetto.NUMERO, tempo])
 	ingresso.call("_comincia")
 	await _riposa(20)
 	var arena := current_scene
@@ -41,8 +37,7 @@ func _lavora() -> void:
 			and float(arena.call("conto_alla_rovescia")) > 0.0:
 		await process_frame
 	await _riposa(60)
-	await _scatta("home-%d-partita.png" % variante)
-	Aspetto.scegli(di_prima)
+	await _scatta("home-%d-partita.png" % Aspetto.NUMERO)
 	print("fatto.")
 	quit()
 

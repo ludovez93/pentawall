@@ -39,14 +39,14 @@ extends Node
 ## quanto costa deformare rispetto a disegnare.
 ## «pieno» rimette tutti i corpi ad animarsi a ogni fotogramma, com'era fino al
 ## 04/10/2026 (`Corpo.ritmo_pieno`): dice quanto vale il ritmo.
-## Le voci si possono scegliere dall'indirizzo: `?scheda=risoluzione,lampade`; e il
-## riscaldamento con `caldo=` in secondi (`?scheda=lampade&caldo=0`).
+## Le voci si possono scegliere dall'indirizzo: `?scheda=risoluzione,bagliore`; e il
+## riscaldamento con `caldo=` in secondi (`?scheda=bagliore&caldo=0`).
 ## «pixel» rimette la luce su ogni pixel ai pezzi dell'arena, com'era fino al
 ## 04/10/2026 (`Arena._luce_per_vertice`): dice quanto vale ancora quella scelta. Nel
 ## banco di quel giorno, alla seconda velocità del telefono, la luce per vertice ha
 ## portato il fotogramma da 46 a 11 ms.
-const VOCI := ["bagliore", "antialias", "lampade", "pixel", "animazioni", "pieno", "corpi",
-		"contorni", "pubblico", "superfici", "interfaccia", "risoluzione", "vuota"]
+const VOCI := ["bagliore", "antialias", "pixel", "animazioni", "pieno", "corpi", "contorni",
+		"pubblico", "interfaccia", "risoluzione", "vuota"]
 ## Quanto si scalda, in secondi, prima delle coppie.
 const RISCALDA := 90.0
 ## Fotogrammi dopo ogni cambio, prima di misurare: il primo fotogramma di una voce
@@ -114,7 +114,6 @@ var _pesando := false
 var _scritta: Label
 ## Com'era ogni cosa spenta, per rimetterla esattamente com'era.
 var _salvati := {}
-var _piatti := {}
 var _pixel := {}
 
 
@@ -206,11 +205,6 @@ func _spegni(voce: String) -> void:
 		"antialias":
 			_salvati["msaa"] = vp.msaa_3d
 			vp.msaa_3d = Viewport.MSAA_DISABLED
-		"lampade":
-			for luce in arena.find_children("*", "OmniLight3D", true, false):
-				if (luce as Node3D).visible:
-					_salvati[luce] = true
-					(luce as Node3D).visible = false
 		"animazioni":
 			for corpo in _corpi():
 				(corpo.get("_albero") as AnimationTree).active = false
@@ -231,15 +225,6 @@ func _spegni(voce: String) -> void:
 			var pubblico := arena.get_node_or_null("pubblico") as Node3D
 			if pubblico != null:
 				pubblico.visible = false
-		"superfici":
-			# Le superfici vere (texture, rilievo, proiezione dal mondo) diventano tinte
-			# piatte dello stesso colore, con uno shader già compilato.
-			var vere: Array = Vestizione._pronti.values()
-			for nodo in arena.find_children("*", "MeshInstance3D", true, false):
-				var pezzo := nodo as MeshInstance3D
-				if pezzo.material_override != null and vere.has(pezzo.material_override):
-					_salvati[pezzo] = pezzo.material_override
-					pezzo.material_override = _piatto(pezzo.material_override as StandardMaterial3D)
 		"pixel":
 			for nodo in arena.find_children("*", "MeshInstance3D", true, false):
 				var pezzo := nodo as MeshInstance3D
@@ -268,10 +253,6 @@ func _riaccendi(voce: String) -> void:
 			_ambiente().glow_enabled = true
 		"antialias":
 			vp.msaa_3d = _salvati["msaa"]
-		"lampade":
-			for luce in _salvati:
-				if luce is OmniLight3D:
-					(luce as Node3D).visible = true
 		"animazioni":
 			for corpo in _corpi():
 				(corpo.get("_albero") as AnimationTree).active = true
@@ -289,7 +270,7 @@ func _riaccendi(voce: String) -> void:
 			var pubblico := arena.get_node_or_null("pubblico") as Node3D
 			if pubblico != null:
 				pubblico.visible = true
-		"superfici", "pixel":
+		"pixel":
 			for pezzo in _salvati:
 				if pezzo is MeshInstance3D:
 					(pezzo as MeshInstance3D).material_override = _salvati[pezzo]
@@ -318,15 +299,6 @@ func _ambiente() -> Environment:
 		if figlio is WorldEnvironment:
 			return (figlio as WorldEnvironment).environment
 	return Environment.new()
-
-
-func _piatto(vero: StandardMaterial3D) -> StandardMaterial3D:
-	if not _piatti.has(vero):
-		var piatto := Muratura.tinta_unita(vero.albedo_color, 0.8)
-		# Con la luce del vero: la voce misura le texture, non la luce.
-		piatto.shading_mode = vero.shading_mode
-		_piatti[vero] = piatto
-	return _piatti[vero]
 
 
 ## Lo stesso materiale, con la luce calcolata su ogni pixel.

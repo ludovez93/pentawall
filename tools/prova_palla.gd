@@ -82,7 +82,7 @@ func _porte_e_cannoni() -> void:
 		if NavigationServer3D.map_get_closest_point(mappa, c).distance_to(c) > 1.0:
 			fuori += " cannone %s" % c
 	_conta("davanti a ogni porta e a ogni cannone ci si arriva a piedi", fuori == "", fuori)
-	# Nella variante dell'aspetto in uso: la corsia davanti alla bocca libera (otto metri,
+	# Nell'arena vestita: la corsia davanti alla bocca libera (otto metri,
 	# larga quanto la porta) e intorno a ogni cannone un metro e mezzo di posto. Gli oggetti
 	# delle varianti la misura delle porte non li conosceva.
 	var spazio := _arena.get_world_3d().direct_space_state
@@ -111,7 +111,7 @@ func _porte_e_cannoni() -> void:
 		var urti := spazio.intersect_shape(domanda, 4)
 		if not urti.is_empty():
 			ingombri += " cannone %s (%s)" % [c, (urti[0]["collider"] as Node).name]
-	_conta("nell'aspetto %s le corsie delle porte e i cannoni sono liberi" % Aspetto.nome(),
+	_conta("nell'aspetto %s le corsie delle porte e i cannoni sono liberi" % Aspetto.NOME,
 			ingombri == "", ingombri)
 	_conta("fuori dalla PALLA porte e palle non si vedono", not palle.visible)
 
@@ -284,7 +284,7 @@ func _il_lancio_e_la_sua_strada() -> void:
 	_conta("la palla batte dove l'arco disegnato dice (entro un metro)", scarto < 1.0,
 			"previsto %s, vero %s" % [previsto, primo_urto])
 	# Quanto lontano arriva in piano, senza niente in mezzo: la stessa caduta e lo stesso
-	# freno, fino a tornare all'altezza dei piedi. Non dipende dagli oggetti della variante.
+	# freno, fino a tornare all'altezza dei piedi. Non dipende dagli oggetti in campo.
 	var p := palle.da_dove_si_lancia(tu, velocita)
 	var v := velocita
 	var piedi := tu.global_position.y
@@ -311,7 +311,10 @@ func _la_dorata() -> void:
 	await _gol(tu, palle.palle()[5])
 	await process_frame
 	_conta("chi segna la sesta fa entrare la dorata", palle.dorata().in_campo())
-	# Segnata da chi non ha le sei: punti sì, fine no.
+	# Segnata da chi non ha le sei: punti sì, fine no. Senza i PUNTI DOPPI addosso: prima che la
+	# prova lo fermasse poteva averli presi, e allora la dorata ne vale mille (una volta su
+	# ventiquattro, 25/12/2026).
+	(_arena.get_node("potenziamenti") as Potenziamenti)._effetti.erase(bot.get_instance_id())
 	var prima := _punti_di(bot)
 	await _gol(bot, palle.dorata())
 	_conta("la dorata segnata da chi non ha le sei vale 500 ma non chiude", _punti_di(bot) - prima == 500

@@ -44,7 +44,7 @@ func _lavora() -> void:
 	arena.imposta_durata(TETTO)
 	arena.set("_livello", livello)
 	var giocatore := arena.giocatore()
-	print("G0: %d gare fra cinque avversari in %s, livello %s, ×%.0f" % [gare, Aspetto.nome(),
+	print("G0: %d gare fra cinque avversari in %s, livello %s, ×%.0f" % [gare, Aspetto.NOME,
 			Avversario.TARATURE[livello]["nome"], accelera])
 
 	var durate: Array[float] = []

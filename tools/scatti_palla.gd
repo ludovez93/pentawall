@@ -6,7 +6,7 @@ extends SceneTree
 ## LANCIA, l'arco e i pallini), un attimo dopo il lancio e sul podio.
 ##
 ## Vuole la finestra: senza schermo il fotogramma non c'è e resta appeso.
-##   godot --path . --resolution 854x390 -s tools/scatti_palla.gd [-- <variante>]
+##   godot --path . --resolution 854x390 -s tools/scatti_palla.gd
 
 const CARTELLA := "res://scatti"
 
@@ -16,12 +16,8 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
-	var aspetto_di_prima := Aspetto.scelta()
 	var modalita_di_prima := Modalita.scelta()
-	if argomenti.size() > 0:
-		Aspetto.scegli(int(argomenti[0]))
-	var prefisso := "P%d" % Aspetto.scelta()
+	var prefisso := "P%d" % Aspetto.NUMERO
 	Modalita.scegli(Modalita.SCONTRO)
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75
@@ -87,7 +83,6 @@ func _lavora() -> void:
 	await _riposa(50)
 	await _scatta(prefisso + "-7-podio.png")
 
-	Aspetto.scegli(aspetto_di_prima)
 	Modalita.scegli(modalita_di_prima)
 	print("fatto.")
 	quit()
@@ -115,7 +110,7 @@ func _scatta(nome: String) -> void:
 
 
 ## Lo stesso istante con l'interfaccia spenta (tappa 11, C3a): il fondo su cui si disegnano
-## le direzioni dell'interfaccia. Solo con `pulito` dopo la variante.
+## le direzioni dell'interfaccia. Solo con `-- pulito`.
 func _senza_interfaccia(nome: String) -> void:
 	if not OS.get_cmdline_user_args().has("pulito"):
 		return

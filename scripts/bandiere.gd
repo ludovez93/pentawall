@@ -11,7 +11,7 @@ extends Node3D
 ##
 ## I posti non stanno nella pianta ma in `arene/palestra_gara.json`: li ha misurati
 ## `tools/misura_bandiere.gd` sulla rete di cammino (tratti vicini a 40 m, 2,5 m liberi
-## intorno a ogni asta in tutte le varianti dell'aspetto), e Ludovico li ha approvati il
+## intorno a ogni asta), e Ludovico li ha approvati il
 ## 13/10/2026 sull'immagine `ricerca-grezza/stato-2026-10-13/gara-bandiere.png`.
 ##
 ## I colori sono quelli del 1999, nello stesso ordine: blu, verde, giallo, arancio, rosso,
