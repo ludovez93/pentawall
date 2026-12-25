@@ -110,7 +110,9 @@ jobs:
           # La tappa 17: la scelta dietro i cinque tocchi, che senza file, con un file
           # rovinato o con una mappa che non c'e' piu' apre quella di sempre; e, su una
           # mappa finta, il costruttore a posti e la tabella di cosa si vede da dove.
+          # Poi sulle mappe nuove: la rete e la tabella sono cotte dalla loro pianta di oggi.
           "$GODOT" --headless --path . -s tools/prova_mappe.gd
+          "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=piana
 
       - name: Collauda il gioco vivo
         run: |
@@ -178,7 +180,8 @@ jobs:
           # e la rete di cammino un `.res`. Se restano fuori, sul telefono l'arena
           # non si apre e non lo dice nessuno — quindi si guarda **dentro** il
           # pacchetto, prima di pubblicare e non dopo.
-          for dentro in "arene/palestra.json" "arene/palestra_cammino.res" "arene/palestra_gara.json" "arene/palestra_palla.json"; do
+          for dentro in "arene/palestra.json" "arene/palestra_cammino.res" "arene/palestra_gara.json" "arene/palestra_palla.json" \
+              "arene/piana.json" "arene/piana_cammino.res" "arene/piana_vista.json"; do
             if grep -a -q "$dentro" build/web/index.pck; then
               echo "  ok   $dentro"
             else
