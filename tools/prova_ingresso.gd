@@ -58,6 +58,7 @@ func _lavora() -> void:
 	await _l_arena_pronta(ingresso)
 	await _gioca_prima_del_tempo()
 	await _la_scelta_della_mappa()
+	await _le_mappe_lasciate_a_meta()
 
 	print("\nINGRESSO: %d prove, %s" %
 			[_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
@@ -248,6 +249,40 @@ func _la_scelta_della_mappa() -> void:
 	Mappe._scelta = ""
 	Modalita.scegli(modalita_di_prima)
 	await process_frame
+	await process_frame
+
+
+## **Chi cambia mappa mentre una si prepara** non lascia nodi fuori dalla scena: fino al passo 8 della tappa 18 i pezzi
+## del vestito già fatti e non ancora al loro posto non li liberava nessuno.
+func _le_mappe_lasciate_a_meta() -> void:
+	Mappe.file = "user://mappa_ingresso_%d.cfg" % OS.get_process_id()
+	Mappe._scelta = "piana"
+	var modalita_di_prima := Modalita.scelta()
+	Modalita._scelta = Modalita.SCONTRO
+	change_scene_to_file("res://scenes/ingresso.tscn")
+	var home := await _la_home()
+	await _pronta(home)
+	var prima := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var a_meta := 0
+	# Lasciata a metà in momenti diversi: due, quattro, sei... fotogrammi dentro il vestito di ARENA.
+	for quanto in range(4, 40, 4):
+		for mappa: String in ["palestra", "piana"]:
+			Mappe.scegli(mappa)
+			home.call("_apri_la_mappa")
+			for i in quanto:
+				await process_frame
+			a_meta += 1 if home.get("_arena_pronta") == null else 0
+	await _pronta(home)
+	for i in 3:
+		await process_frame
+	var dopo := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_conta("cambiando mappa a metà preparazione non resta nessun nodo fuori dalla scena", dopo <= prima and a_meta > 10,
+			"%d orfani, prima %d; %d lasciate a metà" % [dopo, prima, a_meta])
+	home.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Mappe.file))
+	Mappe.file = "user://mappa.cfg"
+	Mappe._scelta = ""
+	Modalita.scegli(modalita_di_prima)
 	await process_frame
 
 

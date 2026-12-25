@@ -55,7 +55,11 @@ static func veste(arena: Arena) -> void:
 	arena.add_child(tribune)
 	var gente := {}
 	for parte: String in PARTI:
-		for pezzo in pezzi(parte):
+		var v := _leggi(parte)
+		# **Uno alla volta**, non tutti e poi in scena: chi cambia mappa mentre questa si prepara ferma il giro
+		# qui dentro, e i pezzi già fatti ma non ancora in scena non li liberava nessuno (25/12/2026).
+		for i in v.pezzi.size() if v != null else 0:
+			var pezzo := _pezzo(parte, v, i)
 			# Il pubblico e i festoni si muovono (`Tribune.muovi`): stanno sotto il loro nodo, col loro nome.
 			var gruppo := String(pezzo.get_meta(&"parte"))
 			if gruppo.begins_with("pubblico") or gruppo.begins_with("festone"):
@@ -80,35 +84,43 @@ static func veste(arena: Arena) -> void:
 ## muro storto che nessun muro — e lo si dice.
 static func pezzi(parte: String) -> Array[MeshInstance3D]:
 	var fuori: Array[MeshInstance3D] = []
+	var v := _leggi(parte)
+	for i in v.pezzi.size() if v != null else 0:
+		fuori.append(_pezzo(parte, v, i))
+	return fuori
+
+
+static func _leggi(parte: String) -> Vestito:
 	var dove := Vestito.percorso(MAPPA, parte)
 	if not ResourceLoader.exists(dove):
 		push_warning("manca il vestito di %s: %s (si cuoce con vesti_arena.sh)" % [parte, dove])
-		return fuori
-	var v := load(dove) as Vestito
-	for i in v.pezzi.size():
-		var dati := v.pezzi[i]
-		var mesh := ArrayMesh.new()
-		mesh.set("_surfaces", [dati["superficie"]])
-		var pezzo := MeshInstance3D.new()
-		pezzo.name = ("%s %s %d" % [parte, dati["strato"], i]).to_lower().replace(" ", "_")
-		pezzo.mesh = mesh
-		pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pezzo.add_to_group(Giocattolo.GRUPPO)
-		pezzo.set_meta(&"parte", dati["gruppo"])
-		if dati["strato"] == "pavimento":
-			pezzo.material_override = Vestito._pavimento(MAPPA, parte)
-		else:
-			pezzo.material_override = Vestito._materiale(Vestito.FORME)
-			if (dati["tratti"] as PackedInt32Array).size() > 0:
-				pezzo.set_meta(Vestito.COTTO, dati)
-		# «persone spalti 163»: quante figurine ci sono, e dove. Le ha contate chi le ha sedute.
-		var persone := {}
-		for nome in dati["nomi"] as PackedStringArray:
-			if nome.begins_with("persone "):
-				persone[nome.get_slice(" ", 1)] = int(persone.get(nome.get_slice(" ", 1), 0)) + nome.get_slice(" ", 2).to_int()
-		pezzo.set_meta(&"persone", persone)
-		fuori.append(pezzo)
-	return fuori
+		return null
+	return load(dove) as Vestito
+
+
+static func _pezzo(parte: String, v: Vestito, i: int) -> MeshInstance3D:
+	var dati := v.pezzi[i]
+	var mesh := ArrayMesh.new()
+	mesh.set("_surfaces", [dati["superficie"]])
+	var pezzo := MeshInstance3D.new()
+	pezzo.name = ("%s %s %d" % [parte, dati["strato"], i]).to_lower().replace(" ", "_")
+	pezzo.mesh = mesh
+	pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pezzo.add_to_group(Giocattolo.GRUPPO)
+	pezzo.set_meta(&"parte", dati["gruppo"])
+	if dati["strato"] == "pavimento":
+		pezzo.material_override = Vestito._pavimento(MAPPA, parte)
+	else:
+		pezzo.material_override = Vestito._materiale(Vestito.FORME)
+		if (dati["tratti"] as PackedInt32Array).size() > 0:
+			pezzo.set_meta(Vestito.COTTO, dati)
+	# «persone spalti 163»: quante figurine ci sono, e dove. Le ha contate chi le ha sedute.
+	var persone := {}
+	for nome in dati["nomi"] as PackedStringArray:
+		if nome.begins_with("persone "):
+			persone[nome.get_slice(" ", 1)] = int(persone.get(nome.get_slice(" ", 1), 0)) + nome.get_slice(" ", 2).to_int()
+	pezzo.set_meta(&"persone", persone)
+	return pezzo
 
 
 # ------------------------------------------------------------------ le scritte, che cambiano giocando
