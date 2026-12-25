@@ -48,6 +48,9 @@ const PASSI_ARCO := 14
 ## all'indaco i gialli e gli arancioni diventavano marroni (scatto del 25/12/2026).
 const CAPPELLO := 0.28
 
+## Fin dove si disegnano sfere, dischi e bersagli (`non_da_lontano`).
+const LONTANO_COSE := 50.0
+
 ## Le tracce per chi cuoce la tabella: ogni elemento disegnato, coi suoi gruppi e i suoi
 ## triangoli. Le accende solo l'attrezzo (`tools/cuoci_vista.gd`) e il collaudo.
 static var registra := false
@@ -387,7 +390,7 @@ static func _dal_confine(p: Vector2, poligono: PackedVector2Array) -> float:
 class Cantiere:
 	var pianta: Dictionary
 	var getti := {}
-	## Per ogni getto, da che vertice a che vertice va ogni elemento (`Tratti`).
+	## Per ogni getto, da che vertice a che vertice va ogni elemento che si può diradare (`Tratti`).
 	var tratti := {}
 	var tinte := {}
 	var confini := {}
@@ -401,18 +404,33 @@ class Cantiere:
 	func tinta(nome: String) -> Color:
 		return tinte.get(nome.to_lower(), Color.WHITE)
 
-	## Un elemento, disegnato in ogni gruppo a cui appartiene.
-	func metti(nome: String, gruppi: Array, strato: String, disegna: Callable) -> void:
+	## Il corpo dei muri. **Sotto terra è più chiaro**, e i fianchi delle rampe no: nella GROTTA erano
+	## tutti lo stesso viola notte, e non si capiva dove finiva uno e cominciava l'altro (scatti del
+	## 25/12/2026). Finché non ha le sue luci, chiara viene prima di bella.
+	func corpo(nome: String) -> Color:
+		var colore := Giocattolo.corpo_calmo(tinta(nome))
+		return colore.lerp(tinta(nome), 0.3).lightened(0.12) if sotto_terra(nome) else colore
+
+	func sotto_terra(nome: String) -> bool:
+		return (pianta["posti"] as Array).any(func(p: Dictionary) -> bool:
+				return float(p["quota"]) < -1.0 and String(p["nome"]).to_lower() == nome.to_lower())
+
+	## Un elemento, disegnato in ogni gruppo a cui appartiene. `pieno`: a ridosso della camera **non** si
+	## dirada. Sono i piani pieni, le rampe, le rocce, le gradinate e il recinto: grossi come una casa, a diradarli
+	## si guardava dall'altra parte della TORRE, dove il dardo non arriva (pilota, 25/12/2026).
+	func metti(nome: String, gruppi: Array, strato: String, disegna: Callable, pieno := false) -> void:
 		for g: String in gruppi:
 			if not getti.has(g):
 				getti[g] = {}
 			if not getti[g].has(strato):
 				getti[g][strato] = Giocattolo.Getto.new()
-				tratti[getti[g][strato]] = [0]
+				tratti[getti[g][strato]] = []
 			var getto: Giocattolo.Getto = getti[g][strato]
 			var da := getto.indici.size()
+			var primo := getto.vertici.size()
 			disegna.call(getto)
-			(tratti[getto] as Array).append(getto.vertici.size())
+			if not pieno and getto.vertici.size() > primo:
+				(tratti[getto] as Array).append(Vector2i(primo, getto.vertici.size()))
 			if Posti.registra and g == gruppi[0]:
 				Posti.elementi.append({"nome": nome, "gruppi": gruppi, "getto": getto, "da": da,
 						"a": getto.indici.size()})
@@ -441,34 +459,31 @@ class Tratti:
 	var _gemello: MeshInstance3D
 	var _tutto := AABB()
 	var _scatole: Array[AABB] = []
-	var _da := PackedInt32Array()
+	var _tratti: Array[Vector2i] = []
 	var _punti := PackedByteArray()
 	var _accesi := PackedByteArray()
 	var _quanti := 0
 
-	## `getto` è quello da cui è nato il pezzo, `tratti` i vertici dove comincia ogni elemento.
+	## `getto` è quello da cui è nato il pezzo, `tratti` da che vertice a che vertice va ogni elemento.
 	func _init(pezzo: MeshInstance3D, getto: Giocattolo.Getto, tratti: Array, materiale: Material) -> void:
 		var vertici := getto.vertici
 		_pieno = pezzo.mesh as ArrayMesh
 		_punti = vertici.to_byte_array()
-		_da = PackedInt32Array(tratti)
-		for k in _da.size() - 1:
-			if _da[k + 1] <= _da[k]:
-				_scatole.append(AABB())
-				continue
-			var basso := vertici[_da[k]]
+		_tratti.assign(tratti)
+		for tratto in _tratti:
+			var basso := vertici[tratto.x]
 			var alto := basso
-			for i in range(_da[k] + 1, _da[k + 1]):
+			for i in range(tratto.x + 1, tratto.y):
 				basso = basso.min(vertici[i])
 				alto = alto.max(vertici[i])
 			var scatola := AABB(basso, alto - basso)
+			_tutto = scatola if _scatole.is_empty() else _tutto.merge(scatola)
 			_scatole.append(scatola.grow(Arena.SFUMA_A))
-			_tutto = scatola if k == 0 else _tutto.merge(scatola)
 		_tutto = _tutto.grow(Arena.SFUMA_A)
 		_accesi.resize(_scatole.size())
 		_accesi.fill(0)
 		_rado = getto.mesh()
-		_sposta(_rado, 0, vertici.size(), false)
+		_sposta(_rado, Vector2i(0, vertici.size()), false)
 		_gemello = MeshInstance3D.new()
 		_gemello.mesh = _rado
 		_gemello.material_override = materiale
@@ -489,19 +504,17 @@ class Tratti:
 				continue
 			_accesi[k] = vicino
 			_quanti += 1 if vicino == 1 else -1
-			_sposta(_pieno, _da[k], _da[k + 1], vicino == 0)
-			_sposta(_rado, _da[k], _da[k + 1], vicino == 1)
+			_sposta(_pieno, _tratti[k], vicino == 0)
+			_sposta(_rado, _tratti[k], vicino == 1)
 		_gemello.visible = _quanti > 0
 
 	## Le posizioni vere di un tratto, o tutte in un punto. Una posizione sono tre numeri da quattro
 	## byte, e nella memoria della scheda stanno tutte in fila, prima del resto.
-	func _sposta(mesh: ArrayMesh, da: int, a: int, vere: bool) -> void:
-		if a <= da:
-			return
-		var byte := _punti.slice(da * 12, a * 12)
+	func _sposta(mesh: ArrayMesh, tratto: Vector2i, vere: bool) -> void:
+		var byte := _punti.slice(tratto.x * 12, tratto.y * 12)
 		if not vere:
 			byte.fill(0)
-		mesh.surface_update_vertex_region(0, da * 12, byte)
+		mesh.surface_update_vertex_region(0, tratto.x * 12, byte)
 
 
 ## Ogni quante voci della pianta la costruzione lascia passare un fotogramma, quando si prepara dietro
@@ -538,7 +551,7 @@ static func _pavimenti(arena: Arena, c: Cantiere) -> void:
 	for i in zone.size():
 		var z: Dictionary = zone[i]
 		var quota := float(z["quota"])
-		var fianco := Giocattolo.corpo_calmo(c.tinta(z["tinta"])).lightened(0.12)
+		var fianco := c.corpo(z["tinta"]).lightened(0.12)
 		c.metti(z["nome"], [z["posto"]], "pavimento %d" % _fascia(quota), func(g: Giocattolo.Getto) -> void:
 			for parte in arena._parti_scoperte(i):
 				g.piatto(parte, quota, Vector3.UP, Color.WHITE)
@@ -547,7 +560,7 @@ static func _pavimenti(arena: Arena, c: Cantiere) -> void:
 					g.piatto(pezzo, float(z["base"]), Vector3.DOWN, Color.WHITE))
 		c.metti(z["nome"], [z["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
 			for pezzo: PackedVector2Array in arena.pezzi_della_zona(i):
-				_fianchi(g, pezzo, float(z["base"]), quota, fianco))
+				_fianchi(g, pezzo, float(z["base"]), quota, fianco), not bool(z.get("sospesa", false)))
 
 
 ## A terra, sotto terra, in alto: tre tinte, perché una quota si legga dall'altra.
@@ -562,13 +575,13 @@ static func _rampe(c: Cantiere) -> void:
 				_gradoni(g, r, c.tinta(r["tinta"]))
 				return
 			_solido_a_spigoli(g, cuneo(r), Giocattolo.RAMPA, Giocattolo.corpo_calmo(c.tinta(r["tinta"])))
-			_frecce(g, r))
+			_frecce(g, r), true)
 	for r: Dictionary in c.pianta.get("scivoli", []):
 		c.metti(r["nome"], [r["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
 			var colore := c.tinta(r["tinta"])
 			_solido_a_spigoli(g, cuneo(r), colore.lightened(0.35), Giocattolo.corpo_calmo(colore))
 			for sponda: Array in _sponde_dello_scivolo(r):
-				g.scatola(sponda[0], 0.1, colore, sponda[1], 1))
+				g.scatola(sponda[0], 0.1, colore, sponda[1], 1), true)
 
 
 ## La faccia di sopra col suo colore, i quattro fianchi e il fondo: `spigoli` come in `cuneo`.
@@ -647,7 +660,7 @@ static func _muri(arena: Arena, c: Cantiere) -> void:
 			c.metti(m["nome"], c.intorno(m["posto"], dove, misura.x * 0.5), "muri", func(g: Giocattolo.Getto) -> void:
 				var base := posto * Giocattolo._su(-misura.y * 0.5)
 				var lati := 20 if m["tipo"] == "pilone" else 10
-				g.tondo(misura.x * 0.5, misura.y - 0.05, 0.08, Giocattolo.corpo_calmo(colore), base, lati)
+				g.tondo(misura.x * 0.5, misura.y - 0.05, 0.08, c.corpo(m["tinta"]), base, lati)
 				g.tondo(misura.x * 0.5 + 0.045, CAPPELLO, 0.1, colore,
 						base * Giocattolo._su(misura.y - CAPPELLO), lati))
 			continue
@@ -657,7 +670,8 @@ static func _muri(arena: Arena, c: Cantiere) -> void:
 					_strati(g, _pianta_del_muro(misura, posto), float(m["quota"]),
 							float(m["quota"]) + float(m["alto"]))
 				else:
-					_muro(g, misura, posto, colore))
+					_muro(g, misura, posto, colore, c.corpo(m["tinta"]), 0.05 if m["tipo"] == "gradinata" else 0.0),
+					resta_pieno(m))
 			continue
 		# Il muro fra due posti, a metà: la parte che guarda il posto di `tinta_dietro` è sua.
 		var dietro := String(m["tinta_dietro"]).to_upper()
@@ -670,15 +684,24 @@ static func _muri(arena: Arena, c: Cantiere) -> void:
 		for parte in [[m["posto"], suo], [dietro, -suo]]:
 			c.metti(m["nome"], [parte[0]], "muri", func(g: Giocattolo.Getto) -> void:
 				_muro(g, meta, posto * Transform3D(Basis(), Vector3(0, 0, float(parte[1]) * meta.z * 0.5)),
-						c.tinta(parte[0])))
+						c.tinta(parte[0]), c.corpo(parte[0])))
+
+
+## Un muro che non si dirada: le gradinate, e il recinto (un muro che non ha un posto dall'altra parte,
+## quindi senza `tinta_dietro`). Dietro il recinto c'è il deserto, e correndoci accanto mezzo schermo
+## diventava sabbia.
+static func resta_pieno(m: Dictionary) -> bool:
+	return m["tipo"] == "gradinata" or (m["tipo"] in ["muro", "roccia"] and not m.has("tinta_dietro"))
 
 
 ## Un muro liscio: il corpo scuro e il cappello nel colore del posto, che sporge appena. Le teste
-## del cappello restano in pari col muro: le ingoiano i piloni.
-static func _muro(g: Giocattolo.Getto, misura: Vector3, posto: Transform3D, colore: Color) -> void:
+## del cappello restano in pari col muro: le ingoiano i piloni. Dove non ce n'è (le gradinate)
+## sporgono anche loro, di `testa`.
+static func _muro(g: Giocattolo.Getto, misura: Vector3, posto: Transform3D, colore: Color, corpo: Color,
+		testa := 0.0) -> void:
 	var cappello := minf(CAPPELLO, misura.y * 0.25)
-	g.scatola(misura - Vector3(0, 0.05, 0), 0.03, Giocattolo.corpo_calmo(colore), posto * Giocattolo._su(-0.025), 1, 0.12)
-	g.scatola(Vector3(misura.x, cappello, misura.z + 0.05), 0.03, colore,
+	g.scatola(misura - Vector3(0, 0.05, 0), 0.03, corpo, posto * Giocattolo._su(-0.025), 1, 0.12)
+	g.scatola(Vector3(misura.x + testa, cappello, misura.z + 0.05), 0.03, colore,
 			posto * Giocattolo._su((misura.y - cappello) * 0.5), 1)
 
 
@@ -693,7 +716,7 @@ static func _pianta_del_muro(misura: Vector3, posto: Transform3D) -> PackedVecto
 static func _rocce(c: Cantiere) -> void:
 	for r: Dictionary in c.pianta.get("rocce", []):
 		c.metti(r["nome"], [r["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
-			_strati(g, contorno(r["poligono"]), float(r["base"]), float(r["cima"])))
+			_strati(g, contorno(r["poligono"]), float(r["base"]), float(r["cima"])), true)
 	for s: Dictionary in c.pianta.get("soffitti", []):
 		# Un gruppo suo: il tetto della GROTTA spunta sopra i muri, e da mezza mappa con lui si
 		# disegnava tutto quello che sta sotto terra.
@@ -702,7 +725,7 @@ static func _rocce(c: Cantiere) -> void:
 		c.metti(s["nome"], [tetto], "muri", func(g: Giocattolo.Getto) -> void:
 			var colore := Giocattolo.corpo_calmo(c.tinta(tetto))
 			_fianchi(g, contorno(s["poligono"]), float(s["quota"]), float(s["cima"]), colore)
-			g.piatto(contorno(s["poligono"]), float(s["cima"]), Vector3.UP, colore.lightened(0.1)))
+			g.piatto(contorno(s["poligono"]), float(s["cima"]), Vector3.UP, colore.lightened(0.1)), true)
 		c.metti(s["nome"], [tetto], "pavimento 1", func(g: Giocattolo.Getto) -> void:
 			g.piatto(contorno(s["poligono"]), float(s["quota"]), Vector3.DOWN, Color.WHITE))
 
@@ -747,6 +770,9 @@ static func _in_campo(arena: Arena, c: Cantiere) -> void:
 				await arena._respiro()
 			var gruppo: String = o["posto"] if voce == "ripari" else "segno %s" % o["nome"]
 			var colore := c.tinta(o.get("tinta", o["posto"]))
+			# Le palle accese della GROTTA: chiare, che lì sotto sono loro a far vedere dove si va.
+			if o["tipo"] == "lume":
+				colore = colore.lightened(0.7)
 			c.metti(o["nome"], [gruppo], "muri", func(g: Giocattolo.Getto) -> void:
 				var posto := posto_della_cosa(o)
 				if o.has("anello"):
@@ -777,10 +803,13 @@ static func _archi_e_strisce(arena: Arena, c: Cantiere) -> void:
 		for tubo: Dictionary in _archi(c.pianta, a):
 			c.metti("arco %s" % a["nome"], a["fra"], "muri", func(g: Giocattolo.Getto) -> void:
 				_tubo(g, tubo["punti"], tubo["raggio"], c.tinta(tubo["colore"])))
+	var alzata := 0
 	for s: Dictionary in c.pianta.get("cadute", []):
 		var p := _punto2(s["da"])
 		var q := _punto2(s["a"])
-		var quota := float(s["quota"])
+		# Agli angoli due strisce si accavallano: a sette millimetri una dall'altra, o lampeggiano.
+		alzata = (alzata + 1) % 3
+		var quota := float(s["quota"]) + 0.007 * alzata
 		var dentro := _dentro_dal_bordo(arena, s)
 		var mezzo := (p + q) * 0.5 + dentro * 0.2
 		var giro := Basis(Vector3.UP, atan2(-(q - p).y, (q - p).x))
@@ -864,7 +893,7 @@ static func _posa(arena: Arena, c: Cantiere) -> void:
 			elif strato.begins_with("pavimento"):
 				var fascia := strato.to_int()
 				mesh = _col_tappeto(getto)
-				materiale = Gonfiabile.pavimento(tappeto, pavimento_di(c.tinta(g), fascia), fascia == 2)
+				materiale = Gonfiabile.pavimento(tappeto, pavimento_di(c.tinta(g), 1 if c.sotto_terra(g) else fascia), fascia == 2)
 				# Le ombre cotte sono della palestra: qui, finché non si cuociono le sue, niente.
 				(materiale as ShaderMaterial).set_shader_parameter("ombre", null)
 			var pezzo := MeshInstance3D.new()
@@ -929,6 +958,19 @@ static func segna_le_cose(sfere: Array, bersagli: Array, dischi: Array) -> void:
 	for voce: Array in [["sfera", sfere], ["bersaglio", bersagli], ["disco", dischi]]:
 		for i in (voce[1] as Array).size():
 			(voce[1][i] as Node).set_meta(GRUPPO, "%s %d" % [voce[0], i])
+
+
+## **Le cose da prendere oltre `LONTANO_COSE` non si disegnano**: un disco sono cinque pezzi e una sfera
+## quattro, e dalla cima della TORRE se ne vedevano sei e sei insieme — cinquanta pezzi per figure da
+## sei a dieci punti dello schermo. Un disco si colpisce da trenta metri (`Arena.PORTATA_BONUS`). Si fa
+## entrando in campo e non prima: chi scalda gli shader dietro l'ingresso guarda da ottanta metri.
+static func non_da_lontano(arena: Arena) -> void:
+	for nodo in arena.find_children("*", "Node3D", true, false):
+		var gruppo := String(nodo.get_meta(GRUPPO, ""))
+		if not (gruppo.begins_with("sfera ") or gruppo.begins_with("disco ") or gruppo.begins_with("bersaglio ")):
+			continue
+		for pezzo: GeometryInstance3D in nodo.find_children("*", "GeometryInstance3D", true, false):
+			pezzo.visibility_range_end = LONTANO_COSE
 
 
 # ------------------------------------------------------------------ attrezzi

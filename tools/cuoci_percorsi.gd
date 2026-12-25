@@ -68,8 +68,13 @@ func _lavora() -> void:
 	var rete := _rete_vuota()
 	var sorgente := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(rete, sorgente, arena)
+	if Posti.e_a_posti(arena.call("pianta")):
+		_fianchi_delle_rampe(sorgente, arena.call("pianta"))
 	if sorgente.has_data():
 		NavigationServer3D.bake_from_source_geometry_data(rete, sorgente)
+
+	if Posti.e_a_posti(arena.call("pianta")):
+		_senza_isole(rete, (arena.get("_rinascite") as Array)[0]["dove"])
 
 	var poligoni := rete.get_polygon_count()
 	var vertici := rete.get_vertices().size()
@@ -89,6 +94,64 @@ func _lavora() -> void:
 	print("salvata in ", Mappe.rete(Arena.mappa))
 	print("impronta in ", Mappe.impronta(Arena.mappa))
 	quit()
+
+
+## **Una rampa si imbocca dal piede, non dal fianco** (mappe a posti, 25/12/2026). Dove il fianco è più
+## basso di uno scalino la rete ci saliva di traverso; la strada passava lì, e l'avversario restava a
+## spingere contro il pezzo di fianco un po' più alto. Una striscia lungo ogni fianco la chiude: dentro
+## la rampa, che fuori stringeva i passaggi ai suoi piedi.
+## Larga più di una cella, o fra due celle passa inosservata.
+const STRISCIA := 0.3
+
+
+func _fianchi_delle_rampe(sorgente: NavigationMeshSourceGeometryData3D, pianta: Dictionary) -> void:
+	for r: Dictionary in pianta["rampe"]:
+		var s := Posti.cuneo(r)
+		var basso := minf(s[0].y, s[1].y)
+		for lato: Array in [[s[0], s[1], s[3]], [s[3], s[2], s[0]]]:
+			var dentro := ((lato[2] as Vector3) - (lato[0] as Vector3)) * Vector3(1, 0, 1)
+			dentro = dentro.normalized() * STRISCIA
+			sorgente.add_projected_obstruction(PackedVector3Array([lato[0], lato[1], lato[1] + dentro, lato[0] + dentro]),
+					basso - 0.2, absf(s[0].y - s[1].y), false)
+
+
+## **Via i pezzi di rete dove non si arriva** (mappe a posti, 25/12/2026): le cime dei muri e dei
+## ripari, il dentro dei piani pieni e dei piloni. La strada parte dal pezzo di rete più vicino ai
+## piedi: in una nicchia stretta della GROTTA era il dentro di un pilone, e l'avversario ci restava
+## contro finché qualcuno non lo colpiva. Resta il pezzo su cui sta la prima ricomparsa; che da lì si
+## arrivi dappertutto lo dice `prova_mappe`.
+func _senza_isole(rete: NavigationMesh, dove: Vector3) -> void:
+	var vertici := rete.get_vertices()
+	var quanti := rete.get_polygon_count()
+	var padre := PackedInt32Array(range(quanti))
+	var lati := {}
+	var vicino := 0
+	var distanza := INF
+	for i in quanti:
+		var p := rete.get_polygon(i)
+		for k in p.size():
+			distanza = minf(distanza, vertici[p[k]].distance_to(dove))
+			if distanza == vertici[p[k]].distance_to(dove):
+				vicino = i
+			var lato := [vertici[p[k]].snappedf(0.05), vertici[p[(k + 1) % p.size()]].snappedf(0.05)]
+			lato.sort()
+			if lati.has(lato):
+				padre[_capo(padre, i)] = _capo(padre, lati[lato])
+			lati[lato] = i
+	var tenuti: Array[PackedInt32Array] = []
+	for i in quanti:
+		if _capo(padre, i) == _capo(padre, vicino):
+			tenuti.append(rete.get_polygon(i))
+	rete.clear_polygons()
+	for p in tenuti:
+		rete.add_polygon(p)
+	print("tolti %d poligoni di isole su %d" % [quanti - tenuti.size(), quanti])
+
+
+func _capo(padre: PackedInt32Array, i: int) -> int:
+	while padre[i] != i:
+		i = padre[i]
+	return i
 
 
 func _rete_vuota() -> NavigationMesh:

@@ -134,6 +134,29 @@ const RONDA_PAZIENZA := 14.0
 ## partita; dove l'elenco è vuoto, chi non ha notizie resta dov'è.
 static var punti_di_ronda: Array[Vector3] = []
 
+## **Come si gira in una mappa a posti** (tappa 17, blocco B, 25/12/2026). La accende l'arena; nella
+## mappa di oggi resta tutto com'era. Con le regole di prima, contate su sei partite, metà del tempo
+## degli avversari finiva nella PIAZZA, che si vede da dappertutto, e le strade in quota restavano
+## vuote. Quindi, qui:
+## - i punti di ronda sono tutte le ricomparse e le cose da prendere: sono loro a far girare la gente,
+##   come nel 1999 (li mette l'arena); e c'è il tempo di arrivarci, che le strade sono lunghe il doppio;
+## - si va addosso, e si va a vedere, solo a chi sta entro `ADDOSSO`; a chi è più lontano si spara
+##   passando, senza lasciare la propria strada;
+## - un duello dura al massimo `DUELLO` secondi: poi si riparte per la ronda, sparando ancora a chi si
+##   vede, e per `TREGUA` secondi non si va addosso a nessuno;
+## - chi arriva dove aveva visto la sua preda e non la trova riparte subito, invece di aspettare lì
+##   che la notizia invecchi;
+## - un passo della strada è preso più da vicino: accanto a una rampa piena, tagliare l'angolo di un
+##   metro vuol dire spingere contro il suo fianco.
+static var a_posti := false
+const RONDA_PAZIENZA_LUNGA := 24.0
+const ADDOSSO := 22.0
+const DUELLO := 7.0
+const TREGUA := 5.0
+## La ronda va in un altro posto, non dietro l'angolo.
+const RONDA_LONTANO := 25.0
+const PASSO_PRESO_STRETTO := 0.7
+
 ## Le tre tarature. Cambiano **solo** come esegue, mai cosa sa fare — con un'eccezione,
 ## i bersagli bonus a «facile» (tappa 12, A2: lì li lascia a chi gioca).
 const TARATURE := [
@@ -209,6 +232,9 @@ var _notizia := Vector3.ZERO
 var _eta_notizia := -1.0
 var _ronda := Vector3.ZERO
 var _ronda_da := 0.0
+## Quanto dura il duello, e quanto manca alla fine della tregua che lo segue.
+var _duello_da := 0.0
+var _tregua := 0.0
 
 var _livello := 1
 var _ricarica := 0.0
@@ -533,8 +559,9 @@ func _guarda_il_bersaglio(delta: float) -> void:
 		# Lo vede: notizia fresca. E se l'ha appena ritrovato si riparte
 		# dall'occhiata, o lo scarto fra dove l'aveva lasciato e dove sta adesso
 		# diventerebbe una velocità da trenta metri al secondo.
-		_notizia = bersaglio.global_position
-		_eta_notizia = 0.0
+		if _gli_va_addosso():
+			_notizia = bersaglio.global_position
+			_eta_notizia = 0.0
 		if not _vedeva:
 			_prima_occhiata = true
 		_vedeva = true
@@ -655,7 +682,7 @@ func _muovi(delta: float) -> void:
 	elif in_gara():
 		voluta = _direzione_di_corsa() * Giocatore.VELOCITA * spinta
 	elif bersaglio != null and is_instance_valid(bersaglio):
-		voluta = _direzione_tattica(delta) * Giocatore.VELOCITA * spinta
+		voluta = _direzione_tattica(delta) * Giocatore.VELOCITA * spinta * (PASSO_DI_CHI_ARRIVA if _arriva > 0.0 else 1.0)
 	else:
 		# Senza bersaglio non si cammina: senza questa riga restava acceso il «stavo
 		# camminando» dell'ultimo percorso, e da fermo l'avversario si credeva
@@ -704,7 +731,7 @@ func _meta() -> Vector3:
 	var sfera := _sfera_vicina()
 	if sfera != Vector3.INF:
 		return sfera
-	if not caccia or _vede:
+	if not caccia or _gli_va_addosso():
 		return bersaglio.global_position
 	if ha_notizia():
 		return _notizia
@@ -758,7 +785,7 @@ func dove_cerca() -> Vector3:
 func senti_sparo(dove: Vector3, chi: Object) -> void:
 	if not caccia or chi == self or chi != bersaglio:
 		return
-	if global_position.distance_to(dove) > ORECCHIO:
+	if global_position.distance_to(dove) > (ADDOSSO if a_posti else ORECCHIO):
 		return
 	_notizia = dove
 	_eta_notizia = 0.0
@@ -779,11 +806,21 @@ static func si_e_sparato(albero: SceneTree, dove: Vector3, chi: Object) -> void:
 func _gira_per_l_arena(delta: float) -> void:
 	if not caccia or in_gara() or bersaglio == null or not is_instance_valid(bersaglio):
 		return
-	if _vede or ha_notizia():
+	if a_posti:
+		_tregua = maxf(_tregua - delta, 0.0)
+		_arriva = maxf(_arriva - delta, 0.0)
+		_duello_da = _duello_da + delta if _gli_va_addosso() else 0.0
+		if _duello_da > DUELLO:
+			_tregua = TREGUA
+			_eta_notizia = MEMORIA
+	if a_posti and not _vede and not radar and ha_notizia() \
+			and global_position.distance_to(_notizia) < PASSO_PRESO * 1.5:
+		_eta_notizia = MEMORIA
+	if _gli_va_addosso() or ha_notizia():
 		_ronda = Vector3.ZERO
 		return
 	_ronda_da += delta
-	if _ronda == Vector3.ZERO or _ronda_da > RONDA_PAZIENZA 			or global_position.distance_to(_ronda) < RONDA_ARRIVATO:
+	if _ronda == Vector3.ZERO or _ronda_da > (RONDA_PAZIENZA_LUNGA if a_posti else RONDA_PAZIENZA) 			or global_position.distance_to(_ronda) < RONDA_ARRIVATO:
 		_scegli_la_ronda()
 
 
@@ -793,12 +830,32 @@ func _scegli_la_ronda() -> void:
 		return
 	var candidati: Array[Vector3] = []
 	for punto in punti_di_ronda:
-		if punto != _ronda and global_position.distance_to(punto) > RONDA_ARRIVATO * 2.0:
+		if punto != _ronda and global_position.distance_to(punto) > (RONDA_LONTANO if a_posti else RONDA_ARRIVATO * 2.0):
 			candidati.append(punto)
 	if candidati.is_empty():
 		candidati = punti_di_ronda.duplicate()
+	# Una volta su due si va a prendere una sfera che c'è, dovunque sia: è quello che porta qualcuno in
+	# cima alla TORRE e in fondo al CANYON.
+	if a_posti and randf() < 0.5 and not Potenziamenti.disponibili.is_empty():
+		candidati.assign(Potenziamenti.disponibili)
 	_ronda = candidati[randi() % candidati.size()]
 	_ronda_da = 0.0
+	ricomincia_il_cammino()
+
+
+## La prossima ronda passa di qui, senza fermarsi con altri: lo chiede l'arena, una volta al secondo,
+## finché chi gioca è solo. Ci si arriva un po' più in fretta di quanto si corra, che da lì non si vede;
+## appena si è vicini o in vista l'arena smette di chiederlo, e si torna al passo di tutti.
+const PASSO_DI_CHI_ARRIVA := 1.45
+var _arriva := 0.0
+
+
+func passa_di_qui(dove: Vector3) -> void:
+	_ronda = dove
+	_ronda_da = 0.0
+	_eta_notizia = MEMORIA
+	_tregua = maxf(_tregua, 1.2)
+	_arriva = 1.2
 	ricomincia_il_cammino()
 
 
@@ -818,7 +875,7 @@ func _direzione_tattica(delta: float) -> Vector3:
 		if is_on_floor() and randf() < float(TARATURE[_livello]["salto"]):
 			velocity.y = Giocatore.SPINTA_SALTO
 
-	var lo_vede := _lo_vede()
+	var lo_vede := _gli_va_addosso()
 
 	# Lontano o coperto: si **cammina**, e la strada la dà la rete di cammino. In
 	# una scena che non ne ha — il poligono, l'angolo — la strada è vuota e vale
@@ -893,7 +950,10 @@ func punta_a(nuovo_bersaglio: Node3D) -> void:
 	# lo si scopre al primo fotogramma in cui lo si vede.
 	_eta_notizia = -1.0
 	_vedeva = false
-	_ronda = Vector3.ZERO
+	# In una mappa a posti la ronda è un viaggio, e cambiare preda non lo interrompe: dove passano in
+	# tanti la preda cambia ogni secondo, e con lei la meta — ci si restava a girare in tondo.
+	if not a_posti:
+		_ronda = Vector3.ZERO
 	if nuovo_bersaglio != null:
 		_posizione_vista = nuovo_bersaglio.global_position
 	ricomincia_il_cammino()
@@ -977,10 +1037,16 @@ func _prossimo_passo() -> Vector3:
 	while _passo < _percorso.size():
 		var scarto := _percorso[_passo] - global_position
 		scarto.y = 0.0
-		if scarto.length() > PASSO_PRESO or _passo == _percorso.size() - 1:
+		if scarto.length() > (PASSO_PRESO_STRETTO if a_posti else PASSO_PRESO) or _passo == _percorso.size() - 1:
 			return scarto
 		_passo += 1
 	return Vector3.ZERO
+
+
+## Se lo vede e gli va addosso: nella mappa di oggi, e nel poligono, è la stessa cosa.
+func _gli_va_addosso() -> bool:
+	return _vede and (not a_posti or not caccia or (_tregua <= 0.0
+			and bersaglio.global_position.distance_to(global_position) <= ADDOSSO))
 
 
 ## Se lo vede: la risposta di questo fotogramma, calcolata una volta sola.

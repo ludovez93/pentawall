@@ -582,6 +582,8 @@ func _respiro() -> void:
 func entra_in_campo() -> void:
 	_in_preparazione = false
 	Resa.regola(get_viewport())
+	if Posti.e_a_posti(_pianta):
+		Posti.non_da_lontano(self)
 	if not banco_scheda:
 		add_child(Resa.new())
 	_sonda = Sonda.new()
@@ -1425,6 +1427,11 @@ func avvia_sfida() -> void:
 	var ronda: Array[Vector3] = []
 	for i in int(_pianta["partenze"].size()):
 		ronda.append(_dove_partenza(i))
+	Avversario.a_posti = Posti.e_a_posti(_pianta)
+	if Avversario.a_posti:
+		ronda.assign(_rinascite.map(func(r: Dictionary) -> Vector3: return r["dove"]))
+		for s: Dictionary in sfere_della_pianta():
+			ronda.append((s["dove"] as Vector3) + Vector3(0, 0.4, 0))
 	Avversario.punti_di_ronda = ronda
 	for bersaglio in _bersagli:
 		bersaglio.metti_in_pausa(true)
@@ -1702,6 +1709,8 @@ func _scegli_i_bersagli(delta: float) -> void:
 	var quanti := _concorrenti.size() - 1
 	if quanti <= 0:
 		return
+	if Avversario.a_posti:
+		_non_lasciarlo_solo(delta)
 	_prossima_riscelta -= delta
 	if _prossima_riscelta > 0.0:
 		return
@@ -1714,6 +1723,53 @@ func _scegli_i_bersagli(delta: float) -> void:
 		bot.bonus = _bonus_per(bot)
 		if _palla:
 			_gioca_la_palla(bot)
+
+
+## **In una mappa a posti chi gioca non resta solo** (tappa 17, blocco B, 25/12/2026). In sei su un terzo
+## di spazio in più, chi se ne va in cima alla TORRE poteva restare dieci secondi senza incontrare
+## nessuno. Appena un secondo passa senza un avversario vicino o davanti, due girano la loro ronda
+## verso di lui: uno dov'è adesso, l'altro dove sarà fra poco — chi gioca corre quanto loro, e chi gli
+## viene solo dietro non lo raggiunge mai (sedici secondi con due avversari venti metri alle spalle).
+## Vanno quelli che hanno meno strada, e finché non arrivano non si fermano con altri. Gli capitano
+## addosso come chiunque passi di lì, e finché non lo vedono non lo attaccano.
+const VICINO := 15.0
+const IN_VISTA := 25.0
+const FRA_QUANTO := 3.0
+var _solo_da := 0.0
+
+
+func _non_lasciarlo_solo(delta: float) -> void:
+	# Una volta al secondo: sono cinque raggi.
+	var prima := _solo_da
+	_solo_da += delta
+	if int(_solo_da) == int(prima):
+		return
+	for bot in avversari():
+		var verso := bot.global_position - _giocatore.global_position
+		# Alle spalle non conta: chi gioca non lo vede, e finché corre non se lo trova addosso.
+		if verso.length() < VICINO or (verso.length() < IN_VISTA and _si_vedono(_giocatore, bot)
+				and verso.normalized().dot(-_giocatore.global_transform.basis.z) > 0.6):
+			_solo_da = 0.0
+			return
+	var rete := get_world_3d().navigation_map
+	var qui := _giocatore.global_position
+	var fra_poco := NavigationServer3D.map_get_closest_point(rete, qui
+			+ Vector3(_giocatore.velocity.x, 0.0, _giocatore.velocity.z) * FRA_QUANTO)
+	var liberi := avversari()
+	for dove: Vector3 in [qui, fra_poco]:
+		var chi: Avversario = null
+		var meno := INF
+		for bot in liberi:
+			var strada := NavigationServer3D.map_get_path(rete, bot.global_position, dove, true)
+			var metri := 0.0
+			for i in range(1, strada.size()):
+				metri += strada[i - 1].distance_to(strada[i])
+			if metri < meno:
+				meno = metri
+				chi = bot
+		if chi != null:
+			chi.passa_di_qui(dove)
+			liberi.erase(chi)
 
 
 ## Chi attaccare: **il più vicino che si vede**, e in mancanza di meglio il più

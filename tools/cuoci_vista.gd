@@ -24,8 +24,8 @@ extends SceneTree
 ##
 ## **I margini, tutti dalla parte del disegnare di più:**
 ## - una cella prende quello che si vede da tutti gli occhi suoi **e delle celle intorno**, per
-##   `ANELLI` celle in pianta (quattro metri; con due, sulla mappa alta mancavano pochi pixel in 6
-##   inquadrature su 800); in alto no: chi sta più in alto scavalca i muri, e gli spigoli di sopra
+##   `ANELLI` celle in pianta (sei metri; con due mancavano pochi pixel in 6 inquadrature su 800
+##   sulla mappa alta, e in una su 420 sulla piana); in alto no: chi sta più in alto scavalca i muri, e gli spigoli di sopra
 ##   della cella lo dicono già;
 ## - quello che sta a ridosso della camera nel gioco è diradato e ci si vede attraverso
 ##   (`Arena.sfuma`): fino a `SFUMATO` metri dall'occhio fermano solo le facce di sopra e di sotto
@@ -36,7 +36,7 @@ extends SceneTree
 ## Un elemento che sta in due gruppi (un pilone sul confine) è a posto se ne è acceso uno.
 
 const PASSO := Vector3(2.0, 1.5, 2.0)
-const ANELLI := 2
+const ANELLI := 3
 const ATTORNO := 6.5
 const SOTTO := 2.5
 const SOPRA := 8.5
