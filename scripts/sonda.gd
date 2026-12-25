@@ -321,6 +321,9 @@ func riga(motivo := "") -> String:
 	# La modalità (tappa 11, blocco D): una gara e uno scontro non pesano uguale.
 	if arena != null and arena.has_method("modalita"):
 		testo += "&modo=%s" % Modalita.NOMI[int(arena.call("modalita"))].to_lower()
+	# La mappa (tappa 17): i fotogrammi di due mappe non si confrontano.
+	if arena != null and arena.has_method("mappa_aperta"):
+		testo += "&mappa=%s" % String(arena.call("mappa_aperta"))
 	# Come sta andando la partita, dal VIA (tappa 15, blocco 0): non solo i fotogrammi.
 	if arena != null and arena.has_method("numeri_di_gioco"):
 		var gioco: Dictionary = arena.call("numeri_di_gioco")

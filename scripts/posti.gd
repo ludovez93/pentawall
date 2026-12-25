@@ -1,0 +1,768 @@
+class_name Posti
+extends RefCounted
+
+## **Il costruttore delle mappe a posti** (tappa 17, blocco B, 25/12/2026): da una pianta con
+## i `posti` (`arene/piana.json`, `arene/alta.json`) fa i solidi e, sopra, un vestito grezzo.
+## La palestra non passa di qui: ha il suo cantiere in `Arena._costruisci` e `Giocattolo`.
+##
+## **Quello che si vede nasce dagli stessi numeri di quello che ferma**: per ogni voce della
+## pianta il solido e il disegno leggono la stessa forma.
+##
+## **Pochi pezzi per la scheda.** I solidi restano uno per voce, separati. Il disegno no: tutto
+## quello che sta in un posto si unisce per materiale — una mesh coi colori sui vertici per
+## muri, rampe, rocce, ripari e archi, una per fascia di pavimenti, due per le sponde (lastre e
+## cornici). Ogni mesh porta il suo **gruppo** (`GRUPPO`), che è quello che la tabella di vista
+## accende e spegne (`Vista`). Gruppi a sé sono le cose che si vedono da lontano sopra i muri
+## (`segni` e `soffitti`) e quelle da prendere (sfere, bersagli, dischi).
+##
+## **Fra due posti ognuno ha la sua metà del muro** (`tinta_dietro`): se il muro fosse tutto di
+## uno dei due, dall'altro lato lo si vedrebbe sempre, e con lui si disegnerebbe tutto il posto
+## che sta dietro. Per lo stesso motivo un pilone sul confine, e l'arco sopra un'apertura, stanno
+## nella mesh di tutti e due.
+##
+## Forme della pianta: `zone` (piani a poligono qualunque, pieni da `base` a `quota`), `rampe` e
+## `scivoli` (con `piena` e `base`, sotto è pieno; `aspetto: gradoni` disegna i gradini),
+## `muri` (`tipo` pilone e paletto sono tondi; `giro` li mette in diagonale), `rocce` e
+## `soffitti` (prismi a poligono: un muro curvo si fa così), archi delle `aperture`, `ripari` e
+## `segni` coi loro `solidi` (scatola, cilindro, sfera), `cadute` (una striscia).
+
+## Il metadato con cui una mesh, o una cosa da prendere, dice il suo gruppo.
+const GRUPPO := &"gruppo"
+
+const TONDI := ["pilone", "paletto"]
+## Lo spessore di una rampa non piena, e di quanto un arco sta sopra l'imposta della pianta (come
+## nei disegni del 25/12/2026: il tubo parte dentro i due piloni).
+const SPESSORE_RAMPA := 0.45
+const RAGGIO_PILONE := 0.95
+const FUORI_ARCO := 0.42
+const PASSI_ARCO := 14
+
+## Quanto è alto il cappello dei muri. Il colore pieno del posto sta lì; il corpo è l'indaco
+## dell'arena calma (tappa 14) e i pavimenti il colore spento (`Giocattolo.calmo`): mescolati
+## all'indaco i gialli e gli arancioni diventavano marroni (scatto del 25/12/2026).
+const CAPPELLO := 0.28
+
+## Le tracce per chi cuoce la tabella: ogni elemento disegnato, coi suoi gruppi e i suoi
+## triangoli. Le accende solo l'attrezzo (`tools/cuoci_vista.gd`) e il collaudo.
+static var registra := false
+static var elementi: Array[Dictionary] = []
+
+
+static func e_a_posti(pianta: Dictionary) -> bool:
+	return pianta.has("posti")
+
+
+# ------------------------------------------------------------------ i solidi
+
+static func solidi(arena: Arena) -> void:
+	var pianta := arena.pianta()
+	var zone: Array = pianta["zone"]
+	for i in zone.size():
+		var corpo := _corpo(arena, "zona", i, [Muratura.GRUPPO_MURI, Muratura.GRUPPO_PAVIMENTI])
+		for pezzo: PackedVector2Array in arena.pezzi_della_zona(i):
+			_prismi(corpo, pezzo, float(zone[i]["base"]), float(zone[i]["quota"]))
+	for voce in ["rampe", "scivoli"]:
+		var tutte: Array = pianta.get(voce, [])
+		for i in tutte.size():
+			var corpo := _corpo(arena, voce, i, [Muratura.GRUPPO_MURI]
+					+ ([Arena.GRUPPO_RAMPE] if voce == "rampe" else []))
+			_convesso(corpo, cuneo(tutte[i]))
+			for sponda: Array in _sponde_dello_scivolo(tutte[i]):
+				_forma(corpo, Apertura.scatola(sponda[0]), sponda[1])
+			if voce == "scivoli":
+				_discesa(arena, tutte[i])
+	var muri: Array = pianta["muri"]
+	for i in muri.size():
+		var corpo := _corpo(arena, "muro", i, [Muratura.GRUPPO_MURI, Arena.GRUPPO_PARETI])
+		var misura := misura_del_muro(muri[i])
+		corpo.transform = posto_del_muro(muri[i])
+		if muri[i]["tipo"] in TONDI:
+			_forma(corpo, Apertura.cilindro(misura.x * 0.5, misura.y), Transform3D())
+		else:
+			_forma(corpo, Apertura.scatola(misura), Transform3D())
+	for voce in [["rocce", "base", "cima"], ["soffitti", "quota", "cima"]]:
+		var tutte: Array = pianta.get(voce[0], [])
+		for i in tutte.size():
+			_prismi(_corpo(arena, voce[0], i, [Muratura.GRUPPO_MURI]),
+					contorno(tutte[i]["poligono"]), float(tutte[i][voce[1]]), float(tutte[i][voce[2]]))
+	# Quello che sta in campo, e gli archi: solidi come un muro, ma non fanno da paravento quando
+	# si cuoce la tabella (l'arco e la ciambella hanno un buco che le loro scatole non dicono).
+	for voce in ["ripari", "segni"]:
+		for o: Dictionary in pianta.get(voce, []):
+			var forme := []
+			for s: Dictionary in o["solidi"]:
+				var c := _punto3(s["centro"])
+				match String(s["forma"]):
+					"scatola": forme.append([Apertura.scatola(_punto3(s["misura"])), Transform3D(Basis(), c)])
+					"cilindro": forme.append([Apertura.cilindro(float(s["raggio"]), float(s["alto"])), Transform3D(Basis(), c)])
+					"sfera":
+						var sfera := SphereShape3D.new()
+						sfera.radius = float(s["raggio"])
+						forme.append([sfera, Transform3D(Basis(), c)])
+			Apertura.solido(arena, posto_della_cosa(o), forme, String(o["nome"]).validate_node_name())
+	for a: Dictionary in pianta.get("aperture", []):
+		for tubo: Dictionary in _archi(pianta, a):
+			var forme := []
+			var anelli: Array = _anelli(tubo["punti"], tubo["raggio"], 8)
+			for k in anelli.size() - 1:
+				var guscio := ConvexPolygonShape3D.new()
+				guscio.points = PackedVector3Array(Array(anelli[k][0]) + Array(anelli[k + 1][0]))
+				forme.append([guscio, Transform3D()])
+			Apertura.solido(arena, Transform3D(), forme, "arco")
+
+
+static func _corpo(arena: Node3D, voce: String, i: int, gruppi: Array) -> StaticBody3D:
+	var corpo := StaticBody3D.new()
+	corpo.collision_layer = Strati.OSTACOLO
+	corpo.collision_mask = 0
+	corpo.set_meta(voce, i)
+	for g in gruppi:
+		corpo.add_to_group(g)
+	arena.add_child(corpo)
+	return corpo
+
+
+static func _forma(corpo: Node3D, forma: Shape3D, posto: Transform3D) -> void:
+	var nodo := CollisionShape3D.new()
+	nodo.shape = forma
+	nodo.transform = posto
+	corpo.add_child(nodo)
+
+
+static func _convesso(corpo: Node3D, punti: PackedVector3Array) -> void:
+	var forma := ConvexPolygonShape3D.new()
+	forma.points = punti
+	_forma(corpo, forma, Transform3D())
+
+
+## Un prisma a contorno qualunque: un poligono concavo si spezza in parti convesse.
+static func _prismi(corpo: Node3D, pianta_del_pezzo: PackedVector2Array, basso: float, alto: float) -> void:
+	for convesso in Geometry2D.decompose_polygon_in_convex(pianta_del_pezzo):
+		var punti := PackedVector3Array()
+		for p in convesso:
+			punti.append(Vector3(p.x, alto, p.y))
+			punti.append(Vector3(p.x, basso, p.y))
+		_convesso(corpo, punti)
+
+
+## Gli scivoli non si risalgono e la rete di cammino li salta: un passaggio a senso unico, dalla
+## cima al piede, li mette nelle strade degli avversari.
+static func _discesa(arena: Node3D, r: Dictionary) -> void:
+	var da := _punto2(r["da"])
+	var a := _punto2(r["a"])
+	var q_da := float(r["quota_da"])
+	var q_a := float(r["quota_a"])
+	if q_a > q_da:
+		var scambio := da
+		da = a
+		a = scambio
+		q_da = float(r["quota_a"])
+		q_a = float(r["quota_da"])
+	var verso := (a - da).normalized()
+	var link := NavigationLink3D.new()
+	link.bidirectional = false
+	link.start_position = Vector3(da.x - verso.x, q_da, da.y - verso.y)
+	link.end_position = Vector3(a.x + verso.x, q_a, a.y + verso.y)
+	arena.add_child(link)
+
+
+# ------------------------------------------------------------------ le forme
+
+static func misura_del_muro(m: Dictionary) -> Vector3:
+	return Vector3(float(m["misura"][0]), float(m["alto"]), float(m["misura"][1]))
+
+
+static func posto_del_muro(m: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(m.get("giro", 0.0)))),
+			Vector3(float(m["centro"][0]), float(m["quota"]) + float(m["alto"]) * 0.5, float(m["centro"][1])))
+
+
+static func posto_della_cosa(o: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(o.get("giro", 0.0)))),
+			Vector3(float(o["dove"][0]), float(o["quota"]), float(o["dove"][1])))
+
+
+## Gli otto spigoli di una rampa o di uno scivolo: i quattro di sopra (da-sinistra, a-sinistra,
+## a-destra, da-destra) e i quattro sotto di loro, alla `base` se è piena.
+static func cuneo(r: Dictionary) -> PackedVector3Array:
+	var da := _punto2(r["da"])
+	var a := _punto2(r["a"])
+	var lato := (a - da).normalized().orthogonal() * float(r["larghezza"]) * 0.5
+	var fuori := PackedVector3Array()
+	for sotto in [false, true]:
+		for v: Array in [[da + lato, r["quota_da"]], [a + lato, r["quota_a"]],
+				[a - lato, r["quota_a"]], [da - lato, r["quota_da"]]]:
+			var y := float(v[1])
+			if sotto:
+				y = float(r["base"]) if bool(r.get("piena", false)) else y - SPESSORE_RAMPA
+			fuori.append(Vector3((v[0] as Vector2).x, y, (v[0] as Vector2).y))
+	return fuori
+
+
+## La posa di una rampa: x di lato, y fuori dal piano inclinato, -z verso `a`. L'origine è nel
+## mezzo del piano di sopra. Con lei, la sua lunghezza.
+static func _posa_della_rampa(r: Dictionary) -> Array:
+	var spigoli := cuneo(r)
+	var da := (spigoli[0] + spigoli[3]) * 0.5
+	var a := (spigoli[1] + spigoli[2]) * 0.5
+	var avanti := (a - da).normalized()
+	var destra := avanti.cross(Vector3.UP).normalized()
+	return [Transform3D(Basis(destra, destra.cross(avanti), -avanti), (da + a) * 0.5), da.distance_to(a)]
+
+
+## Le due sponde di uno scivolo, dentro la sua larghezza: `[misura, posa]`.
+static func _sponde_dello_scivolo(r: Dictionary) -> Array:
+	var alte := float(r.get("sponde_alte", 0.0))
+	if alte <= 0.0:
+		return []
+	var posa: Array = _posa_della_rampa(r)
+	var fuori := []
+	for lato in [-1.0, 1.0]:
+		fuori.append([Vector3(0.26, alte + 0.1, float(posa[1])), (posa[0] as Transform3D)
+				* Transform3D(Basis(), Vector3(lato * (float(r["larghezza"]) * 0.5 - 0.13), alte * 0.5 - 0.05, 0.0))])
+	return fuori
+
+
+## I due tubi dell'arco sopra un'apertura, uno per faccia: quello che guarda un posto ha il colore
+## dell'altro — dice dove si va passandoci sotto.
+static func _archi(pianta: Dictionary, a: Dictionary) -> Array:
+	if not a.has("arco"):
+		return []
+	var p := _punto2(a["da"])
+	var q := _punto2(a["a"])
+	var mezzo := (p + q) * 0.5
+	var lungo := (q - p).normalized()
+	var fuori := lungo.orthogonal()
+	var raggio := float(a["arco"]["raggio"])
+	var largo := p.distance_to(q) * 0.5 + RAGGIO_PILONE
+	var parte := float(a["arco"]["imposta"]) + 0.35
+	if not Geometry2D.is_point_in_polygon(mezzo + fuori * 1.5, contorno(_posto(pianta, a["fra"][0])["poligono"])):
+		fuori = -fuori
+	var archi := []
+	for k in 2:
+		var centro := mezzo + fuori * (FUORI_ARCO if k == 0 else -FUORI_ARCO)
+		var punti := PackedVector3Array()
+		for i in PASSI_ARCO + 1:
+			var t := PI * float(i) / float(PASSI_ARCO)
+			var piano := centro + lungo * largo * cos(t)
+			punti.append(Vector3(piano.x, parte + (float(a["arco"]["monta"]) + 0.7) * sin(t), piano.y))
+		archi.append({"colore": a["fra"][1 - k], "punti": punti, "raggio": raggio})
+	return archi
+
+
+## Gli anelli di un tubo lungo una curva piana: `[punti, normali]` per ogni punto della curva.
+static func _anelli(curva: PackedVector3Array, raggio: float, lati: int) -> Array:
+	var asse := (curva[1] - curva[0]).cross(curva[curva.size() - 1] - curva[0]).normalized()
+	var fuori := []
+	for i in curva.size():
+		var verso := (curva[mini(i + 1, curva.size() - 1)] - curva[maxi(i - 1, 0)]).normalized()
+		var su := asse.cross(verso)
+		var punti := PackedVector3Array()
+		var normali := PackedVector3Array()
+		for k in lati:
+			var t := TAU * float(k) / float(lati)
+			var n := asse * cos(t) + su * sin(t)
+			normali.append(n)
+			punti.append(curva[i] + n * raggio)
+		fuori.append([punti, normali])
+	return fuori
+
+
+# ------------------------------------------------------------------ dove si è
+
+static func _posto(pianta: Dictionary, nome: String) -> Dictionary:
+	for p: Dictionary in pianta["posti"]:
+		if p["nome"] == nome:
+			return p
+	push_error("posto sconosciuto nella pianta: %s" % nome)
+	return pianta["posti"][0]
+
+
+## In che posto sta un punto. Dove un posto passa sotto un altro decide la quota: il più alto
+## che non stia sopra i piedi. Fuori da tutti, il più vicino.
+static func posto_di(pianta: Dictionary, dove: Vector3) -> String:
+	var qui := Vector2(dove.x, dove.z)
+	var scelto := ""
+	var quota := -INF
+	var vicino := ""
+	var quanto := INF
+	for p: Dictionary in pianta["posti"]:
+		var poligono := contorno(p["poligono"])
+		if Geometry2D.is_point_in_polygon(qui, poligono):
+			if scelto == "" or (float(p["quota"]) <= dove.y + 1.0 and float(p["quota"]) > quota):
+				scelto = p["nome"]
+				quota = float(p["quota"]) if float(p["quota"]) <= dove.y + 1.0 else -INF
+		var lontano := _dal_confine(qui, poligono)
+		if lontano < quanto:
+			quanto = lontano
+			vicino = p["nome"]
+	return scelto if scelto != "" else vicino
+
+
+static func _dal_confine(p: Vector2, poligono: PackedVector2Array) -> float:
+	var minimo := INF
+	for i in poligono.size():
+		minimo = minf(minimo, p.distance_to(Geometry2D.get_closest_point_to_segment(p, poligono[i],
+				poligono[(i + 1) % poligono.size()])))
+	return minimo
+
+
+# ------------------------------------------------------------------ il vestito
+
+## Il cantiere: un getto per gruppo e per strato, e i colori della pianta.
+class Cantiere:
+	var pianta: Dictionary
+	var getti := {}
+	var tinte := {}
+	var confini := {}
+
+	func _init(p: Dictionary) -> void:
+		pianta = p
+		for posto: Dictionary in p["posti"]:
+			tinte[String(posto["nome"]).to_lower()] = Color.html(posto["colore"])
+			confini[posto["nome"]] = Posti.contorno(posto["poligono"])
+
+	func tinta(nome: String) -> Color:
+		return tinte.get(nome.to_lower(), Color.WHITE)
+
+	## Un elemento, disegnato in ogni gruppo a cui appartiene.
+	func metti(nome: String, gruppi: Array, strato: String, disegna: Callable) -> void:
+		for g: String in gruppi:
+			if not getti.has(g):
+				getti[g] = {}
+			if not getti[g].has(strato):
+				getti[g][strato] = Giocattolo.Getto.new()
+			var getto: Giocattolo.Getto = getti[g][strato]
+			var da := getto.indici.size()
+			disegna.call(getto)
+			if Posti.registra and g == gruppi[0]:
+				Posti.elementi.append({"nome": nome, "gruppi": gruppi, "getto": getto, "da": da,
+						"a": getto.indici.size()})
+
+	## Il posto di una cosa e quelli che la toccano: chi sta sul confine si vede da tutti e due.
+	func intorno(posto: String, dove: Vector2, raggio: float) -> Array:
+		var fuori := [posto]
+		for nome: String in confini:
+			if nome != posto and Posti._dal_confine(dove, confini[nome]) < raggio + 0.3:
+				fuori.append(nome)
+		return fuori
+
+
+static func veste(arena: Arena) -> void:
+	var pianta := arena.pianta()
+	var c := Cantiere.new(pianta)
+	if registra:
+		elementi.clear()
+	_pavimenti(arena, c)
+	_rampe(c)
+	await arena._respiro()
+	_muri(c)
+	_rocce(c)
+	await arena._respiro()
+	_in_campo(c)
+	_archi_e_strisce(arena, c)
+	_sponde(arena, c)
+	await arena._respiro()
+	_posa(arena, c)
+	_fuori(arena, c)
+
+
+## Sopra e sotto il tappeto, che vicino alla camera **non si dirada** (`Arena.sfuma`): diradato, da
+## sotto un piano basso si vedrebbe il cielo. I fianchi invece stanno coi muri: quelli di una mesa
+## alta quattro metri sono un muro.
+static func _pavimenti(arena: Arena, c: Cantiere) -> void:
+	var zone: Array = c.pianta["zone"]
+	for i in zone.size():
+		var z: Dictionary = zone[i]
+		var quota := float(z["quota"])
+		var fianco := Giocattolo.corpo_calmo(c.tinta(z["tinta"])).lightened(0.12)
+		c.metti(z["nome"], [z["posto"]], "pavimento %d" % _fascia(quota), func(g: Giocattolo.Getto) -> void:
+			for parte in arena._parti_scoperte(i):
+				g.piatto(parte, quota, Vector3.UP, Color.WHITE)
+			if bool(z.get("sospesa", false)):
+				for pezzo: PackedVector2Array in arena.pezzi_della_zona(i):
+					g.piatto(pezzo, float(z["base"]), Vector3.DOWN, Color.WHITE))
+		c.metti(z["nome"], [z["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
+			for pezzo: PackedVector2Array in arena.pezzi_della_zona(i):
+				_fianchi(g, pezzo, float(z["base"]), quota, fianco))
+
+
+## A terra, sotto terra, in alto: tre tinte, perché una quota si legga dall'altra.
+static func _fascia(quota: float) -> int:
+	return 0 if quota < -1.0 else (2 if quota > 1.0 else 1)
+
+
+static func _rampe(c: Cantiere) -> void:
+	for r: Dictionary in c.pianta["rampe"]:
+		c.metti(r["nome"], [r["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
+			if String(r.get("aspetto", "")) == "gradoni":
+				_gradoni(g, r, c.tinta(r["tinta"]))
+				return
+			_solido_a_spigoli(g, cuneo(r), Giocattolo.RAMPA, Giocattolo.corpo_calmo(c.tinta(r["tinta"])))
+			_frecce(g, r))
+	for r: Dictionary in c.pianta.get("scivoli", []):
+		c.metti(r["nome"], [r["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
+			var colore := c.tinta(r["tinta"])
+			_solido_a_spigoli(g, cuneo(r), colore.lightened(0.35), Giocattolo.corpo_calmo(colore))
+			for sponda: Array in _sponde_dello_scivolo(r):
+				g.scatola(sponda[0], 0.1, colore, sponda[1], 1))
+
+
+## La faccia di sopra col suo colore, i quattro fianchi e il fondo: `spigoli` come in `cuneo`.
+static func _solido_a_spigoli(g: Giocattolo.Getto, s: PackedVector3Array, sopra: Color, fianco: Color) -> void:
+	var centro := Vector3.ZERO
+	for p in s:
+		centro += p / 8.0
+	_quadro(g, [s[0], s[1], s[2], s[3]], centro, sopra)
+	for f in [[0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7], [4, 5, 6, 7]]:
+		_quadro(g, [s[f[0]], s[f[1]], s[f[2]], s[f[3]]], centro, fianco)
+
+
+## Un quadrilatero che guarda dalla parte opposta a `dentro`.
+static func _quadro(g: Giocattolo.Getto, punti: Array, dentro: Vector3, colore: Color) -> void:
+	var fuori: Vector3 = (punti[2] - punti[0]).cross(punti[3] - punti[1])
+	if fuori.length_squared() < 0.000001:
+		return
+	fuori = fuori.normalized()
+	if fuori.dot((punti[0] + punti[1] + punti[2] + punti[3]) * 0.25 - dentro) < 0.0:
+		fuori = -fuori
+	var primo := g.vertici.size()
+	for p: Vector3 in punti:
+		g.vertici.append(p)
+		g.normali.append(fuori)
+		g.colori.append(colore)
+	g._quadro(primo, fuori)
+
+
+## Le frecce in salita, come sulle rampe della palestra: una V bianca ogni due metri.
+static func _frecce(g: Giocattolo.Getto, r: Dictionary) -> void:
+	var posa: Array = _posa_della_rampa(r)
+	var salita := Basis() if float(r["quota_a"]) > float(r["quota_da"]) else Basis(Vector3.UP, PI)
+	var largo := minf(float(r["larghezza"]), 6.0)
+	var quante := int(floor(float(posa[1]) / 2.2))
+	for k in quante:
+		var z := float(posa[1]) * 0.5 - 1.4 - 2.2 * float(k)
+		for verso in [-1.0, 1.0]:
+			var braccio := Transform3D(Basis(Vector3.UP, verso * deg_to_rad(52.0)),
+					Vector3(verso * largo * 0.13, 0.0, z + 0.5))
+			g.scatola(Vector3(0.22, 0.03, largo * 0.36), 0.008, Giocattolo.BIANCO,
+					(posa[0] as Transform3D) * Transform3D(salita, Vector3.ZERO) * braccio, 1)
+
+
+## Una gradinata sopra un piano inclinato: gradini da una ventina di centimetri, col piano della
+## collisione a metà di ognuno.
+static func _gradoni(g: Giocattolo.Getto, r: Dictionary, colore: Color) -> void:
+	var da := _punto2(r["da"])
+	var a := _punto2(r["a"])
+	var lato := (a - da).normalized().orthogonal() * float(r["larghezza"]) * 0.5
+	var salto := float(r["quota_a"]) - float(r["quota_da"])
+	var quanti := maxi(2, roundi(absf(salto) / 0.2))
+	var base := float(r.get("base", minf(float(r["quota_da"]), float(r["quota_a"])) - SPESSORE_RAMPA))
+	for k in quanti:
+		var p := da.lerp(a, float(k) / float(quanti))
+		var q := da.lerp(a, float(k + 1) / float(quanti))
+		var y := float(r["quota_da"]) + salto * (float(k) + 0.5) / float(quanti)
+		var spigoli := PackedVector3Array()
+		for h in [y, base]:
+			for v: Vector2 in [p + lato, q + lato, q - lato, p - lato]:
+				spigoli.append(Vector3(v.x, h, v.y))
+		_solido_a_spigoli(g, spigoli, pavimento_di(colore, 1).lightened(0.1 if k % 2 == 0 else 0.0),
+				Giocattolo.corpo_calmo(colore).lightened(0.2))
+
+
+static func _muri(c: Cantiere) -> void:
+	for m: Dictionary in c.pianta["muri"]:
+		var misura := misura_del_muro(m)
+		var posto := posto_del_muro(m)
+		var dove := Vector2(posto.origin.x, posto.origin.z)
+		var colore := c.tinta(m["tinta"])
+		if m["tipo"] in TONDI:
+			c.metti(m["nome"], c.intorno(m["posto"], dove, misura.x * 0.5), "muri", func(g: Giocattolo.Getto) -> void:
+				var base := posto * Giocattolo._su(-misura.y * 0.5)
+				var lati := 20 if m["tipo"] == "pilone" else 10
+				g.tondo(misura.x * 0.5, misura.y - 0.05, 0.08, Giocattolo.corpo_calmo(colore), base, lati)
+				g.tondo(misura.x * 0.5 + 0.045, CAPPELLO, 0.1, colore,
+						base * Giocattolo._su(misura.y - CAPPELLO), lati))
+			continue
+		if not m.has("tinta_dietro"):
+			c.metti(m["nome"], [m["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
+				if m["tipo"] == "roccia":
+					_strati(g, _pianta_del_muro(misura, posto), float(m["quota"]),
+							float(m["quota"]) + float(m["alto"]))
+				else:
+					_muro(g, misura, posto, colore))
+			continue
+		# Il muro fra due posti, a metà: la parte che guarda il posto di `tinta_dietro` è sua.
+		var dietro := String(m["tinta_dietro"]).to_upper()
+		var fuori := Vector2(posto.basis.z.x, posto.basis.z.z)
+		var suo := 1.0
+		if Geometry2D.is_point_in_polygon(dove + fuori * (misura.z * 0.5 + 0.4), c.confini.get(dietro, PackedVector2Array())) \
+				or Geometry2D.is_point_in_polygon(dove - fuori * (misura.z * 0.5 + 0.4), c.confini[m["posto"]]):
+			suo = -1.0
+		var meta := Vector3(misura.x, misura.y, misura.z * 0.5)
+		for parte in [[m["posto"], suo], [dietro, -suo]]:
+			c.metti(m["nome"], [parte[0]], "muri", func(g: Giocattolo.Getto) -> void:
+				_muro(g, meta, posto * Transform3D(Basis(), Vector3(0, 0, float(parte[1]) * meta.z * 0.5)),
+						c.tinta(parte[0])))
+
+
+## Un muro liscio: il corpo scuro e il cappello nel colore del posto, che sporge appena. Le teste
+## del cappello restano in pari col muro: le ingoiano i piloni.
+static func _muro(g: Giocattolo.Getto, misura: Vector3, posto: Transform3D, colore: Color) -> void:
+	var cappello := minf(CAPPELLO, misura.y * 0.25)
+	g.scatola(misura - Vector3(0, 0.05, 0), 0.03, Giocattolo.corpo_calmo(colore), posto * Giocattolo._su(-0.025), 1, 0.12)
+	g.scatola(Vector3(misura.x, cappello, misura.z + 0.05), 0.03, colore,
+			posto * Giocattolo._su((misura.y - cappello) * 0.5), 1)
+
+
+static func _pianta_del_muro(misura: Vector3, posto: Transform3D) -> PackedVector2Array:
+	var fuori := PackedVector2Array()
+	for v in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+		var p: Vector3 = posto * (v * misura * 0.5)
+		fuori.append(Vector2(p.x, p.z))
+	return fuori
+
+
+static func _rocce(c: Cantiere) -> void:
+	for r: Dictionary in c.pianta.get("rocce", []):
+		c.metti(r["nome"], [r["posto"]], "muri", func(g: Giocattolo.Getto) -> void:
+			_strati(g, contorno(r["poligono"]), float(r["base"]), float(r["cima"])))
+	for s: Dictionary in c.pianta.get("soffitti", []):
+		# Un gruppo suo: il tetto della GROTTA spunta sopra i muri, e da mezza mappa con lui si
+		# disegnava tutto quello che sta sotto terra.
+		var tetto := "tetto %s" % s["nome"]
+		c.tinte[tetto.to_lower()] = c.tinta(s["posto"])
+		c.metti(s["nome"], [tetto], "muri", func(g: Giocattolo.Getto) -> void:
+			var colore := Giocattolo.corpo_calmo(c.tinta(tetto))
+			_fianchi(g, contorno(s["poligono"]), float(s["quota"]), float(s["cima"]), colore)
+			g.piatto(contorno(s["poligono"]), float(s["cima"]), Vector3.UP, colore.lightened(0.1)))
+		c.metti(s["nome"], [tetto], "pavimento 1", func(g: Giocattolo.Getto) -> void:
+			g.piatto(contorno(s["poligono"]), float(s["quota"]), Vector3.DOWN, Color.WHITE))
+
+
+## Una roccia a fasce di colore, dritta: la forma è quella che ferma.
+static func _strati(g: Giocattolo.Getto, poligono: PackedVector2Array, base: float, cima: float) -> void:
+	var quanti := maxi(1, roundi((cima - base) / 1.7))
+	for k in quanti:
+		_fianchi(g, poligono, lerpf(base, cima, float(k) / quanti), lerpf(base, cima, float(k + 1) / quanti),
+				Giocattolo.ROCCE[k % Giocattolo.ROCCE.size()])
+	g.piatto(poligono, cima, Vector3.UP, Giocattolo.CIMA_ROCCIA)
+
+
+## I fianchi dritti di un poligono fra due quote. Il fuori si prova, non si deduce dal verso.
+static func _fianchi(g: Giocattolo.Getto, poligono: PackedVector2Array, basso: float, alto: float,
+		colore: Color) -> void:
+	for i in poligono.size():
+		var p := poligono[i]
+		var q := poligono[(i + 1) % poligono.size()]
+		if p.distance_to(q) < 0.001:
+			continue
+		var fuori := (q - p).normalized().orthogonal()
+		if Geometry2D.is_point_in_polygon((p + q) * 0.5 + fuori * 0.01, poligono):
+			fuori = -fuori
+		var primo := g.vertici.size()
+		for v in [Vector3(p.x, basso, p.y), Vector3(q.x, basso, q.y), Vector3(q.x, alto, q.y), Vector3(p.x, alto, p.y)]:
+			g.vertici.append(v)
+			g.normali.append(Vector3(fuori.x, 0.0, fuori.y))
+			g.colori.append(colore)
+		g._quadro(primo, Vector3(fuori.x, 0.0, fuori.y))
+
+
+## I ripari nella mesh del loro posto; i segni, che si vedono sopra i muri da mezza mappa, in un
+## gruppo ciascuno: senza, chi vede una mongolfiera si disegna tutto quello che le sta sotto.
+static func _in_campo(c: Cantiere) -> void:
+	for voce in ["ripari", "segni"]:
+		for o: Dictionary in c.pianta.get(voce, []):
+			var gruppo: String = o["posto"] if voce == "ripari" else "segno %s" % o["nome"]
+			var colore := c.tinta(o.get("tinta", o["posto"]))
+			c.metti(o["nome"], [gruppo], "muri", func(g: Giocattolo.Getto) -> void:
+				var posto := posto_della_cosa(o)
+				if o.has("anello"):
+					var in_piedi := posto * Transform3D(Basis(Vector3.RIGHT, PI * 0.5),
+							Vector3(0, float(o["anello"]["centro"]), 0))
+					g.tornio(Gonfiabile._anello(float(o["anello"]["grande"]), float(o["anello"]["piccolo"]), 8),
+							Gonfiabile._normali_anello(8), colore, in_piedi, 28)
+					return
+				for s: Dictionary in o["solidi"]:
+					_cosa(g, s, posto * Transform3D(Basis(), _punto3(s["centro"])), colore))
+
+
+static func _cosa(g: Giocattolo.Getto, s: Dictionary, posto: Transform3D, colore: Color) -> void:
+	match String(s["forma"]):
+		"scatola":
+			var misura := _punto3(s["misura"])
+			g.scatola(misura, minf(0.3, minf(misura.x, minf(misura.y, misura.z)) * 0.3), colore, posto, 2, 0.25)
+		"cilindro":
+			var alto := float(s["alto"])
+			g.tondo(float(s["raggio"]), alto, 0.25, colore, posto * Giocattolo._su(-alto * 0.5), 18)
+		"sfera":
+			var raggio := float(s["raggio"])
+			g.tornio(Gonfiabile._cerchio(raggio, 9), Gonfiabile._normali_cerchio(9), colore, posto, 16)
+
+
+static func _archi_e_strisce(arena: Arena, c: Cantiere) -> void:
+	for a: Dictionary in c.pianta.get("aperture", []):
+		for tubo: Dictionary in _archi(c.pianta, a):
+			c.metti("arco %s" % a["nome"], a["fra"], "muri", func(g: Giocattolo.Getto) -> void:
+				_tubo(g, tubo["punti"], tubo["raggio"], c.tinta(tubo["colore"])))
+	for s: Dictionary in c.pianta.get("cadute", []):
+		var p := _punto2(s["da"])
+		var q := _punto2(s["a"])
+		var quota := float(s["quota"])
+		var dentro := (q - p).normalized().orthogonal()
+		if not arena._piano_alla_quota((p + q) * 0.5 + dentro * 0.4, quota):
+			dentro = -dentro
+		var mezzo := (p + q) * 0.5 + dentro * 0.2
+		c.metti(s["nome"], [posto_di(c.pianta, Vector3(mezzo.x, quota, mezzo.y))], "muri", func(g: Giocattolo.Getto) -> void:
+			g.scatola(Vector3(p.distance_to(q), 0.05, 0.32), 0.01, Giocattolo.CORDOLO,
+					Transform3D(Basis(Vector3.UP, atan2(-(q - p).y, (q - p).x)), Vector3(mezzo.x, quota + 0.013, mezzo.y)), 1))
+
+
+static func _tubo(g: Giocattolo.Getto, curva: PackedVector3Array, raggio: float, colore: Color) -> void:
+	var lati := 12
+	var anelli := _anelli(curva, raggio, lati)
+	var primo := g.vertici.size()
+	for anello: Array in anelli:
+		for k in lati:
+			g.vertici.append(anello[0][k])
+			g.normali.append(anello[1][k])
+			g.colori.append(colore)
+	for i in anelli.size() - 1:
+		for k in lati:
+			var a := primo + i * lati + k
+			var b := primo + i * lati + (k + 1) % lati
+			var tre := [[a, a + lati, b + lati], [a, b + lati, b]]
+			for t: Array in tre:
+				var croce := (g.vertici[t[1]] - g.vertici[t[0]]).cross(g.vertici[t[2]] - g.vertici[t[0]])
+				if croce.dot(g.normali[t[0]] + g.normali[t[2]]) > 0.0:
+					t = [t[0], t[2], t[1]]
+				g.indici.append_array(PackedInt32Array(t))
+
+
+## Le sponde: la lastra e i quattro listelli, le misure di `Muratura.sponda`, unite per posto in
+## due pezzi. Il lampo del rimbalzo è del dardo e degli anelli dell'arena, non della sponda:
+## unirle non lo tocca.
+static func _sponde(arena: Arena, c: Cantiere) -> void:
+	for s: Dictionary in c.pianta["sponde"]:
+		var dove := Vector3(float(s["centro"][0]), float(s["quota"]), float(s["centro"][1]))
+		var posto := Transform3D(Basis.from_euler(arena._giro_sponda(s) * (PI / 180.0)), dove)
+		var faccia := _punto2(s["faccia"])
+		var gruppo := posto_di(c.pianta, dove)
+		c.metti(s["nome"], [gruppo], "sponde", func(g: Giocattolo.Getto) -> void:
+			_cubo(g, Vector3(faccia.x, faccia.y, Muratura.SPESSORE_SPONDA), posto))
+		c.metti(s["nome"], [gruppo], "cornici", func(g: Giocattolo.Getto) -> void:
+			for lato: Dictionary in Muratura.lati_della_cornice(faccia):
+				_cubo(g, lato["mis"], posto * Transform3D(Basis(), lato["pos"])))
+
+
+static func _cubo(g: Giocattolo.Getto, misura: Vector3, posto: Transform3D) -> void:
+	var s := PackedVector3Array()
+	for y in [0.5, -0.5]:
+		for v in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+			s.append(posto * (Vector3(v.x, y, v.y) * misura))
+	_solido_a_spigoli(g, s, Color.WHITE, Color.WHITE)
+
+
+static func pavimento_di(colore: Color, fascia: int) -> Color:
+	var calmo := Giocattolo.calmo(colore)
+	return [calmo.darkened(0.25), calmo, calmo.lightened(0.3)][fascia]
+
+
+## I getti diventano mesh, ognuna col suo gruppo.
+static func _posa(arena: Arena, c: Cantiere) -> void:
+	var moduli := Giocattolo._materiale_dei_moduli()
+	var lastre := Muratura.lucido(Arena.SPONDA)
+	var cornici := Muratura.acceso(Arena.NEON_SPONDA, 0.85)
+	var tappeto: Texture2D = load(Giocattolo.TAPPETO)
+	for g: String in c.getti:
+		for strato: String in c.getti[g]:
+			var getto: Giocattolo.Getto = c.getti[g][strato]
+			var mesh := getto.mesh()
+			if mesh == null:
+				continue
+			var materiale: Material = moduli
+			if strato == "sponde":
+				materiale = lastre
+			elif strato == "cornici":
+				materiale = cornici
+			elif strato.begins_with("pavimento"):
+				var fascia := strato.to_int()
+				mesh = _col_tappeto(getto)
+				materiale = Gonfiabile.pavimento(tappeto, pavimento_di(c.tinta(g), fascia), fascia == 2)
+				# Le ombre cotte sono della palestra: qui, finché non si cuociono le sue, niente.
+				(materiale as ShaderMaterial).set_shader_parameter("ombre", null)
+			var pezzo := MeshInstance3D.new()
+			pezzo.name = ("%s, %s" % [g, strato]).validate_node_name()
+			pezzo.mesh = mesh
+			pezzo.material_override = materiale
+			pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pezzo.add_to_group(Giocattolo.GRUPPO)
+			pezzo.set_meta(GRUPPO, g)
+			arena.add_child(pezzo)
+
+
+## I pavimenti hanno il tappeto: quattro metri per giro, coordinate dal mondo (`Muratura._prisma`).
+static func _col_tappeto(getto: Giocattolo.Getto) -> ArrayMesh:
+	var dati := []
+	dati.resize(Mesh.ARRAY_MAX)
+	var uv := PackedVector2Array()
+	for v in getto.vertici:
+		uv.append(Vector2(v.x, v.z) * 0.25)
+	dati[Mesh.ARRAY_VERTEX] = getto.vertici
+	dati[Mesh.ARRAY_NORMAL] = getto.normali
+	dati[Mesh.ARRAY_TEX_UV] = uv
+	dati[Mesh.ARRAY_INDEX] = getto.indici
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dati)
+	return mesh
+
+
+## Fuori: la sabbia fin dove finiscono i posti, e il canyon di sempre un po' più in là, senza i
+## pali della luce della palestra. Fuori dalla tabella: è l'orizzonte.
+static func _fuori(arena: Arena, c: Cantiere) -> void:
+	var dentro := PackedVector2Array()
+	for nome: String in c.confini:
+		var suo := Geometry2D.offset_polygon(c.confini[nome], 0.3)[0]
+		if dentro.is_empty():
+			dentro = suo
+			continue
+		for pezzo in Geometry2D.merge_polygons(dentro, suo):
+			if not Geometry2D.is_polygon_clockwise(pezzo):
+				dentro = pezzo
+				break
+	var getto := Giocattolo.Getto.new()
+	for x in [-320.0, 320.0]:
+		for z in [-320.0, 320.0]:
+			var quarto := PackedVector2Array([Vector2.ZERO, Vector2(x, 0), Vector2(x, z), Vector2(0, z)])
+			for pezzo in Geometry2D.clip_polygons(quarto, dentro):
+				getto.piatto(pezzo, -0.02, Vector3.UP, Apertura.SABBIA)
+	var materiale := Giocattolo._materiale_dei_moduli()
+	Giocattolo._posa(arena, getto.mesh(), materiale, "terreno")
+	Giocattolo._fuori(arena, materiale, 18.0, false)
+
+
+# ------------------------------------------------------------------ le cose da prendere
+
+## Le cose che si vedono e non si uniscono — sfere, bersagli, dischi — ognuna nel suo gruppo:
+## fra loro e la camera può esserci un muro anche quando il loro posto si vede.
+static func segna_le_cose(sfere: Array, bersagli: Array, dischi: Array) -> void:
+	for voce: Array in [["sfera", sfere], ["bersaglio", bersagli], ["disco", dischi]]:
+		for i in (voce[1] as Array).size():
+			(voce[1][i] as Node).set_meta(GRUPPO, "%s %d" % [voce[0], i])
+
+
+# ------------------------------------------------------------------ attrezzi
+
+static func contorno(punti: Array) -> PackedVector2Array:
+	var fuori := PackedVector2Array()
+	for p in punti:
+		fuori.append(_punto2(p))
+	return fuori
+
+
+static func _punto2(p: Array) -> Vector2:
+	return Vector2(float(p[0]), float(p[1]))
+
+
+static func _punto3(p: Array) -> Vector3:
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))

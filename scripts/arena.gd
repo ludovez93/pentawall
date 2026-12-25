@@ -8,8 +8,8 @@ extends Node3D
 ## 66 × 66 fino al 06/10/2026: dal telefono «arena piccola», ed è tornata alla misura
 ## di Amateur del 1999 (tappa 11, blocco E, `tools/scala_pianta.py`).
 ##
-## **La pianta non sta in questo file.** Sta in `arene/palestra.json`, che è la
-## sorgente unica: da lì si disegna la planimetria (`planimetrie/pianta_nostra.py`,
+## **La pianta non sta in questo file.** Sta in `arene/palestra.json` (`Mappe` tiene
+## l'elenco delle mappe e dei loro file), che è la sorgente unica: da lì si disegna la planimetria (`planimetrie/pianta_nostra.py`,
 ## nello stesso stile delle 39 mappe del 1999) e da lì si costruisce la scena. Un
 ## disegno che nasce dallo stesso file dell'arena non può raccontarne una diversa,
 ## ed è per questo che si può ragionare sulla carta prima di costruire — che è
@@ -18,13 +18,6 @@ extends Node3D
 ##
 ## Le quattro quote hanno un nome, e sono il modo in cui ci si orienta senza
 ## mappa: **catino −2, campo 0, terrazze +3,5, ballatoio +7**.
-
-const PIANTA := "res://arene/palestra.json"
-
-## La rete di cammino, **cotta in anticipo** da `tools/cuoci_percorsi.gd` e salvata
-## accanto alla pianta. Non si cuoce all'apertura: la pagina web gira senza thread,
-## e lì la cottura sarebbe mezzo secondo di gioco fermo appena aperto il link.
-const RETE := "res://arene/palestra_cammino.res"
 
 const SPESSORE_PIANO := 0.6
 const SPESSORE_RAMPA := 0.45
@@ -58,6 +51,11 @@ const ATTESA_ANNUNCIO := 3.0
 ## prova. Dal banco di prova («ARENA LIBERA») si arriva con questa spenta, e
 ## l'arena è quella di sempre.
 static var modo_partita := false
+
+## **Quale mappa si apre** (`Mappe`, tappa 17). La mette l'ingresso prima di preparare
+## l'arena, o un attrezzo; chi non dice niente apre quella di serie, qualunque cosa abbia
+## scelto il telefono.
+static var mappa := Mappe.DI_SERIE
 
 ## **L'arena che si prepara dietro l'ingresso** (tappa 9, 03/10/2026). Accesa da
 ## chi la costruisce in una vetrina invisibile: si fa solo il mondo — muri, pubblico,
@@ -223,6 +221,7 @@ const SCORCIATOIE := {KEY_C: "colore", KEY_S: "sponde", KEY_A: "poligono", KEY_P
 const ANELLI_IN_RISERVA := 12
 const VITA_ANELLO := 0.36
 
+var _mappa := ""
 var _pianta: Dictionary = {}
 ## I pezzi di ogni zona dopo il ritaglio delle rampe che le passano sotto, nello
 ## stesso ordine della pianta (`_ritaglia_le_rampe`).
@@ -331,21 +330,26 @@ func _ready() -> void:
 	# **Il mondo**, in passi. Preparata dietro l'ingresso, fra un passo e l'altro
 	# l'arena lascia passare un fotogramma: sul telefono l'arena intera costava un
 	# fotogramma solo da secondi, e così il palco continua a muoversi.
-	_pianta = carica_pianta()
+	_mappa = mappa
+	_pianta = carica_pianta(Mappe.pianta(_mappa))
 	# L'arena aperta (tappa 11): la stessa pianta, coi muri più bassi.
-	_pianta = Apertura.apri(_pianta)
+	if bool(Mappe.dati(_mappa)["apertura"]):
+		_pianta = Apertura.apri(_pianta)
 	_ambiente()
 	_costruisci()
 	await _respiro()
 	_prepara_le_rinascite()
 	await _respiro()
-	_tabellone = Vestizione.arreda_arena(self)
-	await _respiro()
-	_pubblico()
 	# L'aspetto (tappa 10): si veste prima della luce per vertice, così i pezzi che aggiunge
 	# la calcolano sui vertici come tutti gli altri. Lo fa a passi, un fotogramma l'uno quando
 	# si prepara dietro l'ingresso.
-	await Aspetto.veste(self)
+	if Posti.e_a_posti(_pianta):
+		await Posti.veste(self)
+	else:
+		_tabellone = Vestizione.arreda_arena(self)
+		await _respiro()
+		_pubblico()
+		await Aspetto.veste(self)
 	_sfuma_da_vicino()
 	# Le bandiere della GARA nascono sempre, spente: così l'arena preparata dietro
 	# l'ingresso le scalda con tutto il resto, qualunque modalità si scelga dopo.
@@ -380,6 +384,10 @@ func _ready() -> void:
 	add_child(_pillole)
 	_pillole.concorrenti = _corpi_in_campo
 	_pillole.presa.connect(_su_pillola_presa)
+	if Posti.e_a_posti(_pianta):
+		Posti.segna_le_cose(_potenziamenti._sfere.map(func(s: Dictionary) -> Node: return s["nodo"]),
+				_bersagli, _bonus)
+		Vista.accendi(self, Mappe.vista(_mappa), Mappe.pianta(_mappa))
 	await _respiro()
 	_giocatore = Giocatore.new()
 	add_child(_giocatore)
@@ -613,7 +621,7 @@ func entra_in_campo() -> void:
 
 ## La pianta si legge da un file di testo, non da un file del motore: si apre con
 ## un editor qualunque, si confronta con la planimetria e si corregge a mano.
-static func carica_pianta(percorso := PIANTA) -> Dictionary:
+static func carica_pianta(percorso := Mappe.pianta(Mappe.DI_SERIE)) -> Dictionary:
 	var testo := FileAccess.get_file_as_string(percorso)
 	assert(testo != "", "pianta non trovata: %s" % percorso)
 	var letto: Variant = JSON.parse_string(testo)
@@ -628,6 +636,35 @@ func _costruisci() -> void:
 	_pezzi.clear()
 	for zona in zone:
 		_pezzi.append(_ritaglia_le_rampe(_contorno(zona["poligono"]), float(zona["quota"])))
+	if Posti.e_a_posti(_pianta):
+		Posti.solidi(self)
+	else:
+		_solidi_della_palestra(zone)
+
+	for s in _pianta["sponde"]:
+		var faccia := Vector2(float(s["faccia"][0]), float(s["faccia"][1]))
+		var dove := Vector3(float(s["centro"][0]), float(s["quota"]), float(s["centro"][1]))
+		Muratura.sponda(self, dove, faccia, _giro_sponda(s),
+				SPONDA, NEON_SPONDA, not Posti.e_a_posti(_pianta))
+
+	for b in _pianta["bersagli"]:
+		var dove := Vector3(float(b["dove"][0]), float(b["quota"]), float(b["dove"][1]))
+		_aggiungi_bersaglio(dove, Color(0.32, 0.92, 0.56) if b["solo_di_sponda"]
+				else Color(0.26, 0.74, 1.0))
+
+	# I bersagli bonus: dove, quanto valgono e quanto restano spenti lo dice la pianta,
+	# come nel 1999 lo diceva chi disegnava la mappa.
+	for b in _pianta.get("bonus", []):
+		var bonus := BersaglioBonus.crea(self, Vector3(float(b["dove"][0]), float(b["quota"]),
+				float(b["dove"][1])), float(b["giro"]), int(b["valore"]), float(b["spento"]))
+		bonus.conta = _si_puo_segnare
+		bonus.preso.connect(_su_bonus_preso.bind(bonus))
+		_bonus.append(bonus)
+
+
+## Pavimenti, cordoli, rampe e muri della palestra, ognuno col suo pezzo da vedere: se li
+## riprende `Giocattolo` quando la veste.
+func _solidi_della_palestra(zone: Array) -> void:
 	for i in zone.size():
 		var contorno := _contorno(zone[i]["poligono"])
 		var solidi: Array[PackedVector2Array] = []
@@ -662,26 +699,6 @@ func _costruisci() -> void:
 					Vector3(0, float(m.get("giro", 0)), 0))
 		corpo.add_to_group(GRUPPO_PARETI)
 		corpo.set_meta(&"muro", i)
-
-	for s in _pianta["sponde"]:
-		var faccia := Vector2(float(s["faccia"][0]), float(s["faccia"][1]))
-		var dove := Vector3(float(s["centro"][0]), float(s["quota"]), float(s["centro"][1]))
-		Muratura.sponda(self, dove, faccia, _giro_sponda(s),
-				SPONDA, NEON_SPONDA)
-
-	for b in _pianta["bersagli"]:
-		var dove := Vector3(float(b["dove"][0]), float(b["quota"]), float(b["dove"][1]))
-		_aggiungi_bersaglio(dove, Color(0.32, 0.92, 0.56) if b["solo_di_sponda"]
-				else Color(0.26, 0.74, 1.0))
-
-	# I bersagli bonus: dove, quanto valgono e quanto restano spenti lo dice la pianta,
-	# come nel 1999 lo diceva chi disegnava la mappa.
-	for b in _pianta.get("bonus", []):
-		var bonus := BersaglioBonus.crea(self, Vector3(float(b["dove"][0]), float(b["quota"]),
-				float(b["dove"][1])), float(b["giro"]), int(b["valore"]), float(b["spento"]))
-		bonus.conta = _si_puo_segnare
-		bonus.preso.connect(_su_bonus_preso.bind(bonus))
-		_bonus.append(bonus)
 
 
 ## **Dove un pavimento si vede.** Nella pianta i quattro passaggi diagonali passano
@@ -885,7 +902,9 @@ func _piano_alla_quota(dove: Vector2, quota: float) -> bool:
 	return false
 
 
-## La rete di cammino: si carica, non si cuoce.
+## La rete di cammino: si carica, non si cuoce. L'ha **cotta in anticipo**
+## `tools/cuoci_percorsi.gd`, accanto alla pianta: la pagina web gira senza thread, e lì la
+## cottura sarebbe mezzo secondo di gioco fermo appena aperto il link.
 ##
 ## È il pezzo che permette all'avversario di **camminare** invece di girarti
 ## intorno: in una stanza sola bastava tenersi a distanza, qui con rampe, scala e
@@ -895,11 +914,12 @@ func _piano_alla_quota(dove: Vector2, quota: float) -> bool:
 ## Se il file non c'è, l'arena si apre lo stesso e il bot torna a fare quello che
 ## faceva prima: una rete che manca non deve togliere il gioco.
 func _rete_di_cammino() -> void:
-	if not ResourceLoader.exists(RETE):
-		push_warning("la rete di cammino non c'è: %s — si gioca senza percorsi" % RETE)
+	var rete := Mappe.rete(_mappa)
+	if not ResourceLoader.exists(rete):
+		push_warning("la rete di cammino non c'è: %s — si gioca senza percorsi" % rete)
 		return
 	var regione := NavigationRegion3D.new()
-	regione.navigation_mesh = load(RETE)
+	regione.navigation_mesh = load(rete)
 	add_child(regione)
 
 
@@ -1026,6 +1046,11 @@ func partenza() -> int:
 
 func pianta() -> Dictionary:
 	return _pianta
+
+
+## Quale mappa è questa (`Mappe`): la dice la sonda.
+func mappa_aperta() -> String:
+	return _mappa
 
 
 func giocatore() -> Giocatore:
@@ -2734,6 +2759,13 @@ func _prepara_le_rinascite() -> void:
 	var partenze: Array = _pianta["partenze"]
 	for i in partenze.size():
 		_rinascite.append({"dove": _dove_partenza(i), "giro": float(partenze[i]["giro"])})
+	# Una mappa a posti li ha scritti nella pianta: quattro per posto, le partenze comprese.
+	if _pianta.has("ricomparse"):
+		for r: Dictionary in _pianta["ricomparse"]:
+			var dove := Vector3(float(r["dove"][0]), float(r["quota"]) + 0.4, float(r["dove"][1]))
+			if not _rinascite.any(func(c: Dictionary) -> bool: return dove.is_equal_approx(c["dove"])):
+				_rinascite.append({"dove": dove, "giro": float(r["giro"])})
+		return
 	# Muri e rampe letti una volta sola, e per ogni pavimento solo quelli alla sua
 	# altezza: sul PC la prima stesura costava 50-68 ms in un fotogramma.
 	var muri: Array = []

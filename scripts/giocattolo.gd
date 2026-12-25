@@ -659,7 +659,10 @@ static func _rampa_in(pianta: Dictionary, dove: Vector2, quota: float) -> bool:
 ## **Fuori dai perimetri**: il canyon e i pali della luce. Sta tutto oltre i muri, più
 ## alto di loro: da dentro se ne vede la parte che spunta sopra i dodici metri, ed è
 ## lì che va l'orizzonte. Niente collisione e niente camera che ci arrivi.
-static func _fuori(arena: Node3D, materiale: Material) -> void:
+##
+## `piu_in_la` allontana il primo anello e `coi_pali` spegne i pali della luce, che stanno agli
+## angoli della palestra: le mappe a posti sono più larghe (`Posti._fuori`).
+static func _fuori(arena: Node3D, materiale: Material, piu_in_la := 0.0, coi_pali := true) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	var getti: Array[Getto] = [Getto.new(), Getto.new(), Getto.new(), Getto.new()]
@@ -674,7 +677,7 @@ static func _fuori(arena: Node3D, materiale: Material) -> void:
 		# Il canyon sta undici metri più in là (tappa 14): fuori dal perimetro ci sono le
 		# tribune, e una roccia ci entrava dentro fino a coprire il tabellone. Gli stessi
 		# tiri a caso, la stessa figura.
-		distanza += 11.0
+		distanza += 11.0 + piu_in_la
 		var centro := Vector2(cos(angolo), sin(angolo)) * distanza
 		_roccia(getti[_quadrante(centro)], centro, rng.randf_range(14.5, 20.6),
 				rng.randf_range(26.7, 41.2), ROCCE_VICINE, rng)
@@ -687,7 +690,7 @@ static func _fuori(arena: Node3D, materiale: Material) -> void:
 				rng.randf_range(36.4, 55.8), ROCCE_LONTANE, rng)
 	# I pali della luce: sugli angoli e a metà dei lati, appena fuori dal perimetro.
 	for dove in [Vector2(-47, -47), Vector2(47, -47), Vector2(47, 47), Vector2(-47, 47),
-			Vector2(0, -48.5), Vector2(48.5, 0), Vector2(0, 48.5), Vector2(-48.5, 0)]:
+			Vector2(0, -48.5), Vector2(48.5, 0), Vector2(0, 48.5), Vector2(-48.5, 0)] if coi_pali else []:
 		_palo(getti[_quadrante(dove)], dove)
 	for k in getti.size():
 		_posa(arena, getti[k].mesh(), materiale, "fuori %d" % k)

@@ -1,0 +1,133 @@
+class_name Mappe
+extends RefCounted
+
+## **Le mappe del gioco, in un posto solo** (tappa 17, blocco B, 25/12/2026).
+##
+## Una mappa è una riga di `elenco`: la chiave, il nome a schermo, dove si può giocare. I suoi
+## file si chiamano tutti come la chiave: `<chiave>.json` la pianta, `<chiave>_cammino.res` la
+## rete di cammino (con l'impronta accanto, `<chiave>_cammino.json`), `<chiave>_vista.json` la
+## tabella di cosa si vede da dove (`Vista`; può mancare).
+##
+## **Una mappa senza pianta o senza rete non esiste**: non si sceglie, non compare, non rompe
+## niente. Si aggiungono i file e c'è.
+##
+## La scelta sta dietro i cinque tocchi della Home e resta salvata sul telefono come la
+## modalità, ma **per nome, non per numero**: il giorno che una delle due mappe nuove se ne va,
+## chi l'aveva scelta torna a quella di serie e non finisce nell'altra.
+
+const DI_SERIE := "palestra"
+
+## `apertura`: la pianta è quella della palestra chiusa del 1999 e passa da `Apertura.apri`; le
+## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
+## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei).
+static var elenco: Array[Dictionary] = [
+	{"chiave": "palestra", "nome": "OGGI", "cartella": "res://arene", "apertura": true,
+			"modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
+	{"chiave": "piana", "nome": "PIANA", "cartella": "res://arene", "apertura": false,
+			"modi": [Modalita.SCONTRO]},
+	{"chiave": "alta", "nome": "ALTA", "cartella": "res://arene", "apertura": false,
+			"modi": [Modalita.SCONTRO]},
+]
+
+## **La mappa finta dei collaudi**: due posti, un'apertura, una rampa, e una forma per tipo. Sta
+## fuori dall'elenco, quindi nel gioco non si può scegliere; la aprono solo gli attrezzi, per
+## nome (`mappa=finta`).
+const FINTA := {"chiave": "finta", "nome": "FINTA", "cartella": "res://tools/finta",
+		"apertura": false, "modi": [0]}
+
+## Il file della scelta. I collaudi ne usano uno loro: girano insieme, e quello del telefono non si
+## tocca.
+static var file := "user://mappa.cfg"
+static var _scelta := ""
+
+
+# ------------------------------------------------------------------ i file
+
+static func dati(chiave: String) -> Dictionary:
+	for m in elenco:
+		if m["chiave"] == chiave:
+			return m
+	return FINTA if chiave == FINTA["chiave"] else {}
+
+
+static func pianta(chiave: String) -> String:
+	return "%s/%s.json" % [dati(chiave)["cartella"], chiave]
+
+
+static func rete(chiave: String) -> String:
+	return "%s/%s_cammino.res" % [dati(chiave)["cartella"], chiave]
+
+
+static func impronta(chiave: String) -> String:
+	return "%s/%s_cammino.json" % [dati(chiave)["cartella"], chiave]
+
+
+static func vista(chiave: String) -> String:
+	return "%s/%s_vista.json" % [dati(chiave)["cartella"], chiave]
+
+
+static func pronta(chiave: String) -> bool:
+	return FileAccess.file_exists(pianta(chiave)) and ResourceLoader.exists(rete(chiave))
+
+
+## Le chiavi delle mappe che hanno i loro file, nell'ordine dell'elenco.
+static func pronte() -> Array[String]:
+	var fuori: Array[String] = []
+	for m in elenco:
+		if pronta(m["chiave"]):
+			fuori.append(m["chiave"])
+	return fuori
+
+
+# ------------------------------------------------------------------ la scelta
+
+## La mappa scelta, letta una volta dal telefono. Niente file, file rovinato, un nome che non
+## c'è (più) o una mappa rimasta senza i suoi file: quella di serie.
+static func scelta() -> String:
+	if _scelta == "":
+		var cfg := ConfigFile.new()
+		_scelta = str(cfg.get_value("mappa", "scelta", DI_SERIE)) if cfg.load(file) == OK else DI_SERIE
+	return _scelta if pronte().has(_scelta) else DI_SERIE
+
+
+static func scegli(chiave: String) -> void:
+	_scelta = chiave
+	var cfg := ConfigFile.new()
+	cfg.set_value("mappa", "scelta", chiave)
+	cfg.save(file)
+
+
+## Alla mappa seguente, in tondo.
+static func avanti() -> void:
+	var tutte := pronte()
+	scegli(tutte[(tutte.find(scelta()) + 1) % tutte.size()])
+
+
+## La mappa che si apre giocando in `modo`: quella scelta, se ci si può giocare.
+static func per(modo: int) -> String:
+	return scelta() if (dati(scelta())["modi"] as Array).has(modo) else DI_SERIE
+
+
+# ------------------------------------------------------------------ gli attrezzi
+
+## La mappa chiesta sulla riga di comando di un attrezzo (`-- mappa=piana`): quella di serie se
+## non la chiede nessuno, vuota — e l'attrezzo si ferma — se il nome non esiste o le manca la
+## pianta. Con un nome sbagliato non si ripiega: si cuocerebbe sopra la rete di un'altra.
+static func da_riga() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("mappa="):
+			var chiave := a.trim_prefix("mappa=")
+			if dati(chiave).is_empty() or not FileAccess.file_exists(pianta(chiave)):
+				printerr("la mappa «%s» non c'è, o le manca la pianta" % chiave)
+				return ""
+			return chiave
+	return DI_SERIE
+
+
+## Gli altri argomenti dell'attrezzo, senza la mappa.
+static func argomenti() -> PackedStringArray:
+	var fuori := PackedStringArray()
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("mappa="):
+			fuori.append(a)
+	return fuori

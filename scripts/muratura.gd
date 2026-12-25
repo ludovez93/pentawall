@@ -162,13 +162,17 @@ static func _campioni(meta: float, raggio: float, segmenti: int) -> PackedFloat3
 ## Si dà la faccia (larghezza × altezza) e la rotazione, non tre misure: una
 ## sponda è un piano orientato, e dirlo in questo modo rende impossibile
 ## costruirne una per sbaglio spessa come un muro.
+##
+## `con_la_pelle` spenta fa solo il solido: nelle mappe a posti il disegno di tutte le sponde di
+## un posto è unito (`Posti._sponde`).
 static func sponda(genitore: Node, centro: Vector3, faccia: Vector2, giro: Vector3,
-		colore: Color, neon: Color) -> StaticBody3D:
+		colore: Color, neon: Color, con_la_pelle := true) -> StaticBody3D:
 	var misura := Vector3(faccia.x, faccia.y, SPESSORE_SPONDA)
 	var corpo := _corpo(genitore, centro, misura, giro, Strati.MONDO)
 	corpo.add_to_group(GRUPPO_SPONDE)
-	_pelle(corpo, misura, lucido(colore))
-	_cornice(corpo, faccia, neon)
+	if con_la_pelle:
+		_pelle(corpo, misura, lucido(colore))
+		_cornice(corpo, faccia, neon)
 	return corpo
 
 
@@ -357,17 +361,8 @@ static func _pelle(corpo: Node3D, misura: Vector3, materiale: StandardMaterial3D
 ## tutte e due le facce e da qualunque angolo, che è il punto — la sponda va
 ## riconosciuta anche di scorcio, mentre si corre.
 static func _cornice(corpo: Node3D, faccia: Vector2, neon: Color) -> void:
-	var s := LISTELLO
-	var profondita := SPESSORE_SPONDA + s
-	var meta_x := faccia.x * 0.5
-	var meta_y := faccia.y * 0.5
 	var materiale := acceso(neon, 0.85)
-	for lato in [
-		{"pos": Vector3(0, meta_y, 0), "mis": Vector3(faccia.x + s, s, profondita)},
-		{"pos": Vector3(0, -meta_y, 0), "mis": Vector3(faccia.x + s, s, profondita)},
-		{"pos": Vector3(-meta_x, 0, 0), "mis": Vector3(s, faccia.y + s, profondita)},
-		{"pos": Vector3(meta_x, 0, 0), "mis": Vector3(s, faccia.y + s, profondita)},
-	]:
+	for lato in lati_della_cornice(faccia):
 		var pezzo := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
 		mesh.size = lato["mis"]
@@ -376,6 +371,19 @@ static func _cornice(corpo: Node3D, faccia: Vector2, neon: Color) -> void:
 		pezzo.material_override = materiale
 		pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		corpo.add_child(pezzo)
+
+
+static func lati_della_cornice(faccia: Vector2) -> Array:
+	var s := LISTELLO
+	var profondita := SPESSORE_SPONDA + s
+	var meta_x := faccia.x * 0.5
+	var meta_y := faccia.y * 0.5
+	return [
+		{"pos": Vector3(0, meta_y, 0), "mis": Vector3(faccia.x + s, s, profondita)},
+		{"pos": Vector3(0, -meta_y, 0), "mis": Vector3(faccia.x + s, s, profondita)},
+		{"pos": Vector3(-meta_x, 0, 0), "mis": Vector3(s, faccia.y + s, profondita)},
+		{"pos": Vector3(meta_x, 0, 0), "mis": Vector3(s, faccia.y + s, profondita)},
+	]
 
 
 ## Un pavimento di forma qualunque, dato il suo contorno visto dall'alto.
