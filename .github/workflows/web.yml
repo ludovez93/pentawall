@@ -104,6 +104,13 @@ jobs:
           # dica: qui si verifica che sia nata dalla pianta di oggi.
           "$GODOT" --headless --path . -s tools/prova_arena.gd
 
+      - name: Collauda la camera
+        run: |
+          set -euo pipefail
+          # La tappa 18, passo 8: sotto le rampe la camera ci passava attraverso, accanto a uno
+          # stipite saltava da una spalla all'altra, e rinascendo per un attimo stava in un muro.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_camera.gd
+
       - name: Collauda le mappe
         run: |
           set -euo pipefail

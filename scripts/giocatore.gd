@@ -57,7 +57,10 @@ var _corsa_libera := PhysicsShapeQueryParameters3D.new()
 ## e quando dal posto di sempre esce dall'inquadratura la camera ne cerca un altro: **più alto**, se dietro
 ## c'è una cosa bassa da scavalcare; **sopra la testa o sull'altra spalla**, se il muro è di fianco. Mai più
 ## in basso: accostata alla nuca, la camera vedeva il casco coprire mezzo schermo (scatti del 25/12/2026).
-## La camera guarda sempre dove guarda la testa: la mira non cambia.
+## La camera guarda sempre dove guarda la testa: il verso non cambia. Il punto mirato sì: da una spalla
+## all'altra il mirino si sposta di un metro e settanta a pollice fermo, ed esce da un avversario. Correndo di
+## lato accanto a uno stipite succedeva fino a sedici volte in quattro secondi (revisione del 25/12/2026). Per
+## questo **l'altra spalla parte svantaggiata, e una volta passati ci si resta due secondi** (`_cerca`).
 ## Sono posti della spalla (destra, su) rispetto agli occhi; il primo è quello di sempre.
 const SPALLE: Array[Vector2] = [Vector2(SPALLA_TERZA, SOPRA_TERZA),
 	Vector2(0.85, 1.2), Vector2(0.45, 1.2), Vector2(0.0, 1.2),
@@ -72,6 +75,10 @@ const BRACCIO_LARGO := 2.2      ## metri: con tanto braccio il posto di sempre v
 const SPOSTA_SPALLA := 14.0     ## quanto in fretta la spalla va al posto nuovo (1/s)
 const ALLUNGA_BRACCIO := 14.0   ## m/s
 const FRA_POCO := 0.12          ## secondi
+const ALTRA_SPALLA := 0.3       ## quanto dev'essere migliore un posto dall'altra parte, oltre al resto
+const ATTESA_SPALLA := 2.2      ## secondi: in quattro, al più due cambi
+## Dal mezzo della testa della capsula agli occhi: da lì ogni solido sta ad almeno `RAGGIO_CORPO`.
+const COLLO := ALTEZZA_OCCHI - ALTEZZA_CORPO + RAGGIO_CORPO
 ## Il campo in terza persona (tappa 11, blocco C2): con 75 gradi un corpo a quindici metri
 ## era un tredicesimo dello schermo, con 60 è un nono (Fable, `fable-c2.md`).
 const CAMPO_TERZA := 60.0
@@ -170,6 +177,7 @@ var _spalla_voluta := SPALLE[0]
 var _cercate := 0
 var _migliore := SPALLE[0]
 var _voto_migliore := 0.0
+var _dal_cambio := ATTESA_SPALLA   ## da quanto si sta da questa parte
 var _rado := 0.0
 var _si_dirada := false
 var _giro_di_prima := 0.0
@@ -274,6 +282,14 @@ func punta(giro_gradi: float, pendenza_gradi: float) -> void:
 	rotation.y = deg_to_rad(giro_gradi)
 	_pendenza = clampf(deg_to_rad(pendenza_gradi), -PENDENZA_MASSIMA, PENDENZA_MASSIMA)
 	_testa.rotation.x = _pendenza
+	_camera_nuova = COMPARSA
+	if not is_inside_tree():
+		return
+	# Subito, non al prossimo passo: un dardo che colpisce sposta chi gioca dopo che il suo passo è già fatto, e
+	# per un fotogramma la camera stava dal posto nuovo col braccio di quello vecchio, anche dentro un muro.
+	_cerca_la_spalla(1.0 / Engine.physics_ticks_per_second)
+	_metti_la_spalla()
+	_camera.position.z = _braccio.spring_length
 	_camera_nuova = COMPARSA
 
 
@@ -740,9 +756,9 @@ func _metti_la_spalla() -> void:
 	var quota := smoothstep(0.0, 1.0, _mescola)
 	_braccio.position = _spalla_libera(_testa.global_transform, _spalla * (1.0 - quota))
 	# Chi striscia lungo un muro ha la spalla rientrata: finito il muro la riporta fuori scorrendo, non
-	# in un colpo solo dietro lo spigolo.
+	# in un colpo solo dietro lo spigolo. Mai sotto gli occhi: lì ci porta solo il soffitto, a ogni giro da capo.
 	if quota == 0.0:
-		_spalla = Vector2(_braccio.position.x, _braccio.position.y)
+		_spalla = Vector2(_braccio.position.x, maxf(_braccio.position.y, 0.0))
 
 
 ## Dove sta la spalla della camera, e quanto può essere lungo il braccio: a ogni passo della fisica,
@@ -755,6 +771,7 @@ func _cerca_la_spalla(delta: float) -> void:
 	_giro_di_prima = rotation.y
 	if _camera_nuova > 0.0:
 		_giro_al_secondo = 0.0
+	_dal_cambio += delta
 	var fra_poco := _testa_fra(FRA_POCO)
 	var adesso := minf(_braccio.spring_length, _braccio.get_hit_length())
 	var poi := _posto_che_vede(fra_poco, _spalla).z
@@ -762,6 +779,7 @@ func _cerca_la_spalla(delta: float) -> void:
 	# guarda metà dei posti a passo: tutti insieme erano un millesimo di secondo.
 	if _camera_nuova > 0.0:
 		_spalla_voluta = SPALLE[0]
+		_dal_cambio = ATTESA_SPALLA
 		_cercate = 0
 		_cerca([fra_poco, fra_poco])
 		if _cercate > 0:
@@ -788,7 +806,7 @@ func _cerca_la_spalla(delta: float) -> void:
 func _testa_fra(secondi: float) -> Transform3D:
 	var dove := Transform3D(Basis(Vector3.UP, rotation.y + _giro_al_secondo * secondi), Vector3.ZERO) * _testa.transform
 	var passo := Vector3(velocity.x, 0.0, velocity.z) * secondi
-	dove.origin = _testa.global_position + passo * _corre(_testa.global_position, passo, _sfera_spalla)
+	dove.origin = _testa.global_position + passo * _corre(_testa.global_position + Vector3.DOWN * COLLO, passo, _sfera_spalla)
 	return dove
 
 
@@ -797,15 +815,18 @@ func _cerca(teste: Array[Transform3D]) -> void:
 		_cercate += 1
 		return
 	if _cercate == 0:
-		if _voto_della_spalla(SPALLE[0], teste) >= 1.0:
-			_spalla_voluta = SPALLE[0]
+		if (_spalla_voluta.x >= 0.0 or _dal_cambio >= ATTESA_SPALLA) and _voto_della_spalla(SPALLE[0], teste) >= 1.0:
+			_vai_alla_spalla(SPALLE[0])
 			return
-		# Chi c'è già ha un vantaggio, e l'altra spalla è lontana: fra due posti che si equivalgono la
-		# camera non va avanti e indietro.
+		# Chi c'è già ha un vantaggio, e uno lontano è svantaggiato: fra due posti che si equivalgono la camera
+		# non va avanti e indietro.
 		_migliore = _spalla_voluta
 		_voto_migliore = _voto_della_spalla(_migliore, teste) + 0.2
 	for posto: Vector2 in SPALLE.slice(_cercate, _cercate + 4):
-		var svantaggio := 0.25 * posto.distance_to(_spalla)
+		var di_la := (posto.x < 0.0) != (_spalla_voluta.x < 0.0)
+		if di_la and _dal_cambio < ATTESA_SPALLA:
+			continue
+		var svantaggio := 0.25 * posto.distance_to(_spalla) + (ALTRA_SPALLA if di_la else 0.0)
 		var suo := _voto_della_spalla(posto, teste, _voto_migliore + svantaggio) - svantaggio
 		if suo > _voto_migliore:
 			_voto_migliore = suo
@@ -814,7 +835,13 @@ func _cerca(teste: Array[Transform3D]) -> void:
 	if _cercate >= SPALLE.size():
 		# Due passi di riposo, poi si ricomincia: un posto nuovo quindici volte al secondo basta.
 		_cercate = -2
-		_spalla_voluta = _migliore
+		_vai_alla_spalla(_migliore)
+
+
+func _vai_alla_spalla(posto: Vector2) -> void:
+	if (posto.x < 0.0) != (_spalla_voluta.x < 0.0):
+		_dal_cambio = 0.0
+	_spalla_voluta = posto
 
 
 ## Dove finisce la camera con la spalla lì, rispetto agli occhi: la spalla fin dove arriva, e il braccio
@@ -835,13 +862,15 @@ func _posto_che_vede(testa: Transform3D, spalla: Vector2) -> Vector3:
 	return posto
 
 
-## Quanta strada fa una sfera prima di toccare un solido: da 0 a 1. La domanda è sempre la stessa, che si
-## riempie: se ne fanno una decina a ogni passo.
+## Quanta strada fa una sfera prima di toccare un solido: da 0 a 1. Si ferma **un centimetro prima**: da lì ne parte
+## un'altra, e una sfera che nasce a contatto il motore la fa passare. La domanda è sempre la stessa, che si riempie:
+## se ne fanno una decina a ogni passo.
 func _corre(da: Vector3, quanto: Vector3, sfera: Shape3D) -> float:
 	_corsa_libera.shape = sfera
 	_corsa_libera.transform = Transform3D(Basis.IDENTITY, da)
 	_corsa_libera.motion = quanto
-	return get_world_3d().direct_space_state.cast_motion(_corsa_libera)[0]
+	var libera := get_world_3d().direct_space_state.cast_motion(_corsa_libera)[0]
+	return libera if libera >= 1.0 else maxf(libera - 0.01 / maxf(quanto.length(), 0.01), 0.0)
 
 
 func _casco() -> Vector3:
@@ -904,11 +933,20 @@ func _voto_da(spalla: Vector2, testa: Transform3D) -> float:
 ##
 ## Prima in su, poi di lato (tappa 18): in diagonale, contro un muro di fianco la spalla perdeva anche
 ## l'altezza, e il casco finiva sul mirino.
+##
+## **E si parte dal collo, non dagli occhi** (tappa 18, passo 8): chi cammina sotto una rampa finché lo ferma ha gli
+## occhi a venti centimetri dal soffitto, la sfera ci nasceva dentro, il motore ignorava la rampa e la camera
+## passava di sopra: schermo pieno di rampa, e nessun personaggio (`tools/prova_camera.gd`).
 func _spalla_libera(testa: Transform3D, spalla: Vector2) -> Vector3:
-	var su := testa.basis.y * spalla.y
-	su *= _corre(testa.origin, su, _sfera_spalla)
+	var su := Vector3.UP * COLLO
+	var da := testa.origin - su
+	su = su * _corre(da, su, _sfera_spalla) - su
+	da = testa.origin + su
+	var alza := testa.basis.y * spalla.y
+	alza *= _corre(da, alza, _sfera_spalla)
+	su += alza
 	var lato := testa.basis.x * spalla.x
-	lato *= _corre(testa.origin + su, lato, _sfera_spalla)
+	lato *= _corre(da + alza, lato, _sfera_spalla)
 	return Vector3(lato.dot(testa.basis.x), su.dot(testa.basis.y), 0.0)
 
 

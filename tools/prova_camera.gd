@@ -1,0 +1,283 @@
+extends SceneTree
+
+## Collaudo della **camera in terza persona** (tappa 18, passo 8), sui guasti trovati dalla revisione del 25/12/2026:
+## - **sotto una rampa** la camera ci passava attraverso, e lo schermo era pieno di rampa senza personaggio. Si cammina
+##   sotto ogni rampa finché ferma, e lì ci si gira tutt'intorno;
+## - **accanto a uno stipite** saltava da una spalla all'altra fino a sedici volte in quattro secondi, e il mirino con
+##   lei. Si va avanti e indietro di lato in sessanta punti della mappa;
+## - **alla rinascita** per un fotogramma stava dentro un muro. Si rinasce come fa rinascere un dardo, cioè dopo che il
+##   passo di chi gioca è già fatto.
+##
+## La partita sta in un `SubViewport` della forma del telefono: senza schermo la finestra di Godot è quadrata, e la
+## camera sceglie la spalla dalla forma dell'inquadratura.
+##
+## Uso:  godot --headless --path . --fixed-fps 60 -s tools/prova_camera.gd [-- mappa=piana]
+
+const InVista := preload("res://tools/personaggio_in_vista.gd")
+const SCHERMO := Vector2i(1280, 585)
+const PUNTI := 60
+const SEME := 7
+## Quattro secondi avanti e indietro, venticinque passi per verso.
+const PASSI := 240
+const CAMBI_AL_MASSIMO := 2
+## Per quanta parte di quel tempo il personaggio può non vedersi. Prima della tappa 18 era il 12 %.
+const NASCOSTO_AL_MASSIMO := 0.08
+## Di lato di quanto dev'essere la camera per dire da che spalla sta.
+const DI_LATO := 0.15
+
+var _prove := 0
+var _errori := 0
+var _arena: Arena
+var _tu: Giocatore
+var _dita := Dita.new()
+
+
+## I comandi del telefono, senza telefono: solo la leva.
+class Dita extends Node:
+	var leva := Vector2.ZERO
+
+	func movimento() -> Vector2:
+		return leva
+
+
+## Chi arriva dopo tutti gli altri, nella fisica e nel disegno.
+class Ultimo extends Node:
+	var nella_fisica := Callable()
+	var nel_disegno := Callable()
+
+	func _init() -> void:
+		process_priority = 1000
+		process_physics_priority = 1000
+
+	func _physics_process(_delta: float) -> void:
+		if nella_fisica.is_valid():
+			nella_fisica.call()
+			nella_fisica = Callable()
+
+	func _process(_delta: float) -> void:
+		if nel_disegno.is_valid():
+			nel_disegno.call()
+
+
+func _initialize() -> void:
+	_lavora()
+
+
+func _lavora() -> void:
+	Arena.mappa = Mappe.da_riga()
+	if Arena.mappa == "":
+		quit(1)
+		return
+	Arena.modo_partita = true
+	Modalita._scelta = Modalita.SCONTRO
+	var schermo := SubViewport.new()
+	schermo.size = SCHERMO
+	root.add_child(schermo)
+	_arena = load("res://scenes/arena.tscn").instantiate()
+	schermo.add_child(_arena)
+	while _arena.conto_alla_rovescia() > 0.0 or _arena.avversari().size() < Arena.NOMI.size():
+		await process_frame
+	_arena.set("_tempo", 100000.0)
+	_tu = _arena.giocatore()
+	_tu.comandi = _dita
+	_conta("(la premessa: l'inquadratura ha la forma del telefono)",
+			_tu.get_viewport().get_visible_rect().size == Vector2(SCHERMO))
+	for bot in _arena.avversari():
+		_via(bot)
+	await _sotto_le_rampe()
+	seed(SEME)
+	var punti: Array[Vector3] = []
+	for i in PUNTI:
+		punti.append(NavigationServer3D.map_get_random_point(_arena.get_world_3d().navigation_map, 1, true) + Vector3(0, 0.2, 0))
+	await _di_lato(punti)
+	await _alla_rinascita(punti)
+	print("%d prove, %d errori" % [_prove, _errori])
+	quit(0 if _errori == 0 else 1)
+
+
+# ------------------------------------------------------------------ sotto le rampe
+
+func _sotto_le_rampe() -> void:
+	var infilate := 0
+	var fermate := 0
+	var versi := 0
+	var passata := PackedStringArray()
+	for rampa: Dictionary in _arena.pianta()["rampe"]:
+		for posto in _dove_ci_si_infila(rampa):
+			infilate += 1
+			_mettiti(posto["dove"], posto["giro"])
+			_dita.leva = Vector2(0, -1)
+			for i in 60:
+				await physics_frame
+			_dita.leva = Vector2.ZERO
+			for i in 5:
+				await physics_frame
+			# Ci ha fermato la rampa se gli occhi le sono più vicini della sfera della spalla.
+			if not _solido(_occhi(), Giocatore.RAGGIO_CAMERA + Giocatore.MARGINE_SPALLA):
+				continue
+			fermate += 1
+			var qui := _tu.global_position
+			for k in 8:
+				_mettiti(qui, k * 45.0)
+				for i in 20:
+					await physics_frame
+					await process_frame
+				versi += 1
+				if _tagliata() or _solido(_tu.camera().global_position, 0.05):
+					passata.append("%s verso %d, camera %s" % [qui.snappedf(0.01), k * 45, _dove_sta().snappedf(0.01)])
+	# Sulle mappe a posti nessuna rampa passa sopra un pavimento.
+	_conta("(la premessa: sotto le rampe ci si infila, e ci si ferma)", fermate >= 8 or infilate == 0, "%d su %d" % [fermate, infilate])
+	_conta("sotto le rampe la camera resta sotto: %d fermate, %d versi" % [fermate, versi], passata.is_empty(),
+			"%d: %s" % [passata.size(), ", ".join(passata.slice(0, 4))])
+
+
+## I posti da cui, andando verso la parte bassa, una rampa si abbassa sulla testa: sotto c'è un pavimento, e fra i due
+## un metro in più di chi gioca. Uno in mezzo e uno verso ognuno dei bordi.
+func _dove_ci_si_infila(rampa: Dictionary) -> Array[Dictionary]:
+	var fuori: Array[Dictionary] = []
+	var basso := Vector3(rampa["da"][0], rampa["quota_da"], rampa["da"][1])
+	var alto := Vector3(rampa["a"][0], rampa["quota_a"], rampa["a"][1])
+	if basso.y > alto.y:
+		var scambio := basso
+		basso = alto
+		alto = scambio
+	var lungo := alto - basso
+	var piano := Vector3(lungo.x, 0, lungo.z).normalized()
+	for lato: float in [0.0, 0.35, -0.35]:
+		for k in range(1, 40):
+			var sopra := basso + lungo * (k / 40.0) + piano.cross(Vector3.UP) * lato * float(rampa["larghezza"])
+			var giu := PhysicsRayQueryParameters3D.create(sopra + Vector3.UP * 0.2, sopra + Vector3.DOWN * 8.0, Strati.SOLIDO)
+			var primo := _spazio().intersect_ray(giu)
+			if primo.is_empty() or (primo["position"] as Vector3).y < sopra.y - 0.2:
+				continue
+			# La rampa è il primo solido; sotto di lei, il pavimento.
+			giu.exclude = [primo["rid"]]
+			var terra := _spazio().intersect_ray(giu)
+			if terra.is_empty() or sopra.y - (terra["position"] as Vector3).y < Giocatore.ALTEZZA_CORPO + 1.0:
+				continue
+			var dove: Vector3 = terra["position"] + Vector3(0, 0.05, 0)
+			var corpo := PhysicsShapeQueryParameters3D.new()
+			var capsula := CapsuleShape3D.new()
+			capsula.radius = Giocatore.RAGGIO_CORPO
+			capsula.height = Giocatore.ALTEZZA_CORPO
+			corpo.shape = capsula
+			corpo.transform.origin = dove + Vector3(0, Giocatore.ALTEZZA_CORPO * 0.5 + 0.05, 0)
+			corpo.collision_mask = Strati.SOLIDO
+			if _spazio().intersect_shape(corpo, 1).is_empty():
+				fuori.append({"dove": dove, "giro": rad_to_deg(atan2(piano.x, piano.z))})
+			break
+	return fuori
+
+
+# ------------------------------------------------------------------ di lato
+
+func _di_lato(punti: Array[Vector3]) -> void:
+	var troppi := PackedStringArray()
+	var in_tutto := 0
+	var nascosto := 0
+	for dove in punti:
+		_mettiti(dove, randf() * 360.0)
+		for i in 30:
+			await physics_frame
+			await process_frame
+		# Chi comincia con la camera sopra la testa non ha una spalla: la prima che prende non è un cambio.
+		var lato := signf(_dove_sta().x) if absf(_dove_sta().x) > DI_LATO else 0.0
+		var cambi := 0
+		for i in PASSI:
+			_dita.leva = Vector2(1.0 if i / 25 % 2 == 0 else -1.0, 0.0)
+			await physics_frame
+			await process_frame
+			if not ["", InVista.INGOMBRA[0], InVista.INGOMBRA[1]].has(InVista.perche_no(_tu)):
+				nascosto += 1
+			var x := _dove_sta().x
+			if absf(x) > DI_LATO and signf(x) != lato:
+				cambi += 1 if lato != 0.0 else 0
+				lato = signf(x)
+		_dita.leva = Vector2.ZERO
+		in_tutto += cambi
+		if cambi > CAMBI_AL_MASSIMO:
+			troppi.append("%d in %s" % [cambi, dove.snappedf(0.1)])
+	_conta("di lato, avanti e indietro per 4 s in %d punti, la camera cambia spalla al più %d volte (%d in tutto)" % [
+			punti.size(), CAMBI_AL_MASSIMO, in_tutto], troppi.is_empty(), "%d: %s" % [troppi.size(), ", ".join(troppi.slice(0, 4))])
+	_conta("(la premessa: qualche volta la cambia)", in_tutto > 0)
+	var parte := nascosto / float(punti.size() * PASSI)
+	_conta("e intanto il personaggio si vede: nascosto per il %.1f %% del tempo" % (parte * 100.0), parte < NASCOSTO_AL_MASSIMO)
+
+
+## Dove sta la camera rispetto agli occhi: a destra, in su, indietro.
+func _dove_sta() -> Vector3:
+	return (_tu.get("_testa") as Node3D).global_transform.affine_inverse() * _tu.camera().global_position
+
+
+# ------------------------------------------------------------------ alla rinascita
+
+func _alla_rinascita(punti: Array[Vector3]) -> void:
+	var ultimo := Ultimo.new()
+	_arena.add_child(ultimo)
+	var guai := PackedStringArray()
+	var rinati := [0]
+	for dove in punti:
+		_mettiti(dove, randf() * 360.0)
+		for i in 30:
+			await physics_frame
+			await process_frame
+		var prima := _tu.global_position
+		ultimo.nella_fisica = func() -> void:
+			_arena.call("_ricompari", _tu, null)
+			ultimo.nel_disegno = func() -> void:
+				ultimo.nel_disegno = Callable()
+				rinati[0] += 1 if _tu.global_position.distance_to(prima) > 1.0 else 0
+				if _tagliata() or _solido(_tu.camera().global_position, 0.05):
+					guai.append(str(_tu.global_position.snappedf(0.1)))
+		for i in 3:
+			await physics_frame
+			await process_frame
+	_conta("(la premessa: si rinasce altrove)", rinati[0] >= PUNTI * 0.9, str(rinati[0]))
+	_conta("rinascendo, già dal primo fotogramma la camera non sta in un muro", guai.is_empty(),
+			"%d su %d: %s" % [guai.size(), PUNTI, ", ".join(guai.slice(0, 4))])
+	ultimo.queue_free()
+
+
+# ------------------------------------------------------------------ gli arnesi
+
+func _via(bot: Avversario) -> void:
+	bot.process_mode = Node.PROCESS_MODE_DISABLED
+	bot.global_position = Vector3(0, -80, 0)
+
+
+func _mettiti(dove: Vector3, giro: float) -> void:
+	_dita.leva = Vector2.ZERO
+	_tu.global_position = dove
+	_tu.ferma()
+	_tu.punta(giro, Arena.PENDENZA_RICOMPARSA)
+
+
+func _occhi() -> Vector3:
+	return (_tu.get("_testa") as Node3D).global_position
+
+
+func _spazio() -> PhysicsDirectSpaceState3D:
+	return _arena.get_world_3d().direct_space_state
+
+
+## Fra gli occhi e la camera c'è un solido.
+func _tagliata() -> bool:
+	return not _spazio().intersect_ray(PhysicsRayQueryParameters3D.create(_occhi(), _tu.camera().global_position,
+			Strati.SOLIDO)).is_empty()
+
+
+func _solido(dove: Vector3, raggio: float) -> bool:
+	var sfera := SphereShape3D.new()
+	sfera.radius = raggio
+	var domanda := PhysicsShapeQueryParameters3D.new()
+	domanda.shape = sfera
+	domanda.transform.origin = dove
+	domanda.collision_mask = Strati.SOLIDO
+	return not _spazio().intersect_shape(domanda, 1).is_empty()
+
+
+func _conta(cosa: String, va: bool, dettaglio := "") -> void:
+	_prove += 1
+	if not va:
+		_errori += 1
+	print("  %s  %s%s" % ["ok" if va else "NO", cosa, "" if va or dettaglio == "" else " (%s)" % dettaglio])
