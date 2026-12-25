@@ -173,6 +173,9 @@ var _contorno_acceso := false
 var _radar_acceso := false
 ## Il corpo è coperto per chi guarda: la sagoma si disegna solo allora.
 var _coperto := true
+## Le copie a puntini dei materiali, e quelli messi da parte mentre si usano (`dirada`).
+var _radi := {}
+var _pieni := {}
 ## Il FANTASMA: i materiali veri dei pezzi, messi da parte finché il corpo è un velo.
 var _materiali_veri := {}
 ## Il blaster di chi gioca: 0 sulla mira, 1 in su; e da quanto non tira.
@@ -464,6 +467,7 @@ func aggiorna_la_sagoma(distanza: float, coperto: bool) -> void:
 func fantasma(acceso: bool) -> void:
 	if acceso == e_fantasma():
 		return
+	dirada(0.0)
 	if acceso:
 		# I pezzi di pelle col loro materiale proprio, prima di metterlo da parte: è a
 		# quello che il radar appende la sagoma, anche mentre il corpo è un velo.
@@ -479,6 +483,46 @@ func fantasma(acceso: bool) -> void:
 			pezzo.material_override = _materiali_veri.get(pezzo)
 	if not acceso:
 		_materiali_veri.clear()
+
+
+## **Il corpo a puntini** (tappa 18, passo 7): quando la camera di chi gioca gli finisce addosso, il corpo si
+## consuma da vicino a lontano invece di sparire di colpo. 0 è pieno, 1 non resta quasi niente. È lo stesso
+## puntinato dei muri (`Arena._sfuma_da_vicino`), su una copia dei suoi materiali: chi non ci si trova mai
+## tiene i suoi, che non scartano pixel.
+func dirada(quanto: float) -> void:
+	if e_fantasma() or _modello == null:
+		return
+	if quanto <= 0.0:
+		for pezzo: MeshInstance3D in _pieni:
+			pezzo.material_override = _pieni[pezzo]
+		_pieni.clear()
+		return
+	for pezzo: MeshInstance3D in _radi:
+		var rado := _radi[pezzo] as BaseMaterial3D
+		rado.distance_fade_min_distance = 2.2 * quanto
+		rado.distance_fade_max_distance = 2.2 * quanto + 0.5
+		if not _pieni.has(pezzo):
+			_pieni[pezzo] = pezzo.material_override
+			pezzo.material_override = rado
+
+
+## Le copie a puntini, solo per il corpo di chi gioca. Ognuna ha un gemello spento, così l'ingresso ne
+## scalda lo shader con tutto il resto.
+func prepara_a_diradarsi() -> void:
+	for nodo in _tutti(_modello):
+		var pezzo := nodo as MeshInstance3D
+		if pezzo == null or not (pezzo.get_active_material(0) is BaseMaterial3D):
+			continue
+		var rado := pezzo.get_active_material(0).duplicate() as BaseMaterial3D
+		rado.next_pass = null
+		rado.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		_radi[pezzo] = rado
+	for pezzo: MeshInstance3D in _radi:
+		var gemello := MeshInstance3D.new()
+		gemello.mesh = pezzo.mesh
+		gemello.material_override = _radi[pezzo]
+		gemello.visible = false
+		add_child(gemello)
 
 
 func e_fantasma() -> bool:

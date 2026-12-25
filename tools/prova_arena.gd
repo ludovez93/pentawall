@@ -51,6 +51,7 @@ func _lavora() -> void:
 	_il_disegno_paga_il_rimbalzo(pianta)
 	if _di_oggi:
 		_la_tribuna_ha_il_pubblico(pianta)
+	await _chi_gioca_si_vede()
 	await _la_rete_di_cammino(pianta)
 	await _lavversario_ti_raggiunge(pianta)
 	await _la_partita()
@@ -113,6 +114,31 @@ func _sponde_dappertutto(pianta: Dictionary) -> void:
 		if int(conti[dove]) < 3:
 			magra = "%s ne ha %d" % [dove, conti[dove]]
 	_conta("ci sono sponde in tutte e quattro le ali e nel cuore", magra == "", magra)
+
+
+## **Chi compare vede il suo personaggio** (tappa 18, passo 7): in tutte le partenze e in tutti i posti
+## di rinascita, fermo dove lo mette il gioco. Lo STADIO della PIANA cominciava con la gradinata alle
+## spalle, e chi apriva la mappa vedeva solo il campo. La domanda è quella di `tools/misura_braccio.gd`,
+## che la fa per due secondi e anche nella GARA e nella PALLA.
+func _chi_gioca_si_vede() -> void:
+	const InVista := preload("res://tools/personaggio_in_vista.gd")
+	var arena := _arena as Arena
+	for i in 3:
+		await physics_frame
+	var posti := InVista.posti(arena, Modalita.SCONTRO)
+	var no := PackedStringArray()
+	for posto in posti:
+		var esito: Dictionary = await InVista.fermo_li(arena, posto, 12)
+		if int(esito["persi"]) > 0:
+			no.append("%s: %s" % [posto["nome"], esito["motivo"]])
+	_conta("in tutte le %d partenze e rinascite chi gioca vede il suo personaggio" % posti.size(),
+			posti.size() >= 30 and no.is_empty(), ", ".join(no))
+	# La premessa: nei posti ci si sta davvero, e la domanda sa dire di no.
+	var tu := arena.giocatore()
+	(tu.get("_corpo_visibile") as Node3D).visible = false
+	_conta("controprova: col corpo spento la domanda dice di no", InVista.perche_no(tu) == "spento")
+	(tu.get("_corpo_visibile") as Node3D).visible = true
+	arena.call("_mettiti_alla_partenza", 0)
 
 
 ## Nascere addosso a un bersaglio vuol dire venticinque punti gratis a

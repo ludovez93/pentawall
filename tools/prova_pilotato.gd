@@ -681,7 +681,9 @@ var _diradati_sommati := 0
 var _triangoli_sommati := 0
 var _triangoli_massimi := 0
 var _facce := {}
+const InVista := preload("res://tools/personaggio_in_vista.gd")
 var _senza_corpo := 0.0
+var _ingombra := 0.0
 var _senza_corpo_dove := {}
 var _camera_dentro := 0.0
 
@@ -780,10 +782,12 @@ func _conta_i_muri(passo: float) -> void:
 	for acceso in Arena._accesi:
 		accesi += acceso
 	_diradati_sommati += accesi
-	# E la camera: quanto si resta senza vedere il proprio personaggio, col braccio corto contro
-	# qualcosa, e se finisce dentro un solido.
+	# E la camera: quanto si resta senza vedere il proprio personaggio, e se finisce dentro un solido.
 	var qui := _dove(_tu.global_position.snappedf(8.0))
-	if (_tu.get("_braccio") as SpringArm3D).get_hit_length() <= 2.2:
+	var non_si_vede: String = InVista.perche_no(_tu)
+	if InVista.INGOMBRA.has(non_si_vede):
+		_ingombra += passo
+	elif non_si_vede != "":
 		_senza_corpo += passo
 		_senza_corpo_dove[qui] = float(_senza_corpo_dove.get(qui, 0.0)) + passo
 	var dentro := PhysicsPointQueryParameters3D.new()
@@ -1192,8 +1196,8 @@ func _fine(errore: String, modalita_di_prima: int) -> void:
 	print("muri in faccia (più del %d %% dello schermo): %.1f s su %.1f in %d volte · copertura media %.1f %%"
 			% [roundi(IN_FACCIA * 100.0), _secondi_in_faccia, _tempo, _episodi.size(),
 			100.0 * _copertura_sommata / maxf(float(_fotogrammi_misurati), 1.0)])
-	print("  il personaggio non si vede per %.1f s %s · la camera dentro un solido per %.1f s" % [_senza_corpo,
-			str(_i_piu_lunghi(_senza_corpo_dove)), _camera_dentro])
+	print("  il personaggio non si vede per %.1f s %s · ingombra per %.1f s · la camera dentro un solido per %.1f s" % [
+			_senza_corpo, str(_i_piu_lunghi(_senza_corpo_dove)), _ingombra, _camera_dentro])
 	print("  pezzi con la copia diradata: in media %.1f su %d" % [
 			float(_diradati_sommati) / maxf(float(_fotogrammi_misurati), 1.0), Arena._sfumabili.size()])
 	print("  triangoli diradati: in media %d, al massimo %d" % [

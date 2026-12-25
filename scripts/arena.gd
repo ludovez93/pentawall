@@ -933,7 +933,39 @@ func _mettiti_alla_partenza(quale: int) -> void:
 	var p: Dictionary = _pianta["partenze"][quale]
 	_giocatore.global_position = _dove_partenza(quale)
 	_giocatore.ferma()
-	_giocatore.punta(float(p["giro"]), -4.0)
+	_giocatore.punta(float(p["giro"]), PENDENZA_RICOMPARSA)
+	# Appena l'arena arriva sullo schermo i solidi non sono ancora nella fisica: si aspetta che ci sia il
+	# pavimento, un passo o due, sotto il conto alla rovescia.
+	var dove := _giocatore.global_position
+	var sotto := PhysicsRayQueryParameters3D.create(dove + Vector3.UP, dove + Vector3.DOWN * 2.0, Strati.SOLIDO)
+	for tentativo in 10:
+		if not get_world_3d().direct_space_state.intersect_ray(sotto).is_empty():
+			break
+		await get_tree().physics_frame
+		if not is_inside_tree() or _partenza != quale:
+			return
+	_giocatore.punta(_verso_con_aria(dove, float(p["giro"])), PENDENZA_RICOMPARSA)
+
+
+## Quanto si guarda avanti, al meno, per dire che non si ha un muro in faccia.
+const VISTA_LIBERA := 12.0
+
+
+## Il verso scritto nella pianta, o quello più vicino che lascia posto alla camera (tappa 18, passo 7): lo
+## STADIO della PIANA comincia con la gradinata a un metro e mezzo dalle spalle, e chi apriva la mappa non
+## vedeva il suo personaggio. Si gira di quindici gradi alla volta, fino a novanta, e mai verso un muro
+## vicino. Se non c'è, resta quello della pianta.
+func _verso_con_aria(dove: Vector3, giro: float) -> float:
+	var occhi := dove + Vector3(0, Giocatore.ALTEZZA_OCCHI - 0.4, 0)
+	var spazio := get_world_3d().direct_space_state
+	for k in 13:
+		var scarto := 15.0 * ceilf(k * 0.5) * (1.0 if k % 2 == 1 else -1.0)
+		var verso := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(giro + scarto))
+		var davanti := PhysicsRayQueryParameters3D.create(occhi, occhi + verso * VISTA_LIBERA, Strati.SOLIDO, [_giocatore.get_rid()])
+		if _braccio_libero(spazio, occhi, verso) > Giocatore.BRACCIO_TERZA - 0.05 \
+				and (k == 0 or spazio.intersect_ray(davanti).is_empty()):
+			return giro + scarto
+	return giro
 
 
 ## Dove si nasce: il piede della partenza, quaranta centimetri sopra il pavimento

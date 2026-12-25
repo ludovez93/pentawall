@@ -1,22 +1,16 @@
 extends SceneTree
 
-## **E0, la camera alle ricomparse** (tappa 12, blocco E). L'ipotesi del piano: i
-## fotogrammi col muro a mezzo schermo e il personaggio sparito subito dopo una ricomparsa
-## vengono da posti con un muro alle spalle più vicino del braccio della camera (3,9 m).
+## **La camera dove si compare** (tappa 12, blocco E; rifatta nella tappa 18, passo 7). Per ogni partenza e
+## ogni rinascita chi gioca ci viene messo come ce lo mette il gioco e sta fermo due secondi: si vede il
+## suo personaggio? La domanda sta in `personaggio_in_vista.gd`. Su ARENA si misurano anche i posti della
+## GARA (griglia e ripartenze dopo ogni bandiera) e quelli della PALLA.
 ##
-## Per ognuno dei 24 posti di rinascita il giocatore ci viene messo col verso che il gioco
-## gli darebbe ricomparendo nello scontro (`Arena._verso_alla_ricomparsa`, la stessa
-## funzione di `Arena._ricompari`; prima di E1 erano due righe lì dentro: il verso della
-## pianta nelle sei partenze, `_verso_libero` negli altri), e si legge quanto è lungo
-## il braccio della camera (`SpringArm3D.get_hit_length`). Sotto i 2,2 m il personaggio si
-## nasconde (`Giocatore._aggiorna_camera`).
-##
-## Con `scatti` (vuole la finestra) salva anche uno scatto per posto in
-## `scatti/E0-5/`, alla misura del telefono.
-##   godot --headless --path . -s tools/misura_braccio.gd
-##   godot --path . --resolution 1280x585 -s tools/misura_braccio.gd -- scatti
+## Con `scatti=<cartella>` (vuole la finestra) salva anche uno scatto per posto.
+##   godot --headless --path . --fixed-fps 60 -s tools/misura_braccio.gd [-- mappa=piana]
+##   godot --path . --resolution 874x402 --fixed-fps 60 -s tools/misura_braccio.gd -- mappa=piana scatti=res://scatti
 
-const SOGLIA := 2.2
+const InVista := preload("res://tools/personaggio_in_vista.gd")
+const NOMI := {Modalita.SCONTRO: "SCONTRO", Modalita.GARA: "GARA", Modalita.PALLA: "PALLA"}
 
 
 func _initialize() -> void:
@@ -24,48 +18,46 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	var argomenti := OS.get_cmdline_user_args()
-	var scatti := argomenti.has("scatti")
-	var cartella := "res://scatti/E0-%d" % Aspetto.NUMERO
-	if scatti:
-		DirAccess.make_dir_recursive_absolute(cartella)
-		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		root.scaling_3d_scale = 0.75
-	print("E0: il braccio della camera alle ricomparse, in %s" % Aspetto.NOME)
+	Arena.mappa = Mappe.da_riga()
+	if Arena.mappa == "":
+		quit(1)
+		return
+	var cartella := ""
+	for a in Mappe.argomenti():
+		if a.begins_with("scatti="):
+			cartella = a.trim_prefix("scatti=")
+	var senza := 0
+	var quanti := 0
+	for modo: int in Mappe.dati(Arena.mappa)["modi"]:
+		var arena := await _apri(modo)
+		for posto in InVista.posti(arena, modo):
+			var esito: Dictionary = await InVista.fermo_li(arena, posto, 120)
+			quanti += 1
+			if int(esito["persi"]) > 0:
+				senza += 1
+			var dove: Vector3 = posto["dove"]
+			print("  %-7s %-34s (%6.1f; %5.1f; %6.1f)  verso %4.0f°  braccio %.2f m%s" % [NOMI[modo], posto["nome"],
+					dove.x, dove.y, dove.z, fposmod(float(posto["giro"]), 360.0), esito["braccio"],
+					"" if int(esito["persi"]) == 0 else "  <- non si vede per %.1f s: %s" % [int(esito["persi"]) / 60.0, esito["motivo"]]])
+			if cartella != "":
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("%s/%s-%s-%02d.png" % [cartella, Arena.mappa, NOMI[modo].to_lower(), quanti])
+		arena.queue_free()
+		await process_frame
+	print("%s: il personaggio non si vede in %d posti su %d" % [Mappe.dati(Arena.mappa)["nome"], senza, quanti])
+	quit(0)
+
+
+func _apri(modo: int) -> Arena:
 	Arena.modo_partita = true
+	Modalita._scelta = modo
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
-	var scadenza := Time.get_ticks_msec() + 30000
-	while Time.get_ticks_msec() < scadenza and not (bool(arena.get("_sfida"))
-			and bool(arena.call("_si_puo_segnare"))):
+	var scadenza := Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < scadenza and (arena.conto_alla_rovescia() > 0.0
+			or arena.avversari().size() < Arena.NOMI.size()):
 		await process_frame
-	# Gli avversari fuori dai piedi e fuori dagli scatti.
 	for uno in arena.avversari():
-		(uno as Avversario).bersaglio = null
 		uno.process_mode = Node.PROCESS_MODE_DISABLED
-		uno.global_position = Vector3(0, -60, 0)
-	var tu := arena.giocatore()
-	var braccio: SpringArm3D = tu.get("_braccio")
-	var posti: Array = arena.get("_rinascite")
-	var sotto := 0
-	for i in posti.size():
-		var posto: Dictionary = posti[i]
-		var dove: Vector3 = posto["dove"]
-		tu.global_position = dove
-		tu.velocity = Vector3.ZERO
-		var giro: float = arena.call("_verso_alla_ricomparsa", posto)
-		tu.punta(giro, Arena.PENDENZA_RICOMPARSA)
-		for k in 12:
-			await physics_frame
-		await process_frame
-		var lungo := braccio.get_hit_length()
-		if lungo <= SOGLIA:
-			sotto += 1
-		print("  %2d  %-9s  (%6.1f; %5.1f; %6.1f)  verso %4.0f°  braccio %.2f m%s" % [i,
-				"partenza" if i < 6 else "aggiunto", dove.x, dove.y, dove.z, giro, lungo,
-				"  ← personaggio nascosto" if lungo <= SOGLIA else ""])
-		if scatti:
-			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png("%s/%02d.png" % [cartella, i])
-	print("posti col braccio sotto %.1f m: %d su %d" % [SOGLIA, sotto, posti.size()])
-	quit(0)
+		uno.global_position = Vector3(0, -80, 0)
+	return arena

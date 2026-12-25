@@ -72,11 +72,15 @@ func _l_arena_pronta(ingresso: Node) -> void:
 	# Il gemello diradato di un vestito cotto deve disegnarsi almeno una volta mentre si scalda, o il suo shader si compila
 	# in partita, nel momento in cui la camera sfiora il primo muro.
 	var gemello_visto := false
+	var corpo_visto := false
 	while Time.get_ticks_msec() - inizio < 60000 and ingresso.get("_arena_pronta") == null:
 		await process_frame
 		if not gemello_visto and ingresso.get("_vetrina") != null:
 			gemello_visto = (ingresso.get("_vetrina") as Node).find_children("*", "MeshInstance3D", true, false).any(
 					func(m: MeshInstance3D) -> bool: return m.material_override == Vestito.materiale_rado() and m.is_visible_in_tree())
+		# E la copia a puntini del tuo corpo (`Corpo.dirada`): serve la prima volta che si finisce in un angolo.
+		if not corpo_visto and ingresso.get("_vetrina") != null:
+			corpo_visto = (ingresso.get("_vetrina") as Node).find_children("*", "MeshInstance3D", true, false).any(_e_il_corpo_a_puntini)
 	var pronta: Node = ingresso.get("_arena_pronta")
 	_conta("l'arena si prepara dietro l'ingresso", pronta != null,
 			"dopo %.1f s non è pronta" % ((Time.get_ticks_msec() - inizio) / 1000.0))
@@ -98,6 +102,7 @@ func _l_arena_pronta(ingresso: Node) -> void:
 	_conta("dopo il riscaldamento i pezzi dell'arena sono tutti accesi", vestiti > 15 and spenti == 0,
 			"%d spenti su %d" % [spenti, vestiti])
 	_conta("e il gemello diradato dei muri si è scaldato anche lui", gemello_visto)
+	_conta("e la copia a puntini del tuo corpo", corpo_visto)
 	var giocatore := pronta.call("giocatore") as Giocatore
 	_conta("e anche il tuo corpo", giocatore.corpo().is_visible_in_tree())
 	_conta("la scorta tiene in vita gli shader", Scorta.quanti() >= 10, str(Scorta.quanti()))
@@ -116,6 +121,12 @@ func _l_arena_pronta(ingresso: Node) -> void:
 	_conta("e l'ingresso se n'è andato", not is_instance_valid(ingresso))
 	pronta.queue_free()
 	await process_frame
+
+
+func _e_il_corpo_a_puntini(m: MeshInstance3D) -> bool:
+	var pelle := m.material_override as BaseMaterial3D
+	return m.is_visible_in_tree() and m.get_parent() is Corpo and pelle != null \
+			and pelle.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 
 
 ## Premuto GIOCA **prima** che l'arena sia pronta: si aspetta, e si entra appena lo è.
