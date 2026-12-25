@@ -3,7 +3,7 @@ extends RefCounted
 
 ## **Le mappe del gioco, in un posto solo** (tappa 17, blocco B, 25/12/2026).
 ##
-## Una mappa è una riga di `elenco`: la chiave, il nome a schermo, dove si può giocare. I suoi
+## Una mappa è una riga di `elenco`: la chiave, il nome a schermo e la riga che la descrive, dove si può giocare. I suoi
 ## file si chiamano tutti come la chiave: `<chiave>.json` la pianta, `<chiave>_cammino.res` la
 ## rete di cammino (con l'impronta accanto, `<chiave>_cammino.json`), `<chiave>_vista.json` la
 ## tabella di cosa si vede da dove (`Vista`; può mancare).
@@ -11,8 +11,8 @@ extends RefCounted
 ## **Una mappa senza pianta o senza rete non esiste**: non si sceglie, non compare, non rompe
 ## niente. Si aggiungono i file e c'è.
 ##
-## La scelta sta dietro i cinque tocchi della Home e resta salvata sul telefono come la
-## modalità, ma **per nome, non per numero**: il giorno che una delle due mappe nuove se ne va,
+## La scelta sta sulla Home, accanto a GIOCA (`CartaMappa`, `SceltaMappa`), e resta salvata sul telefono
+## come la modalità, ma **per nome, non per numero**: il giorno che una delle due mappe nuove se ne va,
 ## chi l'aveva scelta torna a quella di serie e non finisce nell'altra.
 
 const DI_SERIE := "palestra"
@@ -21,12 +21,12 @@ const DI_SERIE := "palestra"
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
 ## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei).
 static var elenco: Array[Dictionary] = [
-	{"chiave": "palestra", "nome": "OGGI", "cartella": "res://arene", "apertura": true,
-			"modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
-	{"chiave": "piana", "nome": "PIANA", "cartella": "res://arene", "apertura": false,
-			"modi": [Modalita.SCONTRO]},
-	{"chiave": "alta", "nome": "ALTA", "cartella": "res://arene", "apertura": false,
-			"modi": [Modalita.SCONTRO]},
+	{"chiave": "palestra", "nome": "ARENA", "riga": "LA PRIMA, RACCOLTA", "cartella": "res://arene",
+			"apertura": true, "modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
+	{"chiave": "piana", "nome": "PIANA", "riga": "SEI POSTI, QUASI TUTTA A TERRA", "cartella": "res://arene",
+			"apertura": false, "modi": [Modalita.SCONTRO]},
+	{"chiave": "alta", "nome": "ALTA", "riga": "SEI POSTI, SU CINQUE PIANI", "cartella": "res://arene",
+			"apertura": false, "modi": [Modalita.SCONTRO]},
 ]
 
 ## **La mappa finta dei collaudi**: due posti, un'apertura, una rampa, e una forma per tipo. Sta
@@ -97,15 +97,18 @@ static func scegli(chiave: String) -> void:
 	cfg.save(file)
 
 
-## Alla mappa seguente, in tondo.
-static func avanti() -> void:
-	var tutte := pronte()
-	scegli(tutte[(tutte.find(scelta()) + 1) % tutte.size()])
-
-
 ## La mappa che si apre giocando in `modo`: quella scelta, se ci si può giocare.
 static func per(modo: int) -> String:
 	return scelta() if (dati(scelta())["modi"] as Array).has(modo) else DI_SERIE
+
+
+## I nomi delle mappe in cui in `modo` non si gioca: la Home li dice, invece di cambiare mappa in silenzio.
+static func senza(modo: int) -> Array[String]:
+	var fuori: Array[String] = []
+	for chiave in pronte():
+		if not (dati(chiave)["modi"] as Array).has(modo):
+			fuori.append(dati(chiave)["nome"])
+	return fuori
 
 
 # ------------------------------------------------------------------ gli attrezzi

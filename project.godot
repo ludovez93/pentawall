@@ -12,6 +12,9 @@ config/version="0.1.0"
 run/main_scene="res://scenes/ingresso.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+; Mentre il gioco si scarica si vede gia' la Home, senza la mappa: tools/foto_avvio.gd.
+boot_splash/bg_color=Color(0.152941, 0.223529, 0.403922, 1)
+boot_splash/image="res://assets/home/avvio.png"
 
 [display]
 

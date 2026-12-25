@@ -7,7 +7,10 @@ extends Control
 ## dal 17/09 su una schermata scura col nome e GIOCA. **Dal 03/10/2026 (tappa 8,
 ## blocco I) c'è il tuo personaggio**: in piedi su una pedana al neon, col blaster in
 ## mano, che respira mentre la camera gli gira attorno piano, con la musica
-## d'ingresso. È il primo secondo del gioco, quello che decide se sembra vero.
+## d'ingresso. È il primo secondo del gioco, quello che decide se sembra vero. **Dal 25/12/2026 (tappa 18,
+## passo 6) sta dentro la mappa in cui si va a giocare** (`Fondale`), e la mappa si legge e si cambia
+## accanto a GIOCA (`CartaMappa`, `SceltaMappa`): «Non trovo piazza», ha detto Ludovico davanti a una Home
+## uguale per tutte.
 ##
 ## I banchi di prova non spariscono — servono a noi — ma stanno **dietro un
 ## gesto**: cinque tocchi sulla riga della versione, in basso a destra. È la
@@ -20,24 +23,20 @@ extends Control
 const TOCCHI_PER_APRIRE := 5
 
 ## Quanto gira la camera attorno al personaggio: avanti e indietro, non un giro
-## intero — il personaggio deve restare di tre quarti, armato verso chi guarda.
-const GIRO_CAMERA := 0.42
+## intero — il personaggio deve restare di tre quarti, armato verso chi guarda. Poco: il fondo è una
+## foto (`Fondale`), e oltre si vedrebbe che le cose alte non hanno un dietro.
+const GIRO_CAMERA := 0.10
 const PERIODO_CAMERA := 14.0
-const CENTRO := Vector3(0.0, 1.0, 0.0)
-## Il tappeto della Home è più chiaro di quello dell'arena (`Giocattolo.CAMPO`): qui non ci
-## sono avversari né segnali da far leggere sopra.
-const TAPPETO_DELLA_HOME := Color(0.60, 0.68, 1.0)
+
+## La fascia sicura dell'iPhone ai due lati, in punti della tela: 62 dello schermo. Lì sotto stanno
+## l'isola nera e gli angoli tondi, e niente che si legga o si tocchi.
+const FASCIA := 112.0
+## Dove comincia la colonna di sinistra: le lamelle pendono, e in basso sporgono di altri dodici.
+const COLONNA := FASCIA + 12.0
 
 ## La vetrina dove l'arena si prepara: una finestra invisibile, piccola, col suo
 ## mondo. Ci si disegna l'arena un pezzo alla volta solo per compilarne gli shader.
 const MISURA_VETRINA := Vector2i(128, 72)
-
-## Chi ha appena cambiato mappa dal banco di prova ritrova il banco aperto: si passa dall'una
-## all'altra senza rifare ogni volta i cinque tocchi.
-static var banco_al_ritorno := false
-## Chi ha già toccato GIOCA e cambia modalità mentre l'arena si prepara entra lo stesso: la Home si
-## ricarica per preparare l'altra mappa, e il tocco non si perde.
-static var gioca_al_ritorno := false
 
 var _versione := "locale"
 var _riga_versione: Button
@@ -53,6 +52,16 @@ var _vetrina: SubViewport
 var _arena_pronta: Node = null
 var _gioca_chiesto := false
 var _quota := 0.0
+## Quale preparazione è in corso: cambiando mappa se ne comincia un'altra, e quella di prima, al suo
+## passo seguente, vede che il numero è cambiato e si ferma.
+var _giro := 0
+var _fondale: MeshInstance3D
+## Tutto quello che si legge e si tocca sulla Home: si fa da parte quando si apre la scelta della mappa.
+var _comandi: Control
+## La mappa su cui si va, accanto a GIOCA; e sotto, in GARA e nella PALLA, dove si gioca sulle altre.
+var _carta: CartaMappa
+var _nota: Label
+var _scelta: SceltaMappa
 ## I pulsanti della riga delle modalità, nello stesso ordine di `Modalita.NOMI`.
 var _modalita: Array[Button] = []
 
@@ -62,6 +71,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scena()
 	_velo()
+	_comandi = Control.new()
+	_comandi.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_comandi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_comandi)
 	_titolo()
 	_pulsanti()
 	_leggi_la_versione()
@@ -98,33 +111,26 @@ func _ready() -> void:
 				"String(new URLSearchParams(window.location.search).get('mappa') || '')", true)
 		if quale is String and Mappe.pronte().has(quale as String):
 			Mappe.scegli(quale as String)
-	Arena.mappa = Mappe.per(Modalita.scelta())
-	_scrivi_la_versione()
-	_gioca_chiesto = Arena.banco_scheda or gioca_al_ritorno
-	gioca_al_ritorno = false
+	_gioca_chiesto = Arena.banco_scheda
 	add_child(Suoni.new())
 	Suoni.musica("musica_ingresso")
-	_prepara_l_arena()
+	_apri_la_mappa()
 
 
 func _process(delta: float) -> void:
 	_tempo += delta
 	if _camera != null:
-		var giro := sin(_tempo * TAU / PERIODO_CAMERA) * GIRO_CAMERA - 0.35
-		var dove := Vector3(sin(giro) * 4.6, 1.5, cos(giro) * 4.6)
-		# Si guarda un po' a sinistra del personaggio, così lui sta nella metà destra
-		# dello schermo e la sinistra resta al nome e a GIOCA.
-		var verso := (CENTRO - dove).normalized()
-		var destra := verso.cross(Vector3.UP).normalized()
-		_camera.look_at_from_position(dove, CENTRO - destra * 1.05)
+		var giro := Basis(Vector3.UP, sin(_tempo * TAU / PERIODO_CAMERA) * GIRO_CAMERA)
+		_camera.look_at_from_position(giro * Fondale.OCCHIO, giro * Fondale.GUARDA)
 	if _corpo != null:
 		_corpo.aggiorna(Vector3.ZERO, true, 0.0, delta)
 
 
 # ------------------------------------------------------------------ il palco
 
-## Il palco: un angolo dell'arena (`_angolo_d_arena`) e il personaggio in mezzo. Sta dietro
-## all'interfaccia, nella stessa finestra: è un mondo 3D come l'arena, solo più piccolo.
+## Il palco: il personaggio in piedi sulla pedana, **dentro la mappa scelta** (`Fondale`). Sta dietro
+## all'interfaccia, nella stessa finestra: è un mondo 3D come l'arena, solo più piccolo, con lo stesso
+## sole (`Giocattolo.illumina`). Il cielo che si vede sta già nella foto.
 func _scena() -> void:
 	_palco = Node3D.new()
 	_palco.name = "palco"
@@ -138,67 +144,36 @@ func _scena() -> void:
 	mondo.environment = ambiente
 	_palco.add_child(mondo)
 	_palco.add_child(DirectionalLight3D.new())
-	_angolo_d_arena(ambiente)
+	Giocattolo.illumina(_palco, ambiente)
+	# Il cielo non si disegna, ma resta nell'ambiente: senza, i materiali della Home vorrebbero due
+	# varianti di shader che l'arena non ha.
+	ambiente.background_mode = Environment.BG_COLOR
+
+	_fondale = Fondale.crea()
+	_palco.add_child(_fondale)
+	Giocattolo._posa(_palco, Fondale.pedana(), Giocattolo._materiale_dei_moduli(), "pedana")
+	# L'ombra della pedana sul pavimento della foto, e quella dei piedi sulla pedana.
+	var terra := Node3D.new()
+	terra.scale = Vector3(2.7, 1.0, 2.7)
+	_palco.add_child(terra)
+	Aspetto.ombra(terra)
 
 	_corpo = Corpo.crea("TU")
 	_palco.add_child(_corpo)
+	Aspetto.ombra(_corpo)
 	# Girato di tre quarti verso chi guarda: il blaster punta fuori dallo schermo.
-	_corpo.rotation.y = PI - 0.45
+	_corpo.position.y = Fondale.ALTA_PEDANA
+	_corpo.rotation.y = PI - 0.30
 
 	_camera = Camera3D.new()
-	_camera.fov = 38.0
+	_camera.fov = Fondale.CAMPO
 	_camera.current = true
 	_palco.add_child(_camera)
-	_camera.look_at_from_position(Vector3(-1.5, 1.55, 4.2), Vector3(0.0, 1.05, 0.0))
+	_camera.look_at_from_position(Fondale.OCCHIO, Fondale.GUARDA)
 
 
-## **La Home è un angolo dell'arena** (problema 8 di `PROBLEMI.md`, tappa 13 blocco C).
-## Fino al 13/11/2026 era una stanza buia al neon, e Home e arena sembravano due giochi.
-## Adesso il personaggio sta nel mondo in cui gioca: lo stesso cielo e lo stesso sole (`Giocattolo.illumina`), il tappeto
-## a incastro del campo, una pedana imbottita e alle spalle i moduli imbottiti con le loro
-## decalcomanie, fatti con le funzioni dell'arena (`Giocattolo._modulo`, `_decalchi`) e non
-## disegnati a parte: quello che cambia nell'arena cambia anche qui.
-func _angolo_d_arena(ambiente: Environment) -> void:
-	Giocattolo.illumina(_palco, ambiente)
-	var tappeto := StandardMaterial3D.new()
-	tappeto.albedo_texture = load(Giocattolo.TAPPETO)
-	tappeto.albedo_color = TAPPETO_DELLA_HOME
-	tappeto.roughness = 0.85
-	tappeto.metallic_specular = 0.2
-	# Quattro metri per giro, come i tappetini dell'arena.
-	tappeto.uv1_scale = Vector3(10.0, 10.0, 1.0)
-	var pavimento := MeshInstance3D.new()
-	var piano := PlaneMesh.new()
-	piano.size = Vector2(40, 40)
-	pavimento.mesh = piano
-	pavimento.position = Vector3(0, -0.21, 0)
-	pavimento.material_override = tappeto
-	_palco.add_child(pavimento)
-
-	var getto := Giocattolo.Getto.new()
-	# La pedana: un tondo imbottito arancio col piede blu, come le basi dei piloni.
-	getto.tondo(1.3, 0.21, 0.08, Giocattolo.ARANCIO, Transform3D(Basis(), Vector3(0, -0.21, 0)), 40)
-	getto.tondo(1.36, 0.07, 0.03, Giocattolo.BLU, Transform3D(Basis(), Vector3(0, -0.205, 0)), 40)
-	# Alle spalle, i pezzi di un'ala dell'arena: il muro lungo, una barriera bassa di
-	# traverso, un cassone e un pilone. Nome, tinta e misure come nella pianta.
-	var pannelli: Array[Dictionary] = []
-	for pezzo: Array in [
-			["ocra, il muro di fondo", "ocra", Vector2(13.0, 0.9), 3.4, Vector3(1.0, 0.0, -6.6), 0.0],
-			["mattone, la barriera", "mattone", Vector2(4.6, 0.9), 1.6, Vector3(4.6, 0.0, -3.0), -62.0],
-			["tribuna, cassone", "tribuna", Vector2(2.2, 2.2), 1.3, Vector3(-3.6, 0.0, -3.9), 18.0],
-			["ocra, pilone", "ocra", Vector2(1.6, 1.6), 5.2, Vector3(-1.6, 0.0, -8.6), 0.0]]:
-		var m := {"nome": pezzo[0], "tinta": pezzo[1], "misura": [pezzo[2].x, pezzo[2].y],
-				"alto": pezzo[3], "quota": -0.21}
-		var posto := Transform3D(Basis(Vector3.UP, deg_to_rad(pezzo[5])),
-				pezzo[4] + Vector3(0, -0.21 + float(pezzo[3]) * 0.5, 0))
-		Giocattolo._modulo(getto, m, posto, pannelli, false)
-	var materiale := Giocattolo._materiale_dei_moduli()
-	Giocattolo._posa(_palco, getto.mesh(), materiale, "angolo d'arena")
-	Giocattolo._decalchi(_palco, {"sponde": []}, pannelli)
-
-
-## Un velo scuro a sinistra, dove stanno il nome e GIOCA: il personaggio resta a
-## destra, pulito, e le scritte si leggono anche sopra le luci.
+## Un velo navy a sinistra, dove stanno il nome e GIOCA: il personaggio resta a
+## destra, pulito, e le scritte si leggono anche sopra la foto.
 func _velo() -> void:
 	var velo := GradientTexture2D.new()
 	velo.width = 256
@@ -206,9 +181,9 @@ func _velo() -> void:
 	velo.fill_from = Vector2(0.0, 0.5)
 	velo.fill_to = Vector2(1.0, 0.5)
 	var sfumatura := Gradient.new()
-	sfumatura.set_color(0, Color(0.02, 0.02, 0.05, 0.88))
-	sfumatura.set_color(1, Color(0.02, 0.02, 0.05, 0.0))
-	sfumatura.add_point(0.42, Color(0.02, 0.02, 0.05, 0.55))
+	sfumatura.set_color(0, Color(Comandi.NAVY, 0.80))
+	sfumatura.set_color(1, Color(Comandi.NAVY, 0.0))
+	sfumatura.add_point(0.45, Color(Comandi.NAVY, 0.55))
 	velo.gradient = sfumatura
 	var quadro := TextureRect.new()
 	quadro.set_anchors_preset(Control.PRESET_LEFT_WIDE)
@@ -226,32 +201,41 @@ func _titolo() -> void:
 	var nome := Label.new()
 	nome.text = "PENTAWALL"
 	nome.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	nome.position = Vector2(84, 130)
+	nome.position = Vector2(COLONNA - 6, 72)
 	nome.add_theme_font_override("font", _titolo_spaziato())
 	nome.add_theme_font_size_override("font_size", 104)
 	nome.add_theme_color_override("font_color", Color(1, 1, 1, 0.98))
 	nome.add_theme_color_override("font_outline_color", Color(Comandi.NAVY, 0.75))
 	nome.add_theme_constant_override("outline_size", 12)
 	nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(nome)
+	_comandi.add_child(nome)
 
 	var filo := ColorRect.new()
 	filo.color = Comandi.ORO
-	filo.position = Vector2(90, 262)
+	filo.position = Vector2(COLONNA, 200)
 	filo.size = Vector2(120, 4)
 	filo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(filo)
+	_comandi.add_child(filo)
 
 	var sotto := Label.new()
 	# Il rimbalzo non è il soggetto del gioco (DECISIONI § 20, 05/10/2026): la riga dice la
 	# regola che il gioco ha dal 1999, ed è quella che lo distingue dagli sparatutto accanto.
 	sotto.text = "QUI NON SI MUORE: SI FANNO PUNTI"
-	sotto.position = Vector2(90, 280)
+	sotto.position = Vector2(COLONNA, 212)
 	sotto.add_theme_font_override("font", Comandi.carattere_testo())
 	sotto.add_theme_font_size_override("font_size", 24)
-	sotto.add_theme_color_override("font_color", Color(Comandi.ARGENTO, 0.9))
-	sotto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(sotto)
+	_sulla_foto(sotto)
+	_comandi.add_child(sotto)
+
+
+## Una scritta che sta sulla foto, senza una lamella sotto: bianca col contorno navy, si legge sul cielo e
+## sul pavimento giallo.
+static func _sulla_foto(scritta: Control) -> void:
+	scritta.add_theme_color_override("font_color", Color.WHITE)
+	scritta.add_theme_color_override("font_outline_color", Color(Comandi.NAVY, 0.85))
+	scritta.add_theme_constant_override("outline_size", 7)
+	if scritta is Label:
+		scritta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## Il carattere del titolo con le lettere staccate: a cento punti, attaccate,
@@ -267,10 +251,10 @@ func _pulsanti() -> void:
 	_riga_delle_modalita()
 	var gioca := Button.new()
 	gioca.text = "GIOCA"
-	gioca.position = Vector2(90, 392)
-	gioca.custom_minimum_size = Vector2(340, 112)
+	gioca.position = Vector2(COLONNA, 376)
+	gioca.custom_minimum_size = Vector2(340, 120)
 	gioca.add_theme_font_override("font", Comandi.carattere_titolo())
-	gioca.add_theme_font_size_override("font_size", 46)
+	gioca.add_theme_font_size_override("font_size", 68)
 	gioca.add_theme_color_override("font_color", Comandi.NAVY)
 	gioca.add_theme_color_override("font_pressed_color", Comandi.NAVY)
 	gioca.add_theme_color_override("font_hover_color", Comandi.NAVY)
@@ -279,71 +263,48 @@ func _pulsanti() -> void:
 		gioca.add_theme_stylebox_override(stato, Comandi.lamella(Comandi.ORO, 1.0))
 	gioca.add_theme_stylebox_override("pressed", Comandi.lamella(Color(0.85, 0.63, 0.12), 1.0))
 	gioca.pressed.connect(_comincia)
-	add_child(gioca)
+	_comandi.add_child(gioca)
 	_gioca = gioca
 
 	# Sotto GIOCA, finché l'arena si prepara: quanto manca. Sparisce quando è pronta.
 	_attesa = Label.new()
-	_attesa.position = Vector2(92, 518)
+	_attesa.position = Vector2(COLONNA, 508)
 	_attesa.add_theme_font_override("font", Comandi.carattere_testo())
-	_attesa.add_theme_font_size_override("font_size", 22)
-	_attesa.add_theme_color_override("font_color", Color(Comandi.ARGENTO, 0.9))
-	_attesa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_attesa)
+	_attesa.add_theme_font_size_override("font_size", 24)
+	_sulla_foto(_attesa)
+	_comandi.add_child(_attesa)
 	_scrivi_l_attesa()
+	_carta_della_mappa()
 
 	# Il banco di prova: c'è, ma spento, finché non lo si chiama col gesto.
 	_banco = HBoxContainer.new()
 	_banco.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_banco.offset_left = 90
+	_banco.offset_left = COLONNA
 	_banco.offset_top = -150
 	_banco.offset_bottom = -82
 	_banco.add_theme_constant_override("separation", 14)
 	_banco.visible = false
-	add_child(_banco)
+	_comandi.add_child(_banco)
 	_banco.add_child(_pulsante("ARENA LIBERA", Vector2(210, 68), Color(0.35, 0.45, 0.7),
 			func() -> void: _vai("res://scenes/arena.tscn")))
 	_banco.add_child(_pulsante("POLIGONO", Vector2(180, 68), Color(0.35, 0.4, 0.55),
 			func() -> void: _vai("res://scenes/poligono.tscn")))
 	_banco.add_child(_pulsante("ANGOLO", Vector2(170, 68), Color(0.35, 0.4, 0.55),
 			func() -> void: _vai("res://scenes/angolo.tscn")))
-	# La mappa (tappa 17): passa alla seguente e riprepara l'arena con quella. La scelta resta
-	# salvata, e GIOCA la usa. Dove stava il pulsante dell'aspetto: a destra del banco, perché
-	# sopra toccherebbe GIOCA.
-	if Mappe.pronte().size() > 1:
-		var mappa := _pulsante("MAPPA · %s" % Mappe.dati(Mappe.scelta())["nome"], Vector2(300, 68),
-				Color(0.55, 0.35, 0.7), func() -> void:
-					Mappe.avanti()
-					banco_al_ritorno = true
-					get_tree().reload_current_scene())
-		mappa.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-		mappa.offset_left = 700
-		mappa.offset_right = 1000
-		mappa.offset_top = -150
-		mappa.offset_bottom = -82
-		mappa.visible = false
-		add_child(mappa)
-		_banco.visibility_changed.connect(func() -> void: mappa.visible = _banco.visible)
-	if banco_al_ritorno:
-		banco_al_ritorno = false
-		_banco.visible = true
 
-	_riga_versione = _pulsante("", Vector2(238, 52), Color(0, 0, 0), _tocco)
+	_riga_versione = _pulsante("", Vector2(300, 52), Color(0, 0, 0), _tocco)
 	_riga_versione.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_riga_versione.offset_left = -260
-	_riga_versione.offset_right = -22
-	_riga_versione.offset_top = -80
-	_riga_versione.offset_bottom = -28
-	_riga_versione.add_theme_font_size_override("font_size", 17)
+	_riga_versione.offset_left = -FASCIA - 300
+	_riga_versione.offset_right = -FASCIA
+	_riga_versione.offset_top = -88
+	_riga_versione.offset_bottom = -36
+	_riga_versione.add_theme_font_size_override("font_size", 22)
 	_riga_versione.add_theme_font_override("font", Comandi.carattere_testo())
-	_riga_versione.add_theme_color_override("font_color", Color(1, 1, 1, 0.32))
-	# Sul pavimento chiaro della Home il bianco velato spariva: il contorno navy la tiene
-	# leggibile, discreta come prima.
-	_riga_versione.add_theme_color_override("font_outline_color", Color(Comandi.NAVY, 0.55))
-	_riga_versione.add_theme_constant_override("outline_size", 5)
+	_riga_versione.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_sulla_foto(_riga_versione)
 	for stato in ["normal", "hover", "focus", "pressed"]:
 		_riga_versione.add_theme_stylebox_override(stato, StyleBoxEmpty.new())
-	add_child(_riga_versione)
+	_comandi.add_child(_riga_versione)
 	_scrivi_la_versione()
 
 
@@ -352,27 +313,23 @@ func _pulsanti() -> void:
 ## salvata (`Modalita`), e GIOCA entra in quella.
 func _riga_delle_modalita() -> void:
 	var riga := HBoxContainer.new()
-	riga.position = Vector2(90, 326)
+	riga.position = Vector2(COLONNA, 304)
 	riga.add_theme_constant_override("separation", 8)
-	add_child(riga)
+	_comandi.add_child(riga)
 	var larga := (340.0 - 8.0 * float(Modalita.NOMI.size() - 1)) / float(Modalita.NOMI.size())
 	for i in Modalita.NOMI.size():
 		var pulsante := Button.new()
 		pulsante.text = Modalita.NOMI[i]
-		pulsante.custom_minimum_size = Vector2(larga, 52)
+		pulsante.custom_minimum_size = Vector2(larga, 62)
 		pulsante.add_theme_font_override("font", Comandi.carattere_titolo())
-		# In tre, ognuno largo un terzo di GIOCA: a 24 SCONTRO non ci stava.
-		pulsante.add_theme_font_size_override("font_size", 24 if Modalita.NOMI.size() < 3 else 20)
+		pulsante.add_theme_font_size_override("font_size", 30)
 		var quale := i
 		pulsante.pressed.connect(func() -> void:
 			Suoni.tocco()
 			Modalita.scegli(quale)
 			_scrivi_le_modalita()
-			# Le mappe nuove sono solo dello SCONTRO: cambiando modalità può cambiare l'arena, e
-			# quella che si sta preparando si butta.
-			if Mappe.per(quale) != Arena.mappa:
-				gioca_al_ritorno = _gioca_chiesto
-				get_tree().reload_current_scene())
+			# Le mappe nuove sono solo dello SCONTRO: cambiando modalità può cambiare la mappa.
+			_apri_la_mappa())
 		riga.add_child(pulsante)
 		_modalita.append(pulsante)
 	_scrivi_le_modalita()
@@ -382,13 +339,69 @@ func _scrivi_le_modalita() -> void:
 	for i in _modalita.size():
 		var pulsante := _modalita[i]
 		var scelta := i == Modalita.scelta()
-		var fondo := Comandi.lamella(Comandi.ORO, 1.0) if scelta \
-				else Comandi.lamella(Comandi.NAVY, 0.72)
+		# Margini stretti: SCONTRO, in un terzo di GIOCA, ci sta solo così.
+		var fondo := Comandi.lamella(Comandi.ORO, 1.0, 6, 6) if scelta \
+				else Comandi.lamella(Comandi.NAVY, 0.88, 6, 6)
 		for stato in ["normal", "hover", "focus", "pressed"]:
 			pulsante.add_theme_stylebox_override(stato, fondo)
 		var testo := Comandi.NAVY if scelta else Color.WHITE
 		for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			pulsante.add_theme_color_override(colore, testo)
+
+
+# ------------------------------------------------------------------ la mappa
+
+## **La carta della mappa** (tappa 18, passo 6), accanto a GIOCA e alta quanto lui e le modalità: foto, nome
+## e una riga. Si tocca e si aprono tutte (`SceltaMappa`).
+func _carta_della_mappa() -> void:
+	_carta = CartaMappa.new(Vector2(314, 264))
+	_carta.position = Vector2(COLONNA + 376, 232)
+	_carta.pressed.connect(_scegli_la_mappa)
+	_comandi.add_child(_carta)
+	_nota = Label.new()
+	_nota.position = Vector2(COLONNA + 350, 506)
+	_nota.add_theme_font_override("font", Comandi.carattere_testo())
+	_nota.add_theme_font_size_override("font_size", 24)
+	_nota.add_theme_stylebox_override("normal", Comandi.lamella(Comandi.NAVY, 0.88, 14, 14))
+	_nota.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_comandi.add_child(_nota)
+
+
+## **La mappa su cui si va adesso**: quella scelta, o quella di serie se nella modalità non ci si gioca. La
+## Home resta dov'è: cambiano la carta e il fondo, e l'arena si riprepara solo se è un'altra. Un tocco su
+## GIOCA dato prima non si perde.
+func _apri_la_mappa() -> void:
+	var quale := Mappe.per(Modalita.scelta())
+	var altre := Mappe.senza(Modalita.scelta())
+	var si_sceglie := altre.is_empty() and Mappe.pronte().size() > 1
+	_carta.mostra(quale, "CAMBIA" if si_sceglie else "", si_sceglie,
+			"" if altre.is_empty() else "LA %s SI GIOCA SOLO QUI" % Modalita.nome())
+	_nota.text = "%s: SOLO NELLO SCONTRO" % " E ".join(altre)
+	_nota.visible = not altre.is_empty()
+	if quale == Arena.mappa and _giro > 0:
+		return
+	Arena.mappa = quale
+	Fondale.mostra(_fondale, quale)
+	_prepara_l_arena()
+
+
+## Un tocco sulla carta: tutte le mappe. Chi aveva già toccato GIOCA ci ha ripensato: non si entra mentre
+## sceglie.
+func _scegli_la_mappa() -> void:
+	if is_instance_valid(_scelta) or not Mappe.senza(Modalita.scelta()).is_empty() or Mappe.pronte().size() < 2:
+		return
+	Suoni.tocco()
+	_gioca_chiesto = false
+	_scrivi_l_attesa()
+	_scelta = SceltaMappa.new()
+	add_child(_scelta)
+	_scelta.apri(FASCIA)
+	create_tween().tween_property(_comandi, "modulate:a", 0.0, SceltaMappa.DURATA)
+	_scelta.chiusa.connect(func() -> void:
+		create_tween().tween_property(_comandi, "modulate:a", 1.0, SceltaMappa.DURATA))
+	_scelta.scelta.connect(func(chiave: String) -> void:
+		Mappe.scegli(chiave)
+		_apri_la_mappa())
 
 
 ## La modalità scelta sulla Home: serve al collaudo.
@@ -465,10 +478,20 @@ func _entra() -> void:
 ## in una vetrina invisibile, mentre si guarda il palco: un passo di costruzione per
 ## fotogramma, poi un gruppo di materiali per fotogramma, e sotto GIOCA si legge
 ## quanto manca. Premuto GIOCA, l'arena pronta passa sullo schermo.
+##
+## Cambiando mappa si ricomincia da qui, con la Home che resta aperta: l'arena di prima si butta.
 func _prepara_l_arena() -> void:
+	_giro += 1
+	var giro := _giro
+	_arena_pronta = null
+	_quota = 0.0
+	_scrivi_l_attesa()
+	_butta_la_vetrina()
 	# Prima il palco: che il primo disegno dell'ingresso arrivi intero.
 	await _un_fotogramma()
 	await _un_fotogramma()
+	if giro != _giro:
+		return
 	_vetrina = SubViewport.new()
 	_vetrina.size = MISURA_VETRINA
 	_vetrina.own_world_3d = true
@@ -483,7 +506,9 @@ func _prepara_l_arena() -> void:
 	await arena.preparata
 	_quota = 0.15
 	_scrivi_l_attesa()
-	await _scalda_l_arena(arena)
+	await _scalda_l_arena(arena, giro)
+	if giro != _giro:
+		return
 	# Pronta: la vetrina smette di disegnare, e l'arena aspetta GIOCA.
 	_vetrina.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_arena_pronta = arena
@@ -493,8 +518,19 @@ func _prepara_l_arena() -> void:
 		_entra()
 
 
-## Il fotogramma dopo. Se intanto la Home si è ricaricata (un'altra mappa), questa sta per sparire: ci si
-## ferma su un segnale che non arriva più.
+## L'arena di prima esce subito dalla scena: se è a metà se ne accorge al suo passo seguente e lì si ferma
+## (`Arena._respiro`); dopo si libera.
+func _butta_la_vetrina() -> void:
+	if _vetrina == null:
+		return
+	var vecchia := _vetrina
+	_vetrina = null
+	remove_child(vecchia)
+	get_tree().process_frame.connect(vecchia.queue_free, CONNECT_ONE_SHOT)
+
+
+## Il fotogramma dopo. Se intanto si è usciti dalla Home, questa sta per sparire: ci si ferma su un segnale
+## che non arriva più.
 func _un_fotogramma() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree():
@@ -508,7 +544,7 @@ func _un_fotogramma() -> void:
 ## partita nascono dopo: un avversario col suo contorno e la targhetta, il dardo, le
 ## scintille. Tutto si disegna con la luce e l'ambiente
 ## dell'arena, così gli shader escono già nella variante che userà la partita.
-func _scalda_l_arena(arena: Node) -> void:
+func _scalda_l_arena(arena: Node, giro: int) -> void:
 	var occhio := Camera3D.new()
 	occhio.projection = Camera3D.PROJECTION_ORTHOGONAL
 	occhio.size = 110.0  # l'arena intera, 80 × 80 dal 06/10/2026, col suo bordo
@@ -569,12 +605,16 @@ func _scalda_l_arena(arena: Node) -> void:
 		Proiettile.scalda(arena, camera)
 	await _un_fotogramma()
 	await _un_fotogramma()
+	if giro != _giro:
+		return
 
 	var fatti := 0
 	for chiave in gruppi:
 		for pezzo in gruppi[chiave]:
 			(pezzo as GeometryInstance3D).visible = true
 		await _un_fotogramma()
+		if giro != _giro:
+			return
 		for pezzo in gruppi[chiave]:
 			(pezzo as GeometryInstance3D).visible = false
 		fatti += 1
@@ -627,9 +667,9 @@ func _scrivi_l_attesa() -> void:
 		return
 	var percento := int(round(_quota * 100.0))
 	if _gioca_chiesto:
-		_attesa.text = "ENTRI APPENA L'ARENA È PRONTA · %d%%" % percento
+		_attesa.text = "ENTRI APPENA LA MAPPA È PRONTA · %d%%" % percento
 	else:
-		_attesa.text = "PREPARO L'ARENA · %d%%" % percento
+		_attesa.text = "PREPARO LA MAPPA · %d%%" % percento
 
 
 func _vai(scena: String) -> void:
@@ -681,6 +721,3 @@ func _scrivi_la_versione() -> void:
 	if _riga_versione != null:
 		_riga_versione.text = "versione %s" % _versione
 		_riga_versione.text += " · %s" % Aspetto.NOME.to_lower()
-		# Con una mappa sola non c'è niente da dire.
-		if Mappe.pronte().size() > 1:
-			_riga_versione.text += " · %s" % String(Mappe.dati(Arena.mappa)["nome"]).to_lower()

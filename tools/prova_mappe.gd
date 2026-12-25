@@ -89,10 +89,11 @@ func _la_scelta() -> void:
 			Mappe.per(Modalita.SCONTRO) == "finta" and Mappe.per(Modalita.GARA) == "palestra"
 			and Mappe.per(Modalita.PALLA) == "palestra")
 	Mappe.scegli("palestra")
-	Mappe._scelta = ""
-	while Mappe.scelta() != "finta":
-		Mappe.avanti()
-	_conta("il pulsante le gira tutte, e la scelta resta sul telefono", _rilegge() == "finta", _rilegge())
+	_conta("scelta quella di serie, resta quella", _rilegge() == "palestra", _rilegge())
+	Mappe.scegli("finta")
+	_conta("la scelta resta sul telefono", _rilegge() == "finta", _rilegge())
+	_conta("e in GARA si dice dove non si gioca", Mappe.senza(Modalita.GARA).has("FINTA")
+			and Mappe.senza(Modalita.SCONTRO).is_empty(), str(Mappe.senza(Modalita.GARA)))
 	Mappe.elenco.erase(Mappe.FINTA)
 	_conta("tolta dall'elenco, chi l'aveva scelta torna a quella di serie", Mappe.scelta() == "palestra", Mappe.scelta())
 	_in_fondo += 1
@@ -110,8 +111,8 @@ func _scrivi(testo: String) -> void:
 	file.close()
 
 
-## La Home vera: il pulsante dietro i cinque tocchi, il nome accanto alla versione, e l'arena che
-## si prepara.
+## La Home vera: la carta accanto a GIOCA e l'arena che si prepara. I tocchi veri stanno in
+## `prova_ingresso`.
 func _la_home() -> void:
 	var modalita_di_prima := Modalita.scelta()
 	Modalita._scelta = Modalita.SCONTRO
@@ -120,8 +121,10 @@ func _la_home() -> void:
 	root.add_child(home)
 	await process_frame
 	var pronte := Mappe.pronte().size()
-	_conta("con una mappa sola non c'è niente da scegliere, con di più c'è il pulsante",
-			(_pulsante(home) != null) == (pronte > 1), "%d mappe pronte" % pronte)
+	var carta: CartaMappa = home.get("_carta")
+	_conta("la carta accanto a GIOCA dice la mappa di serie", carta.nome_mostrato() == "ARENA", carta.nome_mostrato())
+	_conta("con una mappa sola non c'è niente da scegliere, con di più c'è CAMBIA",
+			(carta.linguetta_mostrata() == "CAMBIA") == (pronte > 1), "%d mappe pronte" % pronte)
 	home.queue_free()
 	await process_frame
 
@@ -130,15 +133,11 @@ func _la_home() -> void:
 	home = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(home)
 	await process_frame
-	var pulsante := _pulsante(home)
-	_conta("con due mappe il pulsante c'è, col nome di quella scelta", pulsante != null
-			and pulsante.text == "MAPPA · FINTA", pulsante.text if pulsante != null else "manca")
-	_conta("e non si vede finché non si fanno i cinque tocchi", pulsante != null and not pulsante.visible)
-	for i in Ingresso.TOCCHI_PER_APRIRE:
-		home.call("_tocco")
-	_conta("ai cinque tocchi compare", pulsante != null and pulsante.is_visible_in_tree())
-	var versione := (home.get("_riga_versione") as Button).text
-	_conta("il nome della mappa sta accanto alla versione", versione.ends_with("· finta"), versione)
+	carta = home.get("_carta")
+	_conta("scelta un'altra, la carta dice quella, senza i cinque tocchi", carta.nome_mostrato() == "FINTA"
+			and carta.is_visible_in_tree(), carta.nome_mostrato())
+	_conta("e una mappa senza foto ha il fondo dell'interfaccia", Fondale.leggi(Fondale.foto("finta")) == null
+			and ((home.get("_fondale") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color == Comandi.NAVY_CHIARO)
 	_conta("e l'arena che si prepara è quella", Arena.mappa == "finta", Arena.mappa)
 	var attesa := Time.get_ticks_msec()
 	while home.get("_arena_pronta") == null and Time.get_ticks_msec() - attesa < 60000:
@@ -152,7 +151,8 @@ func _la_home() -> void:
 	home = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(home)
 	await process_frame
-	_conta("con la GARA si prepara quella di serie, anche se è scelta un'altra", Arena.mappa == "palestra", Arena.mappa)
+	_conta("con la GARA si prepara quella di serie, anche se è scelta un'altra, e la carta lo dice",
+			Arena.mappa == "palestra" and (home.get("_carta") as CartaMappa).nome_mostrato() == "ARENA", Arena.mappa)
 	home.queue_free()
 	await process_frame
 	Mappe.elenco.erase(Mappe.FINTA)
@@ -160,8 +160,8 @@ func _la_home() -> void:
 	_in_fondo += 1
 
 
-## Chi tocca GIOCA mentre l'arena si prepara e poi cambia modalità: la Home si ricarica, perché cambia
-## la mappa, e la partita parte lo stesso. La controprova: senza GIOCA non parte da sola.
+## Chi tocca GIOCA mentre l'arena si prepara e poi cambia modalità: cambia la mappa, l'arena si riprepara
+## con la Home aperta, e la partita parte lo stesso. La controprova: senza GIOCA non parte da sola.
 func _il_tocco_su_gioca() -> void:
 	var modalita_di_prima := Modalita.scelta()
 	Mappe.elenco.append(Mappe.FINTA)
@@ -169,7 +169,7 @@ func _il_tocco_su_gioca() -> void:
 	for toccato in [true, false]:
 		Modalita._scelta = Modalita.SCONTRO
 		change_scene_to_file("res://scenes/ingresso.tscn")
-		var home := await _la_scena_nuova(null)
+		var home := await _la_scena_nuova()
 		# A metà della preparazione, come un dito: nel primo fotogramma non tocca nessuno.
 		for i in 12:
 			await process_frame
@@ -177,12 +177,13 @@ func _il_tocco_su_gioca() -> void:
 		if toccato:
 			home.call("_comincia")
 		((home.get("_modalita") as Array)[Modalita.GARA] as Button).pressed.emit()
-		home = await _la_scena_nuova(home)
+		await process_frame
+		_conta("la Home resta aperta: niente ricarica", current_scene == home)
 		var scadenza := Time.get_ticks_msec() + 60000
 		while Time.get_ticks_msec() < scadenza and current_scene == home and home.get("_arena_pronta") == null:
 			await process_frame
 		if toccato:
-			_conta("GIOCA e poi GARA mentre si prepara: la Home si ricarica e la gara parte sulla mappa di serie",
+			_conta("GIOCA e poi GARA mentre si prepara: la gara parte da sola sulla mappa di serie",
 					current_scene is Arena and (current_scene as Arena).mappa_aperta() == Mappe.DI_SERIE
 					and (current_scene as Arena).in_gara(), str(current_scene))
 		else:
@@ -195,21 +196,12 @@ func _il_tocco_su_gioca() -> void:
 	_in_fondo += 1
 
 
-## La Home appena caricata, diversa da `prima`.
-func _la_scena_nuova(prima: Node) -> Node:
-	var vecchia := prima.get_instance_id() if prima != null else 0
+## La Home appena caricata.
+func _la_scena_nuova() -> Node:
 	var scadenza := Time.get_ticks_msec() + 20000
-	while Time.get_ticks_msec() < scadenza and not (current_scene is Ingresso
-			and current_scene.get_instance_id() != vecchia and current_scene.get("_gioca") != null):
+	while Time.get_ticks_msec() < scadenza and not (current_scene is Ingresso and current_scene.get("_gioca") != null):
 		await process_frame
 	return current_scene
-
-
-func _pulsante(home: Node) -> Button:
-	for nodo in home.find_children("*", "Button", true, false):
-		if (nodo as Button).text.begins_with("MAPPA · "):
-			return nodo
-	return null
 
 
 ## Chi non chiede niente ha la mappa di sempre, senza vista a celle.
