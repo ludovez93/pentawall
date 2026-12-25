@@ -24,15 +24,19 @@ extends RefCounted
 ## `scivoli` (con `piena` e `base`, sotto è pieno; `aspetto: gradoni` disegna i gradini),
 ## `muri` (`tipo` pilone e paletto sono tondi; `giro` li mette in diagonale), `rocce` e
 ## `soffitti` (prismi a poligono: un muro curvo si fa così), archi delle `aperture`, `ripari` e
-## `segni` coi loro `solidi` (scatola, cilindro, sfera), `cadute` (una striscia).
+## `segni` coi loro `solidi` (scatola, cilindro, sfera), `cadute` (una striscia). Scivoli e cadute
+## sono anche passaggi a senso unico per gli avversari: la rete di cammino li salta.
+##
+## L'ordine delle voci conta: alla stessa quota si vede il piano scritto dopo (`prevale_su`).
 
 ## Il metadato con cui una mesh, o una cosa da prendere, dice il suo gruppo.
 const GRUPPO := &"gruppo"
 
 const TONDI := ["pilone", "paletto"]
-## Lo spessore di una rampa non piena, e di quanto un arco sta sopra l'imposta della pianta (come
-## nei disegni del 25/12/2026: il tubo parte dentro i due piloni).
+## Lo spessore di una rampa non piena.
 const SPESSORE_RAMPA := 0.45
+## L'arco parte dentro i due piloni dell'apertura (il loro raggio), coi due tubi a questa distanza
+## dal filo del muro: le misure dei disegni del 25/12/2026.
 const RAGGIO_PILONE := 0.95
 const FUORI_ARCO := 0.42
 const PASSI_ARCO := 14
@@ -70,7 +74,9 @@ static func solidi(arena: Arena) -> void:
 			for sponda: Array in _sponde_dello_scivolo(tutte[i]):
 				_forma(corpo, Apertura.scatola(sponda[0]), sponda[1])
 			if voce == "scivoli":
-				_discesa(arena, tutte[i])
+				_discesa_dello_scivolo(arena, tutte[i])
+	for c: Dictionary in pianta.get("cadute", []):
+		_discesa_della_caduta(arena, c)
 	var muri: Array = pianta["muri"]
 	for i in muri.size():
 		var corpo := _corpo(arena, "muro", i, [Muratura.GRUPPO_MURI, Arena.GRUPPO_PARETI])
@@ -145,9 +151,75 @@ static func _prismi(corpo: Node3D, pianta_del_pezzo: PackedVector2Array, basso: 
 		_convesso(corpo, punti)
 
 
-## Gli scivoli non si risalgono e la rete di cammino li salta: un passaggio a senso unico, dalla
-## cima al piede, li mette nelle strade degli avversari.
-static func _discesa(arena: Node3D, r: Dictionary) -> void:
+## Un passaggio a senso unico nelle strade degli avversari, dall'alto al basso.
+static func _discesa(arena: Node3D, da: Vector3, a: Vector3, cosa: String) -> void:
+	var link := NavigationLink3D.new()
+	link.bidirectional = false
+	link.start_position = da
+	link.end_position = a
+	link.set_meta(&"discesa", cosa)
+	arena.add_child(link)
+
+
+## Da un bordo da cui ci si butta: uno ogni sei metri circa, da settanta centimetri dentro (la rete
+## finisce a mezzo metro dall'orlo) a poco oltre, dove sotto c'è un pavimento sgombro: non una
+## rampa che scende proprio lì, né un riparo.
+static func _discesa_della_caduta(arena: Arena, c: Dictionary) -> void:
+	var p := _punto2(c["da"])
+	var q := _punto2(c["a"])
+	var lungo := p.distance_to(q)
+	if lungo < 1.5:
+		return
+	var dentro := _dentro_dal_bordo(arena, c)
+	var ultimo := -INF
+	var metri := 0.7
+	while metri < lungo - 0.6:
+		var bordo := p.lerp(q, metri / lungo)
+		var su := bordo + dentro * 0.7
+		var giu := bordo - dentro * 1.3
+		if metri - ultimo >= 6.0 and _sgombro(arena, su, float(c["quota"])) and _sgombro(arena, giu, float(c["atterra_a"])):
+			_discesa(arena, Vector3(su.x, float(c["quota"]), su.y), Vector3(giu.x, float(c["atterra_a"]), giu.y),
+					"caduta")
+			ultimo = metri
+		metri += 0.5
+
+
+## C'è un pavimento a quella quota, e niente sopra entro settanta centimetri: si legge la pianta,
+## perché i solidi appena nati la fisica non li conosce ancora.
+static func _sgombro(arena: Arena, dove: Vector2, quota: float) -> bool:
+	if not arena._piano_alla_quota(dove, quota):
+		return false
+	var pianta := arena.pianta()
+	for voce in ["rampe", "scivoli"]:
+		for r: Dictionary in pianta.get(voce, []):
+			var s := cuneo(r)
+			var impronta := PackedVector2Array([Vector2(s[0].x, s[0].z), Vector2(s[1].x, s[1].z),
+					Vector2(s[2].x, s[2].z), Vector2(s[3].x, s[3].z)])
+			if maxf(s[0].y, s[1].y) > quota - 0.1 and s[4].y < quota + 1.8 \
+					and (Geometry2D.is_point_in_polygon(dove, impronta) or _dal_confine(dove, impronta) < 0.7):
+				return false
+	for m: Dictionary in pianta["muri"]:
+		if float(m["quota"]) > quota + 1.8 or float(m["quota"]) + float(m["alto"]) < quota + 0.1:
+			continue
+		var locale := (dove - _punto2(m["centro"])).rotated(deg_to_rad(float(m.get("giro", 0.0))))
+		if (locale.abs() - _punto2(m["misura"]) * 0.5).max(Vector2.ZERO).length() < 0.7:
+			return false
+	for o: Dictionary in pianta.get("ripari", []) + pianta.get("segni", []):
+		if absf(float(o["quota"]) - quota) < 1.0 and dove.distance_to(_punto2(o["dove"])) < 2.6:
+			return false
+	return true
+
+
+## Da che parte di un bordo sta il suo pavimento.
+static func _dentro_dal_bordo(arena: Arena, c: Dictionary) -> Vector2:
+	var p := _punto2(c["da"])
+	var q := _punto2(c["a"])
+	var dentro := (q - p).normalized().orthogonal()
+	return dentro if arena._piano_alla_quota((p + q) * 0.5 + dentro * 0.4, float(c["quota"])) else -dentro
+
+
+## Dalla cima di uno scivolo al suo piede.
+static func _discesa_dello_scivolo(arena: Node3D, r: Dictionary) -> void:
 	var da := _punto2(r["da"])
 	var a := _punto2(r["a"])
 	var q_da := float(r["quota_da"])
@@ -159,11 +231,8 @@ static func _discesa(arena: Node3D, r: Dictionary) -> void:
 		q_da = float(r["quota_a"])
 		q_a = float(r["quota_da"])
 	var verso := (a - da).normalized()
-	var link := NavigationLink3D.new()
-	link.bidirectional = false
-	link.start_position = Vector3(da.x - verso.x, q_da, da.y - verso.y)
-	link.end_position = Vector3(a.x + verso.x, q_a, a.y + verso.y)
-	arena.add_child(link)
+	_discesa(arena, Vector3(da.x - verso.x, q_da, da.y - verso.y),
+			Vector3(a.x + verso.x, q_a, a.y + verso.y), "scivolo")
 
 
 # ------------------------------------------------------------------ le forme
@@ -609,13 +678,17 @@ static func _archi_e_strisce(arena: Arena, c: Cantiere) -> void:
 		var p := _punto2(s["da"])
 		var q := _punto2(s["a"])
 		var quota := float(s["quota"])
-		var dentro := (q - p).normalized().orthogonal()
-		if not arena._piano_alla_quota((p + q) * 0.5 + dentro * 0.4, quota):
-			dentro = -dentro
+		var dentro := _dentro_dal_bordo(arena, s)
 		var mezzo := (p + q) * 0.5 + dentro * 0.2
+		var giro := Basis(Vector3.UP, atan2(-(q - p).y, (q - p).x))
+		# Bianca e blu a tratti: vuol dire «di qui ci si può buttare».
 		c.metti(s["nome"], [posto_di(c.pianta, Vector3(mezzo.x, quota, mezzo.y))], "muri", func(g: Giocattolo.Getto) -> void:
-			g.scatola(Vector3(p.distance_to(q), 0.05, 0.32), 0.01, Giocattolo.CORDOLO,
-					Transform3D(Basis(Vector3.UP, atan2(-(q - p).y, (q - p).x)), Vector3(mezzo.x, quota + 0.013, mezzo.y)), 1))
+			var quanti := maxi(1, roundi(p.distance_to(q) / 0.7))
+			for k in quanti:
+				var qui := p.lerp(q, (k + 0.5) / quanti) + dentro * 0.2
+				g.scatola(Vector3(p.distance_to(q) / quanti, 0.05, 0.32), 0.01,
+						Giocattolo.BIANCO if k % 2 == 0 else Giocattolo.BLU,
+						Transform3D(giro, Vector3(qui.x, quota + 0.013, qui.y)), 1))
 
 
 static func _tubo(g: Giocattolo.Getto, curva: PackedVector3Array, raggio: float, colore: Color) -> void:

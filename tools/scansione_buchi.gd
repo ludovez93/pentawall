@@ -13,7 +13,7 @@ extends SceneTree
 ##
 ## Nelle mappe a posti contano solo i piani **a cui si arriva** da una ricomparsa, camminando,
 ## saltando o lasciandosi cadere: la cima del recinto cade dentro la griglia, e se nessuno ci sale
-## non è un buco. Se ci si sale, lo è.
+## non è un buco. Se ci si sale, lo è, e si dice da quale pavimento.
 ##
 ## Uso:  godot --headless --path . -s tools/scansione_buchi.gd [-- mappa=piana]
 
@@ -91,7 +91,7 @@ func _lavora() -> void:
 					var x: float = -_mezza.x + int(v[0]) * PASSO
 					var z: float = -_mezza.y + int(v[1]) * PASSO
 					if _cade(x, h, z):
-						bordi[chiave] = {"i": v[0], "j": v[1], "quota": h, "chi": piano[1]}
+						bordi[chiave] = {"i": v[0], "j": v[1], "quota": h, "chi": piano[1], "da": i * n + j}
 
 	# I buchi: bordi che si toccano (anche in diagonale).
 	var visti := {}
@@ -102,7 +102,9 @@ func _lavora() -> void:
 		var coda: Array = [chiave]
 		visti[chiave] = true
 		var b := {"n": 0, "da": Vector2(INF, INF), "a": Vector2(-INF, -INF),
-				"quota_min": INF, "quota_max": -INF, "chi": {}}
+				"quota_min": INF, "quota_max": -INF, "chi": {}, "come": ""}
+		if not raggiunti.is_empty():
+			b["come"] = _da_che_pavimento(raggiunti, colonne, bordi[chiave]["da"], n, bordi[chiave]["quota"])
 		while not coda.is_empty():
 			var k: String = coda.pop_back()
 			var c: Dictionary = bordi[k]
@@ -129,9 +131,9 @@ func _lavora() -> void:
 	for b in buchi:
 		var da: Vector2 = b["da"]
 		var a: Vector2 = b["a"]
-		print("  %5d colonne   x %6.2f..%6.2f   z %6.2f..%6.2f   (%.1f × %.1f m)   da quota %.2f..%.2f   accanto a %s" % [
+		print("  %5d colonne   x %6.2f..%6.2f   z %6.2f..%6.2f   (%.1f × %.1f m)   da quota %.2f..%.2f   accanto a %s   %s" % [
 				b["n"], da.x, a.x, da.y, a.y, a.x - da.x + PASSO, a.y - da.y + PASSO,
-				b["quota_min"], b["quota_max"], ", ".join((b["chi"] as Dictionary).keys())])
+				b["quota_min"], b["quota_max"], ", ".join((b["chi"] as Dictionary).keys()), b["come"]])
 	quit()
 
 
@@ -147,7 +149,7 @@ func _dove_si_arriva(colonne: Array, m: int, n: int, rinascite: Array) -> Dictio
 		var j := roundi((p.z + _mezza.y) / PASSO)
 		for piano in colonne[i * n + j]:
 			if absf(float(piano[0]) - (p.y - 0.4)) < 0.3:
-				visti[_chiave(i * n + j, piano[0])] = true
+				visti[_chiave(i * n + j, piano[0])] = Vector3.INF
 				coda.append(Vector3(i, piano[0], j))
 	while not coda.is_empty():
 		var c: Vector3 = coda.pop_back()
@@ -165,9 +167,25 @@ func _dove_si_arriva(colonne: Array, m: int, n: int, rinascite: Array) -> Dictio
 				# quattordici centimetri, e ha un muro dietro.
 				if h > c.y + 0.3 and not _ci_sta(-_mezza.x + i * PASSO, h, -_mezza.y + j * PASSO):
 					continue
-				visti[chiave] = true
+				visti[chiave] = c
 				coda.append(Vector3(i, h, j))
 	return visti
+
+
+## Da dove si è lasciato l'ultimo pavimento (o rampa), e per passare su che cosa.
+func _da_che_pavimento(raggiunti: Dictionary, colonne: Array, colonna: int, n: int, quota: float) -> String:
+	var qui := Vector3(colonna / n, quota, colonna % n)
+	var dopo := qui
+	while qui != Vector3.INF:
+		for piano in colonne[int(qui.x) * n + int(qui.z)]:
+			var chi := piano[1] as Node
+			if absf(float(piano[0]) - qui.y) < 0.05 and (chi.is_in_group(Muratura.GRUPPO_PAVIMENTI)
+					or chi.is_in_group(Arena.GRUPPO_RAMPE) or chi.has_meta(&"scivoli")):
+				return "dal pavimento in (%.1f; %.1f) a quota %.1f si passa su %.1f" % [-_mezza.x + qui.x * PASSO,
+						-_mezza.y + qui.z * PASSO, qui.y, dopo.y]
+		dopo = qui
+		qui = raggiunti[_chiave(int(qui.x) * n + int(qui.z), qui.y)]
+	return ""
 
 
 func _ci_sta(x: float, h: float, z: float) -> bool:

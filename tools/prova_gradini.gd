@@ -153,6 +153,9 @@ func _nelle_rampe() -> void:
 	_nessun_bordo_sul_vuoto(arena, pianta)
 	await _le_rampe_si_salgono(arena, pianta)
 	await _gli_scivoli_si_scendono(arena, pianta)
+	if Posti.e_a_posti(pianta):
+		await _gli_avversari_si_buttano(arena)
+		await _il_tuffo(arena)
 	arena.queue_free()
 	await process_frame
 
@@ -271,6 +274,85 @@ func _gli_scivoli_si_scendono(arena: Node3D, pianta: Dictionary) -> void:
 		_conta("«%s» si scende" % r["nome"], absf(float(esiti[1.0]) - q_piede) < 0.6, "a quota %.1f" % esiti[1.0])
 		_conta("«%s» non si risale" % r["nome"], float(esiti[-1.0]) < q_cima - 1.0, "a quota %.1f" % esiti[-1.0])
 	g.comandi = null
+
+
+## **Gli avversari usano scivoli e cadute**, coi loro piedi: messi in cima col traguardo in fondo
+## (come nella GARA, dove si cammina e basta), ci arrivano. E spinti a forza in su per lo scivolo,
+## come il pollice spinge te, non risalgono.
+func _gli_avversari_si_buttano(arena: Node3D) -> void:
+	var provate := {"scivolo": 0, "caduta": 0}
+	for l: NavigationLink3D in arena.find_children("*", "NavigationLink3D", true, false):
+		var cosa: String = l.get_meta(&"discesa")
+		provate[cosa] += 1
+		# Le cadute di una mappa grande sono una trentina: ne bastano sei.
+		if cosa == "caduta" and int(provate[cosa]) > 6:
+			continue
+		var avanti := (l.end_position - l.start_position) * Vector3(1, 0, 1)
+		var bot := Avversario.crea(arena, l.start_position - avanti.normalized() * 0.3 + Vector3(0, 0.1, 0), 1)
+		bot.traguardo = l.end_position
+		var partito := Time.get_ticks_msec()
+		var arrivato := false
+		while Time.get_ticks_msec() - partito < PAZIENZA_RAMPA * 1000.0 and not arrivato:
+			await physics_frame
+			arrivato = bot.global_position.distance_to(l.end_position) < 1.6 and bot.is_on_floor()
+		_conta("un avversario scende da %s in (%.0f; %.0f), da %.1f a %.1f" % ["uno scivolo" if cosa == "scivolo" else "una caduta",
+				l.start_position.x, l.start_position.z, l.start_position.y, l.end_position.y], arrivato,
+				"è in %s" % bot.global_position)
+		if cosa == "scivolo":
+			bot.traguardo = Vector3.INF
+			bot.global_position = l.end_position + avanti.normalized() * 1.0 + Vector3(0, 0.1, 0)
+			bot.set_physics_process(false)
+			var spinta := -avanti.normalized() * Giocatore.VELOCITA
+			partito = Time.get_ticks_msec()
+			while Time.get_ticks_msec() - partito < 2500:
+				await physics_frame
+				bot.velocity.x = spinta.x
+				bot.velocity.z = spinta.z
+				if not bot.is_on_floor():
+					bot.velocity.y -= Giocatore.GRAVITA / float(Engine.physics_ticks_per_second)
+				Gradino.sali(bot, 1.0 / float(Engine.physics_ticks_per_second))
+				bot.move_and_slide()
+			_conta("e non lo risale", bot.global_position.y < l.start_position.y - 1.0, "a quota %.1f" % bot.global_position.y)
+		bot.queue_free()
+		await physics_frame
+
+
+## **Il tuffo da dodici metri** (dalla piazzola della mappa alta alla vasca): si atterra sul
+## pavimento, non sotto, e si riparte a camminare. Tu e un avversario.
+func _il_tuffo(arena: Node3D) -> void:
+	var spazio := arena.get_world_3d().direct_space_state
+	var dove := Vector3.INF
+	for r in arena.get("_rinascite"):
+		var piede: Vector3 = r["dove"]
+		if spazio.intersect_ray(PhysicsRayQueryParameters3D.create(piede, piede + Vector3.UP * 14.0, Strati.SOLIDO)).is_empty():
+			dove = piede - Vector3(0, 0.4, 0)
+			break
+	if dove == Vector3.INF:
+		_conta("c'è un posto a cielo aperto da cui provare il tuffo", false)
+		return
+	var g: Giocatore = arena.call("giocatore")
+	var bot := Avversario.crea(arena, Vector3(0, -60, 0), 1)
+	for corpo: CharacterBody3D in [g, bot]:
+		corpo.velocity = Vector3.ZERO
+		corpo.global_position = dove + Vector3(0, 12.0, 0)
+		var piu_giu := INF
+		var veloce := 0.0
+		var partito := Time.get_ticks_msec()
+		await physics_frame
+		while Time.get_ticks_msec() - partito < 4000 and not corpo.is_on_floor():
+			await physics_frame
+			veloce = minf(veloce, corpo.velocity.y)
+			piu_giu = minf(piu_giu, corpo.global_position.y)
+		_conta("%s: il tuffo da dodici metri atterra sul pavimento" % ("tu" if corpo == g else "un avversario"),
+				corpo.is_on_floor() and absf(corpo.global_position.y - dove.y) < 0.1 and piu_giu > dove.y - 0.1 and veloce < -15.0,
+				"a quota %.2f su %.2f, %.1f m/s" % [corpo.global_position.y, dove.y, veloce])
+	g.comandi = _avanti()
+	var prima := g.global_position
+	for i in 40:
+		await physics_frame
+	_conta("e dopo si cammina", g.global_position.distance_to(prima) > 1.0, "%.1f m" % g.global_position.distance_to(prima))
+	g.comandi = null
+	bot.queue_free()
 
 
 ## **Da dove si sta in piedi non si cade nel vuoto.** Sotto l'arena non c'è niente, e
