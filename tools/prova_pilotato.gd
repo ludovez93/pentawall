@@ -26,7 +26,7 @@ extends SceneTree
 ## Le mappe nuove si giocano solo nello SCONTRO. Su di loro il pilota dice anche **in che posti è
 ## passato**, e per quanto; e, su tutte, **il tempo più lungo senza un avversario in vista o a
 ## portata** (entro 15 m). `secondi` allunga la partita, che di suo è di un minuto.
-## Esce con 0 se verde, con 1 se rosso. `senza_leva` è la controprova: deve dare rosso.
+## Esce con 0 se verde, con 1 se rosso; rosso anche se il personaggio resta nascosto troppo (`NASCOSTO_AL_MASSIMO`). `senza_leva` è la controprova: deve dare rosso.
 ## `avversari` vale per la GARA: senza, gli avversari si tolgono al VIA e la prova dice solo
 ## se la strada si corre col pollice; con, restano in pista ed è la gara com'è nel gioco.
 ## **Lì non si chiede di vincere** (corretto il 25/12/2026): il pilota non spara e non schiva, da solo ci
@@ -265,6 +265,10 @@ func _lavora() -> void:
 				float(_arena.get("_tempo")), ", ".join(PackedStringArray(bandiere))]
 	if _rosso == "" and not _verde:
 		_rosso = "non finita in %d secondi" % int(limite)
+	if _rosso == "" and _senza_corpo > NASCOSTO_AL_MASSIMO * _tempo / 60.0:
+		_verde = false
+		_rosso = "il personaggio nascosto per %.1f s su %.0f (al massimo %.1f)" % [_senza_corpo, _tempo,
+				NASCOSTO_AL_MASSIMO * _tempo / 60.0]
 	_alza_tutto()
 	await _riposa(20)
 	_fine("", modalita_di_prima)
@@ -688,9 +692,15 @@ var _triangoli_sommati := 0
 var _triangoli_massimi := 0
 var _facce := {}
 const InVista := preload("res://tools/personaggio_in_vista.gd")
+## **Chi gioca vede il suo personaggio**: nascosto per più di tanti secondi su sessanta, è rosso (tappa 18, passo 8; fino
+## ad allora il numero si stampava e basta, 4,9 s compresi). In 29 partite la media è 2 s, e una sola passa i 5: con
+## quattro ne diventava rossa una su sette per caso. La stessa domanda, sempre negli stessi punti, la fa
+## `tools/prova_camera.gd`.
+const NASCOSTO_AL_MASSIMO := 5.0
 var _senza_corpo := 0.0
 var _ingombra := 0.0
 var _senza_corpo_dove := {}
+var _senza_corpo_perche := {}
 var _camera_dentro := 0.0
 
 
@@ -795,6 +805,7 @@ func _conta_i_muri(passo: float) -> void:
 		_ingombra += passo
 	elif non_si_vede != "":
 		_senza_corpo += passo
+		_senza_corpo_perche[non_si_vede] = snappedf(float(_senza_corpo_perche.get(non_si_vede, 0.0)) + passo, 0.01)
 		_senza_corpo_dove[qui] = float(_senza_corpo_dove.get(qui, 0.0)) + passo
 	var dentro := PhysicsPointQueryParameters3D.new()
 	dentro.position = occhio
@@ -1228,8 +1239,8 @@ func _fine(errore: String, modalita_di_prima: int) -> void:
 	print("muri in faccia (più del %d %% dello schermo): %.1f s su %.1f in %d volte · copertura media %.1f %%"
 			% [roundi(IN_FACCIA * 100.0), _secondi_in_faccia, _tempo, _episodi.size(),
 			100.0 * _copertura_sommata / maxf(float(_fotogrammi_misurati), 1.0)])
-	print("  il personaggio non si vede per %.1f s %s · ingombra per %.1f s · la camera dentro un solido per %.1f s" % [
-			_senza_corpo, str(_i_piu_lunghi(_senza_corpo_dove)), _ingombra, _camera_dentro])
+	print("  il personaggio non si vede per %.1f s %s %s · ingombra per %.1f s · la camera dentro un solido per %.1f s" % [
+			_senza_corpo, str(_i_piu_lunghi(_senza_corpo_dove)), str(_senza_corpo_perche), _ingombra, _camera_dentro])
 	print("  pezzi con la copia diradata: in media %.1f su %d" % [
 			float(_diradati_sommati) / maxf(float(_fotogrammi_misurati), 1.0), Arena._sfumabili.size()])
 	print("  triangoli diradati: in media %d, al massimo %d" % [
