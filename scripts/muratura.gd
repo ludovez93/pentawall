@@ -40,11 +40,14 @@ static var _carattere: Font = null
 
 
 ## Un muro: si vede, ci si cammina contro, e **ferma il dardo**.
+##
+## `con_la_pelle` spenta, qui e nelle altre, fa solo il solido: dove il disegno è cotto (`Vestito`, `VestitoArena`).
 static func muro(genitore: Node, centro: Vector3, misura: Vector3, colore: Color,
-		giro := Vector3.ZERO) -> StaticBody3D:
+		giro := Vector3.ZERO, con_la_pelle := true) -> StaticBody3D:
 	var corpo := _corpo(genitore, centro, misura, giro, Strati.OSTACOLO)
 	corpo.add_to_group(GRUPPO_MURI)
-	_pelle(corpo, misura, opaco(colore, misura))
+	if con_la_pelle:
+		_pelle(corpo, misura, opaco(colore, misura))
 	return corpo
 
 
@@ -54,7 +57,7 @@ static func muro(genitore: Node, centro: Vector3, misura: Vector3, colore: Color
 ## un cilindro invece fermerebbe i colpi nell'aria accanto agli spigoli che non si
 ## vedono.
 static func pilone(genitore: Node, centro: Vector3, raggio: float, alto: float,
-		colore: Color) -> StaticBody3D:
+		colore: Color, con_la_pelle := true) -> StaticBody3D:
 	var corpo := StaticBody3D.new()
 	corpo.collision_layer = Strati.OSTACOLO
 	corpo.collision_mask = 0
@@ -67,6 +70,8 @@ static func pilone(genitore: Node, centro: Vector3, raggio: float, alto: float,
 	cilindro.height = alto
 	forma.shape = cilindro
 	corpo.add_child(forma)
+	if not con_la_pelle:
+		return corpo
 	var pezzo := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = raggio
@@ -405,7 +410,7 @@ static func lati_della_cornice(faccia: Vector2) -> Array:
 static func piano(genitore: Node, contorno: PackedVector2Array, quota: float,
 		spessore: float, colore: Color,
 		parti: Array[PackedVector2Array] = [],
-		solidi: Array[PackedVector2Array] = []) -> StaticBody3D:
+		solidi: Array[PackedVector2Array] = [], con_la_pelle := true) -> StaticBody3D:
 	var corpo := StaticBody3D.new()
 	corpo.collision_layer = Strati.OSTACOLO
 	corpo.collision_mask = 0
@@ -431,6 +436,8 @@ static func piano(genitore: Node, contorno: PackedVector2Array, quota: float,
 		scatola.points = punti
 		forma.shape = scatola
 		corpo.add_child(forma)
+	if not con_la_pelle:
+		return corpo
 
 	var materiale := opaco(colore, Vector3(_larghezza(contorno), spessore, _larghezza(contorno)))
 	var da_disegnare := parti
@@ -450,7 +457,7 @@ static func piano(genitore: Node, contorno: PackedVector2Array, quota: float,
 ## un centro e due rotazioni: una rampa descritta con gli angoli di Eulero è una
 ## rampa che prima o poi guarda dalla parte sbagliata.
 static func rampa(genitore: Node, da: Vector2, a: Vector2, larghezza: float,
-		quota_da: float, quota_a: float, spessore: float, colore: Color) -> StaticBody3D:
+		quota_da: float, quota_a: float, spessore: float, colore: Color, con_la_pelle := true) -> StaticBody3D:
 	var piatto := a - da
 	var dislivello := quota_a - quota_da
 	var lunghezza := sqrt(piatto.length_squared() + dislivello * dislivello)
@@ -479,6 +486,8 @@ static func rampa(genitore: Node, da: Vector2, a: Vector2, larghezza: float,
 	scatola.size = misura
 	forma.shape = scatola
 	corpo.add_child(forma)
+	if not con_la_pelle:
+		return corpo
 	_pelle(corpo, misura, opaco(colore, misura))
 
 	# **I cordoli sui due bordi lunghi.** È la stessa riga chiara che i piani alti
@@ -500,8 +509,7 @@ static func rampa(genitore: Node, da: Vector2, a: Vector2, larghezza: float,
 
 
 ## Il cordolo: la riga chiara che dice dove finisce un piano. La tinta è quella
-## dell'arena (`Arena._cordoli`), scritta qui una volta perché rampe e piani
-## dicano la stessa cosa con lo stesso segno.
+## con cui la rampa segna i suoi due bordi.
 const CORDOLO := Color(0.78, 0.72, 0.95)
 const CORDOLO_LARGHEZZA := 0.18
 const CORDOLO_ALTEZZA := 0.06

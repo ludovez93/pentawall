@@ -15,7 +15,7 @@ extends Node3D
 ##
 ## I posti delle porte e dei cannoni stanno in `arene/palestra_palla.json`, misurati da
 ## `tools/misura_porte.gd`. Le porte guardano il campo con la schiena contro un muro; i
-## cannoni sono due per ala.
+## cannoni sono due per ala, senza collisione: sono piccoli, e la rete di cammino non li conosce.
 
 signal presa(chi: Node3D, palla: Palla)
 ## Una palla è entrata in porta. `autore`: chi l'ha lanciata, se qualcuno.
@@ -60,7 +60,6 @@ var _palle: Array[Palla] = []
 ## l'origine al centro della bocca, a terra, e +Z verso il campo.
 var _porte: Array[Dictionary] = []
 var _cannoni: Array[Vector3] = []
-var _bocche: Array[Node3D] = []
 var _ritorni: Array[Dictionary] = []
 var _orologio := 0.0
 var _controllo := CONTROLLO
@@ -112,7 +111,7 @@ func prepara(percorso: Dictionary) -> void:
 	for c in percorso["cannoni"]:
 		var dove := Vector3(float(c["dove"][0]), float(c["quota"]), float(c["dove"][1]))
 		_cannoni.append(dove)
-		_cannone(dove)
+	_vestito()
 	for i in Palla.VALORI.size():
 		_palle.append(Palla.crea(self, i))
 
@@ -414,8 +413,14 @@ func _dal_cannone(palla: Palla, quale: int) -> void:
 
 # ------------------------------------------------------------------ l'aspetto
 
-## Una porta: due pali e la traversa al neon, i fianchi, il tetto e il fondo scuri. Ferma
-## dardi e palle come un muro (`Strati.OSTACOLO`), e la bocca resta aperta.
+## Porte e cannoni come si vedono: un pezzo solo, cotto con la mappa (`VestitoArena`, parte PALLA). Si accende con le palle.
+func _vestito() -> void:
+	for pezzo in VestitoArena.pezzi("PALLA"):
+		add_child(pezzo)
+
+
+## Una porta: il fondo, i fianchi, il tetto e il telaio della bocca. Ferma dardi e palle come un muro
+## (`Strati.OSTACOLO`), e la bocca resta aperta.
 func _porta(base: Transform3D) -> void:
 	var corpo := StaticBody3D.new()
 	corpo.name = "porta_%d" % _porte.size()
@@ -423,18 +428,16 @@ func _porta(base: Transform3D) -> void:
 	corpo.collision_mask = 0
 	add_child(corpo)
 	corpo.global_transform = base
-	var fondo := Bandiere._per_vertice(Muratura.tinta_unita(Color(0.08, 0.08, 0.16), 0.8))
-	var cornice := Bandiere._per_vertice(Muratura.acceso(Color(0.96, 0.96, 1.0), 0.75))
 	var mezzo := LARGA * 0.5 + SPESSORE * 0.5
 	# Il fondo, i fianchi e il tetto: dentro la bocca, dietro i pali.
-	_pezzo(corpo, Vector3(0, ALTA * 0.5, -FONDA + SPESSORE * 0.5), Vector3(LARGA + SPESSORE * 2.0, ALTA, SPESSORE), fondo)
-	_pezzo(corpo, Vector3(-mezzo, ALTA * 0.5, -FONDA * 0.5), Vector3(SPESSORE, ALTA, FONDA), fondo)
-	_pezzo(corpo, Vector3(mezzo, ALTA * 0.5, -FONDA * 0.5), Vector3(SPESSORE, ALTA, FONDA), fondo)
-	_pezzo(corpo, Vector3(0, ALTA + SPESSORE * 0.5, -FONDA * 0.5), Vector3(LARGA + SPESSORE * 2.0, SPESSORE, FONDA), fondo)
-	# La cornice accesa sulla bocca, un dito più fuori dei fianchi: mai due facce in pari.
-	_pezzo(corpo, Vector3(-mezzo, ALTA * 0.5 + 0.06, 0.02), Vector3(SPESSORE + 0.06, ALTA + 0.12, 0.1), cornice)
-	_pezzo(corpo, Vector3(mezzo, ALTA * 0.5 + 0.06, 0.02), Vector3(SPESSORE + 0.06, ALTA + 0.12, 0.1), cornice)
-	_pezzo(corpo, Vector3(0, ALTA + SPESSORE * 0.5 + 0.03, 0.02), Vector3(LARGA + SPESSORE * 2.0 + 0.06, SPESSORE + 0.06, 0.1), cornice)
+	_pezzo(corpo, Vector3(0, ALTA * 0.5, -FONDA + SPESSORE * 0.5), Vector3(LARGA + SPESSORE * 2.0, ALTA, SPESSORE))
+	_pezzo(corpo, Vector3(-mezzo, ALTA * 0.5, -FONDA * 0.5), Vector3(SPESSORE, ALTA, FONDA))
+	_pezzo(corpo, Vector3(mezzo, ALTA * 0.5, -FONDA * 0.5), Vector3(SPESSORE, ALTA, FONDA))
+	_pezzo(corpo, Vector3(0, ALTA + SPESSORE * 0.5, -FONDA * 0.5), Vector3(LARGA + SPESSORE * 2.0, SPESSORE, FONDA))
+	# Il telaio della bocca, un dito più fuori dei fianchi.
+	_pezzo(corpo, Vector3(-mezzo, ALTA * 0.5 + 0.06, 0.02), Vector3(SPESSORE + 0.06, ALTA + 0.12, 0.1))
+	_pezzo(corpo, Vector3(mezzo, ALTA * 0.5 + 0.06, 0.02), Vector3(SPESSORE + 0.06, ALTA + 0.12, 0.1))
+	_pezzo(corpo, Vector3(0, ALTA + SPESSORE * 0.5 + 0.03, 0.02), Vector3(LARGA + SPESSORE * 2.0 + 0.06, SPESSORE + 0.06, 0.1))
 	# La scritta sopra la traversa.
 	var scritta := Label3D.new()
 	scritta.text = "PORTA"
@@ -450,59 +453,10 @@ func _porta(base: Transform3D) -> void:
 	corpo.add_child(scritta)
 
 
-func _pezzo(corpo: StaticBody3D, centro: Vector3, misura: Vector3, materiale: StandardMaterial3D) -> void:
-	var vista := MeshInstance3D.new()
-	var scatola := BoxMesh.new()
-	scatola.size = misura
-	vista.mesh = scatola
-	vista.position = centro
-	vista.material_override = materiale
-	corpo.add_child(vista)
+func _pezzo(corpo: StaticBody3D, centro: Vector3, misura: Vector3) -> void:
 	var forma := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = misura
 	forma.shape = box
 	forma.position = centro
 	corpo.add_child(forma)
-
-
-## Un cannone: un mortaio basso, scuro, con l'anello acceso in bocca. Niente collisione: è
-## piccolo, e la rete di cammino non lo conosce.
-func _cannone(dove: Vector3) -> void:
-	var radice := Node3D.new()
-	radice.name = "cannone_%d" % _cannoni.size()
-	add_child(radice)
-	radice.position = dove
-	var scuro := Bandiere._per_vertice(Muratura.tinta_unita(Color(0.12, 0.12, 0.22), 0.6))
-	var base := MeshInstance3D.new()
-	var piede := CylinderMesh.new()
-	piede.top_radius = 0.55
-	piede.bottom_radius = 0.7
-	piede.height = 0.4
-	piede.radial_segments = 16
-	piede.cap_bottom = false
-	base.mesh = piede
-	base.position = Vector3(0, 0.2, 0)
-	base.material_override = scuro
-	radice.add_child(base)
-	var tubo := MeshInstance3D.new()
-	var canna := CylinderMesh.new()
-	canna.top_radius = 0.42
-	canna.bottom_radius = 0.36
-	canna.height = 0.8
-	canna.radial_segments = 16
-	canna.cap_top = false
-	tubo.mesh = canna
-	tubo.position = Vector3(0, 0.78, 0)
-	tubo.material_override = scuro
-	radice.add_child(tubo)
-	var anello := MeshInstance3D.new()
-	var toro := TorusMesh.new()
-	toro.inner_radius = 0.36
-	toro.outer_radius = 0.47
-	toro.rings = 24
-	toro.ring_segments = 6
-	anello.mesh = toro
-	anello.position = Vector3(0, 1.2, 0)
-	anello.material_override = Bandiere._per_vertice(Muratura.acceso(Color(0.96, 0.96, 1.0), 0.8))
-	radice.add_child(anello)

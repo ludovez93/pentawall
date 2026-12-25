@@ -28,7 +28,7 @@ extends RefCounted
 ##   restavano nel vuoto. Scendono fin sulla cima nuova del muro che le porta, come
 ##   cartelloni in piedi sopra una barriera;
 ## - **i bersagli bonus** non stanno più in alto di 6 metri, e quelli sopra la cima del
-##   loro muro hanno un palo (lo disegna `veste`).
+##   loro muro hanno un palo.
 
 const PERIMETRO := 4.0
 const TORRE := 6.0
@@ -193,31 +193,6 @@ static func _contorno(punti: Array) -> PackedVector2Array:
 	for p in punti:
 		fuori.append(Vector2(float(p[0]), float(p[1])))
 	return fuori
-
-
-# ------------------------------------------------------------------ quello che si vede
-
-## Quello che l'apertura aggiunge: il terreno di fuori (a 12 metri il perimetro
-## nascondeva che fuori non c'era niente) e i pali dei bonus.
-static func veste(arena: Arena, materiale: Material) -> void:
-	var getto := Giocattolo.Getto.new()
-	var dentro := float(arena.pianta()["misura"]["larghezza"]) * 0.5 + 0.8
-	var lontano := 320.0
-	for k in 4:
-		var giro := Transform2D(PI * 0.5 * float(k), Vector2.ZERO)
-		getto.piatto(PackedVector2Array([giro * Vector2(-lontano, -lontano), giro * Vector2(lontano, -lontano),
-				giro * Vector2(dentro, -dentro), giro * Vector2(-dentro, -dentro)]),
-				-0.02, Vector3.UP, SABBIA)
-	for b: Dictionary in arena.pianta().get("bonus", []):
-		if not b.has("palo_da"):
-			continue
-		var piede := float(b["palo_da"]) - 0.1
-		var cima := float(b["quota"])
-		# Il palo sta dietro il disco, dalla parte del muro: il disco guarda verso `giro`.
-		var dietro := Vector3(0, 0, -0.25).rotated(Vector3.UP, deg_to_rad(float(b["giro"])))
-		getto.tondo(0.12, cima - piede, 0.03, Giocattolo.BLU, Transform3D(Basis(),
-				Vector3(float(b["dove"][0]), piede, float(b["dove"][1])) + dietro), 10)
-	Giocattolo._posa(arena, getto.mesh(), materiale, "terreno e pali")
 
 
 # ------------------------------------------------------------------ gli oggetti in campo

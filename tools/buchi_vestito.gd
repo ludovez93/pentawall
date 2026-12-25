@@ -49,7 +49,8 @@ func _lavora() -> void:
 			arena.add_child(corpo)
 	for i in 3:
 		await physics_frame
-	var gradinate := (arena.pianta().get("muri", []) as Array).filter(func(m: Dictionary) -> bool: return m["tipo"] == "gradinata")
+	var gradinate := (arena.pianta().get("muri", []) as Array).filter(func(m: Dictionary) -> bool:
+			return m.get("tipo", "") == "gradinata" or String(m["nome"]).contains("gradinata"))
 	var spazio := arena.get_world_3d().direct_space_state
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 77

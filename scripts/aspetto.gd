@@ -20,13 +20,6 @@ const NUMERO := 5
 static var _ombra: StandardMaterial3D = null
 
 
-## Prima della luce per vertice: pezzi e superfici, che così la calcolano sui vertici
-## come tutto il resto dell'arena.
-static func veste(arena: Arena) -> void:
-	await Giocattolo.veste(arena)
-	await Gonfiabile.veste(arena)
-
-
 ## **L'ombra di contatto**: un cerchio sfumato sotto i piedi, senza luce. Senza, chi corre
 ## sembra incollato sullo schermo (Fable, sullo scatto 63). Costa un quadrato per corpo.
 static func ombra(corpo: Node3D) -> void:

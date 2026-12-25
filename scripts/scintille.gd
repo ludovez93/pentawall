@@ -346,15 +346,15 @@ func _colori_della_superficie(corpo: Object, dove: Vector3) -> PackedColorArray:
 
 func _colori_della_palestra(nodo: Node) -> PackedColorArray:
 	if nodo.has_meta(&"muro"):
-		var coppia: Array = Giocattolo.COPPIE.get(
-				String((_pianta["muri"] as Array)[int(nodo.get_meta(&"muro"))]["tinta"]), [Giocattolo.BLU, Giocattolo.BIANCO])
-		return _quattro(coppia[0], coppia[1])
+		var ala: Array = VestitoArena.COLORI.get(
+				String((_pianta["muri"] as Array)[int(nodo.get_meta(&"muro"))]["tinta"]), VestitoArena.COLORI["ocra"])
+		return _quattro(ala[0], ala[1])
 	if nodo.has_meta(&"zona"):
-		var quota := float((_pianta["zone"] as Array)[int(nodo.get_meta(&"zona"))]["quota"])
-		var piano: Color = Giocattolo.CATINO if quota < -0.5 else (Giocattolo.IN_ALTO if quota > 0.5 else Giocattolo.CAMPO)
-		return _quattro(piano, piano.lightened(0.3))
+		var zona := String((_pianta["zone"] as Array)[int(nodo.get_meta(&"zona"))]["nome"])
+		var terra: Color = VestitoArena.COLORI[VestitoArena.TINTE[VestitoArena.ZONE.get(zona, "OCRA")]][2]
+		return _quattro(terra, terra.lightened(0.3))
 	if nodo.is_in_group(Arena.GRUPPO_RAMPE):
-		return _quattro(Giocattolo.RAMPA, Giocattolo.BIANCO)
+		return _quattro(Giocattolo.BLU, Giocattolo.BIANCO)
 	return PackedColorArray(Gonfiabile.TINTE)
 
 

@@ -214,6 +214,11 @@ class Raccolta:
 					var dove := _dove_si_vede(dentro, u, v, n0, distanze[tp])
 					if dove == Vector3.INF:
 						continue
+					# Lì, le due facce sono davvero a un pelo? La distanza dei piani si confronta all'origine, e a quaranta
+					# metri un triangolo largo una spanna, coi punti a due millimetri, sbaglia di centimetri (25/12/2026).
+					scarto = absf(_fino_a(tp, dove, n0) - _fino_a(tq, dove, n0))
+					if scarto > SCARTO:
+						continue
 					quante += 1
 					area_tutta += area
 					var a := "%s %s" % [nomi[chi[tp]], colori[tp].to_html(false)]
@@ -240,6 +245,11 @@ class Raccolta:
 		elenco.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["area"] > y["area"])
 		return {"triangoli": distanze.size(), "coppie": quante, "area": area_tutta,
 				"da_correggere": da_correggere, "gruppi": elenco}
+
+	## Quanto manca da `dove`, lungo `n`, al piano di un triangolo.
+	func _fino_a(t: int, dove: Vector3, n: Vector3) -> float:
+		var sua := (punti[3 * t + 2] - punti[3 * t]).cross(punti[3 * t + 1] - punti[3 * t]).normalized()
+		return sua.dot(punti[3 * t] - dove) / maxf(sua.dot(n), 0.5)
 
 	## Un punto della sovrapposizione senza un solido davanti, o `Vector3.INF` se non ce
 	## n'è: il mezzo di ogni pezzo e i suoi vertici, tirati di un centimetro verso il mezzo.

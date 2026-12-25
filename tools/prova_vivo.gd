@@ -293,10 +293,16 @@ func _le_forme() -> void:
 
 # ------------------------------------------------------------------ l'arena
 
-## Il pavimento del PARCO GONFIABILE: il suo shader, e davvero senza luce.
-func _con_le_ombre(pelle: Material) -> bool:
-	return pelle is ShaderMaterial and (pelle as ShaderMaterial).shader.resource_path == Gonfiabile.PAVIMENTO \
-			and (pelle as ShaderMaterial).shader.code.contains("render_mode unshaded")
+## I pezzi del vestito cotto della mappa (`VestitoArena`), di quelli che si vedono sempre; `solo_pavimenti` guarda il
+## materiale, non il nome: a due pezzi con lo stesso nome Godot ne cambia uno.
+func _del_vestito(arena: Node, solo_pavimenti := false) -> Array[MeshInstance3D]:
+	var fuori: Array[MeshInstance3D] = []
+	for nodo in arena.find_children("*", "MeshInstance3D", true, false):
+		var pelle := (nodo as MeshInstance3D).material_override as ShaderMaterial
+		if nodo.has_meta(&"parte") and (nodo as Node3D).is_visible_in_tree() and pelle != null \
+				and (not solo_pavimenti or pelle.shader.resource_path == Vestito.PAVIMENTO):
+			fuori.append(nodo)
+	return fuori
 
 
 func _l_arena() -> void:
@@ -305,43 +311,35 @@ func _l_arena() -> void:
 	for i in 3:
 		await process_frame
 
-	# Le superfici: i pavimenti hanno il tappetino con le ombre cotte (tappa 16), non la grana
-	# di prova con cui nascono.
+	# Le superfici: ogni zona ha il suo pavimento cotto, col tappetino e la sua immagine della luce, e i solidi sotto non
+	# disegnano niente di loro.
 	var vestiti := 0
-	var pavimenti := 0
-	for corpo in arena.get_tree().get_nodes_in_group(Muratura.GRUPPO_PAVIMENTI):
-		for figlio in corpo.get_children():
-			if figlio is MeshInstance3D:
-				pavimenti += 1
-				var pelle := (figlio as MeshInstance3D).material_override
-				if _con_le_ombre(pelle) and pelle.get_shader_parameter("tappeto") != null \
-						and pelle.get_shader_parameter("ombre") != null:
-					vestiti += 1
-	_conta("tutti i pavimenti sono vestiti", pavimenti > 0 and vestiti == pavimenti,
-			"%d su %d" % [vestiti, pavimenti])
-
-	# La luce per vertice (04/10/2026): pavimenti e muri la calcolano sui vertici, i corpi
-	# su ogni pixel. Sul telefono le lampade calcolate su ogni pixel valevano 26 ms su 48.
-	var pezzi := 0
-	var per_vertice := 0
-	for gruppo in [Muratura.GRUPPO_PAVIMENTI, Muratura.GRUPPO_MURI]:
+	var pavimenti := _del_vestito(arena, true)
+	var luci := {}
+	for pezzo in pavimenti:
+		var pelle := pezzo.material_override as ShaderMaterial
+		if pelle != null and pelle.shader.resource_path == Vestito.PAVIMENTO and pelle.get_shader_parameter("tappeto") != null \
+				and pelle.get_shader_parameter("luce") != null:
+			vestiti += 1
+			luci[pelle.get_shader_parameter("luce")] = true
+	_conta("i pavimenti delle sei zone sono vestiti, ognuno con la sua luce", pavimenti.size() == 6 and vestiti == 6 and luci.size() == 6,
+			"%d pavimenti, %d vestiti, %d luci" % [pavimenti.size(), vestiti, luci.size()])
+	var nudi := 0
+	for gruppo in [Muratura.GRUPPO_PAVIMENTI, Muratura.GRUPPO_MURI, Muratura.GRUPPO_SPONDE]:
 		for corpo in arena.get_tree().get_nodes_in_group(gruppo):
-			for figlio in corpo.get_children():
-				if not (figlio is MeshInstance3D):
-					continue
-				# I pavimenti con le ombre cotte la luce non la calcolano affatto: meglio ancora.
-				if _con_le_ombre((figlio as MeshInstance3D).material_override):
-					pezzi += 1
-					per_vertice += 1
-					continue
-				var m := (figlio as MeshInstance3D).material_override as BaseMaterial3D
-				if m == null:
-					continue
-				pezzi += 1
-				if m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_VERTEX:
-					per_vertice += 1
-	_conta("pavimenti e muri calcolano la luce sui vertici", pezzi > 0 and per_vertice == pezzi,
-			"%d su %d" % [per_vertice, pezzi])
+			nudi += corpo.find_children("*", "MeshInstance3D", true, false).size()
+	_conta("e sotto il vestito i solidi non disegnano niente", nudi == 0, "%d pezzi di prima" % nudi)
+
+	# La luce (04/10/2026): sul telefono le lampade calcolate su ogni pixel valevano 26 ms su 48. L'arena non la calcola
+	# affatto: è cotta (tappa 18). I corpi sì, su ogni pixel.
+	var pezzi := 0
+	var senza_luce := 0
+	for pezzo in _del_vestito(arena):
+		pezzi += 1
+		var pelle := pezzo.material_override as ShaderMaterial
+		if pelle != null and pelle.shader.code.contains("render_mode unshaded"):
+			senza_luce += 1
+	_conta("nessun pezzo dell'arena calcola la luce", pezzi > 15 and senza_luce == pezzi, "%d su %d" % [senza_luce, pezzi])
 	var del_corpo := 0
 	for nodo in (arena.call("giocatore") as Giocatore).corpo().find_children("*", "MeshInstance3D", true, false):
 		# Il materiale che il pezzo usa davvero: il corpo usa quelli del suo file, senza nessun
@@ -351,8 +349,6 @@ func _l_arena() -> void:
 			del_corpo += 1
 	_conta("e il corpo del giocatore resta su ogni pixel (controprova)", del_corpo > 0,
 			"%d pezzi" % del_corpo)
-	_conta("un muro appena fatto nasce su ogni pixel: è l'arena a cambiarlo (controprova)",
-			Muratura.opaco(Color.WHITE).shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL)
 
 	# Le forme: colonne, piloni e pilastri sono tondi anche per i colpi.
 	var tondi := 0
@@ -746,27 +742,25 @@ func _i_pavimenti(arena: Node) -> void:
 	_conta("la pianta ha zone sovrapposte alla stessa quota (la premessa)", coppie >= 4,
 			"%d coppie" % coppie)
 
-	# Le facce di sopra dei pavimenti costruiti, per quota: triangoli orizzontali che si
-	# vedono dall'alto (il prodotto dei lati punta in giù, lontano da chi guarda).
+	# Le facce di sopra dei pavimenti cotti, per quota: triangoli orizzontali che si vedono dall'alto (il prodotto dei
+	# lati punta in giù, lontano da chi guarda).
 	var facce := {}
-	for corpo in arena.get_tree().get_nodes_in_group(Muratura.GRUPPO_PAVIMENTI):
-		for figlio in corpo.get_children():
-			if not (figlio is MeshInstance3D):
+	for pezzo in _del_vestito(arena, true):
+		var dati := pezzo.mesh.surface_get_arrays(0)
+		var vertici: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
+		var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
+		for t in range(0, indici.size(), 3):
+			var a := vertici[indici[t]]
+			var b := vertici[indici[t + 1]]
+			var c := vertici[indici[t + 2]]
+			if absf(a.y - b.y) > 0.001 or absf(a.y - c.y) > 0.001:
 				continue
-			var pezzo := figlio as MeshInstance3D
-			var vertici: PackedVector3Array = pezzo.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-			for t in range(0, vertici.size(), 3):
-				var a := pezzo.global_transform * vertici[t]
-				var b := pezzo.global_transform * vertici[t + 1]
-				var c := pezzo.global_transform * vertici[t + 2]
-				if absf(a.y - b.y) > 0.001 or absf(a.y - c.y) > 0.001:
-					continue
-				if (b - a).cross(c - a).y >= 0.0:
-					continue
-				var quota := snappedf(a.y, 0.01)
-				if not facce.has(quota):
-					facce[quota] = []
-				(facce[quota] as Array).append([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)])
+			if (b - a).cross(c - a).y >= 0.0:
+				continue
+			var quota := snappedf(a.y, 0.01)
+			if not facce.has(quota):
+				facce[quota] = []
+			(facce[quota] as Array).append([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)])
 
 	# Un metro di passo, spostato di 27 e di 63 centimetri: così nessun punto cade su un
 	# bordo, né dritto né in diagonale. Erano un quarto e sei decimi finché la pianta

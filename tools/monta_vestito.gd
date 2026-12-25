@@ -30,12 +30,13 @@ func _initialize() -> void:
 	var v := Vestito.new()
 	v.impronta = letto["impronta"]
 	v.posto = posto
-	if v.impronta != FileAccess.get_sha256(Mappe.pianta(mappa)):
+	# L'impronta della mappa di oggi non è quella del file: la controlla `prova_aspetto` (`VestitoArena.impronta`).
+	if mappa != Mappe.DI_SERIE and v.impronta != FileAccess.get_sha256(Mappe.pianta(mappa)):
 		printerr("cotto su un'altra pianta: si riparte da esporta_vestito.gd")
 		quit(1)
 		return
 	var pianta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Mappe.pianta(mappa)))
-	var posti: Array = pianta["posti"].map(func(p: Dictionary) -> String: return p["nome"])
+	var posti: Array = pianta.get("posti", []).map(func(p: Dictionary) -> String: return p["nome"])
 	var ha_pavimento := false
 	for p: Dictionary in letto["pezzi"]:
 		# Il pezzo di confine di un vicino già vestito ce l'ha lui: qui sarebbe peso morto.

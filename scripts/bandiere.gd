@@ -90,6 +90,8 @@ func prepara(percorso: Dictionary) -> void:
 	_grigio = _per_vertice(Muratura.tinta_unita(SPENTA, 0.6))
 	for i in _posti.size():
 		_aste.append(_asta(i))
+	for pezzo in VestitoArena.pezzi("GARA"):
+		add_child(pezzo)
 	# La colonna: un tubo largo e velato nel colore della bandiera, e dentro un'anima
 	# stretta e chiara. Velata e basta, contro il cielo non si vedeva (scatto del 23/10/2026):
 	# è l'anima chiara che la fa leggere come un fascio di luce.
@@ -247,26 +249,12 @@ func _asta(i: int) -> Dictionary:
 		radice.rotation.y = atan2(arrivo.x, arrivo.z)
 	var colore := colore_di(i)
 
-	var palo := MeshInstance3D.new()
-	var cilindro := CylinderMesh.new()
-	cilindro.top_radius = 0.08
-	cilindro.bottom_radius = 0.1
-	cilindro.height = ALTA
-	cilindro.radial_segments = 10
-	cilindro.rings = 1
-	cilindro.cap_bottom = false
-	palo.mesh = cilindro
-	palo.position = Vector3(0, ALTA * 0.5, 0)
 	var ultima := i == _posti.size() - 1
-	palo.material_override = _per_vertice(Muratura.acceso(colore, 0.6) if ultima
-			else Muratura.tinta_unita(Color(0.92, 0.92, 0.96), 0.4))
-	radice.add_child(palo)
-
 	# Il drappo appeso al palo, sul fianco: un telo un dito spesso, non un foglio senza
-	# spessore che di taglio sparirebbe. Dietro, un telo bianco un poco più grande e più
-	# sottile fa il bordo: un drappo blu davanti al cielo azzurro spariva (23/10/2026). Il
-	# colorato è più spesso, così le sue facce stanno davanti al bianco da tutte e due le
-	# parti, mai in pari.
+	# spessore che di taglio sparirebbe. Il palo, il salvagente che lo regge e il bordo bianco dietro
+	# al drappo sono cotti, tutti e sette in un pezzo (`VestitoArena`, parte GARA): il drappo no,
+	# perché toccando la bandiera cambia colore. È più spesso del bordo, così le sue facce gli stanno
+	# davanti da tutte e due le parti, mai in pari.
 	var drappo := MeshInstance3D.new()
 	var telo := BoxMesh.new()
 	telo.size = Vector3(2.0, 1.3, 0.07) if ultima else Vector3(1.7, 1.1, 0.07)
@@ -274,15 +262,6 @@ func _asta(i: int) -> Dictionary:
 	drappo.position = Vector3(telo.size.x * 0.5 + 0.16, ALTA - telo.size.y * 0.5 - 0.14, 0)
 	drappo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	radice.add_child(drappo)
-	var bordo := MeshInstance3D.new()
-	var dietro := BoxMesh.new()
-	dietro.size = telo.size + Vector3(0.22, 0.22, -0.03)
-	bordo.mesh = dietro
-	bordo.position = drappo.position
-	bordo.material_override = _per_vertice(Muratura.acceso(Color(0.97, 0.97, 1.0), 0.55))
-	bordo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	radice.add_child(bordo)
-
 	# Il numero sopra la punta, girato sempre verso chi guarda: la targhetta dei nomi,
 	# grande, così non nasce uno shader nuovo.
 	var numero := Avversario.targhetta("%d" % (i + 1))

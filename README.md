@@ -16,8 +16,8 @@ musica che cambia, e alla fine il **podio con RIGIOCA**.
 
 I sei concorrenti hanno **corpi a cartone** con la faccia, lo zaino col numero e il blaster in mano:
 corrono avanti, di lato e all'indietro con il busto sulla mira, saltano, sparano e accusano i colpi.
-L'arena è **a cielo aperto**, fatta di moduli imbottiti e gonfiabili, con la vasca di palline nel
-catino, il tabellone sospeso, il canyon intorno e **il pubblico sulle tribune**. Suoni registrati e musica, tutti liberi
+L'arena è **a cielo aperto**, fatta di gonfiabili con la luce cotta sul PC, con la vasca di palline nel
+catino, il cubo col tempo appeso alla sua corona, il canyon intorno e **il pubblico sulle tribune**. Suoni registrati e musica, tutti liberi
 (`assets/LICENZE.md`).
 
 Gli avversari **cercano, non sanno**: ti attaccano quando ti vedono, vanno dove ti hanno visto

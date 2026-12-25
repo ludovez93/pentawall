@@ -44,7 +44,7 @@ func _lavora() -> void:
 			for t in _arena.find_children("*", "Torsione", true, false):
 				(t as SkeletonModifier3D).active = not spento],
 		["senza pubblico", func(spento: bool) -> void:
-			var p := _arena.get_node_or_null("pubblico")
+			var p := _arena.get_node_or_null("tribune")
 			if p != null:
 				p.process_mode = Node.PROCESS_MODE_DISABLED if spento else Node.PROCESS_MODE_INHERIT],
 		["senza avversari (fermi)", func(spento: bool) -> void:

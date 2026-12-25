@@ -4,7 +4,7 @@ extends SceneTree
 ## inquadratura con la tabella di vista e con tutto acceso. Vuole la finestra.
 ##
 ## Uso:  godot --path . --resolution 854x390 --fixed-fps 60 -s tools/misura_vista.gd
-##           -- mappa=piana [casuali=60] [scatti]
+##           -- mappa=piana [casuali=60] [scatti] [modo=1|2]
 ##
 ## Si guarda dalla camera vera di chi gioca, col suo braccio: da ogni posto in cui si ricompare,
 ## in ogni apertura e dai piani più alti in otto direzioni; poi da `casuali` punti a caso della
@@ -17,7 +17,7 @@ extends SceneTree
 ## In fondo il conto peggiore, e quanto pesa un avversario: il tetto è 200, con cinque in vista.
 ##
 ## I bersagli del poligono sono spenti, come in partita. Sulla palestra, che non ha tabella, misura
-## soltanto.
+## soltanto; lì si gioca anche la GARA (`modo=1`: le sette bandiere) e la PALLA (`modo=2`: porte, cannoni e palle).
 
 const Cuoco := preload("res://tools/cuoci_vista.gd")
 const TETTO := 200
@@ -39,9 +39,12 @@ func _lavora() -> void:
 		quit(1)
 		return
 	var casuali := 60
+	var modo := Modalita.SCONTRO
 	for a in Mappe.argomenti():
 		if a.begins_with("casuali="):
 			casuali = int(a.trim_prefix("casuali="))
+		elif a.begins_with("modo="):
+			modo = int(a.trim_prefix("modo="))
 	_arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(_arena)
 	for i in 8:
@@ -50,6 +53,10 @@ func _lavora() -> void:
 	(_arena.get("_comandi") as CanvasLayer).visible = false
 	for bersaglio: Bersaglio in _arena._bersagli:
 		bersaglio.metti_in_pausa(true)
+	_arena.bandiere().mostra(modo == Modalita.GARA)
+	_arena.palle().mostra(modo == Modalita.PALLA)
+	if modo == Modalita.PALLA:
+		_arena.palle().riparti()
 	_vista = _arena.get_node_or_null("vista") as Vista
 	if _vista != null and Mappe.argomenti().has("controprova"):
 		for i in _vista._insiemi.size():
@@ -74,7 +81,7 @@ func _lavora() -> void:
 		var tipo: String = posa["tipo"]
 		if not peggio.has(tipo) or int(conto[0]) > int(peggio[tipo][0]):
 			peggio[tipo] = [conto[0], conto[1], _dove(posa), conto[3]]
-	print("%s: %d inquadrature" % [Mappe.dati(Arena.mappa)["nome"], viste])
+	print("%s, %s: %d inquadrature" % [Mappe.dati(Arena.mappa)["nome"], Modalita.NOMI[modo], viste])
 	print("  in media %.0f pezzi con la tabella, %.0f senza" % [float(somma[0]) / viste, float(somma[1]) / viste])
 	var massimo := 0
 	for tipo: String in peggio:

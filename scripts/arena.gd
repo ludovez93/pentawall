@@ -346,10 +346,8 @@ func _ready() -> void:
 	if Posti.e_a_posti(_pianta):
 		await Posti.veste(self)
 	else:
-		_tabellone = Vestizione.arreda_arena(self)
-		await _respiro()
-		_pubblico()
-		await Aspetto.veste(self)
+		await VestitoArena.veste(self)
+		_tabellone = VestitoArena.cubo(self)
 	await _sfuma_da_vicino()
 	# Le bandiere della GARA nascono sempre, spente: così l'arena preparata dietro
 	# l'ingresso le scalda con tutto il resto, qualunque modalità si scelga dopo.
@@ -453,7 +451,7 @@ static var _pieni: Array[Material] = []
 static var _diradati: Array[Material] = []
 static var _scatole: Array[AABB] = []
 static var _accesi := PackedByteArray()
-## Le copie diradate, e le decalcomanie, che scartano pixel comunque e si diradano sempre.
+## Le copie diradate, e il gemello rado dei vestiti cotti (`Vestito.materiale_rado`).
 static var _sfumati: Array[Material] = []
 static var _quanto_sfuma := 1.0
 static var _sfumati_da := 0
@@ -554,7 +552,7 @@ func _notification(cosa: int) -> void:
 		_non_sfumare_piu()
 
 
-## Le decalcomanie tornano piene (il loro materiale lo rifà l'arena dopo, ma per sicurezza),
+## Gli shader che sfumano tornano pieni (il loro materiale vale per tutte le arene),
 ## e le liste si svuotano: le copie diradate muoiono con l'arena.
 static func _non_sfumare_piu() -> void:
 	for materiale in _sfumati:
@@ -673,7 +671,7 @@ func _costruisci() -> void:
 		var faccia := Vector2(float(s["faccia"][0]), float(s["faccia"][1]))
 		var dove := Vector3(float(s["centro"][0]), float(s["quota"]), float(s["centro"][1]))
 		Muratura.sponda(self, dove, faccia, _giro_sponda(s),
-				SPONDA, NEON_SPONDA, not Posti.e_a_posti(_pianta))
+				SPONDA, NEON_SPONDA, false)
 
 	for b in _pianta["bersagli"]:
 		var dove := Vector3(float(b["dove"][0]), float(b["quota"]), float(b["dove"][1]))
@@ -690,8 +688,7 @@ func _costruisci() -> void:
 		_bonus.append(bonus)
 
 
-## Pavimenti, cordoli, rampe e muri della palestra, ognuno col suo pezzo da vedere: se li
-## riprende `Giocattolo` quando la veste.
+## I solidi della mappa di oggi: pavimenti, rampe e muri. Quello che si vede è cotto (`VestitoArena`).
 func _solidi_della_palestra(zone: Array) -> void:
 	for i in zone.size():
 		var contorno := _contorno(zone[i]["poligono"])
@@ -699,15 +696,12 @@ func _solidi_della_palestra(zone: Array) -> void:
 		if _pezzi[i].size() != 1 or _pezzi[i][0] != contorno:
 			solidi.assign(_pezzi[i])
 		Muratura.piano(self, contorno, float(zone[i]["quota"]),
-				SPESSORE_PIANO, _tinta(zone[i]["tinta"]), _parti_scoperte(i), solidi) \
-				.set_meta(&"zona", i)
-
-	_cordoli()
+				SPESSORE_PIANO, _tinta(zone[i]["tinta"]), [], solidi, false).set_meta(&"zona", i)
 
 	for r in _pianta["rampe"]:
 		Muratura.rampa(self, _punto(r["da"]), _punto(r["a"]), float(r["larghezza"]),
 				float(r["quota_da"]), float(r["quota_a"]), SPESSORE_RAMPA,
-				_tinta("moquette")).add_to_group(GRUPPO_RAMPE)
+				_tinta("moquette"), false).add_to_group(GRUPPO_RAMPE)
 
 	var muri: Array = _pianta["muri"]
 	for i in muri.size():
@@ -717,14 +711,13 @@ func _solidi_della_palestra(zone: Array) -> void:
 				float(m["quota"]) + misura.y * 0.5, float(m["centro"][1]))
 		var nome := String(m.get("nome", ""))
 		# Colonne, piloni e pilastri sono tondi, anche per i colpi: lo decide il nome nella
-		# pianta, non la misura. Qui nasce la scatola che ferma il dardo; quello che si vede
-		# lo mette `Giocattolo`, un modulo sopra ogni scatola.
+		# pianta, non la misura. Qui nasce la scatola che ferma il dardo.
 		var corpo: StaticBody3D
 		if _e_tondo(nome) and absf(misura.x - misura.z) < 0.01:
-			corpo = Muratura.pilone(self, centro, misura.x * 0.5, misura.y, _tinta(m["tinta"]))
+			corpo = Muratura.pilone(self, centro, misura.x * 0.5, misura.y, _tinta(m["tinta"]), false)
 		else:
 			corpo = Muratura.muro(self, centro, misura, _tinta(m["tinta"]),
-					Vector3(0, float(m.get("giro", 0)), 0))
+					Vector3(0, float(m.get("giro", 0)), 0), false)
 		corpo.add_to_group(GRUPPO_PARETI)
 		corpo.set_meta(&"muro", i)
 
@@ -829,93 +822,6 @@ static func _e_tondo(nome: String) -> bool:
 	return nome.contains("colonna") or nome.contains("pilone") or nome.contains("pilastro")
 
 
-## Il cordolo: una riga chiara sul **bordo che dà sul vuoto** di ogni piano alto.
-##
-## Serve a rispondere a una cosa arrivata dal telefono il 26/08/2026, e sono le
-## parole di Ludovico: *«qui sono salito su qualcosa ma sembro sospeso nel vuoto»*.
-## Non era un difetto di collisione — sotto i piedi il pavimento c'era. Era che
-## **non si vedeva**: il piano della passerella è ocra come la parete che le sta
-## dietro, stessa tinta e stessa grana, e in terza persona la camera lo guarda
-## quasi a filo. Un piano visto di taglio, senza un bordo che lo stacchi, non è un
-## piano: è una fascia di colore.
-##
-## Il poligono e l'angolo ce l'avevano già (zoccoli e segnatura a terra), e per lo
-## stesso motivo: *senza, una stanza di scatole tutte dello stesso colore non dice
-## dove finisce il pavimento*. L'arena intera se n'era dimenticata.
-##
-## Il cordolo va **solo dove serve**: sui lati oltre i quali non c'è pavimento alla
-## stessa quota. Fra due zone che si toccano sarebbe una riga in mezzo al niente.
-func _cordoli() -> void:
-	var tinta := Muratura.CORDOLO
-	var zone: Array = _pianta["zone"]
-	for z in zone.size():
-		var quota := float(zone[z]["quota"])
-		if quota <= 0.0:
-			continue
-		for contorno: PackedVector2Array in _pezzi[z]:
-			_cordoli_di(contorno, quota, tinta)
-
-
-func _cordoli_di(contorno: PackedVector2Array, quota: float, tinta: Color) -> void:
-	for i in contorno.size():
-		var da := contorno[i]
-		var a := contorno[(i + 1) % contorno.size()]
-		var lungo := da.distance_to(a)
-		if lungo < 0.6:
-			continue
-		var mezzo := (da + a) * 0.5
-		var verso := (a - da).normalized()
-		var fuori := Vector2(verso.y, -verso.x)
-		# Il fuori si prova, non si deduce dal verso del contorno: un pezzo ritagliato
-		# da una rampa può uscire girato al contrario, e allora ogni bordo sembrerebbe
-		# una giuntura con sé stesso.
-		if Geometry2D.is_point_in_polygon(mezzo + fuori * 0.01, contorno):
-			fuori = -fuori
-		# Un lato su cui arriva una rampa non è un bordo: è l'ingresso. Una riga lì
-		# è una riga da scavalcare (visto sugli scatti della rampa dell'ocra,
-		# 12/09/2026).
-		if _rampa_arriva(mezzo, quota):
-			continue
-		# Un tratto che confina con un altro piano alla stessa quota non è un bordo:
-		# è una giuntura, e segnarla vorrebbe dire disegnare una riga in mezzo al
-		# pavimento. Il lato si guarda a passi di mezzo metro, non dal suo punto di
-		# mezzo: dopo il ritaglio della scala, il lato ovest della terrazza nord-est
-		# dà sul vuoto per cinque metri e tocca la passerella per gli altri cinque, e
-		# il punto di mezzo cadeva proprio sul confine (04/10/2026).
-		var passi := maxi(1, roundi(lungo / 0.5))
-		var inizio := -1
-		for k in passi + 1:
-			var bordo := k < passi and not _piano_alla_quota(
-					da.lerp(a, (k + 0.5) / passi) + fuori * 0.8, quota)
-			if bordo and inizio < 0:
-				inizio = k
-			elif not bordo and inizio >= 0:
-				_cordolo(da.lerp(a, float(inizio) / passi), da.lerp(a, float(k) / passi),
-						quota, tinta)
-				inizio = -1
-
-
-func _cordolo(da: Vector2, a: Vector2, quota: float, tinta: Color) -> void:
-	var lungo := da.distance_to(a)
-	if lungo < 0.6:
-		return
-	var mezzo := (da + a) * 0.5
-	var verso := (a - da).normalized()
-	Muratura.decoro(self, Vector3(mezzo.x, quota + 0.03, mezzo.y),
-			Vector3(lungo, 0.06, 0.18), tinta, 0.55,
-			Vector3(0, rad_to_deg(atan2(-verso.y, verso.x)), 0))
-
-
-## Una rampa parte o arriva a quella quota, vicino a quel punto?
-func _rampa_arriva(dove: Vector2, quota: float) -> bool:
-	for r in _pianta["rampe"]:
-		var mezza := float(r["larghezza"]) * 0.5 + 0.5
-		for capo in [[r["da"], r["quota_da"]], [r["a"], r["quota_a"]]]:
-			if absf(float(capo[1]) - quota) < 0.2 and _punto(capo[0]).distance_to(dove) < mezza:
-				return true
-	return false
-
-
 ## C'è un pavimento a quella quota, in quel punto della pianta? Si guarda la
 ## pianta, non la scena: qui la scena non è ancora costruita. E la pianta già
 ## ritagliata dalle rampe: dove passa una rampa, a quella quota non c'è pavimento.
@@ -985,41 +891,10 @@ func _aggiungi_bersaglio(dove: Vector3, colore: Color) -> Bersaglio:
 
 # ------------------------------------------------------------------ luce
 
-## **Il pubblico.** Le gradinate erano due blocchi vuoti, ed erano la cosa che più
-## faceva sembrare l'arena un cantiere: un posto dove si gioca una partita ha
-## qualcuno che guarda.
-##
-## Un disegno solo, ripetuto: `MultiMesh` è **una passata sola** per la scheda
-## video, quante che siano le figure — ottanta capsule messe una per una sarebbero
-## ottanta passate, e su un telefono si sentirebbero. Nessuna collisione, nessuna
-## animazione: il pubblico riempie, non gioca.
-##
-## Dove stanno lo dice **la pianta**, non questo file: si prendono i muri che si
-## chiamano «gradinata» e ci si siede sopra. Sposta la gradinata nel `.json` e il
-## pubblico la segue.
-func _pubblico() -> void:
-	# Il cordolo sul bordo che dà sul campo. Senza, la folla sembra sospesa sul
-	# niente: la gradinata è un blocco scuro e il suo piano non si legge — è la
-	# lezione della passerella nord (`LEARNED.md` § 31), applicata a un piano su cui
-	# non si cammina ma si guarda.
-	for muro in _pianta["muri"]:
-		if not String(muro.get("nome", "")).contains("gradinata"):
-			continue
-		var centro := _punto(muro["centro"])
-		var misura := _punto(muro["misura"])
-		var piano := float(muro["quota"]) + float(muro["alto"])
-		Muratura.decoro(self, Vector3(centro.x + misura.x * 0.5, piano + 0.03, centro.y),
-				Vector3(misura.y, 0.06, 0.18), Color(0.78, 0.72, 0.95), 0.55,
-				Vector3(0, 90, 0))
-	# Le persone (tappa 8, blocco E): dal 03/10/2026 non più capsule ma gente vera,
-	# sedute o che esultano, sui loro gradini (`Pubblico`).
-	Pubblico.costruisci(self, _pianta)
-
-
-## Quante figure ci sono. Serve al collaudo: una tribuna vuota si vede solo
+## Quante figure ci sono sulla gradinata dentro l'arena. Serve al collaudo: una tribuna vuota si vede solo
 ## guardandola, e un errore nella pianta la svuoterebbe in silenzio.
 func quanto_pubblico() -> int:
-	return Pubblico.quante(get_node_or_null("pubblico"))
+	return Tribune.quante(get_node_or_null("tribune"), "gradinata")
 
 
 ## L'ambiente nasce col solo bagliore: cielo, sole e colori li mette `Giocattolo.illumina`,
@@ -1036,8 +911,8 @@ func _ambiente() -> void:
 	add_child(_mondo)
 
 
-## Il sole, senza ombre: quelle a terra sono cotte (`Gonfiabile.pavimento`). Nessuna
-## lampada: a cielo aperto la luce è una, e sui vertici non costa niente.
+## Il sole, senza ombre: quelle a terra sono cotte (`Vestito`). Serve ai corpi e alle cose che si muovono. Nessuna
+## lampada: a cielo aperto la luce è una.
 func _luci() -> void:
 	var sole := DirectionalLight3D.new()
 	sole.shadow_enabled = false

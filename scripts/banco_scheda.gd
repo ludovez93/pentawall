@@ -222,7 +222,7 @@ func _spegni(voce: String) -> void:
 				(bot as Node).set_process(false)
 				((bot as Node).get("_corpo") as Corpo).accendi_contorni(false)
 		"pubblico":
-			var pubblico := arena.get_node_or_null("pubblico") as Node3D
+			var pubblico := arena.get_node_or_null("tribune") as Node3D
 			if pubblico != null:
 				pubblico.visible = false
 		"pixel":
@@ -267,7 +267,7 @@ func _riaccendi(voce: String) -> void:
 			for bot in arena.call("avversari"):
 				(bot as Node).set_process(true)
 		"pubblico":
-			var pubblico := arena.get_node_or_null("pubblico") as Node3D
+			var pubblico := arena.get_node_or_null("tribune") as Node3D
 			if pubblico != null:
 				pubblico.visible = true
 		"pixel":

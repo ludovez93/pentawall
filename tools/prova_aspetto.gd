@@ -5,10 +5,13 @@ extends SceneTree
 ##
 ## Un pezzo che non nasce o un gruppo rinominato non danno errori: l'arena si apre a metà, e
 ## se ne accorge chi gioca. Qui si costruisce e si guarda che ci sia tutto quello che la fa.
-## In più il criterio del blocco D: **ogni modulo copre la sua scatola**. Quello che si vede
+## In più il criterio del blocco D: **il vestito copre le sue scatole**. Quello che si vede
 ## e quello che ferma il dardo devono coincidere entro pochi centimetri, o un dardo si ferma
 ## nel vuoto davanti a un muro, o ci entra dentro. E **niente facce doppie**
 ## (`tools/facce_doppie.gd`): due facce nello stesso piano, di colori diversi, lampeggiano.
+##
+## Dalla tappa 18 (25/12/2026) il vestito è cotto sul PC (`VestitoArena`): qui si guarda che sia di
+## questa pianta, che ci sia tutto, e che le ombre cadano dove il sole non arriva.
 ##
 ## E **chi aveva salvato una variante che non c'è più apre il GONFIABILE**: il file della
 ## scelta è rimasto sui telefoni, con dentro un numero da 0 a 6.
@@ -17,11 +20,12 @@ extends SceneTree
 
 const FacceDoppie := preload("res://tools/facce_doppie.gd")
 
-## Di quanto il pezzo che si vede può stare davanti alla scatola (cuscini, montanti e
-## cappelli sporgono di `Giocattolo.SPORGE`) e dietro (niente: un dardo che si ferma
-## nel vuoto si vede).
+## Di quanto il pezzo che si vede può stare davanti alla scatola che ferma, e dietro: sulla pancia di un
+## cuscino pochi centimetri, verso la cucitura fra due cuscini o fra due salvagenti fino a `CUCITURA`. Più della metà
+## dei raggi deve cadere sulle pance.
 const DAVANTI := 0.06
-const DIETRO := 0.01
+const DIETRO := 0.06
+const CUCITURA := 0.30
 
 var _errori := 0
 var _prove := 0
@@ -37,10 +41,11 @@ func _lavora() -> void:
 	await _i_telefoni_di_prima()
 	var arena := await _apri()
 	_guarda(arena)
+	_il_vestito_e_di_questa_pianta(arena)
 	_copre_le_scatole(arena)
 	_niente_facce_doppie(arena)
 	_i_piani_sono_interi(arena)
-	_le_ombre_sono_di_questa_pianta(arena)
+	_le_ombre_sono_al_loro_posto(arena)
 	await _la_festa_del_podio(arena)
 	arena.queue_free()
 	await process_frame
@@ -96,7 +101,10 @@ func _i_telefoni_di_prima() -> void:
 ## Quello che distingue il GONFIABILE dalle altre sei, e che la sonda lo dica: vuoto se c'è tutto.
 func _che_cosa_manca(arena: Node3D) -> String:
 	var manca: Array[String] = []
-	for pezzo in ["oggetti_gonfiabili", "vasca_di_palline", "palloni", "tribune"]:
+	for parte: String in VestitoArena.PARTI:
+		if _pezzi(arena).all(func(p: MeshInstance3D) -> bool: return not String(p.name).begins_with(parte.to_lower() + "_")):
+			manca.append(parte)
+	for pezzo in ["palloni", "tribune", "tabellone"]:
 		if arena.get_node_or_null(pezzo) == null:
 			manca.append(pezzo)
 	if _solido_in(arena, Vector3(0.0, 6.0, -40.4)):
@@ -108,7 +116,7 @@ func _che_cosa_manca(arena: Node3D) -> String:
 
 
 ## **L'arena aperta** (tappa 11, blocco C2): niente tetto e il cielo, il perimetro a 4 metri,
-## i pezzi di GIOCATTOLO e quelli del gonfiabile, gli oggetti in campo, le sponde tutte. E
+## il vestito con tutte le sue parti, gli oggetti in campo, le sponde tutte. E
 ## **dai piani alti non si cade fuori**: lungo ogni orlo di terrazza, passerella o ballatoio
 ## che tocca il perimetro, un raggio a 60 centimetri sopra il pavimento verso fuori trova il
 ## parapetto. La controprova tira gli stessi raggi a 1,4 metri, sopra il parapetto: lì
@@ -118,8 +126,6 @@ func _guarda(arena: Node3D) -> void:
 	var lampade := 0
 	var oggetti := 0
 	var sponde := 0
-	var muri := 0
-	var pezzi := {}
 	for figlio in arena.get_children():
 		if figlio is WorldEnvironment:
 			cielo = (figlio as WorldEnvironment).environment.background_mode == Environment.BG_SKY
@@ -129,10 +135,6 @@ func _guarda(arena: Node3D) -> void:
 			oggetti += 1
 		if figlio.is_in_group(Muratura.GRUPPO_SPONDE):
 			sponde += 1
-		if figlio.is_in_group(Giocattolo.GRUPPO):
-			pezzi[String(figlio.name)] = figlio
-			if String(figlio.name).begins_with("muri"):
-				muri += 1
 	# A cielo aperto **anche nella fisica**: un dardo non deve fermarsi nel vuoto dove nel
 	# 1999 c'era il soffitto (otto metri sulle ali, dodici sul cuore).
 	var tetto := 0
@@ -144,22 +146,37 @@ func _guarda(arena: Node3D) -> void:
 			"%d punti solidi, cielo %s, %d lampade" % [tetto, cielo, lampade])
 	_conta("il perimetro è a 4 metri (a 3,5 c'è, a 6 no)",
 			_solido_in(arena, Vector3(0.0, 3.5, -40.4)) and not _solido_in(arena, Vector3(0.0, 6.0, -40.4)), "")
-	var mancano: Array[String] = []
-	for nome in ["decalcomanie", "rampe", "paraurti", "pance", "fuori_0", "fuori_1", "fuori_2",
-			"fuori_3", "dardi_a_terra", "palloni", "cavi", "terreno_e_pali", "vasca_di_palline",
-			"oggetti_gonfiabili"]:
-		if not pezzi.has(nome):
-			mancano.append(nome)
-	_conta("i muri in settori (almeno nove), e tutti gli altri pezzi", muri >= 9 and mancano.is_empty(),
-			"%d settori di muri, mancano %s" % [muri, mancano])
+	# Ogni voce della pianta ha il suo pezzo di vestito, col suo nome: un muro senza vestito ferma e non si vede.
+	var nomi := _nomi_vestiti()
+	var mancano := PackedStringArray()
+	var voci: Array = (arena.call("pianta") as Dictionary)["muri"] + (arena.call("pianta") as Dictionary)["sponde"] \
+			+ (arena.call("pianta") as Dictionary)["rampe"] + Gonfiabile.in_campo
+	for v: Dictionary in voci:
+		if not _ha_un_vestito(nomi, String(v["nome"])):
+			mancano.append(v["nome"])
+	_conta("ogni muro, sponda, rampa e oggetto della pianta è vestito", voci.size() > 150 and mancano.is_empty(),
+			"%d voci, senza vestito: %s" % [voci.size(), ", ".join(mancano)])
+	_conta("controprova: un muro che non c'è non risulta vestito", not _ha_un_vestito(nomi, "un muro che non c'è"))
+	_conta("la gente c'è: più di cento sulla gradinata, più di trecento sugli spalti", int(arena.call("quanto_pubblico")) > 100
+			and Tribune.quante(arena.get_node_or_null("tribune"), "spalti") > 300, "%d e %d" % [int(arena.call("quanto_pubblico")),
+			Tribune.quante(arena.get_node_or_null("tribune"), "spalti")])
+	# Le scritte che si riscrivono giocando: il cubo ha due righe per lato, ogni tabellone tre nomi e i punti.
+	_conta("il cubo ha le sue otto scritte e i due tabelloni quattro ciascuno",
+			arena.get_node("tabellone").find_children("*", "Label3D", true, false).size() == 8
+			and arena.get_node("tribune").find_children("*", "Label3D", true, false).size() == 8)
 	# Venticinque e non più trenta: dal 23/10/2026 gli oggetti che ingombravano porte e
 	# cannoni della PALLA si saltano (da 42 a 32).
 	_conta("almeno venticinque oggetti in campo", oggetti >= 25, "%d oggetti" % oggetti)
 	print("         %d oggetti in campo" % oggetti)
-	var quadri := 0
-	if pezzi.has("decalcomanie"):
-		quadri = (pezzi["decalcomanie"] as MeshInstance3D).mesh.surface_get_array_len(0) / 4
-	_conta("le decalcomanie (almeno venti grafiche)", quadri >= 20, "%d grafiche" % quadri)
+	# I nomi delle ali, dipinti a terra dove si entra: prima erano decalcomanie sui muri. Le lettere coprono da un quinto
+	# a due terzi del loro rettangolo; due metri e mezzo più in là non c'è scritto niente.
+	var scritte := PackedStringArray()
+	for nome: String in VestitoArena.NOMI:
+		var qui := _dipinto(arena, nome, 0.0)
+		var fuori := _dipinto(arena, nome, 2.5)
+		if qui < 0.2 or qui > 0.67 or fuori > 0.08:
+			scritte.append("%s %.2f, accanto %.2f" % [nome, qui, fuori])
+	_conta("le quattro ali hanno il loro nome scritto a terra, e accanto no", scritte.is_empty(), ", ".join(scritte))
 	var pianta: Dictionary = arena.call("pianta")
 	_conta("le sponde ci sono tutte, compresa quella sopra la buca",
 			sponde == (pianta["sponde"] as Array).size(),
@@ -216,49 +233,45 @@ func _solido_in(arena: Node3D, dove: Vector3) -> bool:
 	return not arena.get_world_3d().direct_space_state.intersect_point(domanda).is_empty()
 
 
-## **Ogni modulo copre la sua scatola.** Contro ogni muro della pianta si tirano raggi da
-## un metro fuori, su ogni faccia, in tre punti lungo il muro e a due altezze; dove la
+## **Il vestito copre le sue scatole.** Contro ogni muro della pianta si tirano raggi da
+## un metro fuori, su ogni faccia, in sei punti lungo il muro e a due altezze; dove la
 ## fisica colpisce proprio quel muro, il pezzo che si vede deve cominciare fra `DIETRO`
-## dietro e `DAVANTI` davanti. La controprova sposta un settore di trenta centimetri: lo
-## stesso controllo deve accorgersene.
+## dietro e `DAVANTI` davanti, o fino a `CUCITURA` dietro verso le cuciture. La controprova
+## sposta tutto il vestito di trenta centimetri: lo stesso controllo deve accorgersene.
 func _copre_le_scatole(arena: Node3D) -> void:
 	var visibili := []
-	for figlio in arena.get_children():
-		if figlio is MeshInstance3D and figlio.is_in_group(Giocattolo.GRUPPO) \
-				and String(figlio.name).begins_with("muri"):
-			visibili.append([figlio, (figlio as MeshInstance3D).mesh.generate_triangle_mesh()])
+	for pezzo in _pezzi(arena):
+		if String(pezzo.name).contains("forme"):
+			visibili.append([pezzo, pezzo.mesh.generate_triangle_mesh()])
 	var esito := _confronta(arena, visibili)
-	_conta("ogni modulo copre la sua scatola (vista e fisica entro -%d/+%d cm)"
-			% [int(DIETRO * 100), int(DAVANTI * 100)],
-			int(esito[0]) >= 200 and int(esito[1]) == 0,
-			"%d raggi, %d fuori misura, peggiore %.3f m (%s)" % esito)
-	print("         %d raggi, peggiore %.3f m" % [int(esito[0]), float(esito[2])])
-	# La controprova: un settore spostato in diagonale di trenta centimetri.
-	var spostato: MeshInstance3D = visibili[0][0]
-	spostato.position += Vector3(0.3, 0.0, 0.3)
+	_conta("il vestito copre le sue scatole (vista e fisica entro -%d/+%d cm, nelle cuciture -%d)"
+			% [int(DIETRO * 100), int(DAVANTI * 100), int(CUCITURA * 100)],
+			int(esito[0]) >= 200 and int(esito[1]) == 0 and int(esito[4]) * 2 < int(esito[0]),
+			"%d raggi, %d fuori misura, peggiore %.3f m (%s); %d nelle cuciture" % esito)
+	print("         %d raggi, peggiore %.3f m, %d nelle cuciture" % [int(esito[0]), float(esito[2]), int(esito[4])])
+	for v: Array in visibili:
+		(v[0] as Node3D).position += Vector3(0.3, 0.0, 0.3)
 	var storto := _confronta(arena, visibili)
-	spostato.position -= Vector3(0.3, 0.0, 0.3)
-	_conta("controprova: un settore spostato di 30 cm non passa",
-			int(storto[1]) > 0, "%d raggi, %d fuori misura" % [int(storto[0]), int(storto[1])])
+	for v: Array in visibili:
+		(v[0] as Node3D).position -= Vector3(0.3, 0.0, 0.3)
+	_conta("controprova: un vestito spostato di 30 cm non passa",
+			int(storto[1]) > 50, "%d raggi, %d fuori misura" % [int(storto[0]), int(storto[1])])
 
 
 ## **Niente facce doppie.** Dal telefono, il 05/10/2026: *«le parti superiori di alcune
 ## forme lampeggiavano veloci»* — sulle cime dei moduli corpo, cappello e montanti
 ## finivano alla stessa quota. Si contano le coppie fra colori diversi con dentro un pezzo
 ## dell'arena-giocattolo, che si vedono (senza un solido subito davanti). La controprova
-## mette un settore di muri accanto a una sua copia spostata di venti centimetri e tinta
-## di rosso: le cime delle due stanno in pari, e il controllo deve accorgersene.
+## mette un pavimento accanto a una sua copia spostata di venti centimetri e tinta
+## di rosso: i due stanno in pari, e il controllo deve accorgersene.
 func _niente_facce_doppie(arena: Node3D) -> void:
 	var esito: Dictionary = FacceDoppie.cerca(arena)
 	_conta("niente facce doppie fra colori diversi (stesso piano, stesso verso, si coprono)",
 			int(esito["da_correggere"]) == 0, "%d coppie" % int(esito["da_correggere"]))
 	print("         %d triangoli, %d coppie fra pezzi dello stesso colore"
 			% [int(esito["triangoli"]), int(esito["coppie"]) - int(esito["da_correggere"])])
-	var settore: MeshInstance3D = null
-	for figlio in arena.get_children():
-		if figlio is MeshInstance3D and String(figlio.name).begins_with("muri"):
-			settore = figlio
-			break
+	var settore: MeshInstance3D = _pezzi(arena).filter(func(p: MeshInstance3D) -> bool:
+			return String(p.name).contains("pavimento"))[0]
 	var prova := Node3D.new()
 	arena.add_child(prova)
 	for spostamento in [Vector3.ZERO, Vector3(0.2, 0.0, 0.2)]:
@@ -273,25 +286,49 @@ func _niente_facce_doppie(arena: Node3D) -> void:
 	rosso.vertex_color_use_as_albedo = true
 	(prova.get_child(1) as MeshInstance3D).material_override = rosso
 	var storto: Dictionary = FacceDoppie.cerca(prova)
-	_conta("controprova: un settore e la sua copia spostata di 20 cm non passano",
+	_conta("controprova: un pavimento e la sua copia spostata di 20 cm non passano",
 			int(storto["da_correggere"]) > 0, "%d coppie" % int(storto["da_correggere"]))
 	arena.remove_child(prova)
 	prova.queue_free()
 
 
-## **Le ombre cotte sono quelle di questa pianta** (tappa 16, blocco B): se si sposta un muro
-## o un oggetto e nessuno rilancia `tools/cuoci_ombre.gd`, l'ombra resta dov'era. Su
-## milleduecento punti a caso si guarda se il sole arriva davvero: dove i raggi sono tutti
-## coperti l'immagine dev'essere scura, dove passano tutti e intorno è aperto, chiara. La
-## controprova è la stessa immagine girata di mezzo giro.
-func _le_ombre_sono_di_questa_pianta(arena: Node3D) -> void:
-	var immagine := Image.load_from_file(Gonfiabile.OMBRE)
-	var girata := immagine.duplicate() as Image
-	girata.rotate_180()
+## **Il vestito è di questa pianta**: ogni parte porta l'impronta della mappa da cui è stata cotta. Se si sposta un muro
+## o un oggetto e nessuno rilancia `vesti_arena.sh`, qui diventa rosso. La controprova sposta un muro di dieci centimetri.
+func _il_vestito_e_di_questa_pianta(arena: Node3D) -> void:
+	var sua := VestitoArena.impronta(arena)
+	var vecchie := PackedStringArray()
+	for parte: String in VestitoArena.PARTI + ["PALLA", "GARA"]:
+		var v := load(Vestito.percorso(VestitoArena.MAPPA, parte)) as Vestito
+		if v == null or v.impronta != sua:
+			vecchie.append(parte)
+	_conta("il vestito è cotto su questa pianta (se no: vesti_arena.sh)", vecchie.is_empty(), "da ricuocere: %s" % ", ".join(vecchie))
+	var muro: Dictionary = (arena.call("pianta") as Dictionary)["muri"][20]
+	var dov_era: Array = (muro["centro"] as Array).duplicate()
+	muro["centro"][0] = float(dov_era[0]) + 0.1
+	_conta("controprova: con un muro spostato di dieci centimetri l'impronta cambia", VestitoArena.impronta(arena) != sua)
+	muro["centro"] = dov_era
+
+
+## **Le ombre stanno dove il sole non arriva** (tappa 16, blocco B): il sole e l'arena stanno fermi, e la luce dei
+## pavimenti è un'immagine per zona. Su milleduecento punti a caso si guarda se il sole arriva davvero: dove i raggi
+## sono tutti coperti l'immagine dev'essere scura, dove passano tutti e intorno è aperto, chiara. Il sole si ferma sui
+## solidi, l'ombra è di quello che si vede: una ciambella ha il buco e la sua scatola no, la corona sopra la vasca non ha
+## solido. Per questo uno su `OMBRE_STORTE` può non tornare. La controprova legge le stesse immagini girate di mezzo giro.
+const OMBRE_STORTE := 25
+## Al sole l'immagine sta fra 0,85 e 0,95, all'ombra sotto 0,75: anche sotto i piani alti, dove ci sono luci morbide
+## (misurato su 822 punti, 25/12/2026).
+const AL_SOLE := 0.80
+
+
+func _le_ombre_sono_al_loro_posto(arena: Node3D) -> void:
 	var zone: Array = (arena as Arena).pianta()["zone"]
 	var contorni: Array[PackedVector2Array] = []
 	for z in zone:
 		contorni.append(Apertura._contorno(z["poligono"]))
+	var carte := []
+	for pezzo in _pezzi(arena):
+		if String(pezzo.name).contains("pavimento") and not String(pezzo.name).begins_with("catino"):
+			carte.append(_carta(pezzo))
 	var sole := Gonfiabile.VERSO_IL_SOLE.normalized()
 	var spazio := arena.get_world_3d().direct_space_state
 	var rng := RandomNumberGenerator.new()
@@ -301,34 +338,126 @@ func _le_ombre_sono_di_questa_pianta(arena: Node3D) -> void:
 	var sbagliati_girata := 0
 	for i in 1200:
 		var p := Vector2(rng.randf_range(-38.0, 38.0), rng.randf_range(-38.0, 38.0))
-		var quota := NAN
+		var a_terra := false
 		for z in contorni.size():
-			if float(zone[z]["quota"]) <= 0.5 and Geometry2D.is_point_in_polygon(p, contorni[z]):
-				quota = float(zone[z]["quota"])
-		if is_nan(quota):
+			if absf(float(zone[z]["quota"])) < 0.01 and Geometry2D.is_point_in_polygon(p, contorni[z]):
+				a_terra = true
+		if not a_terra:
 			continue
 		# Quattro raggi larghi mezzo metro: sul bordo di un'ombra non si giudica.
 		var coperti := 0
 		for scarto in [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)]:
-			var da := Vector3(p.x + scarto.x, quota + 0.03, p.y + scarto.y)
+			var da := Vector3(p.x + scarto.x, 0.03, p.y + scarto.y)
 			var q := PhysicsRayQueryParameters3D.create(da, da + sole * 40.0, Strati.SOLIDO)
 			q.hit_from_inside = true
 			if not spazio.intersect_ray(q).is_empty():
 				coperti += 1
 		if coperti != 0 and coperti != 4:
 			continue
+		var luce := Vector2(-1, -1)
+		for carta: Dictionary in carte:
+			luce = _luce_in(carta, p)
+			if luce.x >= 0.0:
+				break
+		if luce.x < 0.0:
+			continue
 		provati += 1
-		var punto := Vector2i(((p / Gonfiabile.OMBRE_METRI) + Vector2(0.5, 0.5)) * float(immagine.get_width()))
-		var al_sole := coperti == 0
-		if (immagine.get_pixelv(punto).r > 0.5) != al_sole:
+		if (luce.x > AL_SOLE) != (coperti == 0):
 			sbagliati += 1
-		if (girata.get_pixelv(punto).r > 0.5) != al_sole:
+		if (luce.y > AL_SOLE) != (coperti == 0):
 			sbagliati_girata += 1
-	_conta("le ombre cotte sono quelle di questa pianta (se no: tools/cuoci_ombre.gd)",
-			provati > 400 and sbagliati < provati / 50, "%d sbagliati su %d" % [sbagliati, provati])
-	_conta("controprova: le ombre di un'altra pianta si riconoscono",
-			sbagliati_girata > provati / 10, "%d sbagliati su %d" % [sbagliati_girata, provati])
+	_conta("le ombre cotte stanno dove il sole non arriva (se no: vesti_arena.sh)",
+			provati > 400 and sbagliati < provati / OMBRE_STORTE, "%d sbagliati su %d" % [sbagliati, provati])
+	_conta("controprova: con le immagini girate non torna",
+			sbagliati_girata > provati / 5, "%d sbagliati su %d" % [sbagliati_girata, provati])
 	print("       ombre: %d sbagliati su %d, girate %d" % [sbagliati, provati, sbagliati_girata])
+
+
+## I triangoli a terra di un pavimento cotto, con dove leggono la luce, e la sua immagine.
+func _carta(pezzo: MeshInstance3D) -> Dictionary:
+	var dati := pezzo.mesh.surface_get_arrays(0)
+	var immagine := ((pezzo.material_override as ShaderMaterial).get_shader_parameter("luce") as Texture2D).get_image()
+	if immagine.is_compressed():
+		immagine.decompress()
+	return {"vertici": dati[Mesh.ARRAY_VERTEX], "uv": dati[Mesh.ARRAY_TEX_UV], "indici": dati[Mesh.ARRAY_INDEX], "immagine": immagine}
+
+
+## La luce cotta in un punto a terra, e quella dello stesso punto con l'immagine girata; -1 se lì non c'è pavimento.
+func _luce_in(carta: Dictionary, p: Vector2) -> Vector2:
+	var vertici: PackedVector3Array = carta["vertici"]
+	var uv: PackedVector2Array = carta["uv"]
+	var indici: PackedInt32Array = carta["indici"]
+	var immagine: Image = carta["immagine"]
+	for t in range(0, indici.size(), 3):
+		var a := vertici[indici[t]]
+		var b := vertici[indici[t + 1]]
+		var c := vertici[indici[t + 2]]
+		if absf(a.y) > 0.01 or absf(b.y) > 0.01 or absf(c.y) > 0.01:
+			continue
+		var quanto := Geometry3D.get_triangle_barycentric_coords(Vector3(p.x, 0, p.y), Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z),
+				Vector3(c.x, 0, c.z))
+		if quanto.x < 0.0 or quanto.y < 0.0 or quanto.z < 0.0 or not quanto.is_finite():
+			continue
+		var dove := (uv[indici[t]] * quanto.x + uv[indici[t + 1]] * quanto.y + uv[indici[t + 2]] * quanto.z) * Vector2(immagine.get_size())
+		var qui := Vector2i(dove).clamp(Vector2i.ZERO, immagine.get_size() - Vector2i.ONE)
+		return Vector2(immagine.get_pixelv(qui).get_luminance(), immagine.get_pixelv(immagine.get_size() - Vector2i.ONE - qui).get_luminance())
+	return Vector2(-1, -1)
+
+
+## I pezzi del vestito che si vedono.
+func _pezzi(arena: Node3D) -> Array[MeshInstance3D]:
+	var fuori: Array[MeshInstance3D] = []
+	for nodo in arena.find_children("*", "MeshInstance3D", true, false):
+		if nodo.has_meta(&"parte") and (nodo as Node3D).is_visible_in_tree():
+			fuori.append(nodo)
+	return fuori
+
+
+## I nomi di tutto quello che è stato vestito, come li ha scritti chi l'ha modellato.
+func _nomi_vestiti() -> PackedStringArray:
+	var fuori := PackedStringArray()
+	for parte: String in VestitoArena.PARTI:
+		for pezzo in (load(Vestito.percorso(VestitoArena.MAPPA, parte)) as Vestito).pezzi:
+			fuori.append_array(pezzo["nomi"])
+	return fuori
+
+
+## Un perimetro è vestito a tratti, e la gradinata porta la sua gente a parte: basta che il nome cominci così.
+func _ha_un_vestito(nomi: PackedStringArray, nome: String) -> bool:
+	return Array(nomi).any(func(n: String) -> bool: return n.begins_with(nome))
+
+
+## Quanta parte del rettangolo di una scritta a terra è dipinta di chiaro; `sotto`: il rettangolo spostato di tanto, verso
+## il piede delle lettere.
+func _dipinto(arena: Node3D, nome: String, sotto: float) -> float:
+	var dati: Array = VestitoArena.NOMI[nome]
+	var giro := deg_to_rad(float(dati[3]))
+	var largo := float(dati[2]) * 0.62 * nome.length()
+	var chiari := 0
+	var tutti := 0
+	for pezzo in _pezzi(arena):
+		if not String(pezzo.name).contains("pavimento"):
+			continue
+		var forma := pezzo.mesh.surface_get_arrays(0)
+		var vertici: PackedVector3Array = forma[Mesh.ARRAY_VERTEX]
+		var colori: PackedColorArray = forma[Mesh.ARRAY_COLOR]
+		var indici: PackedInt32Array = forma[Mesh.ARRAY_INDEX]
+		for i in 30:
+			for k in 9:
+				var p := Vector2((i / 29.0 - 0.5) * largo, (k / 8.0 - 0.5) * float(dati[2]) + sotto).rotated(giro) \
+						+ Vector2(float(dati[0]), float(dati[1]))
+				for t in range(0, indici.size(), 3):
+					var a := vertici[indici[t]]
+					var b := vertici[indici[t + 1]]
+					var c := vertici[indici[t + 2]]
+					if absf(a.y) > 0.01 or absf(b.y) > 0.01 or absf(c.y) > 0.01 or not Geometry2D.point_is_inside_triangle(p,
+							Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+						continue
+					tutti += 1
+					# Il dipinto ha meno trama del tappeto (l'alfa) ed è quasi bianco.
+					chiari += 1 if colori[indici[t]].a < 0.5 else 0
+					break
+	return float(chiari) / maxi(tutti, 1)
 
 
 ## **Niente spunta da un pavimento** (22/12/2026). Le colonne del portico finiscono dentro
@@ -340,7 +469,7 @@ func _i_piani_sono_interi(arena: Node3D) -> void:
 	_conta("niente spunta dal pavimento sopra i muri che lo reggono",
 			bucati.is_empty(), ", ".join(PackedStringArray(bucati.keys())))
 	var cubetto := MeshInstance3D.new()
-	cubetto.name = "muri_controprova"
+	cubetto.set_meta(&"parte", "controprova")
 	cubetto.mesh = BoxMesh.new()
 	cubetto.position = Vector3(0.0, 7.3, 23.05)
 	cubetto.add_to_group(Giocattolo.GRUPPO)
@@ -352,7 +481,7 @@ func _i_piani_sono_interi(arena: Node3D) -> void:
 
 
 ## I muri che reggono un piano e da cui, sopra quel piano, spunta qualcosa: `{nome: metri}`.
-## Si guardano i vertici dei moduli dentro l'impronta del muro, fino a un metro e mezzo sopra
+## Si guardano i vertici del vestito dentro l'impronta del muro, fino a un metro e mezzo sopra
 ## il pavimento; un parapetto o un altro muro che sta davvero lì sopra non conta.
 static func piani_bucati(arena: Node3D) -> Dictionary:
 	var pianta: Dictionary = arena.call("pianta")
@@ -370,8 +499,7 @@ static func piani_bucati(arena: Node3D) -> Dictionary:
 				reggono.append([m, piano])
 	var bucati := {}
 	for figlio in arena.get_children():
-		if not (figlio is MeshInstance3D and figlio.is_in_group(Giocattolo.GRUPPO)
-				and String(figlio.name).begins_with("muri")):
+		if not (figlio is MeshInstance3D and figlio.has_meta(&"parte")):
 			continue
 		var posto := (figlio as MeshInstance3D).global_transform
 		for v in (figlio as MeshInstance3D).mesh.get_faces():
@@ -408,6 +536,11 @@ func _confronta(arena: Node3D, visibili: Array) -> Array:
 	var peggiore := 0.0
 	var dove_peggiore := ""
 	var dove_storti := {}
+	var cuciture := 0
+	var vasca := PackedVector2Array()
+	for zona: Dictionary in (arena.call("pianta") as Dictionary)["zone"]:
+		if zona["nome"] == "catino":
+			vasca = Apertura._contorno(zona["poligono"])
 	for corpo in arena.get_children():
 		if not (corpo is StaticBody3D and corpo.is_in_group(Arena.GRUPPO_PARETI)):
 			continue
@@ -424,8 +557,9 @@ func _confronta(arena: Node3D, visibili: Array) -> Array:
 			facce.append([Vector3.BACK, Vector3.RIGHT * misura.x, misura.z * 0.5])
 			facce.append([Vector3.FORWARD, Vector3.RIGHT * misura.x, misura.z * 0.5])
 		for faccia in facce:
-			for t in [-0.3, 0.0, 0.3]:
-				for altezza in [minf(1.2, misura.y * 0.5), misura.y * 0.5]:
+			# A passi disuguali: a passi uguali cadevano tutti sulle cuciture, o nessuno.
+			for t in [-0.37, -0.23, -0.11, 0.07, 0.19, 0.31]:
+				for altezza in [minf(1.35, misura.y * 0.55), misura.y * 0.45]:
 					var locale: Vector3 = faccia[0] * faccia[2] + faccia[1] * t \
 							+ Vector3.UP * (altezza - misura.y * 0.5)
 					var su_muro: Vector3 = (corpo as Node3D).transform * locale
@@ -441,6 +575,12 @@ func _confronta(arena: Node3D, visibili: Array) -> Array:
 					intorno.collision_mask = Strati.TIRO
 					if not spazio.intersect_shape(intorno, 1).is_empty():
 						continue
+					# Di là dal perimetro non c'è nessuno a guardare: la schiena dei muri di fuori non si modella.
+					if maxf(absf(da.x), absf(da.z)) > 40.8:
+						continue
+					# E sotto terra, fuori dalla vasca, nemmeno: le sue facce scendono due metri sotto il pavimento.
+					if da.y < 0.0 and not Geometry2D.is_point_in_polygon(Vector2(da.x, da.z), vasca):
+						continue
 					var colpo := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, a, Strati.TIRO))
 					if colpo.is_empty() or colpo["collider"] != corpo:
 						continue
@@ -455,7 +595,9 @@ func _confronta(arena: Node3D, visibili: Array) -> Array:
 							vista = minf(vista, da.distance_to(pezzo.global_transform * (tocco["position"] as Vector3)))
 					raggi += 1
 					var scarto := fisica - vista
-					if scarto < -DIETRO or scarto > DAVANTI:
+					if scarto < -DIETRO and scarto >= -CUCITURA:
+						cuciture += 1
+					elif scarto < -DIETRO or scarto > DAVANTI:
 						storti += 1
 						dove_storti[String(m.get("nome", ""))] = true
 					if absf(scarto) > peggiore:
@@ -463,7 +605,7 @@ func _confronta(arena: Node3D, visibili: Array) -> Array:
 						dove_peggiore = "%s, quota %.1f" % [String(m.get("nome", "")), su_muro.y]
 	if dove_storti.size() > 0:
 		dove_peggiore += "; fuori misura su: " + ", ".join(PackedStringArray(dove_storti.keys()))
-	return [raggi, storti, peggiore, dove_peggiore]
+	return [raggi, storti, peggiore, dove_peggiore, cuciture]
 
 
 ## **La festa del podio** (tappa 14, blocco F), dove ci sono le tribune. Lo scontro non
