@@ -566,6 +566,10 @@ func _muovi(delta: float) -> void:
 		velocity.y = -0.1
 	_scalino = minf(_scalino + Gradino.sali(self, delta), Gradino.ALTEZZA)
 	move_and_slide()
+	# Prima che il braccio della camera cerchi i muri, in questo stesso giro di fisica: con la spalla
+	# di un giro fa, chi scarta verso un muro la aveva già dentro, e un braccio che parte da dentro un
+	# solido non lo sente. La camera restava nel muro fino a un quarto di secondo (pilota, 25/12/2026).
+	_metti_la_spalla()
 	if era_in_aria and is_on_floor():
 		if _caduta > CADUTA_SENTITA:
 			_atterraggio = clampf((_caduta - CADUTA_SENTITA) / 6.0, 0.35, 1.0)
@@ -608,8 +612,7 @@ func _aggiorna_camera(delta: float) -> void:
 	if _camera.current:
 		Arena.avvicina(_camera.global_position)
 	_braccio.spring_length = lerpf(BRACCIO_TERZA, 0.0, quota)
-	_braccio.position = _spalla_libera(Vector3(lerpf(SPALLA_TERZA, 0.0, quota),
-			lerpf(SOPRA_TERZA, 0.0, quota), 0.0))
+	_metti_la_spalla()
 	# Il campo si allarga di qualche grado in corsa e torna fermo da fermi: è il
 	# segnale di velocità che costa meno di tutti.
 	_camera.fov = lerpf(CAMPO_TERZA, CAMPO_PRIMA, quota) + CAMPO_CORSA * _corsa
@@ -682,6 +685,14 @@ func _pavimento_in_vista() -> float:
 				break
 			partenza = (urto["position"] as Vector3) + verso * 0.02
 	return minimo
+
+
+## La spalla da cui parte il braccio della camera, in terza o in prima persona. Si rimette dopo ogni
+## passo del corpo e a ogni fotogramma.
+func _metti_la_spalla() -> void:
+	var quota := smoothstep(0.0, 1.0, _mescola)
+	_braccio.position = _spalla_libera(Vector3(lerpf(SPALLA_TERZA, 0.0, quota),
+			lerpf(SOPRA_TERZA, 0.0, quota), 0.0))
 
 
 ## **La spalla non attraversa i muri.** Dal telefono, il 04/10/2026: *«se sono
