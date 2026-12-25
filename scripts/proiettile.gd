@@ -181,7 +181,8 @@ func _avanza(delta: float) -> void:
 			var al_riparo: bool = incassa and tratto.corpo.has_method("immune") and tratto.corpo.call("immune")
 			colpito.emit(tratto.corpo, tratto.a, tratto.normale, _muri)
 			if incassa and not al_riparo:
-				Scintille.preso(tratto.corpo, tratto.a, tiratore)
+				# Chi ha tirato può non esserci più quando il dardo arriva: senza di lui lo scoppio è quello del dardo.
+				Scintille.preso(tratto.corpo, tratto.a, tiratore if is_instance_valid(tiratore) else null)
 			else:
 				_accendi_lampo(tratto.a)
 				# Su chi è al riparo il dardo si spegne e basta; da un muro ne schizza un pezzo.
