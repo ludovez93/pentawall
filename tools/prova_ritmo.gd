@@ -33,6 +33,8 @@ const DURATA := 180.0
 ## Ogni quanto si stampa come sta andando.
 const RAPPORTO := 30.0
 
+const DiarioPosti := preload("res://tools/diario_posti.gd")
+
 ## Punti presi dai dischi, per nome.
 var _dai_dischi := {}
 ## E dalle pillole di chi è uscito (tappa 15, blocco C).
@@ -72,6 +74,7 @@ func _lavora() -> void:
 	var colpi := 0
 	var scadenza := Time.get_ticks_msec() + int((DURATA + 20.0) * 1000.0)
 
+	var posti := DiarioPosti.new(arena)
 	while Time.get_ticks_msec() < scadenza:
 		await process_frame
 		if cadenza > 0.0:
@@ -83,6 +86,7 @@ func _lavora() -> void:
 		var passati: float = DURATA - float(arena.call("tempo_rimasto"))
 		if float(arena.call("conto_alla_rovescia")) > 0.0:
 			continue
+		posti.segui(root.get_process_delta_time())
 		if passati >= prossimo_colpo:
 			prossimo_colpo += ritmo
 			if _un_colpo(arena, giocatore):
@@ -109,6 +113,7 @@ func _lavora() -> void:
 			int(arena.call("numeri_di_gioco")["uscite"]), int(arena.call("numeri_di_gioco")["pillole"])])
 	print("punti dalle pillole: %s" % str(_dalle_pillole))
 	print("punti dai dischi: %d in tutto, %s" % [dischi, str(_dai_dischi) if dischi > 0 else "nessuno"])
+	posti.stampa()
 	quit(0)
 
 

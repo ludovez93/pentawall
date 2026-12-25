@@ -134,10 +134,13 @@ var _dai_dischi := {}
 var _in_vista_15 := 0.0
 var _in_vista_40 := 0.0
 var _limite := 0.0
-# Tappa 17: i secondi passati in ogni posto, e quelli di fila senza nessuno in vista o vicino.
-var _nei_posti := {}
+# Tappa 17: chi è stato in che posto (`diario_posti.gd`), e i secondi di fila di chi gioca senza
+# nessuno in vista o vicino.
+const DiarioPosti := preload("res://tools/diario_posti.gd")
+var _posti: DiarioPosti
 var _da_solo := 0.0
 var _da_solo_massimo := 0.0
+var _da_solo_dove := ""
 # I cartelli al centro: `{"t", "testo"}`. Uno nuovo si riconosce dal suo tempo che risale.
 var _annunci: Array[Dictionary] = []
 var _resta_annuncio := 0.0
@@ -217,6 +220,8 @@ func _lavora() -> void:
 			chi.process_mode = Node.PROCESS_MODE_DISABLED
 			chi.global_position = Vector3(0, -80, 0)
 	_diario("VIA")
+	if Posti.e_a_posti(_arena.pianta()):
+		_posti = DiarioPosti.new(_arena)
 
 	# I due pollici giù, come chi comincia a giocare.
 	_appoggia_la_mira()
@@ -567,9 +572,30 @@ func _scontro(passo: float) -> void:
 			if (p["dove"] as Vector3).distance_to(_tu.global_position) < 18.0:
 				_vai_a(p["dove"])
 				return
-		_vai_a(bersaglio.global_position)
+		_vai_a(_una_sfera() if _posti != null else bersaglio.global_position)
 		return
 	_tira_a(bersaglio)
+
+
+## Nelle mappe a posti, quando non c'è nessuno davanti, si va a prendere una sfera, come chi gira la
+## mappa per vederla: quella del posto dove si è stati di meno, e finché c'è quella.
+var _sfera := Vector3.INF
+
+
+func _una_sfera() -> Vector3:
+	if not Potenziamenti.disponibili.has(_sfera):
+		_sfera = Vector3.INF
+		var meno := INF
+		for dove in Potenziamenti.disponibili:
+			var posto := Posti.posto_di(_arena.pianta(), dove)
+			var stato := float(_posti._secondi.get("TU", {}).get(posto, 0.0)) \
+					+ dove.distance_to(_tu.global_position) * 0.1
+			if stato < meno:
+				meno = stato
+				_sfera = dove
+	if _sfera == Vector3.INF:
+		return _arena.avversari()[0].global_position
+	return _sfera
 
 
 # ------------------------------------------------------------------ le misure della tappa 12
@@ -627,10 +653,11 @@ func _conta_chi_si_vede(passo: float) -> void:
 	for chi in _arena.avversari():
 		accanto = accanto or chi.global_position.distance_to(_tu.global_position) <= Avversario.PORTATA_ALONE
 	_da_solo = 0.0 if accanto else _da_solo + passo
-	_da_solo_massimo = maxf(_da_solo_massimo, _da_solo)
-	if Posti.e_a_posti(_arena.pianta()):
-		var posto := Posti.posto_di(_arena.pianta(), _tu.global_position)
-		_nei_posti[posto] = float(_nei_posti.get(posto, 0.0)) + passo
+	if _da_solo > _da_solo_massimo:
+		_da_solo_massimo = _da_solo
+		_da_solo_dove = "a %.0f s in %s" % [_tempo, _dove(_tu.global_position)]
+	if _posti != null:
+		_posti.segui(passo)
 
 
 ## **Il problema 5 di `PROBLEMI.md`** (tappa 13, blocco A): quanto schermo copre un solido
@@ -651,6 +678,38 @@ var _episodi: Array[Dictionary] = []
 const PROVE_SFUMA := [[0.0, 0.0], [0.9, 1.5], [1.5, 2.1], [1.8, 2.5], [2.2, 3.0], [1.8, 2.5, 0.1]]
 var _per_prova: Array[Dictionary] = []
 var _diradati_sommati := 0
+var _triangoli_sommati := 0
+var _triangoli_massimi := 0
+var _facce := {}
+var _senza_corpo := 0.0
+var _senza_corpo_dove := {}
+var _camera_dentro := 0.0
+
+
+## I triangoli disegnati col materiale che scarta pixel: è quello che costa sull'iPhone.
+func _triangoli_diradati() -> int:
+	var fuori := 0
+	for i in Arena._accesi.size():
+		if Arena._accesi[i] == 1 and is_instance_valid(Arena._sfumabili[i]):
+			fuori += (Arena._sfumabili[i].mesh as ArrayMesh).surface_get_array_index_len(0) / 3 \
+					if Arena._sfumabili[i].mesh is ArrayMesh else 12
+	for tratti in Arena._a_tratti:
+		if tratti._quanti == 0:
+			continue
+		# Quanti triangoli ha ogni elemento: si conta una volta.
+		if not _facce.has(tratti):
+			var facce := PackedInt32Array()
+			facce.resize(tratti._accesi.size())
+			var indici: PackedInt32Array = tratti._pieno.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+			var inizi := tratti._tratti.map(func(t: Vector2i) -> int: return t.x)
+			for i in range(0, indici.size(), 3):
+				var k := inizi.bsearch(indici[i], false) - 1
+				if k >= 0 and indici[i] < tratti._tratti[k].y:
+					facce[k] += 1
+			_facce[tratti] = facce
+		for k in tratti._accesi.size():
+			fuori += _facce[tratti][k] * tratti._accesi[k]
+	return fuori
 
 
 func _conta_i_muri(passo: float) -> void:
@@ -690,13 +749,13 @@ func _conta_i_muri(passo: float) -> void:
 				partenza = (u["position"] as Vector3) + verso * 0.02
 			for k in PROVE_SFUMA.size():
 				for u in urti:
-					if occhio.distance_to(u["position"]) >= soglie[k]:
+					if occhio.distance_to(u["position"]) >= soglie[k] or _resta_pieno(u["collider"]):
 						if (u["normal"] as Vector3).y <= 0.7:
 							coperti_per_prova[k] += 1
 						break
 			var urto := {}
 			for u in urti:
-				if occhio.distance_to(u["position"]) >= da:
+				if occhio.distance_to(u["position"]) >= da or _resta_pieno(u["collider"]):
 					urto = u
 					break
 			if urto.is_empty() or (urto["normal"] as Vector3).y > 0.7:
@@ -721,6 +780,21 @@ func _conta_i_muri(passo: float) -> void:
 	for acceso in Arena._accesi:
 		accesi += acceso
 	_diradati_sommati += accesi
+	# E la camera: quanto si resta senza vedere il proprio personaggio, col braccio corto contro
+	# qualcosa, e se finisce dentro un solido.
+	var qui := _dove(_tu.global_position.snappedf(8.0))
+	if (_tu.get("_braccio") as SpringArm3D).get_hit_length() <= 2.2:
+		_senza_corpo += passo
+		_senza_corpo_dove[qui] = float(_senza_corpo_dove.get(qui, 0.0)) + passo
+	var dentro := PhysicsPointQueryParameters3D.new()
+	dentro.position = occhio
+	dentro.collision_mask = Strati.SOLIDO
+	if not spazio.intersect_point(dentro, 1).is_empty():
+		_camera_dentro += passo
+		_diario("camera dentro un solido in %s" % _dove(occhio))
+	var triangoli := _triangoli_diradati()
+	_triangoli_sommati += triangoli
+	_triangoli_massimi = maxi(_triangoli_massimi, triangoli)
 	_fotogrammi_misurati += 1
 	if copertura >= IN_FACCIA:
 		_secondi_in_faccia += passo
@@ -741,6 +815,25 @@ func _conta_i_muri(passo: float) -> void:
 		_episodio["pavimento"] = minf(float(_episodio["pavimento"]), pavimento)
 	elif not _episodio.is_empty():
 		_chiudi_episodio()
+
+
+func _i_piu_lunghi(dove: Dictionary) -> Array:
+	var chi := dove.keys()
+	chi.sort_custom(func(a: String, b: String) -> bool: return dove[a] > dove[b])
+	return chi.slice(0, 4).map(func(c: String) -> String: return "%s %.1f" % [c, dove[c]])
+
+
+## Nelle mappe a posti i pezzi pieni non si diradano (`Posti.Cantiere.metti`): da vicino coprono.
+func _resta_pieno(corpo: Object) -> bool:
+	if not (corpo is Node) or not Posti.e_a_posti(_arena.pianta()):
+		return false
+	for voce in [&"rampe", &"scivoli", &"rocce", &"soffitti"]:
+		if (corpo as Node).has_meta(voce):
+			return true
+	if (corpo as Node).has_meta(&"zona"):
+		return not bool(_arena.pianta()["zone"][int((corpo as Node).get_meta(&"zona"))].get("sospesa", false))
+	return (corpo as Node).has_meta(&"muro") \
+			and Posti.resta_pieno(_arena.pianta()["muri"][int((corpo as Node).get_meta(&"muro"))])
 
 
 func _chiudi_episodio() -> void:
@@ -1080,12 +1173,9 @@ func _fine(errore: String, modalita_di_prima: int) -> void:
 			print("colpi %d, a segno %d" % [_colpi, _a_segno])
 			print("schivate %d · uscite di TU %d · pillole prese %d" % [_schivate,
 					int(_arena.numeri_di_gioco()["uscite"]), int(_arena.numeri_di_gioco()["pillole"])])
-			print("il tempo più lungo senza un avversario in vista o entro 15 m: %.1f s" % _da_solo_massimo)
-			if _arena != null and Posti.e_a_posti(_arena.pianta()):
-				var posti := PackedStringArray()
-				for p: Dictionary in _arena.pianta()["posti"]:
-					posti.append("%s %.0f s" % [p["nome"], float(_nei_posti.get(p["nome"], 0.0))])
-				print("nei posti: %s" % ", ".join(posti))
+			print("il tempo più lungo senza un avversario in vista o entro 15 m: %.1f s, %s" % [_da_solo_massimo, _da_solo_dove])
+			if _posti != null:
+				_posti.stampa()
 			print("un avversario sullo schermo: entro 15 m per %.1f s, entro 40 m per %.1f s, su %.1f s"
 					% [_in_vista_15, _in_vista_40, _tempo])
 	if _modo != "gara" and _arena != null:
@@ -1102,8 +1192,12 @@ func _fine(errore: String, modalita_di_prima: int) -> void:
 	print("muri in faccia (più del %d %% dello schermo): %.1f s su %.1f in %d volte · copertura media %.1f %%"
 			% [roundi(IN_FACCIA * 100.0), _secondi_in_faccia, _tempo, _episodi.size(),
 			100.0 * _copertura_sommata / maxf(float(_fotogrammi_misurati), 1.0)])
+	print("  il personaggio non si vede per %.1f s %s · la camera dentro un solido per %.1f s" % [_senza_corpo,
+			str(_i_piu_lunghi(_senza_corpo_dove)), _camera_dentro])
 	print("  pezzi con la copia diradata: in media %.1f su %d" % [
 			float(_diradati_sommati) / maxf(float(_fotogrammi_misurati), 1.0), Arena._sfumabili.size()])
+	print("  triangoli diradati: in media %d, al massimo %d" % [
+			_triangoli_sommati / maxi(_fotogrammi_misurati, 1), _triangoli_massimi])
 	for k in _per_prova.size():
 		print("  sfumatura %.1f-%.1f m%s: in faccia %.1f s, copertura media %.1f %%" % [float(PROVE_SFUMA[k][0]),
 				float(PROVE_SFUMA[k][1]), (" (margine %.2f)" % float(PROVE_SFUMA[k][2])) if PROVE_SFUMA[k].size() > 2 else "",
