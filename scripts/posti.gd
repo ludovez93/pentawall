@@ -28,6 +28,10 @@ extends RefCounted
 ## sono anche passaggi a senso unico per gli avversari: la rete di cammino li salta.
 ##
 ## L'ordine delle voci conta: alla stessa quota si vede il piano scritto dopo (`prevale_su`).
+##
+## **Il vestito vero è cotto sul PC** (tappa 18, `Vestito`): un posto che ha il suo file esce da lì, con le
+## forme gonfie e la luce già dentro, e quello qui sotto non lo disegna. Un posto che non ce l'ha ancora
+## resta grezzo.
 
 ## Il metadato con cui una mesh, o una cosa da prendere, dice il suo gruppo.
 const GRUPPO := &"gruppo"
@@ -54,6 +58,8 @@ const LONTANO_COSE := 50.0
 ## Le tracce per chi cuoce la tabella: ogni elemento disegnato, coi suoi gruppi e i suoi
 ## triangoli. Le accende solo l'attrezzo (`tools/cuoci_vista.gd`) e il collaudo.
 static var registra := false
+## Senza i vestiti cotti: tutto grezzo, come serve a chi li cuoce (`tools/esporta_vestito.gd`).
+static var grezzo := false
 static var elementi: Array[Dictionary] = []
 
 
@@ -303,7 +309,7 @@ static func _sponde_dello_scivolo(r: Dictionary) -> Array:
 
 ## I due tubi dell'arco sopra un'apertura, uno per faccia: quello che guarda un posto ha il colore
 ## dell'altro — dice dove si va passandoci sotto.
-static func _archi(pianta: Dictionary, a: Dictionary) -> Array:
+static func _archi(pianta: Dictionary, a: Dictionary, passi := PASSI_ARCO) -> Array:
 	if not a.has("arco"):
 		return []
 	var p := _punto2(a["da"])
@@ -320,8 +326,8 @@ static func _archi(pianta: Dictionary, a: Dictionary) -> Array:
 	for k in 2:
 		var centro := mezzo + fuori * (FUORI_ARCO if k == 0 else -FUORI_ARCO)
 		var punti := PackedVector3Array()
-		for i in PASSI_ARCO + 1:
-			var t := PI * float(i) / float(PASSI_ARCO)
+		for i in passi + 1:
+			var t := PI * float(i) / float(passi)
 			var piano := centro + lungo * largo * cos(t)
 			punti.append(Vector3(piano.x, parte + (float(a["arco"]["monta"]) + 0.7) * sin(t), piano.y))
 		archi.append({"colore": a["fra"][1 - k], "punti": punti, "raggio": raggio})
@@ -395,6 +401,8 @@ class Cantiere:
 	var tratti := {}
 	var tinte := {}
 	var confini := {}
+	## Quello che arriva già cotto: per gruppo, i nomi degli elementi (`Vestito`).
+	var cotti := {}
 
 	func _init(p: Dictionary) -> void:
 		pianta = p
@@ -421,6 +429,8 @@ class Cantiere:
 	## si guardava dall'altra parte della TORRE, dove il dardo non arriva (pilota, 25/12/2026).
 	func metti(nome: String, gruppi: Array, strato: String, disegna: Callable, pieno := false) -> void:
 		for g: String in gruppi:
+			if (cotti.get(g, {}) as Dictionary).has(nome):
+				continue
 			if not getti.has(g):
 				getti[g] = {}
 			if not getti[g].has(strato):
@@ -466,25 +476,34 @@ class Tratti:
 	var _quanti := 0
 
 	## `getto` è quello da cui è nato il pezzo, `tratti` da che vertice a che vertice va ogni elemento.
-	func _init(pezzo: MeshInstance3D, getto: Giocattolo.Getto, tratti: Array, materiale: Material) -> void:
+	static func dal_getto(pezzo: MeshInstance3D, getto: Giocattolo.Getto, tratti: Array, materiale: Material) -> Tratti:
 		var vertici := getto.vertici
-		_pieno = pezzo.mesh as ArrayMesh
-		_punti = vertici.to_byte_array()
-		_tratti.assign(tratti)
-		for tratto in _tratti:
+		var scatole: Array[AABB] = []
+		for tratto: Vector2i in tratti:
 			var basso := vertici[tratto.x]
 			var alto := basso
 			for i in range(tratto.x + 1, tratto.y):
 				basso = basso.min(vertici[i])
 				alto = alto.max(vertici[i])
-			var scatola := AABB(basso, alto - basso)
+			scatole.append(AABB(basso, alto - basso))
+		var fuori := Tratti.new(pezzo, getto.mesh(), vertici.to_byte_array(), tratti, scatole, materiale)
+		fuori._sposta(fuori._rado, Vector2i(0, vertici.size()), false)
+		return fuori
+
+	## `rado` è il gemello, coi vertici già tutti in un punto (o da schiacciare subito dopo); `punti` le
+	## posizioni vere, tre numeri da quattro byte l'una; `scatole` quanto spazio prende ogni tratto.
+	func _init(pezzo: MeshInstance3D, rado: ArrayMesh, punti: PackedByteArray, tratti: Array, scatole: Array[AABB],
+			materiale: Material) -> void:
+		_pieno = pezzo.mesh as ArrayMesh
+		_rado = rado
+		_punti = punti
+		_tratti.assign(tratti)
+		for scatola in scatole:
 			_tutto = scatola if _scatole.is_empty() else _tutto.merge(scatola)
 			_scatole.append(scatola.grow(Arena.SFUMA_A))
 		_tutto = _tutto.grow(Arena.SFUMA_A)
 		_accesi.resize(_scatole.size())
 		_accesi.fill(0)
-		_rado = getto.mesh()
-		_sposta(_rado, Vector2i(0, vertici.size()), false)
 		_gemello = MeshInstance3D.new()
 		_gemello.mesh = _rado
 		_gemello.material_override = materiale
@@ -528,6 +547,8 @@ static func veste(arena: Arena) -> void:
 	var c := Cantiere.new(pianta)
 	if registra:
 		elementi.clear()
+	if not grezzo:
+		await Vestito.metti_i_cotti(arena, c)
 	_pavimenti(arena, c)
 	_rampe(c)
 	await arena._respiro()
@@ -675,18 +696,26 @@ static func _muri(arena: Arena, c: Cantiere) -> void:
 					_muro(g, misura, posto, colore, c.corpo(m["tinta"]), 0.05 if resta_pieno(m) else 0.0),
 					resta_pieno(m))
 			continue
-		# Il muro fra due posti, a metà: la parte che guarda il posto di `tinta_dietro` è sua.
-		var dietro := String(m["tinta_dietro"]).to_upper()
-		var fuori := Vector2(posto.basis.z.x, posto.basis.z.z)
-		var suo := 1.0
-		if Geometry2D.is_point_in_polygon(dove + fuori * (misura.z * 0.5 + 0.4), c.confini.get(dietro, PackedVector2Array())) \
-				or Geometry2D.is_point_in_polygon(dove - fuori * (misura.z * 0.5 + 0.4), c.confini[m["posto"]]):
-			suo = -1.0
 		var meta := Vector3(misura.x, misura.y, misura.z * 0.5)
-		for parte in [[m["posto"], suo], [dietro, -suo]]:
+		for parte: Array in meta_del_muro(c, m):
 			c.metti(m["nome"], [parte[0]], "muri", func(g: Giocattolo.Getto) -> void:
 				_muro(g, meta, posto * Transform3D(Basis(), Vector3(0, 0, float(parte[1]) * meta.z * 0.5)),
 						c.tinta(parte[0]), c.corpo(parte[0])))
+
+
+## Il muro fra due posti, a metà: la parte che guarda il posto di `tinta_dietro` è sua. `[posto, da che
+## parte]`, uno o meno uno lungo la z del muro.
+static func meta_del_muro(c: Cantiere, m: Dictionary) -> Array:
+	var misura := misura_del_muro(m)
+	var posto := posto_del_muro(m)
+	var dove := Vector2(posto.origin.x, posto.origin.z)
+	var dietro := String(m["tinta_dietro"]).to_upper()
+	var fuori := Vector2(posto.basis.z.x, posto.basis.z.z)
+	var suo := 1.0
+	if Geometry2D.is_point_in_polygon(dove + fuori * (misura.z * 0.5 + 0.4), c.confini.get(dietro, PackedVector2Array())) \
+			or Geometry2D.is_point_in_polygon(dove - fuori * (misura.z * 0.5 + 0.4), c.confini[m["posto"]]):
+		suo = -1.0
+	return [[m["posto"], suo], [dietro, -suo]]
 
 
 ## Un muro che non si dirada: le gradinate, e il recinto (un muro che non ha un posto dall'altra parte,

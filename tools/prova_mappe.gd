@@ -54,10 +54,11 @@ func _lavora() -> void:
 	_la_sonda(arena, quale)
 	_i_solidi(arena)
 	await _i_pezzi_uniti(arena)
+	_i_vestiti_cotti(arena)
 	await _il_cammino(arena)
 	await _la_tabella(arena)
 	Posti.registra = false
-	_conta("le prove sono arrivate in fondo", _in_fondo == 9, "%d su 9" % _in_fondo)
+	_conta("le prove sono arrivate in fondo", _in_fondo == 10, "%d su 10" % _in_fondo)
 	print("\n%d prove, %d errori" % [_prove, _errori])
 	quit(1 if _errori > 0 else 0)
 
@@ -321,6 +322,67 @@ func _i_pezzi_uniti(arena: Arena) -> void:
 	_conta("ogni sponda è un corpo suo, e il dardo ci rimbalza", storte.is_empty()
 			and toccate.size() == (pianta["sponde"] as Array).size(), ", ".join(storte))
 	await process_frame
+	_in_fondo += 1
+
+
+## **I posti col vestito cotto** (`Vestito`, tappa 18): c'è tutto, non resta niente di grezzo sotto, e dove
+## si sta in piedi quello che si vede sta sulla sua collisione. La controprova: con un'altra impronta il
+## vestito si scarta, e il posto torna grezzo.
+func _i_vestiti_cotti(arena: Arena) -> void:
+	var posti: Array = arena.pianta()["posti"]
+	var mappa := arena.mappa_aperta()
+	var vestiti := Vestito.della_mappa(mappa, posti)
+	var sul_disco := posti.filter(func(p: Dictionary) -> bool: return ResourceLoader.exists(Vestito.percorso(mappa, p["nome"]))).size()
+	_conta("i vestiti cotti sono della pianta di oggi", vestiti.size() == sul_disco, "%d buoni su %d: si ricuociono" % [vestiti.size(), sul_disco])
+	var spazio := arena.get_world_3d().direct_space_state
+	var raggio := PhysicsRayQueryParameters3D.new()
+	raggio.collision_mask = Strati.SOLIDO
+	for v in vestiti:
+		var grezzi := PackedStringArray()
+		for nodo in arena.get_children():
+			if nodo is MeshInstance3D and nodo.get_meta(Posti.GRUPPO, "") == v.posto and not (nodo as MeshInstance3D).mesh.has_meta(Vestito.COTTO):
+				grezzi.append(nodo.name)
+		_conta("%s è tutto cotto: sotto non resta niente di grezzo" % v.posto, grezzi.is_empty(), ", ".join(grezzi))
+		# Le facce in su, da un metro sopra: il solido si incontra alla stessa quota. Le palline della vasca
+		# si attraversano; le palle in cima ai piloni, il rotondo degli archi e l'orlo di un ponte, che sta fuori dal
+		# suo piano e un filo sotto, non hanno chi ci sale.
+		var alte := PackedStringArray()
+		var guardate := 0
+		for dati in v.pezzi:
+			if dati["gruppo"] != v.posto:
+				continue
+			var mesh := ArrayMesh.new()
+			mesh.set("_surfaces", [dati["superficie"]])
+			var arrays := mesh.surface_get_arrays(0)
+			var punti: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normali: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var indici: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for e in (dati["nomi"] as PackedStringArray).size():
+				var nome: String = dati["nomi"][e]
+				if nome.contains("pilone") or nome.contains("vasca di palline") or nome.begins_with("arco ") \
+						or nome.begins_with("orlo "):
+					continue
+				for i in range(dati["da"][e], dati["a"][e], 7):
+					var p := punti[indici[i]]
+					if normali[indici[i]].y < 0.9:
+						continue
+					raggio.from = p + Vector3.UP * 1.0
+					raggio.to = p + Vector3.DOWN * 0.6
+					var urto := spazio.intersect_ray(raggio)
+					guardate += 1
+					# Più in alto di mezzo metro sopra c'è un'altra cosa (un parapetto sopra il bordo): non è la sua cima.
+					if urto.is_empty() or (urto["position"] as Vector3).y > p.y + 0.5:
+						continue
+					if p.y - (urto["position"] as Vector3).y > 0.05:
+						alte.append("%s in %s, %.0f cm" % [nome, p.snappedf(0.1), 100.0 * (p.y - (urto["position"] as Vector3).y)])
+		_conta("%s: dove si sta in piedi il gonfio non sale sopra la collisione" % v.posto, guardate > 200 and alte.is_empty(),
+				"%d su %d, per esempio %s" % [alte.size(), guardate, ", ".join(alte.slice(0, 4))])
+	if not vestiti.is_empty():
+		var buona := vestiti[0].impronta
+		vestiti[0].impronta = "un'altra"
+		_conta("controprova: un vestito di un'altra pianta si scarta, e il posto resta grezzo (qui sopra l'avviso)",
+				Vestito.della_mappa(mappa, posti).size() == vestiti.size() - 1)
+		vestiti[0].impronta = buona
 	_in_fondo += 1
 
 

@@ -474,6 +474,14 @@ func _sfuma_da_vicino() -> void:
 		# loro scatola ci sta sempre.
 		if Posti.e_a_posti(_pianta) and pezzo.is_in_group(Giocattolo.GRUPPO) and not pezzo.has_meta(Posti.GRUPPO):
 			continue
+		# Un posto cotto porta con sé i suoi tratti e il suo gemello (`Vestito`).
+		if pezzo.has_meta(Vestito.COTTO):
+			_a_tratti.append(Vestito.tratti(pezzo))
+			var rado := Vestito.materiale_rado()
+			if not _sfumati.has(rado):
+				_sfumati.append(rado)
+			await _respiro()
+			continue
 		if pieno is ShaderMaterial:
 			if (pieno as ShaderMaterial).shader != null 					and (pieno as ShaderMaterial).shader.code.contains("uniform float sfuma_da") 					and not _sfumati.has(pieno):
 				_sfumati.append(pieno)
@@ -493,7 +501,7 @@ func _sfuma_da_vicino() -> void:
 		if pezzo.has_meta(Posti.TRATTI):
 			var suoi: Array = pezzo.get_meta(Posti.TRATTI)
 			pezzo.remove_meta(Posti.TRATTI)
-			_a_tratti.append(Posti.Tratti.new(pezzo, suoi[0], suoi[1], copie[pieno]))
+			_a_tratti.append(Posti.Tratti.dal_getto(pezzo, suoi[0], suoi[1], copie[pieno]))
 			await _respiro()
 			continue
 		_sfumabili.append(pezzo)

@@ -32,6 +32,7 @@ Quaternius, le maschere della divisa e quattro superfici di ambientCG: si ritrov
 | `pwa/` | icone del gioco | nostre | — | — |
 | `cielo/cielo_giorno.jpg` | il cielo dell'arena-giocattolo: dal cielo vero si prende dove stanno le nuvole, i colori sono ridipinti | Greg Zaal e Jarod Guest (Poly Haven, «Kloofendal 48d Partly Cloudy (Pure Sky)»), ridipinto da noi | CC0 1.0 | polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky · `tools/prepara_cielo.py`, 05/10/2026 |
 | `giocattolo/tappeto.png`, `giocattolo/decalchi.png`, `giocattolo/decalco.gdshader` | i tappetini a incastro, le grafiche dei muri e lo shader che le incolla | nostri | — | `tools/prepara_tappeti.py`, `tools/prepara_decalchi.py` (col carattere Russo One), 05/10/2026 |
+| `arene/vestiti/*`, `giocattolo/cotto*.gdshader*` | le forme gonfie dei posti con la luce cotta dentro, l'immagine della luce dei pavimenti e gli shader che le disegnano | nostri | — | `tools/esporta_vestito.gd`, `cuoci_posto.py` (Blender), `tools/monta_vestito.gd`, 25/12/2026. La luce del cielo viene da `cielo/cielo_giorno.jpg`, qui sopra |
 
 CC0 non chiede nemmeno il credito: Kenney e ambientCG restano nominati qui per correttezza.
 L'OFL chiede che i caratteri restino sotto la stessa licenza se ridistribuiti da soli: dentro
