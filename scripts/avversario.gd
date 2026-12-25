@@ -257,8 +257,9 @@ var _gia_schivati := {}
 var _percorso := PackedVector3Array()
 var _passo := 0
 var _prossimo_percorso := 0.0
-## Da quanto si segue la stessa strada.
+## Da quanto si segue la stessa strada, e per quanto ancora se ne toccano i punti da vicino.
 var _eta_strada := 0.0
+var _preciso := 0.0
 var _stava_camminando := false
 var _fermo_da := 0.0
 
@@ -925,6 +926,7 @@ func _direzione_tattica(delta: float) -> Vector3:
 func _aggiorna_il_percorso(delta: float) -> void:
 	_prossimo_percorso -= delta
 	_eta_strada += delta
+	_preciso = maxf(_preciso - delta, 0.0)
 	if _prossimo_percorso > 0.0:
 		return
 	_prossimo_percorso = RICALCOLO_PERCORSO
@@ -996,6 +998,12 @@ func _controlla_se_sono_incastrato(delta: float) -> void:
 	if _fermo_da < PAZIENZA_INCASTRO:
 		return
 	_fermo_da = 0.0
+	if a_posti and _preciso <= 0.0:
+		# Contro lo spigolo di un riparo più alto di un salto, saltare non serve: si rifà la strada da qui e
+		# si passa proprio sui suoi punti, senza tagliare l'angolo. Se non basta, il salto di sempre.
+		_preciso = 2.0
+		ricomincia_il_cammino()
+		return
 	_passo += 1
 	# In una mappa a posti la strada si rimanda una volta sola: chi scivola giù dalla mesa ha ancora
 	# quella di lassù, e a rimandarla ogni mezzo secondo non la rifaceva più.
@@ -1047,7 +1055,7 @@ func _prossimo_passo() -> Vector3:
 	while _passo < _percorso.size():
 		var scarto := _percorso[_passo] - global_position
 		scarto.y = 0.0
-		if scarto.length() > (PASSO_PRESO_STRETTO if a_posti else PASSO_PRESO) or _passo == _percorso.size() - 1:
+		if scarto.length() > (PASSO_PRESO if not a_posti else (PASSO_PRESO_STRETTO if _preciso <= 0.0 else 0.25)) or _passo == _percorso.size() - 1:
 			return scarto
 		_passo += 1
 	return Vector3.ZERO
