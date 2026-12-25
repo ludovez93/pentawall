@@ -34,9 +34,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	# In OGGI, qualunque sia l'aspetto di serie: la controprova del podio vuole la
-	# palestra senza tribune. Solo in memoria, il file non si tocca.
-	Aspetto._scelta = Aspetto.OGGI
 	var pianta: Dictionary = Arena.carica_pianta(PIANTA)
 	_la_pianta_ha_senso(pianta)
 
@@ -836,6 +833,13 @@ func _il_colpo_si_sente() -> void:
 ## tre minuti veri: la durata è una manopola, e quello che si deve dimostrare è
 ## che a zero il campo si ferma, la classifica si apre tutta e RIGIOCA riazzera.
 func _il_cronometro_chiude() -> void:
+	# Senza le tribune: la festa del podio (tappa 14) si fa davanti a loro, e un'arena che non
+	# le ha chiude subito sul podio. È la controprova di `prova_aspetto`, che con le tribune
+	# la festa la vuole. Si tolgono dalla scena e si rimettono alla fine.
+	var tribune := _arena.get_node_or_null("tribune")
+	_conta("l'arena ha le tribune (la premessa della controprova qui sotto)", tribune != null)
+	if tribune != null:
+		_arena.remove_child(tribune)
 	_arena.call("imposta_durata", 3.0)
 	_arena.call("avvia_sfida")
 	await _entrano_tutti(5)
@@ -861,10 +865,8 @@ func _il_cronometro_chiude() -> void:
 			fermi += 1
 	_conta("e nessuno gioca più", fermi == (_arena.call("avversari") as Array).size(),
 			"%d ancora in gioco" % ((_arena.call("avversari") as Array).size() - fermi))
-	# La festa del podio (tappa 14) c'è solo dove ci sono le tribune: è la controprova di
-	# `prova_aspetto`, che nel PARCO GONFIABILE la vuole.
 	var podio: Variant = (_arena.call("giocatore") as Giocatore).comandi.get("_podio")
-	_conta("nella palestra, senza tribune, il podio sale subito: niente festa",
+	_conta("senza tribune il podio sale subito: niente festa",
 			not bool(_arena.call("in_festa")) and podio != null and (podio as Control).visible, "")
 
 	# In partita la classifica ne mostra quattro su sei, per non finire in mezzo al
@@ -892,6 +894,8 @@ func _il_cronometro_chiude() -> void:
 			== "facile" if _arena.call("avversario") != null else false)
 	_arena.call("chiudi_sfida")
 	_arena.call("imposta_durata", Arena.DURATA_PARTITA)
+	if tribune != null:
+		_arena.add_child(tribune)
 	await process_frame
 
 

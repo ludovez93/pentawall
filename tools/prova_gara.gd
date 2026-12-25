@@ -29,9 +29,6 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
-	# In OGGI, qualunque sia l'aspetto di serie: chi vede chi è misurato sui muri
-	# della palestra. Solo in memoria, il file non si tocca.
-	Aspetto._scelta = Aspetto.OGGI
 	var di_prima := Modalita.scelta()
 	_arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(_arena)
@@ -284,8 +281,15 @@ func _si_tira_a_chi_sta_davanti() -> void:
 	# lasciarlo, anche se è più vicino (il ramo «chi ce l'ha già davanti se lo tiene»).
 	var dove_prima := secondo.global_position
 	var tu_prima := tu.global_position
-	secondo.global_position = primo.global_position + Vector3(6.0, 0.0, 0.0)
-	tu.global_position = primo.global_position + Vector3(-2.0, 0.0, 0.0)
+	# Da che parte stare lo dice la scena: a sei metri verso est, nell'arena aperta, in mezzo
+	# c'è un blocco gonfiabile. La prima direzione da cui i due si vedono.
+	var verso := Vector3.ZERO
+	for k in 16:
+		verso = Vector3.RIGHT.rotated(Vector3.UP, TAU * float(k) / 16.0)
+		secondo.global_position = primo.global_position + verso * 6.0
+		if _arena._si_vedono(primo, secondo):
+			break
+	tu.global_position = primo.global_position - verso * 2.0
 	_arena._concorrenti[r2]["bandiere"] = 3
 	primo.bersaglio = tu
 	var scelto := _arena._chi_attaccare(primo)
@@ -416,9 +420,9 @@ func _la_freccia() -> void:
 			or dove.y <= Comandi.MARGINE_FRECCIA + 1.0 or dove.y >= tela.y - Comandi.MARGINE_FRECCIA - 1.0),
 			"%s su %s" % [dove, tela])
 	_conta("e in basso, perché è dietro", dove != Vector2.INF and dove.y > tela.y * 0.5, str(dove))
-	# Dalla griglia, girati verso la prima: nell'arena di partenza e in GIOCATTOLO è dietro
-	# il muro; nell'arena aperta i muri sono bassi e si vede. La premessa si verifica con lo
-	# stesso raggio del gioco (LEARNED.md § 19), e la prova chiede la cosa giusta per ognuna.
+	# Dalla griglia, girati verso la prima: nell'arena aperta i muri sono bassi e si vede. La
+	# premessa si verifica con lo stesso raggio del gioco (LEARNED.md § 19), e la prova chiede
+	# la cosa giusta per ognuno dei due casi: con un'altra pianta potrebbe essere coperta.
 	tu.punta(Bandiere.giro_verso(tu.global_position, b.dove(0)), -4.0)
 	await process_frame
 	await process_frame
@@ -430,7 +434,7 @@ func _la_freccia() -> void:
 				comandi.dove_la_freccia() == Vector2.INF and comandi.dove_il_segnalino() != Vector2.INF,
 				"freccia %s, segnalino %s" % [comandi.dove_la_freccia(), comandi.dove_il_segnalino()])
 	else:
-		_conta("girati verso la bandiera, in vista dalla griglia (%s): né freccia né segnalino" % Aspetto.nome(),
+		_conta("girati verso la bandiera, in vista dalla griglia: né freccia né segnalino",
 				comandi.dove_la_freccia() == Vector2.INF and comandi.dove_il_segnalino() == Vector2.INF,
 				"freccia %s, segnalino %s" % [comandi.dove_la_freccia(), comandi.dove_il_segnalino()])
 	# In vista, a sette metri: né freccia né segnalino, c'è la colonna.

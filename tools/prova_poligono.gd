@@ -38,16 +38,9 @@ func _lavora() -> void:
 	var partenza := Vector3(-9.0, 0.6, 6.5)
 	giocatore.global_position = partenza
 	giocatore.punta(20.0, -3.0)
-	# Si aspetta che sia **a terra e fermo**, non un numero di fotogrammi: senza
-	# schermo, e con il PC sotto carico, sei fotogrammi possono passare senza un
-	# solo passo di fisica — il giocatore stava ancora cadendo dai sessanta
-	# centimetri della partenza, la mira veniva cercata da un punto e il colpo
-	# partiva da un altro (LEARNED.md § 17).
-	var attese := 0
-	while attese < 600 and not (giocatore.is_on_floor()
-			and Vector2(giocatore.velocity.x, giocatore.velocity.z).length() < 0.05):
-		attese += 1
-		await physics_frame
+	# Si aspetta che sia fermo, non un numero di fotogrammi: senza schermo, e con il PC sotto
+	# carico, sei fotogrammi possono passare senza un solo passo di fisica (LEARNED.md § 17).
+	await _camera_ferma(giocatore)
 
 	# 1. Da lì, il bersaglio dietro il divisorio non si vede. Se si vedesse,
 	#    l'angolo cieco non sarebbe cieco e la stanza non servirebbe a niente.
@@ -63,7 +56,7 @@ func _lavora() -> void:
 
 	# 2. Esiste una mira, da fermi lì, che lo prende di sponda. Si cerca come lo
 	#    cercherebbe un giocatore: girandosi e guardando la linea.
-	var mira := _cerca_la_sponda(giocatore, dietro)
+	var mira := await _cerca_la_sponda(giocatore, dietro)
 	if not _conta("esiste un colpo di sponda che lo prende",
 			mira != Vector2.INF, "nessuna direzione lo raggiunge"):
 		_chiudi()
@@ -107,20 +100,49 @@ func _lavora() -> void:
 ## dardo sul bersaglio dopo almeno un muro. Prova un ventaglio di direzioni e usa
 ## la previsione del gioco, non un conto a parte: se la previsione mentisse, il
 ## collaudo mentirebbe con lei.
+## Le direzioni si provano tutte nello stesso fotogramma, con la camera dov'era: quella
+## buona si conferma a camera ferma (`_camera_ferma`), come la vedrebbe chi gioca.
 func _cerca_la_sponda(giocatore: Giocatore, bersaglio: Bersaglio) -> Vector2:
 	var giro := -180.0
 	while giro < 180.0:
 		var pendenza := -12.0
 		while pendenza <= 12.0:
 			giocatore.punta(giro, pendenza)
-			var tratti := giocatore.previsione()
-			if not tratti.is_empty():
-				var ultimo = tratti[tratti.size() - 1]
-				if ultimo.bersaglio and ultimo.corpo == bersaglio and Balistica.muri_usati(tratti) >= 1:
+			if _ci_arriva(giocatore, bersaglio):
+				await _camera_ferma(giocatore)
+				if _ci_arriva(giocatore, bersaglio):
 					return Vector2(giro, pendenza)
 			pendenza += 2.0
 		giro += 1.0
 	return Vector2.INF
+
+
+## Aspetta che chi gioca sia a terra e **la camera ferma davvero**, da quattro giri di fisica.
+## I piedi a terra non bastano (25/12/2026): all'atterraggio la vista si abbassa e risale in
+## due decimi (`Giocatore._atterraggio`), e girando la mira il braccio della camera si ritira
+## dai muri solo al giro di fisica dopo. Il tiro parte da dove sta la camera: cercata mentre
+## si muoveva, la mira buona da lì non lo era più al momento dello sparo, tre volte su dodici.
+func _camera_ferma(giocatore: Giocatore) -> void:
+	var prima := Vector4.INF
+	var uguali := 0
+	var scadenza := Time.get_ticks_msec() + 8000
+	while uguali < 4 and Time.get_ticks_msec() < scadenza:
+		await physics_frame
+		await process_frame
+		var camera := giocatore.camera()
+		var dove := camera.global_position
+		var ora := Vector4(dove.x, dove.y, dove.z, camera.v_offset)
+		uguali = uguali + 1 if giocatore.is_on_floor() and ora.is_equal_approx(prima) else 0
+		prima = ora
+
+
+## La previsione, da dove si sta e si guarda adesso, finisce sul bersaglio dopo almeno un muro.
+func _ci_arriva(giocatore: Giocatore, bersaglio: Bersaglio) -> bool:
+	var tratti := giocatore.previsione()
+	if tratti.is_empty():
+		return false
+	var ultimo = tratti[tratti.size() - 1]
+	return ultimo.bersaglio and ultimo.corpo == bersaglio and Balistica.muri_usati(tratti) >= 1
 
 
 func _piu_a_nord_est(bersagli: Array) -> Bersaglio:
