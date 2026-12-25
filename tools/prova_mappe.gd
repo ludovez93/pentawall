@@ -362,7 +362,7 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 			var indici: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 			for e in (dati["nomi"] as PackedStringArray).size():
 				var nome: String = dati["nomi"][e]
-				if nome.contains("pilone") or nome.contains("vasca di palline") or nome.begins_with("arco ") \
+				if nome.contains("pilone") or nome.contains(", la vasca ") or nome.begins_with("arco ") \
 						or nome.begins_with("orlo ") or da_guardare.has(nome):
 					continue
 				for i in range(dati["da"][e], dati["a"][e], 7):

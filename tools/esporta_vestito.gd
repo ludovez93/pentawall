@@ -19,6 +19,8 @@ var _arena: Arena
 var _c: Posti.Cantiere
 var _posto := ""
 var _elementi: Array[Dictionary] = []
+## In questa mappa qualcuno sta sotto il pavimento degli altri (`_soffitto_a_terra`).
+var _sotto_terra := false
 
 
 func _initialize() -> void:
@@ -53,6 +55,7 @@ func _lavora() -> void:
 		quit(1)
 		return
 	else:
+		_soffitto_a_terra()
 		_pavimenti()
 		_rampe()
 		_muri()
@@ -101,8 +104,27 @@ func _pavimenti() -> void:
 				"lati": [] if sospesa else _lati_scoperti(i)}, not sospesa)
 
 
+## Chi sta sotto terra ha per soffitto il pavimento degli altri (la GROTTA dell'ALTA, sotto la PIAZZA e, in fondo a
+## un tunnel, sotto lo STADIO): il di sotto è suo, col suo colore e la sua luce, e chi sta sopra non lo fa.
+func _soffitto_a_terra() -> void:
+	for mia: Dictionary in _pianta["zone"]:
+		if float(mia["quota"]) > -1.0:
+			continue
+		for z: Dictionary in _pianta["zone"]:
+			if z["posto"] == mia["posto"] or absf(float(z["quota"])) > 0.5:
+				continue
+			var parti := Geometry2D.intersect_polygons(Posti.contorno(z["poligono"]), Posti.contorno(mia["poligono"]))
+			if parti.is_empty():
+				continue
+			_sotto_terra = true
+			if mia["posto"] == _posto:
+				_metti("soffitto, %s sopra %s" % [z["nome"], mia["nome"]], [_posto], "soffitto a terra",
+						{"quota": z["base"], "parti": _poligoni(parti)}, true)
+
+
 ## I fianchi di un piano pieno che si vedono: quelli con davanti un pavimento più basso, `[da, a, quota di
-## sotto]`, a passi di mezzo metro e poi riuniti.
+## sotto]`, a passi di mezzo metro e poi riuniti. Davanti a una salita che viene da sotto terra il fianco è tutto il
+## piano: i muri della salita si fermano un palmo più in basso.
 func _lati_scoperti(quale: int) -> Array:
 	var quota := float(_pianta["zone"][quale]["quota"])
 	var fuori := []
@@ -119,7 +141,10 @@ func _lati_scoperti(quale: int) -> Array:
 			var inizio := -1
 			var sotto := NAN
 			for k in passi + 1:
-				var qui := _pavimento_sotto(p.lerp(q, (k + 0.5) / passi) + verso * 0.15, quota - 0.1) if k < passi else NAN
+				var davanti := p.lerp(q, (k + 0.5) / passi) + verso * 0.15
+				var qui := _pavimento_sotto(davanti, quota - 0.1) if k < passi else NAN
+				if _sotto_terra and k < passi and absf(quota) < 0.5 and (qui < -1.0 or (is_nan(qui) and _salita_da_sotto(davanti))):
+					qui = float(_pianta["zone"][quale]["base"])
 				if inizio >= 0 and (is_nan(qui) or absf(qui - sotto) > 0.01):
 					fuori.append([_uno(Vector3(p.lerp(q, float(inizio) / passi).x, 0, p.lerp(q, float(inizio) / passi).y)),
 							_uno(Vector3(p.lerp(q, float(k) / passi).x, 0, p.lerp(q, float(k) / passi).y)), sotto, [verso.x, verso.y]])
@@ -130,15 +155,30 @@ func _lati_scoperti(quale: int) -> Array:
 	return fuori
 
 
+## C'è una rampa che viene da sotto terra?
+func _salita_da_sotto(dove: Vector2) -> bool:
+	for r: Dictionary in _pianta["rampe"]:
+		var da := Posti._punto2(r["da"])
+		var a := Posti._punto2(r["a"])
+		var verso := (a - da).normalized()
+		var qui := dove - da
+		if minf(float(r["quota_da"]), float(r["quota_a"])) < -3.0 and qui.dot(verso) > 0.0 \
+				and qui.dot(verso) < da.distance_to(a) - 0.1 and absf(qui.cross(verso)) < float(r["larghezza"]) * 0.5 + 0.1:
+			return true
+	return false
+
+
 ## Il pavimento più alto sotto `tetto` in un punto; NAN se non ce n'è, o se lì il pavimento continua. Un
 ## ponte che ci arriva alla stessa quota non copre il fianco: sotto è vuoto, e ci si vedeva attraverso.
-func _pavimento_sotto(dove: Vector2, tetto: float) -> float:
+func _pavimento_sotto(dove: Vector2, tetto: float, anche_sospesi := true) -> float:
 	var quota := NAN
 	for z: Dictionary in _pianta["zone"]:
+		if not anche_sospesi and bool(z.get("sospesa", false)):
+			continue
 		if Geometry2D.is_point_in_polygon(dove, Posti.contorno(z["poligono"])):
 			var sua := float(z["quota"])
 			if absf(sua - tetto - 0.1) < 0.05:
-				if bool(z.get("sospesa", false)):
+				if bool(z.get("sospesa", false)) and not (_sotto_terra and absf(sua) < 0.5):
 					continue
 				return NAN
 			if sua <= tetto and (is_nan(quota) or sua > quota):
@@ -150,7 +190,43 @@ func _rampe() -> void:
 	for voce in ["rampe", "scivoli"]:
 		for r: Dictionary in _pianta.get(voce, []):
 			if r["posto"] == _posto:
-				_metti(r["nome"], [_posto], "rampa" if voce == "rampe" else "scivolo", {"rampa": r}, true)
+				_metti(r["nome"], [_posto], "rampa" if voce == "rampe" else "scivolo", {"rampa": r, "terre": _terre_della_rampa(r),
+						"dietro": _dietro_la_rampa(r)}, true)
+
+
+## Da dove parte ognuno dei due fianchi di una rampa: il pavimento vero più basso che ha accanto (un piano sospeso
+## no: sotto ci si passa). NAN, che nel file è un `null`, dove accanto non c'è niente.
+func _terre_della_rampa(r: Dictionary) -> Array:
+	var da := Posti._punto2(r["da"])
+	var a := Posti._punto2(r["a"])
+	var v := (a - da).normalized()
+	v = Vector2(-v.y, v.x) * (float(r["larghezza"]) * 0.5 + 0.2)
+	var fuori := []
+	for lato: float in [1.0, -1.0]:
+		var bassa := INF
+		for k in 9:
+			var s := (k + 0.5) / 9.0
+			var qui := _pavimento_sotto(da.lerp(a, s) + v * lato, lerpf(float(r["quota_da"]), float(r["quota_a"]), s) - 0.1, false)
+			if not is_nan(qui):
+				bassa = minf(bassa, qui)
+		fuori.append(bassa if bassa < INF else null)
+	return fuori
+
+
+## La testata alta di una rampa che finisce su un piano sospeso: chi passa sotto il piano la vede. `[quota di sotto,
+## quota di sopra]`, o niente se la rampa finisce contro un piano pieno.
+func _dietro_la_rampa(r: Dictionary) -> Variant:
+	var alta := float(r["quota_a"]) > float(r["quota_da"])
+	var capo := Posti._punto2(r["a"] if alta else r["da"])
+	var verso := (Posti._punto2(r["a"]) - Posti._punto2(r["da"])).normalized() * (1.0 if alta else -1.0)
+	var cima := maxf(float(r["quota_a"]), float(r["quota_da"]))
+	for z: Dictionary in _pianta["zone"]:
+		if Geometry2D.is_point_in_polygon(capo + verso * 0.3, Posti.contorno(z["poligono"])) and absf(float(z["quota"]) - cima) < 0.1:
+			if not bool(z.get("sospesa", false)):
+				return null
+			var sotto := _pavimento_sotto(capo + verso * 0.3, cima - 0.7, false)
+			return [maxf(sotto, float(r.get("base", sotto))), float(z["base"])]
+	return null
 
 
 func _muri() -> void:
@@ -162,7 +238,8 @@ func _muri() -> void:
 		if m["tipo"] in Posti.TONDI:
 			var gruppi := _c.intorno(m["posto"], dove, misura.x * 0.5)
 			if gruppi.has(_posto):
-				_metti(m["nome"], gruppi, m["tipo"], {"muro": m, "sotto_un_arco": _sotto_un_arco(dove)})
+				_metti(m["nome"], gruppi, m["tipo"], {"muro": m, "sotto_un_arco": _sotto_un_arco(dove)
+						or _sotto_un_piano(dove, float(m["quota"]) + float(m["alto"]))})
 			continue
 		if not m.has("tinta_dietro"):
 			if m["posto"] == _posto:
@@ -175,8 +252,8 @@ func _muri() -> void:
 						_terra(m, parte[1])]]})
 
 
-## La quota del pavimento davanti a una faccia di un muro, la più bassa lungo tutto il muro; se davanti non
-## c'è niente, il piede del muro.
+## La quota del pavimento davanti a una faccia di un muro, la più bassa lungo tutto il muro (un piano sospeso non conta:
+## il muro si vede anche da sotto); se davanti non c'è niente, il piede del muro.
 func _terra(m: Dictionary, lato: float) -> float:
 	var misura := Posti.misura_del_muro(m)
 	var posto := Posti.posto_del_muro(m)
@@ -184,10 +261,16 @@ func _terra(m: Dictionary, lato: float) -> float:
 	var bassa := INF
 	for k in 9:
 		var p := posto * Vector3(misura.x * (k / 8.0 - 0.5) * 0.96, 0, lato * (misura.z * 0.5 + 0.2))
-		var qui := _pavimento_sotto(Vector2(p.x, p.z), cima - 0.6)
+		var qui := _pavimento_sotto(Vector2(p.x, p.z), cima - 0.6, false)
 		if not is_nan(qui):
 			bassa = minf(bassa, qui)
 	return maxf(bassa, float(m["quota"])) if bassa < INF else float(m["quota"]) + 0.11
+
+
+## Un pilone che regge un pavimento: la palla ne uscirebbe di sopra.
+func _sotto_un_piano(dove: Vector2, cima: float) -> bool:
+	return (_pianta["zone"] as Array).any(func(z: Dictionary) -> bool: return float(z["base"]) < cima + 0.8 \
+			and float(z["quota"]) > cima - 0.1 and Geometry2D.is_point_in_polygon(dove, Posti.contorno(z["poligono"])))
 
 
 ## Un pilone su cui nasce l'arco di un'apertura: la palla in cima ci finirebbe dentro.
