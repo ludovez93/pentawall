@@ -242,6 +242,7 @@ func _comincia() -> void:
 		return
 	# L'arena si sta ancora preparando: si vede a che punto è, e si entra appena è pronta.
 	_gioca_chiesto = true
+	VestitoStampi.in_fretta = true
 	LettereVisiera.sospendi()
 	if _caricamento == null:
 		_caricamento = VisieraCaricamento.new()
@@ -256,6 +257,7 @@ func _comincia() -> void:
 func _entra() -> void:
 	var arena := _arena_pronta
 	_arena_pronta = null
+	VestitoStampi.in_fretta = false
 	Visiera.tieni_solo(Arena.mappa)
 	Arena.modo_partita = true
 	arena.get_parent().remove_child(arena)
@@ -264,6 +266,19 @@ func _entra() -> void:
 	arena.process_mode = Node.PROCESS_MODE_INHERIT
 	arena.call("entra_in_campo")
 	queue_free()
+
+
+## Una mappa a stampi sta metà dell'attesa a mettersi in piedi: la barra lo segue, isolato per isolato.
+const META_STRADA := 0.5
+var _costruita := 0.15
+
+
+func _segui_la_costruzione(arena: Node, giro: int) -> void:
+	var finita := [false]
+	arena.connect("preparata", func() -> void: finita[0] = true, CONNECT_ONE_SHOT)
+	while giro == _giro and not finita[0]:
+		_avanti(META_STRADA * VestitoStampi.fatta)
+		await _un_fotogramma()
 
 
 func _avanti(quota: float) -> void:
@@ -306,10 +321,13 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	# Ferma finché non entra in campo: nessuno corre, nessun orologio gira.
 	arena.process_mode = Node.PROCESS_MODE_DISABLED
 	Arena.in_preparazione = true
+	VestitoStampi.fatta = 0.0
 	_vetrina.add_child(arena)
 	Arena.in_preparazione = false
+	_segui_la_costruzione(arena, giro)
 	await arena.preparata
-	_avanti(0.15)
+	_costruita = maxf(0.15, META_STRADA * VestitoStampi.fatta)
+	_avanti(_costruita)
 	_prepara_le_lettere()
 	await _scalda_l_arena(arena, giro)
 	if giro != _giro:
@@ -444,7 +462,7 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 		for nodo in accesi:
 			nodo.visible = false
 		fatti += 1
-		_avanti(0.15 + 0.85 * float(fatti) / float(gruppi.size()))
+		_avanti(lerpf(_costruita, 1.0, float(fatti) / float(gruppi.size())))
 
 	for nodo in visibili:
 		if is_instance_valid(nodo):
