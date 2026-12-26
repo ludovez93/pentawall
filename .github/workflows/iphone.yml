@@ -3,7 +3,7 @@
 # Perche' esiste: iOS non si compila da Windows, e' una restrizione di Apple.
 # Qui si compila su macOS in cloud (gratuito sui repository pubblici) e si
 # consegna un .ipa NON FIRMATO: la firma la mette Sideloadly sul PC di casa,
-# con l'Apple ID di Ludovico. Nessun account da sviluppatore a pagamento.
+# con un Apple ID normale. Nessun account da sviluppatore a pagamento.
 #
 # Il risultato si scarica dalla pagina della lavorazione, voce "Artifacts".
 
@@ -95,6 +95,9 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > versione.txt
           mkdir -p build/ios
           # Di rilascio, non di prova: in debug i fotogrammi mentono.
+          # `shader_baker/enabled` resta spento (letto nel sorgente di 4.7.2): cuocerebbe gli shader del motore e i materiali
+          # salvati in un file, non i nostri, che nascono dal codice; e lavora solo con una finestra vera e l'editor in
+          # Mobile. Senza finestra qui non si appende niente. Si riapre se sul telefono la prima apertura risulta lunga.
           "$GODOT" --headless --path . --export-release "iOS" "$PWD/build/ios/${NOME_BINARIO}.ipa"
           test -d "build/ios/${NOME_BINARIO}.xcodeproj"
 

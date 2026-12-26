@@ -159,6 +159,7 @@ func _ready() -> void:
 	coda.sonda = self
 	add_child(coda)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	Disegno.ascolta(get_viewport())
 	RenderingServer.frame_post_draw.connect(_fine_del_giro)
 	if OS.has_feature("web"):
 		# La versione la conosce solo la pagina: `versione.txt` lo scrive la
@@ -247,7 +248,7 @@ func _apri_il_giro() -> void:
 
 func _fine_del_giro() -> void:
 	if _giro_aperto and _in_partita:
-		_lavoro_somma += float(Time.get_ticks_usec() - _inizio_giro) / 1000.0
+		_lavoro_somma += Disegno.lavoro(_inizio_giro, get_viewport())
 		_lavoro_giri += 1
 	_giro_aperto = false
 

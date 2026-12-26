@@ -23,7 +23,7 @@ func _dico(che: String, bene: bool) -> void:
 
 func _lavora() -> void:
 	_la_catena()
-	_il_disegno()
+	await _il_disegno()
 	await _la_sonda()
 	_dico("le prove sono arrivate in fondo", true)
 	print("%d controlli, %d errori" % [_prove, _rossi])
@@ -58,6 +58,19 @@ func _la_catena() -> void:
 func _il_disegno() -> void:
 	var velo := Color(0.2, 0.6, 1.0, 0.42)
 	_dico("fuori dal disegno Mobile una trasparenza resta com'è", Disegno.lineare() or Disegno.velo(velo) == velo)
+	Disegno.ascolta(root)
+	var dal := Time.get_ticks_usec() - 5000
+	var lavoro := Disegno.lavoro(dal, root)
+	_dico("fuori dal disegno Mobile il lavoro è il tempo passato, come sempre", Disegno.lineare() or (lavoro >= 5.0 and lavoro < 30.0))
+	# La regola della nitidezza (`Resa`) coi numeri misurati nell'app il 26/12/2026: con la scheda in ritardo si scende.
+	var resa := Resa.new()
+	root.add_child(resa)
+	await process_frame
+	var piena := root.scaling_3d_scale
+	resa._decidi(30.0, 3.9)
+	_dico("con la scheda in ritardo la nitidezza scende", root.scaling_3d_scale < piena)
+	root.scaling_3d_scale = piena
+	resa.free()
 
 
 func _la_sonda() -> void:

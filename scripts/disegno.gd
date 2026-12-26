@@ -26,3 +26,32 @@ static func velo(colore: Color, dietro := 0.7) -> Color:
 		sopra += (voluto[i] - fondo[i]) * (pieno[i] - fondo[i])
 		sotto += (pieno[i] - fondo[i]) * (pieno[i] - fondo[i])
 	return Color(colore, clampf(sopra / sotto, 0.0, 1.0)) if sotto > 0.0001 else colore
+
+
+# ------------------------------------------------------------------ il lavoro di un giro
+
+static var _prima_del_disegno := 0
+
+
+## **Nell'app la fine del disegno arriva quando lo schermo ha preso il fotogramma**, e dentro c'è anche l'attesa della scheda: contando
+## fin lì il lavoro è sempre quasi tutto il giro (misurato: 5,5 ms su 6,2 con la scheda libera, e di lavoro vero erano 2). La
+## nitidezza non sarebbe mai scesa (`Resa`), e `lavoro=` nella sonda non avrebbe voluto dire niente. Va chiamata prima di `lavoro`.
+static func ascolta(vista: Viewport) -> void:
+	if not lineare():
+		return
+	RenderingServer.viewport_set_measure_render_time(vista.get_viewport_rid(), true)
+	if not RenderingServer.frame_pre_draw.is_connected(_comincia_il_disegno):
+		RenderingServer.frame_pre_draw.connect(_comincia_il_disegno)
+
+
+static func _comincia_il_disegno() -> void:
+	_prima_del_disegno = Time.get_ticks_usec()
+
+
+## Quanti millesimi ha lavorato il gioco da `inizio`, a disegno finito. Nella pagina è il tempo passato, come sempre; nell'app sono gli
+## script, fino a dove comincia il disegno, più il tempo che il disegno prende al processore.
+static func lavoro(inizio: int, vista: Viewport) -> float:
+	if not lineare():
+		return float(Time.get_ticks_usec() - inizio) / 1000.0
+	return float(maxi(_prima_del_disegno - inizio, 0)) / 1000.0 + RenderingServer.get_frame_setup_time_cpu() \
+			+ RenderingServer.viewport_get_measured_render_time_cpu(vista.get_viewport_rid())
