@@ -6,5 +6,5 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 void fragment() {
 	vec4 qui = texture(luce, altro.xy);
-	ALBEDO = curva(mix(foto(prima), foto(seconda), qui.a) * COLOR.rgb * qui.rgb * FORTE);
+	ALBEDO = curva(mix(foto(prima), foto(seconda), macchia(qui.a)) * COLOR.rgb * qui.rgb * FORTE);
 }

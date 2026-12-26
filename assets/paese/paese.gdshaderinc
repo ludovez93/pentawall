@@ -39,6 +39,11 @@ vec3 foto(vec3 dove) {
 	return texture(superfici, vec3(dove.xy, floor(dove.z + 0.5))).rgb;
 }
 
+// La macchia sta al contrario e mai sotto un quinto: dove la trasparenza è zero, la compressione dell'immagine butta i colori.
+float macchia(float trasparenza) {
+	return (1.0 - trasparenza) * 1.25;
+}
+
 // Khronos PBR Neutral, la stessa con cui è fatto il bozzetto: tiene i colori vivi e schiaccia solo le luci alte.
 vec3 curva(vec3 c) {
 	c = mix(pow(c, vec3(2.2)), ARIA, altro.z);

@@ -2,30 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dse5i7n647nbl"
-path.s3tc="res://.godot/imported/selciato.png-ff7fb2150235a173b30eccfdf56e63e5.s3tc.ctex"
-path.etc2="res://.godot/imported/selciato.png-ff7fb2150235a173b30eccfdf56e63e5.etc2.ctex"
+uid="uid://d21qc7cc8opo2"
+path="res://.godot/imported/cielo_paese.jpg-9adbca10938921272d816ac2ab0cd2c6.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/paese/selciato.png"
-dest_files=["res://.godot/imported/selciato.png-ff7fb2150235a173b30eccfdf56e63e5.s3tc.ctex", "res://.godot/imported/selciato.png-ff7fb2150235a173b30eccfdf56e63e5.etc2.ctex"]
+source_file="res://assets/cielo/cielo_paese.jpg"
+dest_files=["res://.godot/imported/cielo_paese.jpg-9adbca10938921272d816ac2ab0cd2c6.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

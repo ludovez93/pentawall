@@ -17,5 +17,5 @@ void fragment() {
 	if ((foglia && altra.g < 0.45) || quanto < 0.001 || quanto < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
 		discard;
 	}
-	ALBEDO = curva(mix(foto(prima), altra, foglia ? 0.0 : qui.a) * COLOR.rgb * qui.rgb * FORTE);
+	ALBEDO = curva(mix(foto(prima), altra, foglia ? 0.0 : macchia(qui.a)) * COLOR.rgb * qui.rgb * FORTE);
 }

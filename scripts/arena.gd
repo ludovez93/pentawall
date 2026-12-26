@@ -367,7 +367,7 @@ func _ready() -> void:
 	await _respiro()
 	_rete_di_cammino()
 	_luci()
-	Giocattolo.illumina(self, _mondo.environment)
+	Giocattolo.illumina(self, _mondo.environment, Mappe.dati(_mappa).get("luce", {}))
 	_prepara_gli_anelli()
 	add_child(Scintille.new())
 	_potenziamenti = Potenziamenti.new()
