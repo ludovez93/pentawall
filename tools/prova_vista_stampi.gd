@@ -15,6 +15,8 @@ func _initialize() -> void:
 
 func _lavora() -> void:
 	Arena.mappa = Mappe.da_riga()
+	# L'acqua del fiume scorre col tempo del motore: qui sta ferma, o due foto della stessa cosa sarebbero diverse.
+	ProjectSettings.set_setting("rendering/limits/time/time_rollover_secs", 0.0001)
 	var camere := 300
 	var cartella := ""
 	for a in Mappe.argomenti():

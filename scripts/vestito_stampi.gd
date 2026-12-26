@@ -14,7 +14,8 @@ extends Resource
 ##   quello che da lì in poi si vede davvero.
 ## - Le cose a ridosso della camera si diradano come sempre (`Posti.Tratti`): stanno in testa alla loro mesh.
 ##
-## I numeri stanno a piani — tutti i primi byte, poi tutti i secondi —, che compressi pesano la metà; `_piani` li rimette in fila.
+## I numeri stanno a due byte l'uno, contati da `da`: il motore li apre come un'immagine a sedici bit, tutti insieme. A quattro
+## byte e a piani pesavano uguale, e rimetterli in fila era un secondo e mezzo di attesa nella Home (26/12/2026).
 
 const CARTELLA := "res://arene/vestiti"
 ## L'errore di ogni versione leggera come lo vuole Godot, in metri, perché a `LARGO` punti di schermo (l'iPhone) la scelta cada
@@ -31,6 +32,9 @@ const ISOLATO := &"isolato"
 @export var luci := PackedStringArray()
 ## `blocco` è `[da, quanti, aperto, pezzi...]`: dove sta in `numeri`, quanto è largo aperto, e i pezzi in fila.
 @export var stampi := PackedInt32Array()
+## Da dove si contano i numeri degli stampi: tre per i punti, due per la fotografia, poi quanti passi fa un metro per gli uni e
+## per l'altra. Un isolato ha i suoi in `da`, e in mezzo i due della luce.
+@export var stampi_da := PackedFloat32Array()
 @export var isolati: Array[Dictionary] = []
 @export var numeri := PackedByteArray()
 
@@ -62,10 +66,11 @@ static func metti(arena: Arena, c: Posti.Cantiere) -> void:
 		tenute.append(load(luce))
 		await arena._respiro()
 	var parti := v._apri(v.stampi)
-	var forme := {"punti": _punti(parti[0]), "uv": _coppie(parti[1])}
+	var forme := {"punti": _punti(parti[0], v.stampi_da, v.stampi_da[5]), "uv": _coppie(parti[1], v.stampi_da, 3, v.stampi_da[6])}
 	await arena._respiro()
 	for i in v.isolati.size():
 		_un_isolato(arena, v, v.isolati[i], forme)
+		fatta = float(i + 1) / v.isolati.size()
 		await respira(arena)
 	arena.add_child(Distanze.new())
 	for posto in v.posti:
@@ -76,13 +81,18 @@ static func metti(arena: Arena, c: Posti.Cantiere) -> void:
 
 
 ## Dietro l'ingresso si lascia passare un fotogramma ogni tanto lavoro, non ogni tanti pezzi: duecento isolati a uno per
-## fotogramma erano tre secondi di attesa in più, quasi tutti fermi (misurato nel browser).
-const LAVORO := 9
+## fotogramma erano tre secondi di attesa in più, quasi tutti fermi (misurato nel browser). Quando GIOCA è già premuto si guarda
+## solo la barra che avanza, e si lavora di più per volta.
+const LAVORO := 13
+const LAVORO_IN_FRETTA := 40
+static var in_fretta := false
+## Quanta parte della mappa è già in piedi: la barra dell'ingresso.
+static var fatta := 0.0
 static var _da_quando := 0
 
 
 static func respira(arena: Arena) -> void:
-	if Time.get_ticks_msec() - _da_quando < LAVORO:
+	if Time.get_ticks_msec() - _da_quando < (LAVORO_IN_FRETTA if in_fretta else LAVORO):
 		return
 	await arena._respiro()
 	_da_quando = Time.get_ticks_msec()
@@ -118,9 +128,10 @@ class Tutti:
 
 static func _un_isolato(arena: Arena, v: VestitoStampi, isolato: Dictionary, forme: Dictionary) -> void:
 	var parti := v._apri(isolato["blocco"])
-	var sue := {"punti": _punti(parti[0]), "uv": _coppie(parti[1])}
+	var da_dove: PackedFloat32Array = isolato["da"]
+	var sue := {"punti": _punti(parti[0], da_dove, da_dove[7]), "uv": _coppie(parti[1], da_dove, 3, da_dove[8])}
 	var colori := _colori(parti[2])
-	var luce := _coppie(parti[3])
+	var luce := _coppie(parti[3], da_dove, 5, PASSO_LUCE)
 	var segmenti := parti[5].to_int32_array()
 	var pose := parti[6].to_float32_array()
 	# I vertici: pezzo per pezzo, i suoi o quelli dello stampo messi al loro posto.
@@ -234,26 +245,28 @@ func _apri(blocco: PackedInt32Array) -> Array[PackedByteArray]:
 	return fuori
 
 
-## Da «tutti i primi byte, poi tutti i secondi» a un numero dopo l'altro: è una tabella da girare, e a girarla è l'immagine.
-static func _piani(byte: PackedByteArray, larghi: int) -> PackedByteArray:
+## Un quarto di punto nell'immagine della luce.
+const PASSO_LUCE := 8192.0
+
+
+static func _punti(byte: PackedByteArray, da: PackedFloat32Array, passo: float) -> PackedVector3Array:
 	if byte.is_empty():
-		return byte
-	var tabella := Image.create_from_data(byte.size() / larghi, larghi, false, Image.FORMAT_L8, byte)
-	tabella.rotate_90(CLOCKWISE)
-	tabella.flip_x()
-	return tabella.get_data()
+		return PackedVector3Array()
+	var foglio := Image.create_from_data(1, byte.size() / 6, false, Image.FORMAT_RGB16, byte)
+	foglio.convert(Image.FORMAT_RGBF)
+	return Transform3D(Basis.from_scale(Vector3.ONE * 65535.0 / passo), Vector3(da[0], da[1], da[2])) * foglio.get_data().to_vector3_array()
 
 
-static func _punti(byte: PackedByteArray) -> PackedVector3Array:
-	return _piani(byte, 12).to_vector3_array()
-
-
-static func _coppie(byte: PackedByteArray) -> PackedVector2Array:
-	return _piani(byte, 8).to_vector2_array()
+static func _coppie(byte: PackedByteArray, da: PackedFloat32Array, k: int, passo: float) -> PackedVector2Array:
+	if byte.is_empty():
+		return PackedVector2Array()
+	var foglio := Image.create_from_data(1, byte.size() / 4, false, Image.FORMAT_RG16, byte)
+	foglio.convert(Image.FORMAT_RGF)
+	return Transform2D(0.0, Vector2.ONE * 65535.0 / passo, 0.0, Vector2(da[k], da[k + 1])) * foglio.get_data().to_vector2_array()
 
 
 static func _colori(byte: PackedByteArray) -> PackedColorArray:
-	var foglio := Image.create_from_data(1, byte.size() / 4, false, Image.FORMAT_RGBA8, _piani(byte, 4))
+	var foglio := Image.create_from_data(1, byte.size() / 4, false, Image.FORMAT_RGBA8, byte)
 	foglio.convert(Image.FORMAT_RGBAF)
 	return foglio.get_data().to_color_array()
 

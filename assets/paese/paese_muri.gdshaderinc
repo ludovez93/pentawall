@@ -21,9 +21,11 @@ void vertex() {
 	float numero = floor(COLOR.a * 255.0 + 0.5);
 	float strato = floor(numero / 8.0);
 	float codice = numero - strato * 8.0;
-	prima = vec3(UV, strato);
+	// L'acqua del FIUME (strato 20) scorre verso il mulino, e la sua seconda fotografia un po' più piano: i riflessi si spezzano.
+	vec4 corre = strato == 20.0 ? fract(TIME * vec4(0.14, 0.015, 0.08, -0.03)) : vec4(0.0);
+	prima = vec3(UV + corre.xy, strato);
 	posto = UV2;
-	seconda = codice < 0.5 ? UV + vec2(0.43, 0.29) : codice < 1.5 ? vec2(UV.y, -UV.x) * 0.97 + vec2(0.37, 0.61) : UV;
+	seconda = codice < 0.5 ? UV + vec2(0.43, 0.29) + corre.zw : codice < 1.5 ? vec2(UV.y, -UV.x) * 0.97 + vec2(0.37, 0.61) : UV;
 	sotto = vec4(-1.0);
 	if (codice < 2.5) {
 		sotto.a = codice < 1.5 ? strato : strato + 1.0;

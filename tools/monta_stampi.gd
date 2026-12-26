@@ -27,6 +27,7 @@ func _initialize() -> void:
 	v.impronta = letto["impronta"]
 	v.posti = PackedStringArray(letto["posti"])
 	v.stampi = PackedInt32Array(letto["stampi"].slice(0, 5))
+	v.stampi_da = PackedFloat32Array(letto["stampi_da"])
 	v.numeri = FileAccess.get_file_as_bytes("%s/stampi.bin" % da)
 	for i in 3:
 		var dove := "%s/%s_luce%d.png" % [VestitoStampi.CARTELLA, mappa, i]
@@ -38,7 +39,7 @@ func _initialize() -> void:
 		for k in range(0, (d["scatole"] as Array).size(), 3):
 			scatole.append(Vector3(d["scatole"][k], d["scatole"][k + 1], d["scatole"][k + 2]))
 		v.isolati.append({"gruppo": String(d["gruppo"]), "posto": String(d["posto"]), "strato": String(d["strato"]), "luce": int(d["luce"]),
-				"blocco": PackedInt32Array(d["blocco"]), "livelli": PackedInt32Array(d["livelli"]), "tratti": PackedInt32Array(d["tratti"]),
+				"blocco": PackedInt32Array(d["blocco"]), "da": PackedFloat32Array(d["da"]), "livelli": PackedInt32Array(d["livelli"]), "tratti": PackedInt32Array(d["tratti"]),
 				"scatole": scatole, "radi": int(d["radi"]), "tri_radi": int(d["tri_radi"])})
 	var dove := VestitoStampi.percorso(mappa)
 	# Senza compressione: i numeri lo sono già, e meglio di quanto farebbe Godot.
