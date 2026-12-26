@@ -23,6 +23,12 @@ const VUOTA := 65535
 
 var _pezzi: Array[Array] = []
 var _insiemi: Array[int] = []
+## Una mappa a isolati ha un insieme diverso quasi per ogni cella, e scritti uno per uno pesavano settecento KB: allora la tabella
+## è a piani, un bit per cella per ogni gruppo (il primo piano dice quali celle sono cotte). Si legge solo cambiando cella.
+var _piani := PackedByteArray()
+var _piano := 0
+var _ultima := -1
+var _qui := 0
 var _celle := PackedByteArray()
 var _da := Vector3.ZERO
 var _passo := Vector3.ONE
@@ -39,10 +45,19 @@ static func accendi(arena: Node, percorso: String, pianta: String) -> void:
 	if not (letta is Dictionary) or String(letta.get("impronta", "")) != FileAccess.get_sha256(pianta):
 		push_warning("la tabella di vista non è di questa pianta: si disegna tutto. Rilancia tools/cuoci_vista.gd")
 		return
-	var vista := Vista.new()
-	vista.name = "vista"
-	vista._leggi(arena, letta)
-	arena.add_child(vista)
+	# Una maschera regge sessantadue gruppi: una mappa a isolati ne ha duecento, e la sua tabella è a parti, una `Vista` l'una.
+	for parte: Dictionary in letta.get("parti", [letta]):
+		var vista := Vista.new()
+		vista.name = "vista"
+		vista._leggi(arena, parte)
+		arena.add_child(vista, true)
+
+
+## Tutte le parti della vista di un'arena: quasi sempre una.
+static func di(arena: Node) -> Array[Vista]:
+	var fuori: Array[Vista] = []
+	fuori.assign(arena.get_children().filter(func(n: Node) -> bool: return n is Vista))
+	return fuori
 
 
 func _ready() -> void:
@@ -82,8 +97,26 @@ func da_qui(occhio: Vector3) -> int:
 	var c := Vector3i(((occhio - _da) / _passo).floor())
 	if c.x < 0 or c.y < 0 or c.z < 0 or c.x >= _quante.x or c.y >= _quante.y or c.z >= _quante.z:
 		return _tutti
-	var quale := _celle.decode_u16(2 * (c.x + _quante.x * (c.z + _quante.z * c.y)))
+	var cella := c.x + _quante.x * (c.z + _quante.z * c.y)
+	if not _piani.is_empty():
+		if cella != _ultima:
+			_ultima = cella
+			_qui = _dai_piani(cella)
+		return _qui
+	var quale := _celle.decode_u16(2 * cella)
 	return _tutti if quale == VUOTA else _insiemi[quale]
+
+
+func _dai_piani(cella: int) -> int:
+	var byte := cella >> 3
+	var bit := 1 << (cella & 7)
+	if _piani[byte] & bit == 0:
+		return _tutti
+	var fuori := 0
+	for g in _pezzi.size():
+		if _piani[_piano * (g + 1) + byte] & bit != 0:
+			fuori |= 1 << g
+	return fuori
 
 
 func tutti() -> int:
@@ -94,14 +127,17 @@ func _leggi(arena: Node, tabella: Dictionary) -> void:
 	_da = _tre(tabella["da"])
 	_passo = _tre(tabella["passo"])
 	_quante = Vector3i(_tre(tabella["quante"]))
+	if tabella.has("piani"):
+		_piani = Marshalls.base64_to_raw(tabella["piani"]).decompress(int(tabella["larghe"]), FileAccess.COMPRESSION_ZSTD)
+		_piano = _piani.size() / ((tabella["gruppi"] as Array).size() + 1)
 	# Strette (26/12/2026): le celle di una mappa grande erano 130 mila lettere nel pacchetto, e ne restano quindicimila.
-	_celle = Marshalls.base64_to_raw(tabella["celle"])
-	if tabella.has("larghe"):
+	_celle = Marshalls.base64_to_raw(tabella.get("celle", ""))
+	if tabella.has("celle") and tabella.has("larghe"):
 		_celle = _celle.decompress(int(tabella["larghe"]), FileAccess.COMPRESSION_DEFLATE)
 	var gruppi: Array = tabella["gruppi"]
 	_tutti = (1 << gruppi.size()) - 1
 	_accesi = _tutti
-	for insieme: String in tabella["insiemi"]:
+	for insieme: String in tabella.get("insiemi", []):
 		_insiemi.append(insieme.hex_to_int())
 	for g in gruppi.size():
 		_pezzi.append([])

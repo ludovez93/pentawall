@@ -206,6 +206,9 @@ func _le_rampe_si_salgono(arena: Node3D, pianta: Dictionary) -> void:
 	g.comandi = _avanti()
 	var spazio := arena.get_world_3d().direct_space_state
 	for r in pianta["rampe"]:
+		# La falda di un tetto che finisce sul vuoto: dal suo piede non ci sale nessuno, ci si arriva dall'altra falda.
+		if bool(r.get("gronda", false)):
+			continue
 		var sale_da: bool = float(r["quota_da"]) < float(r["quota_a"])
 		var piede := _punto(r["da"] if sale_da else r["a"])
 		var cima := _punto(r["a"] if sale_da else r["da"])
@@ -228,12 +231,14 @@ func _le_rampe_si_salgono(arena: Node3D, pianta: Dictionary) -> void:
 			g.velocity = Vector3.ZERO
 			g.punta(rad_to_deg(atan2(-d.x, -d.y)), 0.0)
 			await physics_frame
-			var esito: Array = await _sali(g, via, d, lunga + 3.5)
+			var esito: Array = await _sali(g, via, d, lunga + 3.5, lunga + 1.5)
 			var fatto: float = esito[0]
 			var fermo: bool = esito[1]
-			if not fermo and absf(g.global_position.y - q_cima) < 0.15:
+			# In cima si è sul filo della rampa, non due metri oltre: dietro il filo di un tetto a due falde si
+			# ridiscende, e su un pianerottolo corto c'è il muro.
+			if absf(float(esito[2]) - q_cima) < 0.15:
 				in_cima += 1
-			elif fermo and not _muro_davanti(spazio, g, d):
+			if fermo and not _muro_davanti(spazio, g, d):
 				su_un_gradino.append("a %+.0f m, %.1f m dentro, quota %.2f" % [s, fatto - 1.5,
 						g.global_position.y])
 		_conta("«%s» si sale da cima a fondo" % r["nome"], in_cima > 0,
@@ -439,21 +444,24 @@ func _aria(spazio: PhysicsDirectSpaceState3D, punto: Vector3) -> bool:
 
 
 ## Corre lungo la rampa: torna quanto ha fatto e se si è fermato prima della fine.
-func _sali(g: Giocatore, via: Vector2, d: Vector2, quanto: float) -> Array:
+func _sali(g: Giocatore, via: Vector2, d: Vector2, quanto: float, filo := INF) -> Array:
+	var al_filo := -INF
 	var partito := Time.get_ticks_msec()
 	var ultimo := 0.0
 	var fermo_da := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - partito < PAZIENZA_RAMPA * 1000.0:
 		await physics_frame
 		var fatto := Vector2(g.global_position.x - via.x, g.global_position.z - via.y).dot(d)
+		if fatto >= filo and al_filo == -INF:
+			al_filo = g.global_position.y
 		if fatto >= quanto:
-			return [fatto, false]
+			return [fatto, false, al_filo]
 		if fatto > ultimo + 0.02:
 			ultimo = fatto
 			fermo_da = Time.get_ticks_msec()
 		elif Time.get_ticks_msec() - fermo_da > 400:
-			return [fatto, true]
-	return [ultimo, true]
+			return [fatto, true, al_filo]
+	return [ultimo, true, al_filo]
 
 
 ## Davanti ai piedi c'è qualcosa più alto del gradino? Un raggio appena sopra i 48

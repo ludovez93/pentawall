@@ -526,11 +526,15 @@ func _sfuma_da_vicino() -> void:
 			continue
 		# Un posto cotto porta con sé i suoi tratti e il suo gemello (`Vestito`).
 		if pezzo.has_meta(Vestito.COTTO):
+			var a_stampi: bool = (pezzo.get_meta(Vestito.COTTO) as Dictionary).has("isolato")
 			_a_tratti.append(Vestito.tratti(pezzo))
 			var rado := Vestito.rado_di(pezzo)
 			if not _sfumati.has(rado):
 				_sfumati.append(rado)
-			await _respiro()
+			if a_stampi:
+				await VestitoStampi.respira(self)
+			else:
+				await _respiro()
 			continue
 		if pieno is ShaderMaterial:
 			if (pieno as ShaderMaterial).shader != null 					and (pieno as ShaderMaterial).shader.code.contains("uniform float sfuma_da") 					and not _sfumati.has(pieno):
@@ -1552,7 +1556,8 @@ func avvia_sfida() -> void:
 	Avversario.posti_di_ronda.clear()
 	if not Avversario.giro.is_empty():
 		for dove in ronda:
-			Avversario.posti_di_ronda.append({"dove": dove, "zona": _zona_della_pianta(dove)})
+			Avversario.posti_di_ronda.append({"dove": dove, "zona": Posti.posto_di(_pianta, dove)
+					if Avversario.giro.has("pesi") else _zona_della_pianta(dove)})
 	for bersaglio in _bersagli:
 		bersaglio.metti_in_pausa(true)
 

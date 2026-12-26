@@ -72,6 +72,7 @@ static func della_mappa(mappa: String, posti: Array) -> Array[Vestito]:
 
 ## Mette in campo i posti già cotti, e segna al cantiere quello che non deve più disegnare.
 static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
+	await VestitoStampi.metti(arena, c)
 	var vestiti := della_mappa(arena.mappa_aperta(), c.pianta["posti"])
 	var interi := vestiti.map(func(v: Vestito) -> String: return v.posto)
 	if vestiti.any(func(v: Vestito) -> bool: return v.pezzi.any(func(d: Dictionary) -> bool: return d["strato"] == "paese")):
@@ -184,6 +185,8 @@ static func _registra(mesh: ArrayMesh, dati: Dictionary) -> void:
 ## dirada, che nel pezzo viene per primo.
 static func tratti(pezzo: MeshInstance3D) -> Posti.Tratti:
 	var dati: Dictionary = pezzo.get_meta(COTTO)
+	if dati.has("isolato"):
+		return VestitoStampi.tratti(pezzo)
 	pezzo.remove_meta(COTTO)
 	var piena: Dictionary = dati["superficie"]
 	var quanti: int = piena["vertex_count"]
@@ -238,19 +241,28 @@ static func materiale_rado() -> ShaderMaterial:
 
 ## La pelle diradata che va con quella di un pezzo.
 static func rado_di(pezzo: MeshInstance3D) -> ShaderMaterial:
-	return _materiale(PAESE_RADO) if pezzo.material_override == _materiali.get(PAESE) else materiale_rado()
+	var piena := pezzo.material_override as ShaderMaterial
+	if piena != null and piena.shader != null and piena.shader.resource_path == PAESE:
+		return pelle(PAESE_RADO, (piena.get_shader_parameter("luce") as Texture2D).resource_path)
+	return materiale_rado()
 
 
-static func _materiale(shader: String) -> ShaderMaterial:
-	if not _materiali.has(shader):
+## La pelle di un posto vero, con la sua immagine della luce: una mappa grande ne ha tre, e lo shader è lo stesso.
+static func pelle(shader: String, luce: String) -> ShaderMaterial:
+	return _materiale(shader, luce)
+
+
+static func _materiale(shader: String, luce := LUCE_PAESE) -> ShaderMaterial:
+	var chiave := shader if luce == LUCE_PAESE else shader + luce
+	if not _materiali.has(chiave):
 		var m := ShaderMaterial.new()
 		m.shader = load(shader)
 		if shader in [PAESE, PAESE_RADO, PAESE_FRONDE]:
 			m.set_shader_parameter("superfici", Superfici.blocco(FOTOGRAFIE))
 			m.set_shader_parameter("superfici_dritte", Superfici.blocco(FOTOGRAFIE))
-			m.set_shader_parameter("luce", load(LUCE_PAESE))
-		_materiali[shader] = m
-	return _materiali[shader]
+			m.set_shader_parameter("luce", load(luce))
+		_materiali[chiave] = m
+	return _materiali[chiave]
 
 
 ## Il pavimento di un posto: il tappeto a incastro, il colore dai vertici, la luce dalla sua immagine.

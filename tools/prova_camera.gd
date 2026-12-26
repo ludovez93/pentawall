@@ -128,7 +128,7 @@ func _sotto_le_rampe() -> void:
 				if _tagliata() or _solido(_tu.camera().global_position, 0.05):
 					passata.append("%s verso %d, camera %s" % [qui.snappedf(0.01), k * 45, _dove_sta().snappedf(0.01)])
 	# Sulle mappe a posti nessuna rampa passa sopra un pavimento.
-	_conta("(la premessa: sotto le rampe ci si infila, e ci si ferma)", fermate >= 8 or infilate == 0, "%d su %d" % [fermate, infilate])
+	_conta("(la premessa: sotto le rampe ci si infila, e ci si ferma)", fermate >= 8 or fermate == infilate, "%d su %d" % [fermate, infilate])
 	_conta("sotto le rampe la camera resta sotto: %d fermate, %d versi" % [fermate, versi], passata.is_empty(),
 			"%d: %s" % [passata.size(), ", ".join(passata.slice(0, 4))])
 
@@ -157,6 +157,9 @@ func _dove_ci_si_infila(rampa: Dictionary) -> Array[Dictionary]:
 			var terra := _spazio().intersect_ray(giu)
 			if terra.is_empty() or sopra.y - (terra["position"] as Vector3).y < Giocatore.ALTEZZA_CORPO + 1.0:
 				continue
+			# Una scala che comincia già sopra la testa non ferma nessuno: sotto ci si passa e basta.
+			if basso.y - (terra["position"] as Vector3).y > Giocatore.ALTEZZA_CORPO:
+				break
 			var dove: Vector3 = terra["position"] + Vector3(0, 0.05, 0)
 			var corpo := PhysicsShapeQueryParameters3D.new()
 			var capsula := CapsuleShape3D.new()

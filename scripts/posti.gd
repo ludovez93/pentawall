@@ -22,7 +22,7 @@ extends RefCounted
 ##
 ## Forme della pianta: `zone` (piani a poligono qualunque, pieni da `base` a `quota`), `rampe` e
 ## `scivoli` (con `piena` e `base`, sotto è pieno; `aspetto: gradoni` disegna i gradini),
-## `muri` (`tipo` pilone e paletto sono tondi; `giro` li mette in diagonale), `rocce` e
+## `muri` (`tipo` pilone e paletto sono tondi, aria non si vede; `giro` li mette in diagonale), `rocce` e
 ## `soffitti` (prismi a poligono: un muro curvo si fa così), archi delle `aperture`, `ripari` e
 ## `segni` coi loro `solidi` (scatola, cilindro, sfera), `cadute` (una striscia). Scivoli e cadute
 ## sono anche passaggi a senso unico per gli avversari: la rete di cammino li salta.
@@ -401,7 +401,7 @@ class Cantiere:
 	var tratti := {}
 	var tinte := {}
 	var confini := {}
-	## Quello che arriva già cotto: per gruppo, i nomi degli elementi (`Vestito`).
+	## Quello che arriva già cotto: per gruppo, i nomi degli elementi (`Vestito`), o tutti (`VestitoStampi.Tutti`).
 	var cotti := {}
 
 	func _init(p: Dictionary) -> void:
@@ -429,7 +429,8 @@ class Cantiere:
 	## si guardava dall'altra parte della TORRE, dove il dardo non arriva (pilota, 25/12/2026).
 	func metti(nome: String, gruppi: Array, strato: String, disegna: Callable, pieno := false) -> void:
 		for g: String in gruppi:
-			if (cotti.get(g, {}) as Dictionary).has(nome):
+			var suoi: Variant = cotti.get(g)
+			if suoi != null and suoi.has(nome):
 				continue
 			if not getti.has(g):
 				getti[g] = {}
@@ -566,6 +567,10 @@ static func veste(arena: Arena) -> void:
 		elementi.clear()
 	if not grezzo:
 		await Vestito.metti_i_cotti(arena, c)
+		# Una mappa vestita tutta a stampi non ha più niente di grezzo: a passare lo stesso le sue seicento voci si perdeva mezzo
+		# secondo di attesa nella Home.
+		if (pianta["posti"] as Array).all(func(p: Dictionary) -> bool: return c.cotti.get(p["nome"]) is VestitoStampi.Tutti):
+			return
 	_pavimenti(arena, c)
 	_rampe(c)
 	await arena._respiro()
@@ -692,6 +697,9 @@ static func _muri(arena: Arena, c: Cantiere) -> void:
 		fatti += 1
 		if fatti % VOCI_PER_FOTOGRAMMA == 0:
 			await arena._respiro()
+		# Un muro d'aria ferma chi vola oltre il bordo e non si vede.
+		if m["tipo"] == "aria":
+			continue
 		var misura := misura_del_muro(m)
 		var posto := posto_del_muro(m)
 		var dove := Vector2(posto.origin.x, posto.origin.z)
