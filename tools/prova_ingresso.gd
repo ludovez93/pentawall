@@ -200,7 +200,7 @@ func _la_scelta_della_mappa() -> void:
 	await _tocca(Vector2(SCHERMO.x * 0.2, SCHERMO.y - 25.0))
 	_conta("controprova: lo stesso tocco a scelta chiusa non apre niente", not is_instance_valid(home.get("_scelta")))
 
-	for mappa: String in ["piana", "alta"]:
+	for mappa: String in ["piana", "alta", "paese"]:
 		await _scegli_col_dito(home, mappa)
 		_conta("scelta %s, la Home lo dice subito" % mappa.to_upper(), carta.nome_mostrato() == Mappe.dati(mappa)["nome"]
 				and Arena.mappa == mappa, "%s, %s" % [carta.nome_mostrato(), Arena.mappa])
@@ -221,7 +221,7 @@ func _la_scelta_della_mappa() -> void:
 		_conta("con la %s la Home dice che si gioca su ARENA, e dove si gioca sulle altre" % Modalita.NOMI[modo],
 				carta.nome_mostrato() == "ARENA" and Arena.mappa == "palestra"
 				and carta.riga_mostrata() == "LA %s SI GIOCA SOLO QUI" % Modalita.NOMI[modo]
-				and nota == "PIANA E ALTA: SOLO NELLO SCONTRO", "%s, %s" % [carta.riga_mostrata(), nota])
+				and nota == "LE ALTRE 3 MAPPE: SOLO NELLO SCONTRO", "%s, %s" % [carta.riga_mostrata(), nota])
 		_scritte_e_fascia(home, "con la %s" % Modalita.NOMI[modo])
 		await _tocca(_sullo_schermo(carta).get_center())
 		_conta("e la carta non apre una scelta che non c'è", not is_instance_valid(home.get("_scelta"))

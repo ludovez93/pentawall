@@ -264,7 +264,14 @@ func _chi_copre_si_dirada() -> void:
 	await _guarda_il_bot(bot, tu_giu + indietro * 1.6)
 	var dietro := [bot.diradato(), _col_contorno(bot), _a_puntini(bot)]
 	_conta("un avversario fra la camera e chi gioca si dirada", dietro == [true, false, true], str(dietro))
-	_conta("e il suo nome resta", (bot.get("_targhetta") as Label3D).visible)
+	# Sotto un annuncio grande il nome tace, ed è giusto così (`Comandi`): su una mappa piccola uno passa spesso proprio
+	# adesso. Si aspetta che finisca, tre secondi al massimo: un nome spento per sempre resta rosso.
+	for i in 180:
+		if (bot.get("_targhetta") as Label3D).visible:
+			break
+		await process_frame
+	_conta("e il suo nome resta", (bot.get("_targhetta") as Label3D).visible, "fantasma %s, zitto %.1f, spento %s" % [
+			bot.get("_fantasma"), bot.get("_nome_zitto"), bot.get("_festa_senza_nome")])
 	bot.corpo().radar(true, Color.GREEN)
 	await _guarda_il_bot(bot, tu_giu - indietro * 1.2)
 	var davanti := [bot.diradato(), _col_contorno(bot), _a_puntini(bot)]
@@ -303,7 +310,11 @@ func _guarda_il_bot(bot: Avversario, dove: Vector3) -> void:
 	bot.process_mode = Node.PROCESS_MODE_INHERIT
 	bot.set_physics_process(false)
 	bot.set("_immunita", 0.0)
+	# Su una mappa piccola prima della prova succedono già delle cose: chi è stato appena colpito tace il nome, e chi ha
+	# preso il FANTASMA lo nasconde. Qui si guarda solo che cosa fa il diradato.
 	for i in 20:
+		bot.set("_nome_zitto", 0.0)
+		bot.set("_fantasma", false)
 		await process_frame
 
 

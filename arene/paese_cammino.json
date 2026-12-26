@@ -1,5 +1,5 @@
 {
-  "cotta_il": "2026-12-25",
+  "cotta_il": "2026-12-26",
   "cotta_per": {
     "altezza": 1.8,
     "cella": 0.25,
@@ -7,8 +7,8 @@
     "raggio": 0.5,
     "scalino": 0.4
   },
-  "impronta": "38915babdd5f45dfb71cbfd85b64745f70a97ee3d46ed18d1abca7d4ffa02551",
+  "impronta": "ba014c3bf9a3f3ad49a4836c9c7dc09700cb4149c511497083a4589f58e58e5d",
   "pianta": "res://arene/paese.json",
-  "poligoni": 304,
-  "vertici": 506
+  "poligoni": 299,
+  "vertici": 502
 }

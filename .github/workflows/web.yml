@@ -121,6 +121,16 @@ jobs:
           "$GODOT" --headless --path . -s tools/prova_mappe.gd
           "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=piana
           "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=alta
+          "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=paese
+
+      - name: Collauda IL PAESE
+        run: |
+          set -euo pipefail
+          # La tappa 19: la prima mappa fatta di case vere. I solidi seguono i muri e le scale che si
+          # vedono, quindi si rifanno su di lei l'arena, i gradini e la camera, non solo la mappa.
+          "$GODOT" --headless --path . -s tools/prova_arena.gd -- mappa=paese
+          "$GODOT" --headless --path . -s tools/prova_gradini.gd -- mappa=paese
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_camera.gd -- mappa=paese
 
       - name: Collauda il gioco vivo
         run: |
@@ -190,7 +200,8 @@ jobs:
           # pacchetto, prima di pubblicare e non dopo.
           for dentro in "arene/palestra.json" "arene/palestra_cammino.res" "arene/palestra_gara.json" "arene/palestra_palla.json" \
               "arene/piana.json" "arene/piana_cammino.res" "arene/piana_vista.json" \
-              "arene/alta.json" "arene/alta_cammino.res" "arene/alta_vista.json"; do
+              "arene/alta.json" "arene/alta_cammino.res" "arene/alta_vista.json" \
+              "arene/paese.json" "arene/paese_cammino.res" "arene/paese_vista.json" "assets/paese/strati_paese.png"; do
             if grep -a -q "$dentro" build/web/index.pck; then
               echo "  ok   $dentro"
             else

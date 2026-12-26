@@ -338,6 +338,11 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 	var da_guardare := (arena.pianta()["muri"] as Array).filter(func(m: Dictionary) -> bool:
 			return m["tipo"] in ["gradinata", "roccia"] and Posti.resta_pieno(m)).map(func(m: Dictionary) -> String: return m["nome"])
 	da_guardare.append_array((arena.pianta()["sponde"] as Array).map(func(s: Dictionary) -> String: return s["nome"]))
+	# I pavimenti di un paese sono lastre larghe: pochi triangoli, e bastano pochi punti.
+	var paese: bool = arena.pianta().get("vestito", "") == "paese"
+	var scale := {}
+	for r: Dictionary in arena.pianta()["rampe"]:
+		scale[r["nome"]] = r
 	for v in vestiti:
 		if v.posto == Vestito.FUORI:
 			continue
@@ -352,7 +357,7 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 		var alte := PackedStringArray()
 		var guardate := 0
 		for dati in v.pezzi:
-			if dati["gruppo"] != v.posto:
+			if dati["gruppo"] != v.posto or dati["strato"] == "fronde":
 				continue
 			var mesh := ArrayMesh.new()
 			mesh.set("_surfaces", [dati["superficie"]])
@@ -365,11 +370,18 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 				if nome.contains("pilone") or nome.contains(", la vasca ") or nome.begins_with("arco ") \
 						or nome.begins_with("orlo ") or da_guardare.has(nome):
 					continue
+				# In un paese vero (tappa 19) si sta in piedi sui pavimenti e sulle scale: tegole, davanzali, merce sui banchi
+				# e cappelli dei muretti stanno un dito sopra il loro solido, e non sono piani.
+				if dati["strato"] == "paese" and not scale.has(nome):
+					continue
 				for i in range(dati["da"][e], dati["a"][e], 7):
 					# Un dito verso il mezzo del suo triangolo: sul filo di un bordo il raggio passa di fianco al solido.
 					var tre := i - (i - int(dati["da"][e])) % 3
 					var p := punti[indici[i]].move_toward((punti[indici[tre]] + punti[indici[tre + 1]] + punti[indici[tre + 2]]) / 3.0, 0.03)
 					if normali[indici[i]].y < 0.9:
+						continue
+					# I cosciali di una scala salgono sopra i gradini: lì non si mette un piede.
+					if paese and scale.has(nome) and _di_fianco(scale[nome], p):
 						continue
 					raggio.from = p + Vector3.UP * 1.0
 					raggio.to = p + Vector3.DOWN * 0.6
@@ -380,7 +392,7 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 						continue
 					if p.y - (urto["position"] as Vector3).y > 0.05:
 						alte.append("%s in %s, %.0f cm" % [nome, p.snappedf(0.1), 100.0 * (p.y - (urto["position"] as Vector3).y)])
-		_conta("%s: dove si sta in piedi il gonfio non sale sopra la collisione" % v.posto, guardate > 200 and alte.is_empty(),
+		_conta("%s: dove si sta in piedi il gonfio non sale sopra la collisione" % v.posto, guardate > (30 if paese else 200) and alte.is_empty(),
 				"%d su %d, per esempio %s" % [alte.size(), guardate, ", ".join(alte.slice(0, 4))])
 	if not vestiti.is_empty():
 		var buona := vestiti[0].impronta
@@ -389,6 +401,13 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 				Vestito.della_mappa(mappa, posti).size() == vestiti.size() - 1)
 		vestiti[0].impronta = buona
 	_in_fondo += 1
+
+
+## Se un punto sta sul bordo di una rampa, negli ultimi trenta centimetri della sua larghezza.
+func _di_fianco(rampa: Dictionary, p: Vector3) -> bool:
+	var da := Posti._punto2(rampa["da"])
+	var lungo := (Posti._punto2(rampa["a"]) - da).normalized()
+	return absf(lungo.cross(Vector2(p.x, p.z) - da)) > float(rampa["larghezza"]) * 0.5 - 0.3
 
 
 ## La rete di cammino: da ogni ricomparsa a ogni altra, e nessuna strada verso fuori.
