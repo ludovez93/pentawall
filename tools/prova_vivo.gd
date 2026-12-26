@@ -37,6 +37,7 @@ func _initialize() -> void:
 func _lavora() -> void:
 	await _i_corpi()
 	await _il_blaster_di_chi_gioca()
+	await _la_caduta()
 	await _i_punti_del_colpo()
 	_le_forme()
 	await _l_arena()
@@ -64,6 +65,7 @@ func _i_corpi() -> void:
 			corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
 		if corpo.tiene_la_canna_in_su():
 			corpo.spara()
+			await _tre_fotogrammi(corpo)
 		var canna := (blaster.global_transform.basis.z).normalized()
 		var avanti := -corpo.global_transform.basis.z
 		_conta("%s: il blaster punta dove guarda il corpo" % chi, canna.dot(avanti) > 0.95,
@@ -78,24 +80,38 @@ func _i_corpi() -> void:
 	for i in 30:
 		corpo.aggiorna(corpo.global_transform.basis * Vector3(0, 0, -7.62), true, 0.0, 1.0 / 60.0)
 	var albero := corpo.get("_albero") as AnimationTree
-	_conta("in avanti a 7,62 m/s si corre allo scatto",
-			is_equal_approx(float(albero.get("parameters/corsa/blend_position")), Corpo.VELOCITA_SCATTO))
-	_conta("e il passo accelera per non pattinare",
-			float(albero.get("parameters/passo/scale")) > 1.1,
-			"%.2f" % float(albero.get("parameters/passo/scale")))
+	# Dalla tappa 19 TU è una persona: le domande sono le stesse, si leggono nel suo corpo. Le direzioni le fanno le
+	# animazioni, e il giro dei passi va coi metri fatti.
+	var marcia: Vector2 = albero.get("parameters/avanti/blend_position")
+	_conta("in avanti a 7,62 m/s si corre allo scatto", marcia.distance_to(Vector2(0.0, 7.62)) < 0.1
+			and float(albero.get("parameters/muove/blend_amount")) > 0.99, str(marcia))
+	var prima := float(corpo.get("_giro"))
+	for i in 15:
+		corpo.aggiorna(corpo.global_transform.basis * Vector3(0, 0, -7.62), true, 0.0, 1.0 / 60.0)
+	var metri := fposmod(float(corpo.get("_giro")) - prima, 1.0) * float(Umano.GIRO_AVANTI[2])
+	_conta("e il passo fa la strada del corpo, per non pattinare", absf(metri - 7.62 * 0.25) < 0.03, "%.2f m su %.2f" % [metri, 7.62 * 0.25])
 	for i in 30:
 		corpo.aggiorna(corpo.global_transform.basis * Vector3(0, 0, 7.62), true, 0.0, 1.0 / 60.0)
-	_conta("all'indietro il passo va al contrario",
-			float(albero.get("parameters/passo/scale")) < -1.0,
-			"%.2f" % float(albero.get("parameters/passo/scale")))
-	for i in 60:
+	_conta("all'indietro il passo va al contrario", float(albero.get("parameters/verso/blend_amount")) > 0.99
+			and (albero.get("parameters/indietro/blend_position") as Vector2).y < -7.0,
+			str(albero.get("parameters/indietro/blend_position")))
+	corpo.spara()
+	for i in 24:
+		await process_frame
+		corpo.spara()
 		corpo.aggiorna(corpo.global_transform.basis * Vector3(7.62, 0, 0), true, 0.0, 1.0 / 60.0)
-	var gambe := float(corpo.get("_angolo_gambe"))
-	var torsione := corpo.get("_torsione") as Torsione
-	_conta("di lato le gambe girano verso la corsa", absf(rad_to_deg(gambe)) > 60.0,
-			"%.0f°" % rad_to_deg(gambe))
-	_conta("e il busto gira al contrario: resta sulla mira",
-			is_equal_approx(torsione.angolo, -gambe), "%.2f contro %.2f" % [torsione.angolo, gambe])
+	var gira := func(osso: String) -> float:
+		var a := BoneAttachment3D.new()
+		a.bone_name = osso
+		(corpo.get("_scheletro") as Skeleton3D).add_child(a)
+		a.on_skeleton_update() if a.has_method("on_skeleton_update") else null
+		return rad_to_deg(atan2(a.global_transform.basis.z.dot(corpo.global_transform.basis.x), -a.global_transform.basis.z.dot(corpo.global_transform.basis.z)))
+	var bacino: float = gira.call("pelvis")
+	_conta("di lato le gambe girano verso la corsa", bacino > 35.0, "il bacino a %.0f° verso destra" % bacino)
+	var busto: float = gira.call("spine_03")
+	var arma := (corpo.get("_blaster") as Node3D).global_transform.basis.z.normalized()
+	_conta("e il busto gira al contrario: resta sulla mira", absf(busto) < 40.0 and bacino - busto > 20.0
+			and arma.dot(-corpo.global_transform.basis.z) > 0.95, "busto %.0f°, canna %.2f" % [busto, arma.dot(-corpo.global_transform.basis.z)])
 	for i in 20:
 		corpo.aggiorna(Vector3.ZERO, false, 0.0, 1.0 / 60.0)
 	_conta("senza terra sotto i piedi si mescola il salto",
@@ -129,10 +145,16 @@ func _il_blaster_di_chi_gioca() -> void:
 		var pelle := c._pezzi_di_pelle()
 		_conta("%s è un pezzo solo, casco e zaino compresi" % c.chi, pelle.size() == 1
 				and c.find_children("*", "Label3D", true, false).is_empty(), "%d pezzi" % pelle.size())
-		_conta("e la sua luce cotta si vede", ((pelle[0] as MeshInstance3D).material_override
-				as BaseMaterial3D).vertex_color_use_as_albedo)
+		# Il pupazzo ha la luce cotta nei colori dei vertici; l'umano ha tutto nella sua fotografia, opaco e lucido compresi.
+		var materia := (pelle[0] as MeshInstance3D).material_override as BaseMaterial3D
+		_conta("e la sua luce cotta si vede", materia.vertex_color_use_as_albedo if not c is Umano
+				else materia.albedo_texture != null and materia.roughness_texture == materia.albedo_texture)
 	corpo.spara()
+	# Una persona ci mette tre fotogrammi ad abbassare la canna: il dardo, da subito, si vede nascere dove sarà.
+	var subito := corpo.bocca()
+	await _tre_fotogrammi(corpo)
 	_conta("al colpo la canna è già sulla mira", canna.call().dot(avanti) > 0.95, str(canna.call()))
+	_conta("e il dardo nasce lì, non dalla canna alzata", subito.distance_to(corpo.bocca()) < 0.20, "%.2f m" % subito.distance_to(corpo.bocca()))
 	var bocca := corpo.bocca()
 	var dal_calcio := bocca - blaster.global_position
 	_conta("la bocca è sull'asse della canna, davanti",
@@ -140,6 +162,7 @@ func _il_blaster_di_chi_gioca() -> void:
 			"%.2f avanti, %.2f di lato" % [dal_calcio.dot(canna.call()), dal_calcio.cross(canna.call()).length()])
 	for i in 90:
 		corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+	await _tre_fotogrammi(corpo)
 	_conta("un secondo e mezzo dopo è di nuovo in su", canna.call().y > 0.8, str(canna.call()))
 
 	# Il dardo: due uguali, uno visto dalla bocca. La strada vera è la stessa.
@@ -167,6 +190,50 @@ func _il_blaster_di_chi_gioca() -> void:
 			and si_vede.call(visto).distance_to(visto.global_position) < 0.001, "a metà %.2f" % a_meta)
 	palco.queue_free()
 	await process_frame
+
+
+## **Chi è eliminato cade e resta giù** (tappa 19): un secondo solo da guardare. La prima versione si rialzava dopo mezzo
+## secondo, e nessuno lo chiedeva.
+func _la_caduta() -> void:
+	var palco := Node3D.new()
+	root.add_child(palco)
+	for avanti in [true, false]:
+		var vivo := Corpo.crea("TU") as Umano
+		vivo.chi = "TU" if avanti else "QUARZO"      # chi gioca cade in avanti, gli altri sulla schiena
+		palco.add_child(vivo)
+		for i in 6:
+			vivo.aggiorna(Vector3(0, 0, -7.0), true, 0.0, 1.0 / 60.0)
+			await process_frame
+		var caduto := Caduto.crea("TU")
+		palco.add_child(caduto)
+		await process_frame
+		caduto.cadi(vivo)
+		_conta("la caduta non è un solido", caduto.find_children("*", "CollisionObject3D", true, false).is_empty())
+		var in_piedi := 0.0
+		var dura := 0.0
+		var alto_alla_fine := INF
+		var prima := Time.get_ticks_usec()
+		while caduto.a_terra() and dura < 3.0:
+			await process_frame
+			var adesso := Time.get_ticks_usec()
+			dura += (adesso - prima) / 1000000.0
+			prima = adesso
+			if caduto.a_terra():
+				alto_alla_fine = caduto._corpo.mezzo().y
+				if dura > 0.8 and alto_alla_fine > 0.6:
+					in_piedi += 1.0
+		_conta("chi cade %s finisce a terra e ci resta" % ("in avanti" if avanti else "all'indietro"), alto_alla_fine < 0.45 and in_piedi == 0.0,
+				"il busto a %.2f m" % alto_alla_fine)
+		_conta("e dopo un secondo non c'è più", dura > 0.7 and dura < 1.4, "%.2f s" % dura)
+	palco.queue_free()
+	await process_frame
+
+
+## Tre passi d'animazione veri, e uno perché lo scheletro li scriva.
+func _tre_fotogrammi(corpo: Corpo) -> void:
+	for i in 4:
+		corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+		await process_frame
 
 
 # --------------------------------------------------------- i punti del colpo

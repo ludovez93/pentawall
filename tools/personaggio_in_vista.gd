@@ -11,8 +11,8 @@ extends RefCounted
 ## finestra, a 874 × 402.
 
 ## Il casco misurato sul modello di TU: il centro dai piedi, e il raggio.
-const ALTEZZA_CASCO := 1.43
-const RAGGIO_CASCO := 0.53
+const ALTEZZA_CASCO := Giocatore.ALTEZZA_CASCO
+const RAGGIO_CASCO := Giocatore.RAGGIO_CASCO
 const TROPPO := 1.0 / 6.0
 const ALMENO := 0.2
 ## I motivi in cui il personaggio c'è, ma dà fastidio.

@@ -450,17 +450,28 @@ const SI_GONFIA := 0.13
 var _gonfi := {}
 var _vita_gonfi := {}
 var _posto_gonfi := {}
+## Chi è umano non si gonfia: cade (`Caduto`).
+var _caduti := {}
 ## Fotogrammi che mancano a spegnere quello che si è acceso solo per scaldarlo.
 var _da_spegnere := 0
 
 
 func _prepara_i_gonfi() -> void:
 	for nome: String in Corpo.FACCE:
+		if Umano.CHI.has(nome):
+			var caduto := Caduto.crea(nome)
+			add_child(caduto)
+			caduto.finito.connect(func(dove: Vector3) -> void: _scoppia_il_gonfio(nome, dove))
+			_caduti[nome] = caduto
+			continue
 		_gonfi[nome] = _pezzo(Corpo.mesh_di(nome), null)
 		_vita_gonfi[nome] = 0.0
 
 
 func _gonfia(corpo: Corpo) -> void:
+	if _caduti.has(corpo.chi):
+		(_caduti[corpo.chi] as Caduto).cadi(corpo as Umano)
+		return
 	_vita_gonfi[corpo.chi] = SI_GONFIA
 	_posto_gonfi[corpo.chi] = Transform3D(corpo.global_transform.basis.orthonormalized()
 			* Basis(Vector3.UP, PI), corpo.global_position)

@@ -33,12 +33,14 @@ const ALTEZZA_DEL_PETTO := 0.95
 const RAGGIO_CORPO := 0.42
 const ALTEZZA_CORPO := 1.8
 
-const BRACCIO_TERZA := 3.9
-const SPALLA_TERZA := 0.85
-## Di quanto la camera sta sopra gli occhi in terza persona (tappa 11): la testa del corpo a
-## cartone è larga ottanta centimetri, e più in basso copriva il campo vicino al mirino
-## (scatti dell'11/10/2026).
-const SOPRA_TERZA := 0.62
+## **La camera dietro a una persona** (tappa 19, 26/12/2026): prima stava a 3,9 metri e 62 centimetri sopra gli occhi, le
+## misure di un pupazzo col testone largo un metro. Provate tre camere negli stessi nove momenti
+## (`tools/scatti_camera_umano.gd`): così il corpo è alto il 42% dello schermo da fermo e il 38% in corsa, i piedi si
+## vedono, e il casco sta sotto e a sinistra del mirino.
+const BRACCIO_TERZA := 3.75
+const SPALLA_TERZA := 0.82
+## Di quanto la camera sta sopra gli occhi in terza persona.
+const SOPRA_TERZA := 0.42
 ## Quanto la camera resta lontana da muri e soffitti. Gli angoli del piano vicino
 ## stanno a 11 cm dal suo centro (5 cm avanti, schermo del telefono a 2,17 di formato,
 ## campo in corsa di 81 gradi), e non devono mai entrare in un muro; facendo scorrere
@@ -63,14 +65,16 @@ var _corsa_libera := PhysicsShapeQueryParameters3D.new()
 ## questo **l'altra spalla parte svantaggiata, e una volta passati ci si resta due secondi** (`_cerca`).
 ## Sono posti della spalla (destra, su) rispetto agli occhi; il primo è quello di sempre.
 const SPALLE: Array[Vector2] = [Vector2(SPALLA_TERZA, SOPRA_TERZA),
-	Vector2(0.85, 1.2), Vector2(0.45, 1.2), Vector2(0.0, 1.2),
-	Vector2(0.45, 0.62), Vector2(0.0, 0.62), Vector2(-0.45, 0.62), Vector2(-0.85, 0.62)]
-## Il casco visto dalla camera: a che altezza sta il suo centro, e quanto è grande (misurati sul modello:
-## dal sottogola a 0,92 alla calotta a 1,96, largo 1,08; le punte della stella non contano).
-const ALTEZZA_CASCO := 1.43
-const RAGGIO_CASCO := 0.53
-## Più vicina di così al centro del casco, la camera gli finirebbe dentro: il corpo si dirada.
-const CASCO_ADDOSSO := 0.66
+	Vector2(0.82, 1.0), Vector2(0.45, 1.0), Vector2(0.0, 1.0),
+	Vector2(0.45, 0.42), Vector2(0.0, 0.72), Vector2(-0.45, 0.42), Vector2(-0.82, 0.42)]
+## Il casco visto dalla camera: a che altezza sta il suo centro, e quanto è grande (misurati sul modello dell'umano: un casco
+## vero, largo trentadue centimetri, in guardia con le ginocchia piegate).
+const ALTEZZA_CASCO := 1.63
+const RAGGIO_CASCO := 0.17
+## Più vicina di così al centro del casco, la camera avrebbe addosso solo quello: il corpo si dirada. E dentro questo raggio
+## sparisce: ci sono anche le spalle, che sono larghe il doppio.
+const CASCO_ADDOSSO := 0.52
+const CASCO_DENTRO := 0.34
 const BRACCIO_LARGO := 2.2      ## metri: con tanto braccio il posto di sempre va bene, e non si cerca
 const SPOSTA_SPALLA := 14.0     ## quanto in fretta la spalla va al posto nuovo (1/s)
 const ALLUNGA_BRACCIO := 14.0   ## m/s
@@ -159,6 +163,7 @@ var _schivata := 0.0            ## secondi che mancano alla fine del balzo
 var _ricarica_schivata := 0.0
 var _verso_schivata := Vector3.ZERO
 var _anello_a_terra: MeshInstance3D
+var _su_dell_anello := Vector3.UP
 var _immunita := 0.0
 var _sensibilita_mouse := 0.0022
 var _corsa := 0.0               ## 0 fermo, 1 a piena velocità, lisciato
@@ -266,6 +271,11 @@ func _process(delta: float) -> void:
 		_piega_il_corpo()
 		if _anello_a_terra != null:
 			_anello_a_terra.visible = _corpo.si_vede()
+			# Sulle scale e in salita l'anello si stende sulla pendenza: piatto, tagliava le gambe a mezz'aria.
+			var su := (global_transform.basis.inverse() * get_floor_normal()).normalized() if is_on_floor() else Vector3.UP
+			_su_dell_anello = _su_dell_anello.lerp(su, 1.0 - exp(-delta * 12.0)).normalized()
+			_anello_a_terra.basis = Basis(Quaternion(Vector3.UP, _su_dell_anello)) * Basis.from_scale(Vector3(1.0, 0.12, 1.0))
+			_anello_a_terra.position.y = 0.035 + _corpo.sotto_il_piano() * 0.35
 
 
 ## La mira, da qualunque parte arrivi: mouse o pollice.
@@ -370,6 +380,8 @@ func schiva() -> bool:
 	if is_on_floor():
 		velocity.y = SPINTA_SCHIVATA
 		Scintille.spento(global_position + Vector3(0, 0.2, 0), Vector3.UP)
+	if _corpo != null:
+		_corpo.schiva(_verso_schivata)
 	Suoni.schivata()
 	schivato.emit()
 	return true
@@ -707,7 +719,7 @@ func _aggiorna_camera(delta: float) -> void:
 	# O pieno o niente, con un passaggio di un decimo e mezzo: fermi in un angolo non si resta a metà.
 	_si_dirada = dal_casco < CASCO_ADDOSSO + (0.08 if _si_dirada else 0.0)
 	_rado = move_toward(_rado, 1.0 if _si_dirada else 0.0, delta / 0.15)
-	if dal_casco < RAGGIO_CASCO:
+	if dal_casco < CASCO_DENTRO:
 		_rado = 1.0
 	_corpo_visibile.visible = quota < 0.7 and _rado < 1.0
 	_corpo.dirada(_rado)
