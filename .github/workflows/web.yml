@@ -207,7 +207,7 @@ jobs:
           for dentro in "arene/palestra.json" "arene/palestra_cammino.res" "arene/palestra_gara.json" "arene/palestra_palla.json" \
               "arene/piana.json" "arene/piana_cammino.res" "arene/piana_vista.json" \
               "arene/alta.json" "arene/alta_cammino.res" "arene/alta_vista.json" \
-              "arene/paese.json" "arene/paese_cammino.res" "arene/paese_vista.json" "assets/paese/strati_paese.png"; do
+              "arene/paese.json" "arene/paese_cammino.res" "arene/paese_vista.json" "assets/paese/superfici.res" "assets/paese/paese_muri.gdshaderinc"; do
             if grep -a -q "$dentro" build/web/index.pck; then
               echo "  ok   $dentro"
             else
