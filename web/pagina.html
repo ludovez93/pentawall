@@ -196,16 +196,19 @@ function tieni() {
 }
 
 // ------------------------------------------------------------------ le varianti di serie
-// Per ogni materiale Godot compila subito quattro programmi «di serie», con dentro tutti i tipi di lampada, e poi quello
-// che usa davvero. I primi due non disegnano mai niente, e sul PC valevano da uno a due secondi e mezzo l'uno: erano i
-// fermi di 3-4 secondi della Home (misurato il 26/12/2026). Qui, a quelli soli, si dice che lampade non ce ne sono:
-// restano validi e si compilano in un ventesimo del tempo. Un programma che spegne gia' qualche lampada e' uno di quelli
-// che servono, e passa com'e'.
+// Per ogni materiale Godot compila subito quattro programmi «di serie», con dentro ogni tipo di lampada, e poi quello che
+// usa davvero. **Quei quattro non disegnano mai niente**: a ogni disegno si dice se la luce cotta c'e' o no, e nella serie
+// quella scelta manca (`rasterizer_scene_gles3.cpp`, Godot 4.7.2: se si cambia versione si riguarda li'). Erano i fermi
+// di 3-4 secondi della Home: da soli, sul PC, da uno a due secondi e mezzo l'uno (misurato il 26/12/2026). Qui diventano
+// programmi vuoti. Quelli che servono passano come sono.
 if (window.WebGL2RenderingContext) {
 	const P = WebGL2RenderingContext.prototype, prima = P.shaderSource;
 	P.shaderSource = function (shader, testo) {
-		if (testo.includes('#define BASE_PASS') && !testo.includes('#define DISABLE_LIGHT')) {
-			testo = testo.replace('#define BASE_PASS', ['LIGHTMAP', 'LIGHT_OMNI', 'LIGHT_SPOT', 'LIGHT_AREA'].map((l) => '#define DISABLE_' + l + '\n').join('') + '#define BASE_PASS');
+		const di_serie = testo.includes('#define BASE_PASS') && testo.includes('#define DISABLE_REFLECTION_PROBE')
+			&& !testo.includes('#define DISABLE_LIGHT') && !testo.includes('#define USE_LIGHTMAP');
+		if (di_serie) {
+			testo = this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER
+				? '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }' : '#version 300 es\nprecision mediump float;\nvoid main() {}';
 		}
 		return prima.call(this, shader, testo);
 	};
