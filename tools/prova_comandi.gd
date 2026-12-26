@@ -1018,7 +1018,7 @@ func _la_schermata_della_fine() -> void:
 	var rigioca := _bottone(_comandi.get("_fine"), "RIGIOCA")
 	_conta("sotto la schermata finale la scena non si disegna, e RIGIOCA nei primi istanti è sordo",
 			_comandi.fine_aperta() and root.disable_3d and rigioca.disabled and not _comandi.tasti_accesi())
-	await create_timer(SchermataVisiera.SORDA + 0.1).timeout
+	await create_timer(Sordina.SORDA + 0.1).timeout
 	await process_frame
 	_conta("poi si preme", not rigioca.disabled)
 	_comandi.chiudi_la_fine()

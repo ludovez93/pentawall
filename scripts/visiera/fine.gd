@@ -25,14 +25,33 @@ const S_PRIMA_STRETTA := {"peso": 740, "largo": 100, "lettere": 0.0, "parole": 0
 ## Le righe entrano una dopo l'altra, dall'ultima alla prima.
 const FRA_LE_RIGHE := 0.06
 const ENTRA := 0.18
+## I due bottoni stanno sotto i pollici di chi giocava: finché dormono (`Sordina`) si vedono appena, e si accendono quando
+## sentono.
+const ADDORMENTATO := 0.3
+const SI_ACCENDE := 0.15
 
 var _dati := {}
+var _sordina := Sordina.new()
 
 
 func _init() -> void:
 	super()
 	posa(BottoneVisiera.contorno("Home"), 490, 315, 96, 64).pressed.connect(func() -> void: casa.emit())
 	posa(BottoneVisiera.oro("RIGIOCA", 29), 598, 313, 214, 68).pressed.connect(func() -> void: rigioca.emit())
+
+
+func apri() -> void:
+	_sordina.comincia()
+	super()
+
+
+func sorda() -> bool:
+	return not _sordina.sveglia
+
+
+func _input(evento: InputEvent) -> void:
+	if visible:
+		_sordina.tocco(evento)
 
 
 func racconta(dati: Dictionary) -> void:
@@ -92,7 +111,12 @@ func _disegna(p: Penna) -> void:
 			p.scritta(tue[i], X, 338 + 17 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 
 
-func _a_ogni_fotogramma(_delta: float) -> void:
+func _a_ogni_fotogramma(delta: float) -> void:
+	_sordina.passa(delta)
+	for figlio in get_children():
+		if figlio is BottoneVisiera:
+			var quanto := ADDORMENTATO if sorda() else 1.0
+			figlio.modulate.a = quanto if eta <= delta else move_toward(figlio.modulate.a, quanto, delta / SI_ACCENDE)
 	# Finché le righe entrano; poi la schermata è ferma e non si ridisegna.
 	if eta < FRA_LE_RIGHE * 6.0 + ENTRA + 0.1:
 		_davanti.queue_redraw()

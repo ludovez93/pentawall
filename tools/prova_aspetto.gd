@@ -689,7 +689,7 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 	_tocca(schermo * Vector2(0.6, 0.8))
 	await process_frame
 	_conta("un tocco nei primi decimi non salta la festa", bool(arena.call("in_festa")), "")
-	await create_timer(Arena.FESTA_SORDA + 0.1).timeout
+	await create_timer(Sordina.SORDA + 0.1).timeout
 	_tocca(schermo * Vector2(0.6, 0.8))
 	await process_frame
 	_conta("dopo, un tocco la salta: sale il podio",

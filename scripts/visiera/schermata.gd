@@ -302,8 +302,13 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	eta += delta
-	_sordi(eta < SORDA or _esce)
+	_sordi(sorda() or _esce)
 	_a_ogni_fotogramma(delta)
+
+
+## Se i suoi bottoni non sentono ancora. Chi compare sotto le dita di chi gioca aspetta di più (`VisieraFine`).
+func sorda() -> bool:
+	return eta < SORDA
 
 
 ## Subito, non al prossimo fotogramma: sul telefono lo stesso tocco arriva due volte, come dito e come mouse.

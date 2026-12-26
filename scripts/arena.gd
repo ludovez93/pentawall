@@ -327,9 +327,9 @@ var _orologio := 0.0
 ## La GARA è agli ultimi venti secondi, e quanti sono arrivati fin qui.
 var _ultimi := false
 var _arrivati := 0
-## Sei arrivato e guardi gli altri: un tocco chiude. Da quanto, perché il pollice che correva non basti.
+## Sei arrivato e guardi gli altri: un tocco chiude, ma non quello del pollice che correva (`Sordina`).
 var _guardo := false
-var _eta_guardo := 0.0
+var _sordina := Sordina.new()
 var _camera_arrivo: Camera3D
 ## Quanto manca al tuo rientro dopo un'eliminazione; zero, sei in campo.
 var _fuori := 0.0
@@ -355,7 +355,6 @@ var _scoppi_fatti := 0
 var _festeggiati: Array[Dictionary] = []
 var _camera_festa: Camera3D
 var _podio_in_attesa := {}
-var _festa_saltata := -1
 
 
 func _ready() -> void:
@@ -1145,7 +1144,7 @@ func _process(delta: float) -> void:
 				if _fuori <= 0.0:
 					_rientra(_giocatore)
 			if _guardo:
-				_eta_guardo += delta
+				_sordina.passa(delta)
 			_scegli_i_bersagli(delta)
 			if _gara:
 				_guarda_le_bandiere(delta)
@@ -2063,8 +2062,6 @@ const FESTA := 3.6
 ## Fin qui la camera sta bassa; poi sale, in `FESTA_SALITA` secondi.
 const FESTA_BASSA := 2.2
 const FESTA_SALITA := 1.2
-## Nei primi decimi un tocco non la salta: è ancora il pollice che stava giocando.
-const FESTA_SORDA := 0.7
 ## Il posto del primo: il tratto libero davanti alla gradinata ovest, verso sud. Tutti e
 ## tre guardano a est, verso il campo, e dietro hanno solo pubblico. Più a nord la parola
 ## finiva sopra il tabellone grande della tribuna (due scritte una sull'altra), o la camera
@@ -2106,6 +2103,7 @@ func _apri_la_festa(righe: Array, posizione: int, dati: Dictionary) -> void:
 	_podio_in_attesa = dati
 	_festa = FESTA
 	_eta_festa = 0.0
+	_sordina.comincia()
 	_scoppi_fatti = 0
 	_festeggiati.clear()
 	for i in mini(PODIO, righe.size()):
@@ -2143,6 +2141,7 @@ func _muovi_la_festa(delta: float) -> void:
 	var in_corso := _festa > 0.0
 	if in_corso:
 		_eta_festa += delta
+		_sordina.passa(delta)
 		_festa = maxf(_festa - delta, 0.0)
 		_metti_la_camera_della_festa(_eta_festa)
 		while _scoppi_fatti < SCOPPI_FESTA.size() \
@@ -2221,27 +2220,23 @@ func _sciogli_la_festa() -> void:
 	_comandi.parola("")
 
 
-## **Un tocco salta la festa.** Si ferma qui: non deve diventare un colpo, né premere il
-## RIGIOCA che arriva sotto il dito. Sul telefono lo stesso tocco arriva due volte, come
-## finto mouse e come tocco: si fermano tutti e due.
+## **Un tocco salta la festa**, o l'attesa degli altri per chi è arrivato in fondo alla gara: un dito nuovo, appoggiato e
+## alzato, non quello che stava giocando (`Sordina`). Chi si appoggia si ferma qui: non deve diventare un colpo.
 func _input(evento: InputEvent) -> void:
-	var premuto := (evento is InputEventScreenTouch and (evento as InputEventScreenTouch).pressed) \
-			or (evento is InputEventMouseButton and (evento as InputEventMouseButton).pressed)
-	if not premuto:
+	if not (evento is InputEventScreenTouch or evento is InputEventMouseButton):
 		return
-	if _festa > 0.0:
+	var agli_arrivi := _guardo and not _finita and not get_tree().paused \
+			and not _comandi.sul_tasto_di_pausa(evento.position)
+	if _festa <= 0.0 and not agli_arrivi:
+		return
+	if evento.pressed:
 		get_viewport().set_input_as_handled()
-		if _eta_festa >= FESTA_SORDA:
-			_festa_saltata = Engine.get_process_frames()
-			_chiudi_la_festa()
-	elif _guardo and not _finita and not get_tree().paused and not _comandi.sul_tasto_di_pausa(evento.position):
-		# Sei arrivato: un tocco salta l'attesa degli altri e va alla classifica.
-		get_viewport().set_input_as_handled()
-		if _eta_guardo >= FESTA_SORDA:
-			_festa_saltata = Engine.get_process_frames()
-			_finisci_la_partita(true)
-	elif _festa_saltata == Engine.get_process_frames():
-		get_viewport().set_input_as_handled()
+	if not _sordina.tocco(evento):
+		return
+	if agli_arrivi:
+		_finisci_la_partita(true)
+	else:
+		_chiudi_la_festa()
 
 
 ## Si esce dalla partita e si torna all'ingresso, da dove si può rientrare.
@@ -2751,7 +2746,7 @@ func _mettilo_da_parte(corpo: Node3D, posto: int) -> void:
 ## si spengono; restano l'orologio, i tre in testa e la pausa. Un tocco salta l'attesa (`_input`).
 func _guarda_arrivare_gli_altri() -> void:
 	_guardo = true
-	_eta_guardo = 0.0
+	_sordina.comincia()
 	if _camera_arrivo == null:
 		_camera_arrivo = Camera3D.new()
 		_camera_arrivo.name = "camera_dell_arrivo"

@@ -390,10 +390,10 @@ func _la_settima_vince() -> void:
 			str(righe[1]))
 	_conta("e guardi arrivare gli altri, senza comandi", _arena.guarda_gli_arrivi()
 			and not tu.is_physics_processing() and _arena.get_viewport().get_camera_3d() != tu.camera())
-	_arena.set("_eta_guardo", 0.0)
+	(_arena.get("_sordina") as Sordina).comincia()
 	_tocca_lo_schermo()
 	_conta("un tocco appena arrivato non basta: è ancora il pollice che correva", not bool(_arena.get("_finita")))
-	await _attendi(func() -> bool: return float(_arena.get("_eta_guardo")) > Arena.FESTA_SORDA + 0.05, 4000)
+	await _attendi(func() -> bool: return (_arena.get("_sordina") as Sordina).sveglia, 4000)
 	_tocca_lo_schermo()
 	await process_frame
 	_conta("dopo, un tocco porta alla classifica", bool(_arena.get("_finita")) and tu.comandi.fine_aperta())
@@ -465,12 +465,13 @@ func _rigioca_e_chiudi() -> void:
 			"bandiere %s, sfere %d, bonus %d" % [b.visible, potenziamenti.quante_disponibili(), bonus_accesi])
 
 
-## Un dito sullo schermo, in mezzo al campo.
+## Un dito sullo schermo, in mezzo al campo: appoggiato e alzato.
 func _tocca_lo_schermo() -> void:
-	var tocco := InputEventScreenTouch.new()
-	tocco.pressed = true
-	tocco.position = _arena.get_viewport().get_visible_rect().size * 0.5
-	_arena._input(tocco)
+	for giu in [true, false]:
+		var tocco := InputEventScreenTouch.new()
+		tocco.pressed = giu
+		tocco.position = _arena.get_viewport().get_visible_rect().size * 0.5
+		_arena._input(tocco)
 
 
 ## Chi è arrivato si fa da parte entro un secondo e mezzo, fuori dal raggio in cui la bandiera si tocca.
