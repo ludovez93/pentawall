@@ -219,7 +219,7 @@ func _componi(delta: float) -> void:
 	# In corsa le spalle girano al contrario del bacino; chi mira le tiene più ferme.
 	var spalle := Quaternion(Vector3.UP, ondeggia * (1.0 - 0.65 * mira))
 	var alza := mira_su * lerpf(0.30, 0.52, mira)
-	var petto := colpo * gira_mira * spalle * Quaternion(Vector3.RIGHT, -alza - calcio * 0.055)
+	var petto := colpo * gira_mira * spalle * Quaternion(Vector3.RIGHT, -alza - calcio * 0.085)
 	var schiena := inclina.slerp(Quaternion.IDENTITY, 0.28)
 	d1 = Quaternion.IDENTITY.slerp(petto, 0.45) * inclina * d1
 	d2 = Quaternion.IDENTITY.slerp(petto, 0.75) * schiena * d2
@@ -245,7 +245,7 @@ func _componi(delta: float) -> void:
 		return
 	# Le clavicole vanno avanti con le braccia; la destra si porta anche il contraccolpo.
 	var cl := d3 * Quaternion(Vector3.UP, deg_to_rad(lerpf(-8.0, -12.0, mira)))
-	var cr := d3 * Quaternion(Vector3.UP, deg_to_rad(lerpf(6.0, 11.0, mira) - 7.0 * calcio))
+	var cr := d3 * Quaternion(Vector3.UP, deg_to_rad(lerpf(6.0, 11.0, mira) - 10.0 * calcio))
 	var sl := p3 + d3 * _o[6] + cl * _o[7]
 	var sr := p3 + d3 * _o[10] + cr * _o[11]
 	var mezzo := (sl + sr) * 0.5
@@ -261,9 +261,9 @@ func _componi(delta: float) -> void:
 	# In guardia il lanciadardi va dietro alla corsa: gira con le spalle e dondola.
 	var dondola := ondeggia * (1.0 - mira)
 	arma = Quaternion(Vector3.UP, dondola * 0.7) * Quaternion(Vector3.BACK, dondola * 0.8) * arma
-	arma = Quaternion.IDENTITY.slerp(colpo, 0.7) * arma * Quaternion(Vector3.RIGHT, -0.13 * calcio)
+	arma = Quaternion.IDENTITY.slerp(colpo, 0.7) * arma * Quaternion(Vector3.RIGHT, -0.21 * calcio)
 	var dove := mezzo + pende * POSTO_PORTA.lerp(POSTO_MIRA, mira)
-	dove += arma * Vector3(0.0, 0.0, -0.052 * calcio) + Vector3(dondola * 0.10, 0.0, 0.0)
+	dove += arma * Vector3(0.0, 0.0, -0.078 * calcio) + Vector3(dondola * 0.10, 0.0, 0.0)
 	var bs := Basis(d3)
 	_braccio(s, 0, 7, bs, cl, sl, arma * _polso[0] + dove, arma * _impugna[0], bs * Vector3(0.55, -1.0, 0.10), d3)
 	_braccio(s, 1, 11, bs, cr, sr, arma * _polso[1] + dove, arma * _impugna[1],

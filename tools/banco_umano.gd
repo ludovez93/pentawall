@@ -49,9 +49,10 @@ const COPIONE := [
 	{"nome": "colpo_davanti", "dura": 1.2, "colpo": 0.15, "da": Vector3(0, 0, -6)},
 	{"nome": "colpo_dietro", "dura": 1.2, "colpo": 0.15, "da": Vector3(0, 0, 6)},
 	{"nome": "colpo_in_corsa", "dura": 1.4, "leva": Vector2(0, 1), "colpo": 0.6, "da": Vector3(-5, 0, -30)},
-	{"nome": "esulta", "dura": 3.2, "gesto": &"esulta"},
+	{"nome": "si_ferma_5", "dura": 1.1},
+	{"nome": "esulta", "dura": 3.2, "dista": 6.6, "alta": 1.35, "gesto": &"esulta"},
 	{"nome": "torna", "dura": 0.7},
-	{"nome": "eliminazione", "dura": 1.9, "gesto": &"eliminazione"},
+	{"nome": "eliminazione", "dura": 1.9, "dista": 6.6, "alta": 0.75, "gesto": &"eliminazione"},
 ]
 
 var _chi: Giocatore
@@ -64,6 +65,8 @@ var _ogni := 1
 var _titolo: Label = null  ## il nome della scena scritto nel video
 var _dista := 4.6
 var _alta := 0.95
+var _qui_dista := 4.6
+var _qui_alta := 0.95
 var _sta_misurando := ""
 var _diario := false      ## stampa ogni piede che scivola piu' di 4 millimetri in un fotogramma
 var _passi := {}          ## {nome: [scivolate dei passi, in metri]}
@@ -146,6 +149,8 @@ func _gira(scena: Dictionary) -> void:
 	var nome := String(scena["nome"])
 	var dura := float(scena["dura"])
 	var corpo := _chi.corpo()
+	_qui_dista = float(scena.get("dista", _dista))
+	_qui_alta = float(scena.get("alta", _alta))
 	var su: Array = scena.get("su", [0.0])
 	var spari: Array = (scena.get("spara", []) as Array).duplicate()
 	var fatto := {}
@@ -195,9 +200,9 @@ func _passo(nome: String, misura: bool) -> void:
 	if _vista != "gioco":
 		var viste := {"lato": Vector3(1, 0.10, 0), "sinistra": Vector3(-1, 0.10, 0), "dietro": Vector3(0, 0.16, 1), "tre": Vector3(0.8, 0.14, -0.9), "fronte": Vector3(0, 0.1, -1)}
 		var verso: Vector3 = _chi.global_transform.basis * (viste[_vista] as Vector3).normalized()
-		var mira := _chi.global_position + Vector3(0, _alta, 0)
+		var mira := _chi.global_position + Vector3(0, _qui_alta, 0)
 		_camera.fov = 30.0
-		_camera.look_at_from_position(mira + verso * _dista, mira)
+		_camera.look_at_from_position(mira + verso * _qui_dista, mira)
 	if _foto != "" and _fotogrammi % _ogni == 0 and nome != "prologo":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%s-%s-%04d.jpg" % [_foto, nome, _vista, _fotogrammi], 0.92)
