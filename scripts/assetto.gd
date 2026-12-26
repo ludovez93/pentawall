@@ -23,6 +23,8 @@ const APPOGGIA := 0.022
 const STACCA := 0.040
 ## Se il posto dove è inchiodato si allontana più di così da dove lo vuole l'animazione, il piede si lascia andare.
 const TIRA_FINO_A := 0.34
+## Più di così fra un fotogramma e l'altro (metri) non si corre: anche a uno su quattro il balzo ne fa meno.
+const SPOSTATO := 1.6
 ## Allora fa un passetto: si alza, torna dove lo vuole l'animazione e si riappoggia (secondi; il secondo da fermo).
 const PASSETTO := 0.13
 const PASSETTO_FERMO := 0.22
@@ -105,6 +107,8 @@ func prepara(s: Skeleton3D, dati: Dictionary) -> void:
 	_pronto = true
 
 
+var _dov_ero := Vector3.INF
+
 func azzera_i_piedi() -> void:
 	_inchiodato = [false, false]
 	_scarto = [Vector3.ZERO, Vector3.ZERO]
@@ -164,6 +168,11 @@ func _componi(delta: float) -> void:
 	var mondo := s.global_transform
 	var in_casa := mondo.affine_inverse()
 	var alto := mondo.basis.y.length()          # la statura: le quote del mondo, viste da dentro il corpo
+	# Chi è stato spostato di peso (ricomparsa, podio) riparte coi piedi sotto di sé: inchiodati dov'erano, le gambe gli
+	# si aprivano verso il posto di prima.
+	if mondo.origin.distance_to(_dov_ero) > SPOSTATO:
+		azzera_i_piedi()
+	_dov_ero = mondo.origin
 	var giro_mondo := mondo.basis.get_euler().y
 	var caviglie := [Vector3.ZERO, Vector3.ZERO]
 	var gambe := []

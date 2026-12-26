@@ -193,6 +193,30 @@ func _i_sei() -> void:
 	prato.queue_free()
 	await process_frame
 
+	# Spostato di peso (la ricomparsa, il podio), un corpo ha subito i piedi sotto di sé.
+	var spostato := Corpo.crea("LAMPO") as Umano
+	root.add_child(spostato)
+	var sotto := []
+	for osso in ["foot_l", "foot_r"]:
+		var a := BoneAttachment3D.new()
+		a.bone_name = osso
+		(spostato.get("_scheletro") as Skeleton3D).add_child(a)
+		sotto.append(a)
+	for i in 30:
+		spostato.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+		await process_frame
+	spostato.global_position = Vector3(12.0, 1.4, 7.0)
+	var via := 0.0
+	for i in 12:
+		spostato.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+		await process_frame
+		for piede: Node3D in sotto:
+			var d := piede.global_position - spostato.global_position
+			via = maxf(via, maxf(Vector2(d.x, d.z).length(), d.y))
+	_conta("chi viene spostato di peso ha subito i piedi sotto di sé", via < 0.35, "%.2f m" % via)
+	spostato.queue_free()
+	await process_frame
+
 	# Il contorno: un filo più lontano del corpo, e sempre meno (nella profondità) quanto più si è lontani.
 	var camera := Camera3D.new()
 	var spinte := [Corpo.dietro_di(camera, 3.0), Corpo.dietro_di(camera, 10.0), Corpo.dietro_di(camera, 40.0)]
