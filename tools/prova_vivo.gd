@@ -157,6 +157,48 @@ func _i_sei() -> void:
 	palco.queue_free()
 	await process_frame
 
+	# Un gradino di venti centimetri sotto il piede sinistro: ci arrivano tutti, quale che sia la statura.
+	var prato := Node3D.new()
+	root.add_child(prato)
+	for lato in 2:
+		var solido := StaticBody3D.new()
+		solido.collision_layer = Strati.SOLIDO
+		var forma := CollisionShape3D.new()
+		forma.shape = BoxShape3D.new()
+		(forma.shape as BoxShape3D).size = Vector3(4.0, 1.0, 8.0)
+		solido.add_child(forma)
+		solido.position = Vector3(-2.0 if lato == 0 else 2.0, -0.7 if lato == 0 else -0.5, 0.0)
+		prato.add_child(solido)
+	var piedi := {}
+	for chi: String in ["TU", "NEBBIA", "LAMPO"]:
+		var corpo := Corpo.crea(chi) as Umano
+		prato.add_child(corpo)
+		var caviglie := []
+		for osso in ["foot_l", "foot_r"]:
+			var a := BoneAttachment3D.new()
+			a.bone_name = osso
+			(corpo.get("_scheletro") as Skeleton3D).add_child(a)
+			caviglie.append(a)
+		await physics_frame
+		for i in 90:
+			corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
+			await process_frame
+			await physics_frame
+		piedi[chi] = [(caviglie[0] as Node3D).global_position.y + 0.2, (caviglie[1] as Node3D).global_position.y]
+		corpo.free()
+	var giusti := true
+	for chi: String in piedi:
+		giusti = giusti and absf(piedi[chi][0] - piedi[chi][1]) < 0.006
+	_conta("sul gradino ognuno appoggia tutti e due i piedi", giusti, str(piedi))
+	prato.queue_free()
+	await process_frame
+
+	# Il contorno: un filo più lontano del corpo, e sempre meno (nella profondità) quanto più si è lontani.
+	var camera := Camera3D.new()
+	var spinte := [Corpo.dietro_di(camera, 3.0), Corpo.dietro_di(camera, 10.0), Corpo.dietro_di(camera, 40.0)]
+	camera.free()
+	_conta("il contorno sta dietro al corpo", spinte[2] > 1.0 and spinte[1] > spinte[2] and spinte[0] > spinte[1] and spinte[0] < 1.01, str(spinte))
+
 
 ## **Il blaster si vede in mano a chi gioca** (tappa 16, blocco A): in su
 ## quando non tira, sulla mira al colpo, e la bocca è la punta della canna. Il dardo si vede

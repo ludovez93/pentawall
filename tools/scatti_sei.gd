@@ -66,6 +66,17 @@ func _lavora() -> void:
 			"ombra":
 				_in_fila(Vector3(-11.0, 0.02, 3.0), 1.3, PI)
 				await _scatta(nome, Vector3(-8.0, 1.7, 18.0), Vector3(-8.0, 1.2, 3.0), 60.0)
+			"podio":        # vuole mappa=palestra, dove ci sono le tribune
+				var chi_c_e: Array = _arena.get("_concorrenti")
+				for i in chi_c_e.size():
+					chi_c_e[i]["punti"] = 100 * (i + 1)
+				_arena.set("_tempo", 0.02)
+				for i in 150:
+					await process_frame
+					if i in [40, 60, 80, 100, 120]:
+						await RenderingServer.frame_post_draw
+						root.get_texture().get_image().save_png("%s/podio_%03d.png" % [_fuori, i])
+				print("SCATTATO podio, in festa: %s" % _arena.call("in_festa"))
 			"lontano":
 				_in_fila(Vector3(-3.0, 0.02, -8.0), 1.5, PI)
 				await _scatta(nome, Vector3(0.9, 2.3, 17.0), Vector3(0.9, 1.1, -8.0), 60.0)
@@ -98,4 +109,13 @@ func _scatta(nome: String, da: Vector3, verso: Vector3, campo: float) -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [_fuori, nome])
-	print("SCATTATO ", nome)
+	print("SCATTATO %s: %d triangoli, %d disegni" % [nome, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	if nome == "fila":
+		for bot: Avversario in _arena.avversari():
+			bot.visible = false
+		for i in 3:
+			await process_frame
+		print("SCATTATO %s senza avversari: %d triangoli" % [nome, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		for bot: Avversario in _arena.avversari():
+			bot.visible = true
