@@ -122,7 +122,7 @@ func _la_home() -> void:
 	await process_frame
 	var pronte := Mappe.pronte().size()
 	var carta: CartaMappa = home.get("_carta")
-	_conta("la carta accanto a GIOCA dice la mappa di serie", carta.nome_mostrato() == "ARENA", carta.nome_mostrato())
+	_conta("la carta accanto a GIOCA dice la mappa di serie", carta.nome_mostrato() == "L'ARENA", carta.nome_mostrato())
 	_conta("con una mappa sola non c'è niente da scegliere, con di più c'è CAMBIA",
 			(carta.linguetta_mostrata() == "CAMBIA") == (pronte > 1), "%d mappe pronte" % pronte)
 	home.queue_free()
@@ -152,7 +152,7 @@ func _la_home() -> void:
 	root.add_child(home)
 	await process_frame
 	_conta("con la GARA si prepara quella di serie, anche se è scelta un'altra, e la carta lo dice",
-			Arena.mappa == "palestra" and (home.get("_carta") as CartaMappa).nome_mostrato() == "ARENA", Arena.mappa)
+			Arena.mappa == "palestra" and (home.get("_carta") as CartaMappa).nome_mostrato() == "L'ARENA", Arena.mappa)
 	home.queue_free()
 	await process_frame
 	Mappe.elenco.erase(Mappe.FINTA)

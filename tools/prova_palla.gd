@@ -235,8 +235,6 @@ func _lanciata_addosso() -> void:
 	var arancio := palle.palle()[3]
 	await _attendi(func() -> bool: return arancio.libera(), 3000)
 	await _porta(tu, Vector3(-6, 0, -24))
-	# La rossa caduta nella prova di prima sta ferma a metà strada: il lancio la prendeva in pieno.
-	await _ferma(palle.palle()[4], Vector3(-34, 0.4, -9))
 	await _ferma(arancio, tu.global_position + Vector3(0, 0.4, 0))
 	await _attendi(func() -> bool: return arancio.portata_da == tu, 2000)
 	bot.global_position = Vector3(2, 0.4, -24)
@@ -516,8 +514,9 @@ func _a_facile_solo_chi_porta() -> void:
 			str(_arena.call("_chi_attaccare", bot)))
 	palle.lascia_tutte(tu)
 	for altro: Node3D in parcheggiati:
+		# Restano fermi, come li ha trovati la prova: riaccesi, nella prova dopo si spostavano da sotto alla palla
+		# lanciata addosso. Era il suo rosso raro (uno su trenta), trovato il 26/12/2026.
 		altro.global_position = parcheggiati[altro]
-		altro.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _ferma(palla: Palla, dove: Vector3) -> void:

@@ -167,8 +167,8 @@ func _la_scelta_della_mappa() -> void:
 	change_scene_to_file("res://scenes/ingresso.tscn")
 	var home := await _la_home()
 	var carta: CartaMappa = home.get("_carta")
-	_conta("senza niente di salvato si va sulla mappa di oggi, che si chiama ARENA",
-			carta.nome_mostrato() == "ARENA" and Arena.mappa == "palestra", "%s, %s" % [carta.nome_mostrato(), Arena.mappa])
+	_conta("senza niente di salvato si va sulla mappa di oggi, che si chiama L'ARENA",
+			carta.nome_mostrato() == "L'ARENA" and Arena.mappa == "palestra", "%s, %s" % [carta.nome_mostrato(), Arena.mappa])
 	_conta("la carta sta accanto a GIOCA, alla sua altezza", _sullo_schermo(carta).intersects(
 			_sullo_schermo(home.get("_gioca")).grow(24.0)) and not _sullo_schermo(carta).intersects(_sullo_schermo(home.get("_gioca"))))
 	_scritte_e_fascia(home, "sulla Home")
@@ -217,18 +217,16 @@ func _la_scelta_della_mappa() -> void:
 	# In GARA e nella PALLA si gioca sulla mappa di oggi, e la Home lo dice.
 	for modo in [Modalita.GARA, Modalita.PALLA]:
 		await _tocca(_sullo_schermo((home.get("_modalita") as Array)[modo]).get_center())
-		var nota: String = (home.get("_nota") as Label).text
-		_conta("con la %s la Home dice che si gioca su ARENA, e dove si gioca sulle altre" % Modalita.NOMI[modo],
-				carta.nome_mostrato() == "ARENA" and Arena.mappa == "palestra"
-				and carta.riga_mostrata() == "LA %s SI GIOCA SOLO QUI" % Modalita.NOMI[modo]
-				and nota == "LE ALTRE 3 MAPPE: SOLO NELLO SCONTRO", "%s, %s" % [carta.riga_mostrata(), nota])
+		_conta("con la %s la Home dice che si gioca su L'ARENA, e solo lì" % Modalita.NOMI[modo],
+				carta.nome_mostrato() == "L'ARENA" and Arena.mappa == "palestra"
+				and carta.riga_mostrata() == "La %s si gioca solo qui." % Modalita.NOMI[modo], carta.riga_mostrata())
 		_scritte_e_fascia(home, "con la %s" % Modalita.NOMI[modo])
 		await _tocca(_sullo_schermo(carta).get_center())
 		_conta("e la carta non apre una scelta che non c'è", not is_instance_valid(home.get("_scelta"))
 				and carta.linguetta_mostrata() == "")
 	_conta("la mappa scelta per lo SCONTRO resta salvata", Mappe.scelta() == "piana")
 	await _tocca(_sullo_schermo((home.get("_modalita") as Array)[Modalita.SCONTRO]).get_center())
-	_conta("e tornando allo SCONTRO si ritrova", carta.nome_mostrato() == "PIANA" and Arena.mappa == "piana")
+	_conta("e tornando allo SCONTRO si ritrova", carta.nome_mostrato() == "LA FIERA" and Arena.mappa == "piana")
 
 	# Si gioca, si esce, si ritrova.
 	await _pronta(home)
@@ -241,8 +239,8 @@ func _la_scelta_della_mappa() -> void:
 	(current_scene as Arena).torna_all_ingresso()
 	home = await _la_home()
 	Mappe._scelta = ""
-	_conta("usciti dalla partita la Home dice ancora PIANA, riletta dal telefono",
-			(home.get("_carta") as CartaMappa).nome_mostrato() == "PIANA" and Mappe.scelta() == "piana")
+	_conta("usciti dalla partita la Home dice ancora LA FIERA, riletta dal telefono",
+			(home.get("_carta") as CartaMappa).nome_mostrato() == "LA FIERA" and Mappe.scelta() == "piana")
 	await _pronta(home)
 	home.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Mappe.file))

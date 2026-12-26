@@ -58,9 +58,8 @@ var _giro := 0
 var _fondale: MeshInstance3D
 ## Tutto quello che si legge e si tocca sulla Home: si fa da parte quando si apre la scelta della mappa.
 var _comandi: Control
-## La mappa su cui si va, accanto a GIOCA; e sotto, in GARA e nella PALLA, dove si gioca sulle altre.
+## La mappa su cui si va, accanto a GIOCA.
 var _carta: CartaMappa
-var _nota: Label
 var _scelta: SceltaMappa
 ## I pulsanti della riga delle modalità, nello stesso ordine di `Modalita.NOMI`.
 var _modalita: Array[Button] = []
@@ -358,13 +357,6 @@ func _carta_della_mappa() -> void:
 	_carta.position = Vector2(COLONNA + 376, 232)
 	_carta.pressed.connect(_scegli_la_mappa)
 	_comandi.add_child(_carta)
-	_nota = Label.new()
-	_nota.position = Vector2(COLONNA + 350, 506)
-	_nota.add_theme_font_override("font", Comandi.carattere_testo())
-	_nota.add_theme_font_size_override("font_size", 24)
-	_nota.add_theme_stylebox_override("normal", Comandi.lamella(Comandi.NAVY, 0.88, 14, 14))
-	_nota.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_comandi.add_child(_nota)
 
 
 ## **La mappa su cui si va adesso**: quella scelta, o quella di serie se nella modalità non ci si gioca. La
@@ -375,9 +367,7 @@ func _apri_la_mappa() -> void:
 	var altre := Mappe.senza(Modalita.scelta())
 	var si_sceglie := altre.is_empty() and Mappe.pronte().size() > 1
 	_carta.mostra(quale, "CAMBIA" if si_sceglie else "", si_sceglie,
-			"" if altre.is_empty() else "LA %s SI GIOCA SOLO QUI" % Modalita.nome())
-	_nota.text = "%s: SOLO NELLO SCONTRO" % (" E ".join(altre) if altre.size() < 3 else "LE ALTRE %d MAPPE" % altre.size())
-	_nota.visible = not altre.is_empty()
+			"" if altre.is_empty() else "La %s si gioca solo qui." % Modalita.nome())
 	if quale == Arena.mappa and _giro > 0:
 		return
 	Arena.mappa = quale
@@ -674,9 +664,9 @@ func _scrivi_l_attesa() -> void:
 		return
 	var percento := int(round(_quota * 100.0))
 	if _gioca_chiesto:
-		_attesa.text = "ENTRI APPENA LA MAPPA È PRONTA · %d%%" % percento
+		_attesa.text = "SI ENTRA FRA POCO: %d%%" % percento
 	else:
-		_attesa.text = "PREPARO LA MAPPA · %d%%" % percento
+		_attesa.text = "PREPARO LA MAPPA: %d%%" % percento
 
 
 func _vai(scena: String) -> void:
