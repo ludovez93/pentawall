@@ -93,6 +93,10 @@ jobs:
           set -euo pipefail
           # Quale pubblicazione e': la leggono la sonda e Impostazioni, Informazioni.
           printf '%s\n' "$GITHUB_SHA" > versione.txt
+          # Nel pacchetto niente nomi di persona: ce n'e' uno in una nota della gara, e nel file non si tocca perche' la sua
+          # impronta sta nel vestito cotto dell'arena (`VestitoArena.impronta`). Si toglie qui, a collaudi fatti.
+          perl -pi -e 's/ approvato da \w+ \(/ approvato (/' arene/palestra_gara.json
+          python3 -m json.tool arene/palestra_gara.json > /dev/null
           mkdir -p build/ios
           # Di rilascio, non di prova: in debug i fotogrammi mentono.
           # `shader_baker/enabled` resta spento (letto nel sorgente di 4.7.2): cuocerebbe gli shader del motore e i materiali
