@@ -110,7 +110,8 @@ func togli(via: bool) -> void:
 static func _rifatta(parte: String, vera: Texture2D) -> Texture2D:
 	var foto := vera.get_image() if vera != null else null
 	var foglio := (load(TOPPE) as Texture2D).get_image()
-	if foto == null or foglio == null:
+	if foto == null or foglio == null or foto.is_empty() or foglio.is_empty():
+		push_warning("l'immagine della luce di %s non si rilegge: restano le ombre dei palloni" % parte)
 		return null
 	# Una copia: quella che il motore rende può essere la sua, e ritoccarla toglierebbe le ombre anche alle altre modalità.
 	foto = foto.duplicate() as Image
