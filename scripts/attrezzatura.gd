@@ -133,6 +133,16 @@ static func base(tipo: String, colore: Color, dentro: float, fuori: float) -> Ar
 	return _forme[chiave]
 
 
+## L'anello ai piedi di chi è potenziato: del suo colore, senza ombre, steso a terra.
+static func aura(tipo: String, colore: Color) -> ArrayMesh:
+	var chiave := "aura " + tipo
+	if not _forme.has(chiave):
+		var g := Forma.new()
+		g.anello(0.615, 0.065, 32, 6, Color(colore, DIPINTO), Transform3D(Basis().scaled(Vector3(1.0, 0.25, 1.0)), Vector3.ZERO))
+		_forme[chiave] = g.mesh()
+	return _forme[chiave]
+
+
 ## La capsula del bottino: una fiala di vetro d'oro con la stella dentro, fra due tappi di metallo chiusi da un anello di gomma.
 static func capsula(alta: float, grossa: float, oro: Color, chiaro: Color, scuro: Color) -> ArrayMesh:
 	if _forme.has("capsula"):

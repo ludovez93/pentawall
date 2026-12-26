@@ -33,6 +33,7 @@ const PAVIMENTO := "res://assets/giocattolo/cotto_pavimento.gdshader"
 ## pavimenti compresi; `fronde` sono foglie, fiori ed erba. Chi gioca sulle altre mappe non carica niente di tutto questo.
 const PAESE := "res://assets/paese/paese.gdshader"
 const PAESE_RADO := "res://assets/paese/paese_rado.gdshader"
+const PAESE_FRONDE := "res://assets/paese/paese_fronde.gdshader"
 const FOTOGRAFIE := "res://assets/paese/superfici.res"
 const LUCE_PAESE := "res://arene/vestiti/paese_piazza_luce.png"
 
@@ -99,7 +100,7 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 			if dati["strato"] == "pavimento":
 				pezzo.material_override = _pavimento(arena.mappa_aperta(), v.posto)
 			elif dati["strato"] == "fronde":
-				pezzo.material_override = _materiale(PAESE_RADO)
+				pezzo.material_override = _materiale(PAESE_FRONDE)
 			else:
 				pezzo.material_override = _materiale(PAESE if dati["strato"] == "paese" else FORME)
 				if (dati["tratti"] as PackedInt32Array).size() > 0:
@@ -243,8 +244,9 @@ static func _materiale(shader: String) -> ShaderMaterial:
 	if not _materiali.has(shader):
 		var m := ShaderMaterial.new()
 		m.shader = load(shader)
-		if shader in [PAESE, PAESE_RADO]:
+		if shader in [PAESE, PAESE_RADO, PAESE_FRONDE]:
 			m.set_shader_parameter("superfici", Superfici.blocco(FOTOGRAFIE))
+			m.set_shader_parameter("superfici_dritte", Superfici.blocco(FOTOGRAFIE))
 			m.set_shader_parameter("luce", load(LUCE_PAESE))
 		_materiali[shader] = m
 	return _materiali[shader]
