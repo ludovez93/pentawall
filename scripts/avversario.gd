@@ -159,6 +159,20 @@ const TREGUA := 5.0
 ## La ronda va in un altro posto, non dietro l'angolo.
 const RONDA_LONTANO := 25.0
 const PASSO_PRESO_STRETTO := 0.7
+## **Una mappa piccola si gira a turni** (tappa 19, IL PAESE): entro i 22 metri di `ADDOSSO` c'è quasi tutto il paese, e gli
+## avversari stavano in piazza quattro minuti su cinque. Qui ogni punto di ronda sa in che zona sta (`{"dove", "zona"}`); si
+## va nella zona dove non si va da più tempo e dove non sta andando un altro, e ci si resta per qualche punto. `giro` sono i
+## numeri della mappa al posto dei tre qui sopra (`Mappe`, "giro"). Vuoti nelle altre: lì resta com'era.
+## Difficoltà, mira e danni non c'entrano: è solo dove si va quando non si sta combattendo.
+static var posti_di_ronda: Array[Dictionary] = []
+static var giro := {}
+const RONDA_ARRIVATO_STRETTO := 1.6
+const RESTA := 13.0              ## secondi nella stessa zona, da quando ci si arriva
+const QUANTO_PESA_UN_ALTRO := 25.0  ## secondi
+var _zona := ""
+var _arrivato_il := -1.0
+var _stato_in := {}
+var _vissuto := 0.0
 
 ## Le tre tarature. Cambiano **solo** come esegue, mai cosa sa fare — con un'eccezione,
 ## i bersagli bonus a «facile» (tappa 12, A2: lì li lascia a chi gioca).
@@ -293,7 +307,6 @@ var _rado := 0.0
 ## La festa del podio (tappa 14, blocco F): fermo, senza contorno, e salta sul posto.
 var _festa := false
 var _festa_senza_nome := false
-var _quota_targhetta := 0.0
 
 
 static func crea(genitore: Node, dove: Vector3, livello: int = 1, chi := "BRACE") -> Avversario:
@@ -438,17 +451,6 @@ func in_festa(accesa: bool, senza_nome := false) -> void:
 	velocity = Vector3.ZERO
 	if _corpo != null:
 		_corpo.lampeggia(false)
-	if not accesa:
-		festeggia(0.0)
-
-
-## Il salto della festa: il corpo sale di `quota` metri e il nome con lui; l'anello e
-## l'ombra restano a terra.
-func festeggia(quota: float) -> void:
-	if _corpo != null:
-		_corpo.position.y = quota
-	if _targhetta != null:
-		_targhetta.position.y = _quota_targhetta + quota
 
 
 ## Il FANTASMA (tappa 11, blocco B): il corpo diventa un velo e il nome sopra la testa
@@ -678,6 +680,8 @@ func _schiva(dardo: Proiettile) -> void:
 
 	_verso_schivata = scelto
 	_schivata = DURATA_SCHIVATA
+	if _corpo != null:
+		_corpo.schiva(scelto)
 
 
 func _spazio_libero(verso: Vector3) -> float:
@@ -772,7 +776,9 @@ func _sfera_vicina() -> Vector3:
 	if _vede and bersaglio != null and is_instance_valid(bersaglio) 			and bersaglio.global_position.distance_to(global_position) < 9.0:
 		return Vector3.INF
 	var migliore := Vector3.INF
-	var vicina := RAGGIO_SFERE
+	# Nelle mappe a turni le sfere sono punti di ronda: la deviazione vale solo per quella che si ha accanto. A tredici metri in
+	# linea d'aria, di là da una casa, si andava avanti e indietro senza prenderla mai (un terzo del tempo in piazza).
+	var vicina: float = giro.get("sfere", RAGGIO_SFERE)
 	for punto in Potenziamenti.disponibili:
 		if absf(punto.y - global_position.y) > 2.5:
 			continue
@@ -793,7 +799,7 @@ func _sfera_vicina() -> Vector3:
 ## Se sa ancora dove cercare. Pubblica: è la cosa che il collaudo deve poter
 ## guardare da fuori senza aprire il codice.
 func ha_notizia() -> bool:
-	return _eta_notizia >= 0.0 and _eta_notizia < MEMORIA
+	return _eta_notizia >= 0.0 and _eta_notizia < float(giro.get("memoria", MEMORIA))
 
 
 ## Dove sta cercando adesso. Vale la notizia, e in mancanza il punto di ronda.
@@ -807,7 +813,7 @@ func dove_cerca() -> Vector3:
 func senti_sparo(dove: Vector3, chi: Object) -> void:
 	if not caccia or chi == self or chi != bersaglio:
 		return
-	if global_position.distance_to(dove) > (ADDOSSO if a_posti else ORECCHIO):
+	if global_position.distance_to(dove) > (float(giro.get("addosso", ADDOSSO)) if a_posti else ORECCHIO):
 		return
 	_notizia = dove
 	_eta_notizia = 0.0
@@ -828,12 +834,13 @@ static func si_e_sparato(albero: SceneTree, dove: Vector3, chi: Object) -> void:
 func _gira_per_l_arena(delta: float) -> void:
 	if not caccia or in_gara() or bersaglio == null or not is_instance_valid(bersaglio):
 		return
+	_vissuto += delta
 	if a_posti:
 		_tregua = maxf(_tregua - delta, 0.0)
 		_arriva = maxf(_arriva - delta, 0.0)
 		_duello_da = _duello_da + delta if _gli_va_addosso() else 0.0
-		if _duello_da > DUELLO:
-			_tregua = TREGUA
+		if _duello_da > float(giro.get("duello", DUELLO)):
+			_tregua = float(giro.get("tregua", TREGUA))
 			_eta_notizia = MEMORIA
 	# Arrivato dov'era, o fin dove porta la strada: chi si è visto l'ultima volta a mezz'aria sopra uno
 	# scivolo non si raggiunge, e ci si restava fermi in cima ad aspettare.
@@ -845,11 +852,14 @@ func _gira_per_l_arena(delta: float) -> void:
 		_ronda = Vector3.ZERO
 		return
 	_ronda_da += delta
-	if _ronda == Vector3.ZERO or _ronda_da > (RONDA_PAZIENZA_LUNGA if a_posti else RONDA_PAZIENZA) 			or global_position.distance_to(_ronda) < RONDA_ARRIVATO:
+	if _ronda == Vector3.ZERO or _ronda_da > (RONDA_PAZIENZA_LUNGA if a_posti else RONDA_PAZIENZA) 			or global_position.distance_to(_ronda) < (RONDA_ARRIVATO if posti_di_ronda.is_empty() else RONDA_ARRIVATO_STRETTO):
 		_scegli_la_ronda()
 
 
 func _scegli_la_ronda() -> void:
+	if not posti_di_ronda.is_empty():
+		_scegli_la_zona()
+		return
 	if punti_di_ronda.is_empty():
 		_ronda = Vector3.ZERO
 		return
@@ -864,6 +874,37 @@ func _scegli_la_ronda() -> void:
 	if a_posti and randf() < 0.5 and not Potenziamenti.disponibili.is_empty():
 		candidati.assign(Potenziamenti.disponibili)
 	_ronda = candidati[randi() % candidati.size()]
+	_ronda_da = 0.0
+	ricomincia_il_cammino()
+
+
+## La ronda a turni: ancora un punto della zona in cui si è, o la zona dove si manca da più tempo.
+func _scegli_la_zona() -> void:
+	if _arrivato_il < 0.0 and global_position.distance_to(_ronda) < RONDA_ARRIVATO_STRETTO:
+		_arrivato_il = _vissuto
+	# Dopo una zona, un'altra: anche quando alla prima non ci si arriva in tempo.
+	if _zona == "" or (_arrivato_il >= 0.0 and _vissuto - _arrivato_il > RESTA) or _ronda_da > RONDA_PAZIENZA_LUNGA:
+		if _zona != "":
+			_stato_in[_zona] = _vissuto
+		var meglio := -INF
+		var nuova := _zona
+		for posto in posti_di_ronda:
+			var z: String = posto["zona"]
+			var voto := _vissuto - float(_stato_in.get(z, -60.0)) + randf() * 12.0
+			# In piazza ci si passa comunque: è in mezzo a tutto.
+			if z == String(giro.get("in_mezzo", "")):
+				voto -= 60.0
+			for altro in get_tree().get_nodes_in_group(GRUPPO):
+				if altro != self and (altro as Avversario)._zona == z:
+					voto -= QUANTO_PESA_UN_ALTRO
+			if z != _zona and voto > meglio:
+				meglio = voto
+				nuova = z
+		_zona = nuova
+		_arrivato_il = -1.0
+	var suoi := posti_di_ronda.filter(func(p: Dictionary) -> bool: return p["zona"] == _zona and p["dove"] != _ronda)
+	if not suoi.is_empty():
+		_ronda = suoi[randi() % suoi.size()]["dove"]
 	_ronda_da = 0.0
 	ricomincia_il_cammino()
 
@@ -996,6 +1037,49 @@ func ricomincia_il_cammino() -> void:
 	_prossimo_percorso = 0.0
 
 
+## Fra una sponda e il fianco dello scalone c'è una sacca stretta, che la rete di cammino non copre: da lì la strada comincia dal
+## punto più vicino, che sta dall'altra parte della sponda, e ci si restava a spingere anche venti secondi. Allora si cerca
+## intorno un punto della rete a cui si arriva davvero, col corpo: dritto, o girando una volta.
+var _uscita := PackedVector3Array()
+
+
+func _una_via_d_uscita() -> PackedVector3Array:
+	var corpo := SphereShape3D.new()
+	corpo.radius = RAGGIO_CORPO * 0.8
+	var prova := PhysicsShapeQueryParameters3D.new()
+	prova.shape = corpo
+	prova.collision_mask = Strati.SOLIDO
+	prova.exclude = [get_rid()]
+	var dritto := _punto_della_rete_da(global_position, prova)
+	if dritto != Vector3.INF:
+		return [dritto]
+	for lontano: float in [1.2, 2.0, 3.0]:
+		for k in 8:
+			var svolta := global_position + Vector3(lontano, 0, 0).rotated(Vector3.UP, TAU * k / 8.0)
+			if _ci_passo(global_position, svolta, prova):
+				var poi := _punto_della_rete_da(svolta, prova)
+				if poi != Vector3.INF:
+					return [svolta, poi]
+	return []
+
+
+func _punto_della_rete_da(da: Vector3, prova: PhysicsShapeQueryParameters3D) -> Vector3:
+	var mappa := get_world_3d().navigation_map
+	for lontano: float in [1.2, 2.2]:
+		for k in 8:
+			var dove := da + Vector3(lontano, 0, 0).rotated(Vector3.UP, TAU * k / 8.0)
+			var punto := NavigationServer3D.map_get_closest_point(mappa, dove)
+			if Vector2(punto.x - dove.x, punto.z - dove.z).length() < 0.25 and absf(punto.y - da.y) < 0.9 and _ci_passo(da, punto, prova):
+				return punto
+	return Vector3.INF
+
+
+func _ci_passo(da: Vector3, a: Vector3, prova: PhysicsShapeQueryParameters3D) -> bool:
+	prova.transform.origin = da + Vector3(0, 0.9, 0)
+	prova.motion = Vector3(a.x - da.x, 0, a.z - da.z)
+	return get_world_3d().direct_space_state.cast_motion(prova)[0] >= 1.0
+
+
 ## Sta seguendo una strada in questo momento. Serve al collaudo, che deve poter
 ## distinguere «cammina» da «gli gira intorno» senza aprire il codice.
 func in_cammino() -> bool:
@@ -1020,7 +1104,8 @@ func _controlla_se_sono_incastrato(delta: float) -> void:
 	if a_posti and _preciso <= 0.0:
 		# Contro lo spigolo di un riparo più alto di un salto, saltare non serve: si rifà la strada da qui e
 		# si passa proprio sui suoi punti, senza tagliare l'angolo. Se non basta, il salto di sempre.
-		_preciso = 2.0
+		_preciso = 2.0 if giro.is_empty() else 3.0
+		_uscita = PackedVector3Array() if giro.is_empty() else _una_via_d_uscita()
 		ricomincia_il_cammino()
 		return
 	_passo += 1
@@ -1061,6 +1146,16 @@ func _direzione_del_cammino(distanza: float, lo_vede: bool) -> Vector3:
 	# di farsi anticipare.
 	if distanza <= DISTANZA_MASSIMA and lo_vede:
 		return Vector3.ZERO
+	if not _uscita.is_empty():
+		var fuori := Vector3(_uscita[0].x - global_position.x, 0.0, _uscita[0].z - global_position.z)
+		if fuori.length() > 0.35 and _preciso > 0.0:
+			_stava_camminando = true
+			return fuori.normalized()
+		_uscita.remove_at(0)
+		if _uscita.is_empty() or _preciso <= 0.0:
+			_uscita.clear()
+			ricomincia_il_cammino()
+		return Vector3.ZERO
 	var passo := _prossimo_passo()
 	if passo.length_squared() < 0.04:
 		return Vector3.ZERO
@@ -1083,7 +1178,7 @@ func _prossimo_passo() -> Vector3:
 ## Se lo vede e gli va addosso: nella mappa di oggi, e nel poligono, è la stessa cosa.
 func _gli_va_addosso() -> bool:
 	return _vede and (not a_posti or not caccia or (_tregua <= 0.0
-			and bersaglio.global_position.distance_to(global_position) <= ADDOSSO))
+			and bersaglio.global_position.distance_to(global_position) <= float(giro.get("addosso", ADDOSSO))))
 
 
 ## Se lo vede: la risposta di questo fotogramma, calcolata una volta sola.
@@ -1211,7 +1306,6 @@ func _costruisci() -> void:
 	# L'anello lime a terra (tappa 14).
 	_anello = Corpo.anello_a_terra(Color(ALONI[alone_scelto]["colore"]))
 	_aspetto.add_child(_anello)
-	_quota_targhetta = _targhetta.position.y
 
 	# La canna del gioco: da qui parte il dardo, come sempre. Il lampo alla bocca lo
 	# fa il blaster del corpo, che sta nella mano e si muove con lei.
@@ -1366,8 +1460,10 @@ func _aggiorna_i_contorni() -> void:
 	var quanto := clampf((PORTATA_ALONE - distanza) / DISSOLVENZA_ALONE, 0.0, 1.0)
 	if _festa:
 		quanto = 0.0
+	var dietro := Corpo.dietro_di(camera, distanza)
 	for contorno in _contorni:
 		var materiale: StandardMaterial3D = contorno["materiale"]
+		materiale.z_clip_scale = dietro
 		materiale.grow_amount = spessore * float(contorno["quota"])
 		materiale.albedo_color.a = quanto
 		# Oltre la portata il guscio **si spegne**, non resta trasparente: un guscio

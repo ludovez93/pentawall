@@ -288,7 +288,8 @@ func _exit_tree() -> void:
 	disponibili = []
 
 
-## Una sfera: la palla luminosa col suo nome sopra, e l'anello a terra che dice «qui».
+## Una sfera: la palla di vetro col simbolo dentro, il suo nome sopra, e il tappetino a terra che dice «qui»
+## (`Attrezzatura`, tappa 19: prima era una palla accesa di un colore solo).
 func _sfera(tipo: String) -> Node3D:
 	var dati: Dictionary = TIPI[tipo]
 	var colore: Color = dati["colore"]
@@ -299,40 +300,8 @@ func _sfera(tipo: String) -> Node3D:
 	palla.name = "palla"
 	palla.position = Vector3(0, ALTEZZA, 0)
 	radice.add_child(palla)
-	var guscio := MeshInstance3D.new()
-	var sfera := SphereMesh.new()
-	sfera.radius = 0.36
-	sfera.height = 0.72
-	sfera.radial_segments = 20
-	sfera.rings = 10
-	guscio.mesh = sfera
-	var pelle := StandardMaterial3D.new()
-	pelle.albedo_color = colore
-	pelle.roughness = 0.15
-	pelle.metallic = 0.3
-	pelle.emission_enabled = true
-	pelle.emission = colore
-	# Accesa, ma sotto la soglia del bagliore: sopra l'uno ci va solo il dardo.
-	# Senza il bordo di luce (`rim`) che aveva il 03/10/2026: era l'unico materiale
-	# dell'arena ad averlo, e uno shader in più sono cinque compilazioni sul
-	# telefono (tappa 9). La palla si vede perché è accesa, non per il bordo.
-	pelle.emission_energy_multiplier = 0.9
-	guscio.material_override = pelle
-	guscio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	palla.add_child(guscio)
-
-	var anello := MeshInstance3D.new()
-	var toro := TorusMesh.new()
-	toro.inner_radius = 0.75
-	toro.outer_radius = 0.9
-	toro.rings = 40
-	toro.ring_segments = 6
-	anello.mesh = toro
-	anello.scale = Vector3(1.0, 0.2, 1.0)
-	anello.position = Vector3(0, 0.04, 0)
-	anello.material_override = Muratura.acceso(colore, 0.8)
-	anello.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	radice.add_child(anello)
+	palla.add_child(Attrezzatura.pezzo(Attrezzatura.sfera(tipo, colore, 0.36)))
+	radice.add_child(Attrezzatura.pezzo(Attrezzatura.base(tipo, colore, 0.75, 0.9)))
 
 	var nome := Label3D.new()
 	nome.text = String(dati["nome"])

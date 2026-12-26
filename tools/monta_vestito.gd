@@ -42,14 +42,18 @@ func _initialize() -> void:
 		# Il pezzo di confine di un vicino già vestito ce l'ha lui: qui sarebbe peso morto.
 		if p["gruppo"] != posto and p["gruppo"] in posti and FileAccess.file_exists(Vestito.percorso(mappa, p["gruppo"])):
 			continue
-		ha_pavimento = ha_pavimento or p["strato"] == "pavimento" or Vestito.SUOLI.has(p["strato"])
+		ha_pavimento = ha_pavimento or p["strato"] in ["pavimento", "paese"]
 		var dati := []
 		dati.resize(Mesh.ARRAY_MAX)
 		dati[Mesh.ARRAY_VERTEX] = _pezzo(numeri, p["punti"]).to_vector3_array()
-		dati[Mesh.ARRAY_NORMAL] = _pezzo(numeri, p["normali"]).to_vector3_array()
+		# Le case del paese non le hanno: la loro luce è tutta cotta, e nessuno le legge.
+		if p.has("normali"):
+			dati[Mesh.ARRAY_NORMAL] = _pezzo(numeri, p["normali"]).to_vector3_array()
 		dati[Mesh.ARRAY_COLOR] = _pezzo(numeri, p["colori"]).to_color_array()
 		if p.has("uv"):
 			dati[Mesh.ARRAY_TEX_UV] = _pezzo(numeri, p["uv"]).to_vector2_array()
+		if p.has("uv2"):
+			dati[Mesh.ARRAY_TEX_UV2] = _pezzo(numeri, p["uv2"]).to_vector2_array()
 		var indici := _pezzo(numeri, p["indici"]).to_int32_array()
 		dati[Mesh.ARRAY_INDEX] = indici
 		var mesh := _mesh(dati)

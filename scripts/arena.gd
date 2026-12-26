@@ -401,7 +401,8 @@ func _ready() -> void:
 	await _respiro()
 	_rete_di_cammino()
 	_luci()
-	Giocattolo.illumina(self, _mondo.environment)
+	Giocattolo.illumina(self, _mondo.environment, Mappe.dati(_mappa).get("luce", {}))
+	_segna_le_case_vuote()
 	_prepara_gli_anelli()
 	add_child(Scintille.new())
 	_potenziamenti = Potenziamenti.new()
@@ -479,6 +480,14 @@ func _luce_per_vertice() -> void:
 const SFUMA_DA := 1.8
 const SFUMA_A := 2.5
 static var _sfumabili: Array[MeshInstance3D] = []
+## **Le case in cui la camera può entrare** (tappa 19, IL PAESE): scatoloni pieni per chi cammina, ma disegnati solo da fuori.
+## Da dentro il muro non si vede, quindi con le spalle al muro la camera resta indietro invece di schiacciarsi sulla nuca
+## (`Giocatore._dentro_una_casa`). Vuoto nelle altre mappe.
+static var case_vuote: Array[AABB] = []
+## I solidi sottili che la camera scavalca nelle stesse mappe: le sponde e i muri di cinta.
+static var camera_passa: Array[RID] = []
+## Di quanti metri ci è entrata adesso: chi guarda dalla camera parte da qui in avanti (`Vista`).
+static var camera_dentro := 0.0
 ## Nelle mappe a posti un pezzo è un posto intero: si diradano i suoi elementi (`Posti.Tratti`).
 static var _a_tratti: Array[Posti.Tratti] = []
 static var _pieni: Array[Material] = []
@@ -582,6 +591,27 @@ static func avvicina(occhio: Vector3) -> void:
 ## un'arena (gli attrezzi con l'angolo di prova) non c'è niente di diradato.
 static func sfumato_fino() -> float:
 	return SFUMA_DA * _quanto_sfuma if not _sfumati.is_empty() else 0.0
+
+
+## Solo i muri grossi e dritti: dentro a una siepe o a un muretto la camera ci starebbe a metà.
+func _segna_le_case_vuote() -> void:
+	case_vuote.clear()
+	camera_passa.clear()
+	camera_dentro = 0.0
+	if not bool(Mappe.dati(_mappa).get("case_vuote", false)):
+		return
+	for m: Dictionary in _pianta["muri"]:
+		var misura := Vector3(float(m["misura"][0]), float(m["alto"]), float(m["misura"][1]))
+		if m["tipo"] == "parete" and float(m["giro"]) == 0.0 and minf(misura.x, misura.z) >= 2.4:
+			case_vuote.append(AABB(Vector3(float(m["centro"][0]) - misura.x * 0.5, float(m["quota"]),
+					float(m["centro"][1]) - misura.z * 0.5), misura))
+	# E i muri di cinta, che da fuori nessuno ha disegnato.
+	for corpo in get_tree().get_nodes_in_group(GRUPPO_PARETI):
+		if is_ancestor_of(corpo) and String(_pianta["muri"][int(corpo.get_meta("muro"))]["nome"]).begins_with("muro di "):
+			camera_passa.append((corpo as CollisionObject3D).get_rid())
+	for sponda in get_tree().get_nodes_in_group(Muratura.GRUPPO_SPONDE):
+		if is_ancestor_of(sponda) and sponda is CollisionObject3D:
+			camera_passa.append((sponda as CollisionObject3D).get_rid())
 
 
 ## Alla fine dell'arena, non quando esce dall'albero: quella preparata dietro l'ingresso ne
@@ -1434,6 +1464,11 @@ func avvia_sfida() -> void:
 		for s: Dictionary in sfere_della_pianta():
 			ronda.append((s["dove"] as Vector3) + Vector3(0, 0.4, 0))
 	Avversario.punti_di_ronda = ronda
+	Avversario.giro = Mappe.dati(_mappa).get("giro", {})
+	Avversario.posti_di_ronda.clear()
+	if not Avversario.giro.is_empty():
+		for dove in ronda:
+			Avversario.posti_di_ronda.append({"dove": dove, "zona": _zona_della_pianta(dove)})
 	for bersaglio in _bersagli:
 		bersaglio.metti_in_pausa(true)
 
@@ -1772,6 +1807,15 @@ const FRA_QUANTO := 3.0
 var _solo_da := 0.0
 
 
+## In che zona sta un punto: il posto, e il pavimento su cui poggia («PIAZZA, il ballatoio»).
+func _zona_della_pianta(dove: Vector3) -> String:
+	var fuori := Posti.posto_di(_pianta, dove)
+	for z: Dictionary in _pianta["zone"]:
+		if absf(float(z["quota"]) - dove.y) < 0.9 and Geometry2D.is_point_in_polygon(Vector2(dove.x, dove.z), Posti.contorno(z["poligono"])):
+			return "%s, %s" % [fuori, z["nome"]]
+	return fuori
+
+
 func _non_lasciarlo_solo(delta: float) -> void:
 	# Una volta al secondo: sono cinque raggi.
 	var prima := _solo_da
@@ -2002,8 +2046,7 @@ func rigioca() -> void:
 ## la parola («HAI VINTO», «2° POSTO») con la faccia di chi ha vinto. Poi la camera sale
 ## sull'arena e arriva il riquadro di sempre con RIGIOCA. Un tocco la salta.
 ##
-## Nei corpi a cartone un'esultanza non c'è (c'è solo un cenno della testa): il salto è
-## il corpo che sale, con la posa del salto e il braccio del blaster alzato.
+## Dal 26/12/2026 (tappa 19) i tre sono persone ed esultano da sé: saltano, e poi agitano il lanciadardi (`Umano.gesto`).
 ## Gara e palla tengono il podio di prima: la tappa 14 riguarda lo scontro.
 const FESTA := 3.6
 ## Fin qui la camera sta bassa; poi sale, in `FESTA_SALITA` secondi.
@@ -2033,9 +2076,8 @@ const CAMPO_FESTA := 52.0
 const CAMPO_FESTA_ALTO := 60.0
 ## I tre scoppi di coriandoli, in secondi dall'inizio.
 const SCOPPI_FESTA := [0.15, 1.0, 1.85]
-## Quanto salta ognuno dei tre, ogni quanto, e con che ritardo sul primo.
-const SALTI_FESTA := [{"alto": 0.55, "ogni": 0.62, "dopo": 0.0},
-	{"alto": 0.38, "ogni": 0.70, "dopo": 0.22}, {"alto": 0.38, "ogni": 0.66, "dopo": 0.41}]
+## Con che ritardo sul primo esultano gli altri due (secondi): tutti insieme sembravano la stessa persona.
+const RITARDO_FESTA := [0.0, 0.22, 0.41]
 
 
 ## La festa è in corso (la camera sui tre, il podio non ancora arrivato).
@@ -2101,30 +2143,12 @@ func _muovi_la_festa(delta: float) -> void:
 			continue
 		var chi := voce["corpo"] as Node3D
 		var posto := int(voce["posto"])
-		var salto: Dictionary = SALTI_FESTA[posto]
-		var quota := 0.0
-		var pendenza := 0.0
-		var giro := 0.0
-		var da_quando := _eta_festa - float(salto["dopo"])
-		if in_corso and _festa > 0.0 and da_quando >= 0.0:
-			var ogni := float(salto["ogni"])
-			var quale := int(da_quando / ogni)
-			var u := fposmod(da_quando, ogni) / ogni
-			# Quattro quinti del salto in aria, l'ultimo a terra a riprendere lo slancio.
-			if u < 0.8:
-				var v := u / 0.8
-				quota = float(salto["alto"]) * 4.0 * v * (1.0 - v)
-				# Chi ha vinto, al terzo salto, fa un giro su se stesso.
-				if posto == 0 and quale == 2:
-					giro = TAU * smoothstep(0.0, 1.0, v)
-			# Il blaster in aria: fermo in alto chi ha vinto, su e giù gli altri due.
-			pendenza = deg_to_rad(55.0 if posto == 0
-					else 30.0 + 20.0 * sin(_eta_festa * 5.0 + float(posto)))
-		chi.call("festeggia", quota)
-		chi.rotation.y = GIRO_FESTA + giro
-		var corpo := chi.call("corpo") as Corpo
+		chi.rotation.y = GIRO_FESTA
+		var corpo := chi.call("corpo") as Umano
 		if corpo != null:
-			corpo.aggiorna(Vector3.ZERO, quota < 0.04, pendenza, delta)
+			if in_corso and _eta_festa >= float(RITARDO_FESTA[posto]):
+				corpo.gesto(&"esulta")
+			corpo.aggiorna(Vector3.ZERO, true, 0.0, delta)
 	if in_corso and _festa <= 0.0:
 		_chiudi_la_festa()
 
@@ -2176,7 +2200,10 @@ func _sciogli_la_festa() -> void:
 	_festa = 0.0
 	_podio_in_attesa = {}
 	for voce in _festeggiati:
-		if is_instance_valid(voce["corpo"]) and voce["corpo"] != _giocatore:
+		if not is_instance_valid(voce["corpo"]):
+			continue
+		((voce["corpo"] as Node).call("corpo") as Umano).gesto(&"")
+		if voce["corpo"] != _giocatore:
 			(voce["corpo"] as Node).call("in_festa", false)
 	_festeggiati.clear()
 	_comandi.festa(false)
