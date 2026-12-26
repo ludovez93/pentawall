@@ -127,16 +127,28 @@ jobs:
           "$GODOT" --headless --path . -s tools/prova_mappe.gd
           "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=piana
           "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=alta
-          "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=paese
 
       - name: Collauda IL PAESE
         run: |
           set -euo pipefail
-          # La tappa 19: la prima mappa fatta di case vere. I solidi seguono i muri e le scale che si
-          # vedono, quindi si rifanno su di lei l'arena, i gradini e la camera, non solo la mappa.
-          "$GODOT" --headless --path . -s tools/prova_arena.gd -- mappa=paese
-          "$GODOT" --headless --path . -s tools/prova_gradini.gd -- mappa=paese
-          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_camera.gd -- mappa=paese
+          # La tappa 19: la mappa grande, fatta di case vere. I solidi seguono i muri e le scale che si vedono,
+          # quindi si rifanno su di lei l'arena, i gradini e la camera, non solo la mappa. Ha ventiquattro scale
+          # e trenta posti dove si rinasce: uno dopo l'altro erano sei minuti, tre alla volta sono due.
+          mkdir -p build/paese
+          # Ognuna con la sua cartella utente: le scelte salvate sul telefono non si mescolano.
+          prova() {
+            local nome=$1; shift
+            if XDG_DATA_HOME="$HOME/paese/$nome" "$GODOT" --headless "$@" --path . -s "tools/prova_$nome.gd" -- mappa=paese > "build/paese/$nome.txt" 2>&1
+            then echo 0; else echo 1; fi > "build/paese/$nome.esito"
+          }
+          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe) & wait
+          rosse=0
+          for nome in gradini camera partenze freccia arena mappe; do
+            echo "== $nome"
+            cat "build/paese/$nome.txt"
+            [ "$(cat "build/paese/$nome.esito")" = 0 ] || { echo "ROSSA: $nome"; rosse=1; }
+          done
+          exit $rosse
 
       - name: Collauda il gioco vivo
         run: |
@@ -179,11 +191,10 @@ jobs:
           # porta alla bandiera e alla porta; i consigli arrivano quando servono e non restano.
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_fine.gd -- volte=4
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_consigli.gd
-          for mappa in palestra piana alta paese; do
+          for mappa in palestra piana alta; do
             "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_partenze.gd -- mappa=$mappa
           done
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_freccia.gd
-          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_freccia.gd -- mappa=paese
 
       - name: Collauda le lettere preparate
         run: |
@@ -228,7 +239,9 @@ jobs:
           for dentro in "arene/palestra.json" "arene/palestra_cammino.res" "arene/palestra_gara.json" "arene/palestra_palla.json" \
               "arene/piana.json" "arene/piana_cammino.res" "arene/piana_vista.json" \
               "arene/alta.json" "arene/alta_cammino.res" "arene/alta_vista.json" \
-              "arene/paese.json" "arene/paese_cammino.res" "arene/paese_vista.json" "assets/paese/superfici.res" "assets/paese/paese_muri.gdshaderinc"; do
+              "arene/paese.json" "arene/paese_cammino.res" "arene/paese_vista.json" "arene/vestiti/paese_stampi.res" \
+              "paese_luce0.png" "paese_luce1.png" "paese_luce2.png" \
+              "assets/paese/superfici.res" "assets/paese/paese_muri.gdshaderinc"; do
             if grep -a -q "$dentro" build/web/index.pck; then
               echo "  ok   $dentro"
             else

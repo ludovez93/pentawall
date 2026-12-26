@@ -72,8 +72,8 @@ func _il_gradino_si_sale() -> void:
 				salito == sale, "a quota %.2f, z %.2f" % [g.global_position.y, g.global_position.z])
 		if sale:
 			# La vista raggiunge il corpo: un decimo di secondo, non di più.
-			var partito := Time.get_ticks_msec()
-			while Time.get_ticks_msec() - partito < 300:
+			var partito := _ora()
+			while _ora() - partito < 300:
 				await process_frame
 			var scalino: float = g.get("_scalino")
 			_conta("tu: sul gradino da %d cm la vista ha raggiunto il corpo" % roundi(alto * 100),
@@ -102,11 +102,17 @@ func _il_gradino_si_sale() -> void:
 	await process_frame
 
 
-## Corre per `CORSA` secondi veri e dice se è salito sul gradino. `passo` è chi
+## I millisecondi del gioco, non dell'orologio: a passo fisso (`--fixed-fps 60`) una mappa con trenta scale si prova in un
+## terzo del tempo, e dal vivo sono gli stessi.
+func _ora() -> int:
+	return int(Engine.get_physics_frames() * 1000.0 / Engine.physics_ticks_per_second)
+
+
+## Corre per `CORSA` secondi e dice se è salito sul gradino. `passo` è chi
 ## muove il corpo quando non lo muove lui (l'avversario spinto a mano).
 func _corri(corpo: CharacterBody3D, passo: Callable) -> bool:
-	var partito := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - partito < CORSA * 1000.0:
+	var partito := _ora()
+	while _ora() - partito < CORSA * 1000.0:
 		await physics_frame
 		passo.call()
 	return corpo.global_position.y > 0.2 and corpo.global_position.z < -5.0
@@ -271,8 +277,8 @@ func _gli_scivoli_si_scendono(arena: Node3D, pianta: Dictionary) -> void:
 			await _sali(g, via, d * verso, cima.distance_to(piede) + 2.0)
 			# Di corsa giù da uno scivolo si vola: si guarda dove si atterra.
 			g.comandi = null
-			var partito := Time.get_ticks_msec()
-			while not g.is_on_floor() and Time.get_ticks_msec() - partito < 2000:
+			var partito := _ora()
+			while not g.is_on_floor() and _ora() - partito < 2000:
 				await physics_frame
 			g.comandi = comandi
 			esiti[verso] = g.global_position.y
@@ -295,9 +301,9 @@ func _gli_avversari_si_buttano(arena: Node3D) -> void:
 		var avanti := (l.end_position - l.start_position) * Vector3(1, 0, 1)
 		var bot := Avversario.crea(arena, l.start_position - avanti.normalized() * 0.3 + Vector3(0, 0.1, 0), 1)
 		bot.traguardo = l.end_position
-		var partito := Time.get_ticks_msec()
+		var partito := _ora()
 		var arrivato := false
-		while Time.get_ticks_msec() - partito < PAZIENZA_RAMPA * 1000.0 and not arrivato:
+		while _ora() - partito < PAZIENZA_RAMPA * 1000.0 and not arrivato:
 			await physics_frame
 			arrivato = bot.global_position.distance_to(l.end_position) < 1.6 and bot.is_on_floor()
 		_conta("un avversario scende da %s in (%.0f; %.0f), da %.1f a %.1f" % ["uno scivolo" if cosa == "scivolo" else "una caduta",
@@ -308,8 +314,8 @@ func _gli_avversari_si_buttano(arena: Node3D) -> void:
 			bot.global_position = l.end_position + avanti.normalized() * 1.0 + Vector3(0, 0.1, 0)
 			bot.set_physics_process(false)
 			var spinta := -avanti.normalized() * Giocatore.VELOCITA
-			partito = Time.get_ticks_msec()
-			while Time.get_ticks_msec() - partito < 2500:
+			partito = _ora()
+			while _ora() - partito < 2500:
 				await physics_frame
 				bot.velocity.x = spinta.x
 				bot.velocity.z = spinta.z
@@ -342,9 +348,9 @@ func _il_tuffo(arena: Node3D) -> void:
 		corpo.global_position = dove + Vector3(0, 12.0, 0)
 		var piu_giu := INF
 		var veloce := 0.0
-		var partito := Time.get_ticks_msec()
+		var partito := _ora()
 		await physics_frame
-		while Time.get_ticks_msec() - partito < 4000 and not corpo.is_on_floor():
+		while _ora() - partito < 4000 and not corpo.is_on_floor():
 			await physics_frame
 			veloce = minf(veloce, corpo.velocity.y)
 			piu_giu = minf(piu_giu, corpo.global_position.y)
@@ -446,10 +452,10 @@ func _aria(spazio: PhysicsDirectSpaceState3D, punto: Vector3) -> bool:
 ## Corre lungo la rampa: torna quanto ha fatto e se si è fermato prima della fine.
 func _sali(g: Giocatore, via: Vector2, d: Vector2, quanto: float, filo := INF) -> Array:
 	var al_filo := -INF
-	var partito := Time.get_ticks_msec()
+	var partito := _ora()
 	var ultimo := 0.0
-	var fermo_da := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - partito < PAZIENZA_RAMPA * 1000.0:
+	var fermo_da := _ora()
+	while _ora() - partito < PAZIENZA_RAMPA * 1000.0:
 		await physics_frame
 		var fatto := Vector2(g.global_position.x - via.x, g.global_position.z - via.y).dot(d)
 		if fatto >= filo and al_filo == -INF:
@@ -458,8 +464,8 @@ func _sali(g: Giocatore, via: Vector2, d: Vector2, quanto: float, filo := INF) -
 			return [fatto, false, al_filo]
 		if fatto > ultimo + 0.02:
 			ultimo = fatto
-			fermo_da = Time.get_ticks_msec()
-		elif Time.get_ticks_msec() - fermo_da > 400:
+			fermo_da = _ora()
+		elif _ora() - fermo_da > 400:
 			return [fatto, true, al_filo]
 	return [ultimo, true, al_filo]
 

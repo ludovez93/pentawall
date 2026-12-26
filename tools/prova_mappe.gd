@@ -506,6 +506,21 @@ func _la_tabella(arena: Arena) -> void:
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 25
 	var occhi := Cuoco.camere_a_caso(arena, OCCHI, caso)
+	# In una mappa a isolati un posto non è un gruppo: valgono i primi isolati.
+	var chi_si_spegne: Array = arena.pianta()["posti"].map(func(p: Dictionary) -> String: return p["nome"])
+	if not parti[0]["gruppi"].has(chi_si_spegne[0]):
+		chi_si_spegne = (parti[0]["gruppi"] as Array).slice(0, 8)
+	# Una mappa a stampi si controlla a immagini (sotto): qui resta la controprova, e per quella bastano le camere più vicine
+	# agli isolati che si spengono. Guardarle tutte, duecento isolati alla volta, erano cinque minuti.
+	var a_stampi := VestitoStampi.della_mappa(arena.mappa_aperta()) != null
+	if a_stampi:
+		var qui := Vector3.ZERO
+		for nodo in arena.get_children():
+			if nodo is MeshInstance3D and String(nodo.get_meta(Posti.GRUPPO, "")) == chi_si_spegne[0]:
+				qui = (nodo as MeshInstance3D).get_aabb().get_center()
+		var in_fila := Array(occhi)
+		in_fila.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(qui) < b.distance_squared_to(qui))
+		occhi = PackedVector3Array(in_fila.slice(0, 12))
 	# Come la vede chi la cuoce: ripari, segni e archi non coprono, i pavimenti hanno il loro strato.
 	Cuoco.strati_per_guardare(arena)
 	await physics_frame
@@ -522,17 +537,13 @@ func _la_tabella(arena: Arena) -> void:
 	var manca := _mancano(arena, viste, elementi, occhi)
 	# Una mappa a stampi ha la tabella cotta sulle forme vere, e i solidi (qui sotto si guarda attraverso quelli) coprono meno: i
 	# suoi tetti sono scatole a gradini. Il suo controllo è a immagini, con la tabella e senza: `tools/prova_vista_stampi.gd`.
-	if VestitoStampi.della_mappa(arena.mappa_aperta()) == null:
+	if not a_stampi:
 		_conta("da %d camere a caso tutto quello che si vede è acceso" % occhi.size(), manca[0] == 0,
 				"%d mancanze, la prima: %s" % [manca[0], manca[1]])
 	# Si cerca in tutte le celle, non nelle camere a caso: sulla mappa alta sono due celle su cento, e a
 	# prenderne una con 250 tiri era fortuna.
 	var spenti := {}
 	var vista := viste[0]
-	# In una mappa a isolati un posto non è un gruppo: valgono i primi isolati.
-	var chi_si_spegne: Array = arena.pianta()["posti"].map(func(p: Dictionary) -> String: return p["nome"])
-	if not parti[0]["gruppi"].has(chi_si_spegne[0]):
-		chi_si_spegne = (parti[0]["gruppi"] as Array).slice(0, 8)
 	for x in vista._quante.x:
 		for y in vista._quante.y:
 			for z in vista._quante.z:
