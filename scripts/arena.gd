@@ -1233,8 +1233,8 @@ func _segui_i_potenziamenti() -> void:
 func _scrivi_il_tabellone() -> void:
 	var tribune := get_node_or_null("tribune")
 	if not _sfida:
-		Vestizione.aggiorna_tabellone(_tabellone, "PENTAWALL", "ARENA")
-		Tribune.scrivi(tribune, "PENTAWALL", [])
+		Vestizione.aggiorna_tabellone(_tabellone, Visiera.nome(), "ARENA")
+		Tribune.scrivi(tribune, Visiera.nome(), [])
 		return
 	var righe := classifica()
 	# I tabelloni grandi delle tribune (tappa 14): la modalità, il tempo e i primi tre.

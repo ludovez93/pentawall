@@ -27,6 +27,9 @@ void fragment() {
 		vec3 nuova = texture(seconda, vec2(x - (1.0 - passaggio) * SCORRE_NEL_PASSAGGIO, UV.y)).rgb;
 		luce = mix(luce, nuova, smoothstep(-0.004, 0.004, dal_taglio)) + (1.0 - smoothstep(0.0, 0.02, abs(dal_taglio))) * 0.5;
 	}
-	luce *= scoperto >= 1.0 ? 1.0 : 1.0 - smoothstep(-0.004, 0.004, UV.x - (scoperto * 1.2 - 0.1 + pende));
+	if (scoperto < 1.0) {
+		// La parte ancora coperta è la lente spenta: il posto si intravede appena.
+		luce = mix(luce, luce * 0.09 + vec3(0.028, 0.030, 0.040), smoothstep(-0.004, 0.004, UV.x - (scoperto * 1.2 - 0.1 + pende)));
+	}
 	COLOR = vec4(luce * tinta * texture(maschera, UV).r, COLOR.a);
 }

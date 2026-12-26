@@ -301,12 +301,20 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 	# questi fotogrammi girano.
 	var scintille := Scintille.attivo
 	var giocatore := arena.call("giocatore") as Giocatore
+	# Uno alla volta, e prima di tutti il cielo e il bagliore da soli: insieme erano dieci shader in un fotogramma, e la
+	# Home, che adesso si vede già, restava ferma per tutto quel tempo.
+	await _un_fotogramma()
 	for camera in [occhio, giocatore.camera()]:
 		if scintille != null:
 			scintille.process_mode = Node.PROCESS_MODE_ALWAYS
 			scintille.scalda(camera)
+			await _un_fotogramma()
+			if giro != _giro:
+				return
 		Proiettile.scalda(arena, camera)
-	await _un_fotogramma()
+		await _un_fotogramma()
+		if giro != _giro:
+			return
 	await _un_fotogramma()
 	if giro != _giro:
 		return

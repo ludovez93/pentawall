@@ -555,7 +555,7 @@ func _insegne() -> void:
 	var meta_z := PROFONDITA * 0.5
 	# Staccate dalla parete di qualche centimetro: appoggiate esattamente sopra,
 	# le due superfici si contendono lo stesso piano e il testo esce a strisce.
-	Muratura.insegna(self, "PENTAWALL", Vector3(0, 7.6, -meta_z + 0.12), Vector3.ZERO,
+	Muratura.insegna(self, Visiera.nome(), Vector3(0, 7.6, -meta_z + 0.12), Vector3.ZERO,
 			2.0, Color(0.60, 0.82, 1.0))
 	Muratura.insegna(self, "PUNTI", Vector3(-meta_x + 0.12, 7.4, -6.0), Vector3(0, 90, 0),
 			1.3, Color(0.95, 0.86, 0.42))

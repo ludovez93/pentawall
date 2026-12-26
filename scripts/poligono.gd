@@ -411,7 +411,7 @@ func _insegne() -> void:
 	# Le insegne stanno **staccate** dalla parete di qualche centimetro: appoggiate
 	# esattamente sopra, le due superfici si contendono lo stesso piano e il testo
 	# viene fuori a strisce.
-	_insegna("PENTAWALL", Vector3(0, 5.2, -9.94), Vector3.ZERO, 1.9, Color(0.55, 0.8, 1.0))
+	_insegna(Visiera.nome(), Vector3(0, 5.2, -9.94), Vector3.ZERO, 1.9, Color(0.55, 0.8, 1.0))
 	_insegna("5 MURI", Vector3(-14.94, 4.4, -1.0), Vector3(0, 90, 0), 1.4, Color(0.95, 0.85, 0.4))
 	_insegna("PUNTI", Vector3(14.94, 4.4, 1.0), Vector3(0, -90, 0), 1.4, Color(0.6, 0.95, 0.75))
 	_insegna("SPONDA", Vector3(2.41, 3.2, -6.0), Vector3(0, 90, 0), 0.85, Color(0.5, 0.95, 0.9))

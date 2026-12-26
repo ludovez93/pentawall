@@ -139,10 +139,11 @@ const SONDA_INIT = `(() => {
   const ingresso = F.slice(0, segno.f), partita = F.slice(segno.f, segnoRegime), regime = F.slice(segnoRegime);
   const pIngresso = P.filter((p) => p.quando <= segno.f), pPartita = P.filter((p) => p.quando > segno.f);
   console.log(`[${ETICHETTA}] pagina pronta e ferma in ${pronta.toFixed(1)} s; dopo GIOCA ferma in ${assestata.toFixed(1)} s`);
-  // La prima Home: il primo fotogramma che disegna piu' della sola immagine d'avvio.
-  const prima = F.findIndex((x) => x.disegni > 3);
-  if (prima >= 0) console.log(`la Home si vede ${((F[prima].inizio + F[prima].ms) / 1000).toFixed(2)} s dopo aver aperto la pagina, con ${P.filter((p) => p.quando <= prima).length} programmi; ` +
-    `il gioco era partito a ${(F[0].inizio / 1000).toFixed(2)} s; fotogramma peggiore dell'ingresso ${Math.max(...ingresso.map((x) => x.ms)).toFixed(0)} ms`);
+  // La prima Home: il primo fotogramma dopo che il motore ha compilato i suoi shader (una ventina), che disegna.
+  const prima = F.findIndex((x, i) => x.disegni > 5 && P.filter((p) => p.quando <= i).length >= 20);
+  if (prima >= 0) console.log(`la Home si vede ${((F[prima].inizio + F[prima].ms) / 1000).toFixed(2)} s dopo aver aperto la pagina, con ${P.filter((p) => p.quando <= prima).length} programmi`);
+  const lenti = ingresso.map((x, i) => ({ ...x, i })).sort((a, b) => b.ms - a.ms).slice(0, 6).sort((a, b) => a.i - b.i);
+  for (const p of lenti) console.log(`  ingresso, a ${(p.inizio / 1000).toFixed(1)} s: ${p.ms.toFixed(0)} ms (fotogramma ${p.i}), programmi ${p.link} (${p.linkMs.toFixed(0)} ms), texture ${p.tex} (${p.texMs.toFixed(0)} ms), disegni ${p.disegni}, suoni ${p.audio} (${p.audioS.toFixed(0)} s, ${p.audioMs.toFixed(0)} ms)`);
   console.log(`ingresso: ${pIngresso.length} programmi (${somma(pIngresso, 'ms').toFixed(0)} ms), ${somma(ingresso, 'tex')} texture (${somma(ingresso, 'texMs').toFixed(0)} ms)`);
   console.log(`audio: ingresso ${somma(ingresso, 'audio')} buffer (${somma(ingresso, 'audioS').toFixed(0)} s), dopo GIOCA ${somma(partita, 'audio') + somma(regime, 'audio')} buffer (${(somma(partita, 'audioS') + somma(regime, 'audioS')).toFixed(0)} s)`);
   console.log(`dopo GIOCA: ${pPartita.length} programmi (${somma(pPartita, 'ms').toFixed(0)} ms), ${somma(partita, 'tex')} texture (${somma(partita, 'texMs').toFixed(0)} ms)`);
@@ -163,5 +164,5 @@ const SONDA_INIT = `(() => {
   console.log('sonda:'); for (const s of sonda) console.log('  ' + s);
   const errori = consolle.filter((t) => /error|ERROR|Errore|WARNING/.test(t)).slice(0, 12);
   if (errori.length) { console.log('console:'); for (const e of errori) console.log('  ' + e.slice(0, 200)); }
-  fs.writeFileSync(`${ETICHETTA}-dati.json`, JSON.stringify({ segno, segnoRegime, P }));
+  fs.writeFileSync(`${ETICHETTA}-dati.json`, JSON.stringify({ segno, segnoRegime, P, ingresso }));
 })();
