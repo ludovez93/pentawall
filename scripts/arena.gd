@@ -1013,38 +1013,83 @@ func _mettiti_alla_partenza(quale: int) -> void:
 	_giocatore.global_position = _dove_partenza(quale)
 	_giocatore.ferma()
 	_giocatore.punta(float(p["giro"]), PENDENZA_RICOMPARSA)
-	# Appena l'arena arriva sullo schermo i solidi non sono ancora nella fisica: si aspetta che ci sia il
-	# pavimento, un passo o due, sotto il conto alla rovescia.
+	# Appena l'arena arriva sullo schermo i solidi non sono ancora nella fisica: si aspetta che ci siano il
+	# pavimento e la rete di cammino, un passo o due, sotto il conto alla rovescia.
 	var dove := _giocatore.global_position
 	var sotto := PhysicsRayQueryParameters3D.create(dove + Vector3.UP, dove + Vector3.DOWN * 2.0, Strati.SOLIDO)
 	for tentativo in 10:
-		if not get_world_3d().direct_space_state.intersect_ray(sotto).is_empty():
+		if Strada.c_e(self) and not get_world_3d().direct_space_state.intersect_ray(sotto).is_empty():
 			break
 		await get_tree().physics_frame
 		if not is_inside_tree() or _partenza != quale:
 			return
-	_giocatore.punta(_verso_con_aria(dove, float(p["giro"])), PENDENZA_RICOMPARSA)
+	if not _versi_di_partenza.has(quale):
+		_versi_di_partenza[quale] = _verso_con_aria(dove, float(p["giro"]))
+	_giocatore.punta(_versi_di_partenza[quale], PENDENZA_RICOMPARSA)
 
+
+## I versi già trovati, per partenza: ricominciando non si ricercano.
+var _versi_di_partenza := {}
 
 ## Quanto si guarda avanti, al meno, per dire che non si ha un muro in faccia.
 const VISTA_LIBERA := 12.0
+## **Quanto si corre dritto, al meno, dal posto in cui si compare** (tappa 20, passo D, il primo difetto del critico): nell'ARENA
+## si cominciava davanti a una fessura fra due blocchi da cui si vede il campo e non si passa, e il gioco diceva «Corri».
+const STRADA_DAVANTI := 8.0
+## E chi comincia la partita ha davanti una strada larga: tanti metri liberi per parte, oltre al corpo.
+const STRADA_LARGA := 0.8
 
 
-## Il verso scritto nella pianta, o quello più vicino che lascia posto alla camera (tappa 18, passo 7): lo
-## STADIO della PIANA comincia con la gradinata a un metro e mezzo dalle spalle, e chi apriva la mappa non
-## vedeva il suo personaggio. Si gira di quindici gradi alla volta, fino a novanta, e mai verso un muro
-## vicino. Se non c'è, resta quello della pianta.
+## Dove si guarda quando si comincia: il verso scritto nella pianta, se da lì **si corre dritto** (`STRADA_DAVANTI`) e la
+## camera ha il suo posto alle spalle (tappa 18, passo 7: lo STADIO della PIANA comincia con la gradinata a un metro e
+## mezzo). Se no il più vicino alla strada che va in mezzo al campo, cercato di quindici gradi in quindici, largo e mai
+## verso un muro vicino. Quando tutto insieme non si può, vince la strada.
 func _verso_con_aria(dove: Vector3, giro: float) -> float:
 	var occhi := dove + Vector3(0, Giocatore.ALTEZZA_OCCHI - 0.4, 0)
 	var spazio := get_world_3d().direct_space_state
-	for k in 13:
-		var scarto := 15.0 * ceilf(k * 0.5) * (1.0 if k % 2 == 1 else -1.0)
-		var verso := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(giro + scarto))
-		var davanti := PhysicsRayQueryParameters3D.create(occhi, occhi + verso * VISTA_LIBERA, Strati.SOLIDO, [_giocatore.get_rid()])
-		if _braccio_libero(spazio, occhi, verso) > Giocatore.BRACCIO_TERZA - 0.05 \
-				and (k == 0 or spazio.intersect_ray(davanti).is_empty()):
-			return giro + scarto
+	if _si_corre(dove, giro) and _braccio_libero(spazio, occhi, _davanti(giro)) > Giocatore.BRACCIO_TERZA - 0.05:
+		return giro
+	var in_mezzo := Vector3.ZERO
+	for r in _rinascite:
+		in_mezzo += (r["dove"] as Vector3) / float(_rinascite.size())
+	var strada := Strada.da_a(self, dove, in_mezzo)
+	var al_campo := Strada.giro_verso(dove, _piu_avanti(strada, STRADA_DAVANTI)) if strada.size() > 1 else giro
+	var di_ripiego := NAN
+	# Prima quelli che paiono liberi, che sono pochi; se lì non si corre, tutti gli altri.
+	for almeno in [STRADA_DAVANTI, 0.0]:
+		for k in 24:
+			var suo := al_campo + 15.0 * ceilf(k * 0.5) * (1.0 if k % 2 == 1 else -1.0)
+			var verso := _davanti(suo)
+			if Strada.pare_libero(self, dove, verso, STRADA_DAVANTI) < almeno or not _si_corre(dove, suo):
+				continue
+			var fianco := verso.cross(Vector3.UP) * STRADA_LARGA
+			var muro := PhysicsRayQueryParameters3D.create(occhi, occhi + verso * VISTA_LIBERA, Strati.SOLIDO, [_giocatore.get_rid()])
+			if _si_corre(dove + fianco, suo) and _si_corre(dove - fianco, suo) and spazio.intersect_ray(muro).is_empty() \
+					and _braccio_libero(spazio, occhi, verso) > Giocatore.BRACCIO_TERZA - 0.05:
+				return suo
+			if is_nan(di_ripiego):
+				di_ripiego = suo
+		if not is_nan(di_ripiego):
+			return di_ripiego
 	return giro
+
+
+static func _davanti(giro: float) -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(giro))
+
+
+func _si_corre(dove: Vector3, giro: float) -> bool:
+	return Strada.quanto_si_corre(_giocatore, dove, _davanti(giro), STRADA_DAVANTI + 0.1) >= STRADA_DAVANTI + 0.1
+
+
+## Il punto di una strada a tanti metri dal suo inizio, o la fine se è più corta.
+static func _piu_avanti(strada: PackedVector3Array, metri: float) -> Vector3:
+	for i in range(1, strada.size()):
+		var tratto := strada[i - 1].distance_to(strada[i])
+		if tratto >= metri:
+			return strada[i - 1].lerp(strada[i], metri / tratto)
+		metri -= tratto
+	return strada[strada.size() - 1]
 
 
 ## Dove si nasce: il piede della partenza, quaranta centimetri sopra il pavimento
@@ -1143,6 +1188,8 @@ func _process(delta: float) -> void:
 				_fuori -= delta
 				if _fuori <= 0.0:
 					_rientra(_giocatore)
+				elif not _gara:
+					_cerca_un_verso()
 			if _guardo:
 				_sordina.passa(delta)
 			_scegli_i_bersagli(delta)
@@ -3309,41 +3356,51 @@ func _verso_alla_ricomparsa(posto: Dictionary) -> float:
 	var giro: float = posto["giro"]
 	if _gara and not is_nan(giro):
 		return giro
-	return _verso_libero(posto["dove"])
+	# Si cerca una volta sola per posto: i solidi non cambiano.
+	if not posto.has("verso"):
+		posto["verso"] = _verso_libero(posto["dove"])
+	return posto["verso"]
 
 
-## Verso dove guarda chi rinasce: dove si vede più lontano, fra otto direzioni,
+## Un posto per fotogramma, mentre sullo schermo c'è «FUORI!», che è fermo: cercare il verso costa qualche millesimo di
+## secondo, in fondo alle grotte cento, e così non si paga mai mentre si gioca.
+func _cerca_un_verso() -> void:
+	for posto in _rinascite:
+		if not posto.has("verso"):
+			_verso_alla_ricomparsa(posto)
+			return
+
+
+## Verso dove guarda chi rinasce: dove si vede più lontano, fra ventiquattro direzioni,
 ## all'altezza degli occhi — **ma solo fra quelle con tutto il braccio della camera libero
 ## alle spalle** (tappa 12, E1, approvata il 10/11/2026). Senza, in quattro-cinque posti su
 ## ventiquattro il verso più aperto davanti aveva un muro a uno-due metri dietro: il braccio
 ## si accorciava sotto i 2,2 m, il personaggio si nascondeva (`Giocatore._aggiorna_camera`) e
 ## restava il muro a mezzo schermo (misura E0, `tools/misura_braccio.gd`). Dove nessun verso
 ## ha il braccio intero vince quello con più spazio dietro.
+##
+## **E solo dove si corre dritto** (`STRADA_DAVANTI`, tappa 20, passo D): si vede lontano anche sopra un muretto o fra due
+## blocchi, e di lì non si passa. Se con la camera a posto non si può, vince la strada: da un posto stretto la camera ha
+## imparato a guardare lo stesso (tappa 18, passo 7).
 func _verso_libero(dove: Vector3) -> float:
 	var occhi := dove + Vector3(0, Giocatore.ALTEZZA_OCCHI - 0.4, 0)
 	var spazio := get_world_3d().direct_space_state
-	var migliore := Vector3.FORWARD
-	var piu_lontano := -1.0
-	var piu_dietro := -1.0
-	var col_braccio := false
-	for k in 8:
-		var verso := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(k) / 8.0)
+	var versi: Array[Dictionary] = []
+	for k in 24:
+		var verso := _davanti(15.0 * k)
 		var colpo := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(occhi,
 				occhi + verso * 40.0, Strati.SOLIDO))
-		var quanto := 40.0 if colpo.is_empty() else occhi.distance_to(colpo["position"])
 		var dietro := _braccio_libero(spazio, occhi, verso)
 		var intero := dietro >= Giocatore.BRACCIO_TERZA - 0.05
-		var meglio := false
-		if intero:
-			meglio = not col_braccio or quanto > piu_lontano
-		elif not col_braccio:
-			meglio = dietro > piu_dietro
-		if meglio:
-			col_braccio = intero
-			piu_lontano = quanto
-			piu_dietro = dietro
-			migliore = verso
-	return rad_to_deg(atan2(-migliore.x, -migliore.z))
+		# Prima quelli che paiono liberi: la corsa a vuoto costa, e lì riesce quasi sempre.
+		versi.append({"giro": 15.0 * k, "voto": 25.0 * Strada.pare_libero(self, dove, verso, STRADA_DAVANTI)
+				+ (100.0 if intero else dietro)
+				+ (0.0 if not intero else 40.0 if colpo.is_empty() else occhi.distance_to(colpo["position"]))})
+	versi.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["voto"] > b["voto"])
+	for v in versi:
+		if _si_corre(dove, v["giro"]):
+			return v["giro"]
+	return versi[0]["giro"]
 
 
 ## Quanto braccio della camera c'è alle spalle di chi guarda verso `verso`: la stessa sfera

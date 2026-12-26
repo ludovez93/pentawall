@@ -38,7 +38,13 @@ static func sali(corpo: CharacterBody3D, delta: float) -> float:
 	var passo := Vector3(corpo.velocity.x, 0.0, corpo.velocity.z) * delta
 	if passo.length_squared() < 0.000001:
 		return 0.0
-	var da := corpo.global_transform
+	var salita := quanto_sale(corpo, corpo.global_transform, passo)
+	corpo.global_position.y += salita
+	return salita
+
+
+## Di quanto si sale facendo quel passo da lì, senza muovere niente: zero se non c'è un gradino, o se è un muro.
+static func quanto_sale(corpo: CharacterBody3D, da: Transform3D, passo: Vector3) -> float:
 	var urto := KinematicCollision3D.new()
 	if not corpo.test_move(da, passo, urto):
 		return 0.0
@@ -66,7 +72,4 @@ static func sali(corpo: CharacterBody3D, delta: float) -> float:
 	if giu.get_position().y - da.origin.y > ALTEZZA:
 		return 0.0
 	var salita := ALTEZZA - giu.get_travel().length()
-	if salita < 0.02:
-		return 0.0
-	corpo.global_position.y += salita
-	return salita
+	return 0.0 if salita < 0.02 else salita
