@@ -53,7 +53,7 @@ const FINTA := {"chiave": "finta", "nome": "FINTA", "cartella": "res://tools/fin
 const PAESONE := {"chiave": "paesone", "nome": "Il paese grande", "riga": "Sette posti, dalla cantina ai tetti.",
 		"cartella": "res://arene", "apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE, "case_vuote": true,
 		"campioni": Viewport.MSAA_2X, "giro": {"addosso": 20.0, "duello": 6.0, "tregua": 6.0, "memoria": 5.0, "sfere": 6.0,
-				"pesi": {"TETTI": 70.0, "CANTINA": 45.0, "TORRE": 20.0, "PIAZZA": -60.0, "FIUME": -20.0}}}
+				"pesi": {"TETTI": 110.0, "CANTINA": 85.0, "TORRE": 20.0, "PIAZZA": -60.0, "FIUME": -20.0}}}
 
 ## Il file della scelta. I collaudi ne usano uno loro: girano insieme, e quello del telefono non si
 ## tocca.

@@ -18529,6 +18529,115 @@
    ]
   },
   {
+   "nome": "cassa 41",
+   "posto": "MERCATO",
+   "tipo": "cassa",
+   "dove": [
+    25.0,
+    -8.92
+   ],
+   "quota": 0.0,
+   "giro": 1,
+   "scala": 1.0,
+   "tinta": "mercato",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 42",
+   "posto": "MERCATO",
+   "tipo": "cassa",
+   "dove": [
+    26.45,
+    -8.92
+   ],
+   "quota": 0.0,
+   "giro": -2,
+   "scala": 1.0,
+   "tinta": "mercato",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.296,
+      1.284,
+      1.296
+     ],
+     "centro": [
+      0,
+      0.642,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "botte 39",
+   "posto": "MERCATO",
+   "tipo": "botte",
+   "dove": [
+    27.65,
+    -8.9
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "tinta": "mercato",
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.44999999999999996,
+     "alto": 1.1625,
+     "centro": [
+      0,
+      0.58125,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cassa 43",
+   "posto": "MERCATO",
+   "tipo": "cassa",
+   "dove": [
+    25.6,
+    -8.95
+   ],
+   "quota": 1.29,
+   "giro": 9,
+   "scala": 1.0,
+   "tinta": "mercato",
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.08,
+      1.07,
+      1.08
+     ],
+     "centro": [
+      0,
+      0.535,
+      0
+     ]
+    }
+   ]
+  },
+  {
    "nome": "mercato grande, i fiori",
    "posto": "MERCATO",
    "tipo": "bancarella",
@@ -18665,7 +18774,7 @@
    ]
   },
   {
-   "nome": "cassa 41",
+   "nome": "cassa 44",
    "posto": "MERCATO",
    "tipo": "cassa",
    "dove": [
@@ -18693,7 +18802,7 @@
    ]
   },
   {
-   "nome": "cassa 42",
+   "nome": "cassa 45",
    "posto": "MERCATO",
    "tipo": "cassa",
    "dove": [
@@ -18721,7 +18830,7 @@
    ]
   },
   {
-   "nome": "botte 39",
+   "nome": "botte 40",
    "posto": "MERCATO",
    "tipo": "botte",
    "dove": [
@@ -18771,7 +18880,7 @@
    ]
   },
   {
-   "nome": "cassa 43",
+   "nome": "cassa 46",
    "posto": "MERCATO",
    "tipo": "cassa",
    "dove": [
@@ -18799,7 +18908,7 @@
    ]
   },
   {
-   "nome": "botte 40",
+   "nome": "botte 41",
    "posto": "MERCATO",
    "tipo": "botte",
    "dove": [
@@ -18824,7 +18933,7 @@
    ]
   },
   {
-   "nome": "cassa 44",
+   "nome": "cassa 47",
    "posto": "MERCATO",
    "tipo": "cassa",
    "dove": [
@@ -18852,7 +18961,7 @@
    ]
   },
   {
-   "nome": "cassa 45",
+   "nome": "cassa 48",
    "posto": "MERCATO",
    "tipo": "cassa",
    "dove": [
@@ -18880,7 +18989,7 @@
    ]
   },
   {
-   "nome": "botte 41",
+   "nome": "botte 42",
    "posto": "MERCATO",
    "tipo": "botte",
    "dove": [
@@ -18965,7 +19074,7 @@
    ]
   },
   {
-   "nome": "botte 42",
+   "nome": "botte 43",
    "posto": "MERCATO",
    "tipo": "botte",
    "dove": [
@@ -18990,7 +19099,7 @@
    ]
   },
   {
-   "nome": "botte 43",
+   "nome": "botte 44",
    "posto": "MERCATO",
    "tipo": "botte",
    "dove": [
@@ -19015,7 +19124,7 @@
    ]
   },
   {
-   "nome": "cassa 46",
+   "nome": "cassa 49",
    "posto": "MERCATO",
    "tipo": "cassa",
    "dove": [
@@ -19211,7 +19320,7 @@
    ]
   },
   {
-   "nome": "cassa 47",
+   "nome": "cassa 50",
    "posto": "CANTINA",
    "tipo": "cassa",
    "dove": [
@@ -19239,7 +19348,7 @@
    ]
   },
   {
-   "nome": "cassa 48",
+   "nome": "cassa 51",
    "posto": "CANTINA",
    "tipo": "cassa",
    "dove": [
@@ -19267,7 +19376,7 @@
    ]
   },
   {
-   "nome": "cassa 49",
+   "nome": "cassa 52",
    "posto": "CANTINA",
    "tipo": "cassa",
    "dove": [
@@ -19295,7 +19404,7 @@
    ]
   },
   {
-   "nome": "cassa 50",
+   "nome": "cassa 53",
    "posto": "CANTINA",
    "tipo": "cassa",
    "dove": [
@@ -19323,7 +19432,7 @@
    ]
   },
   {
-   "nome": "cassa 51",
+   "nome": "cassa 54",
    "posto": "CANTINA",
    "tipo": "cassa",
    "dove": [
@@ -19351,7 +19460,7 @@
    ]
   },
   {
-   "nome": "botte 44",
+   "nome": "botte 45",
    "posto": "CANTINA",
    "tipo": "botte",
    "dove": [
@@ -19376,7 +19485,7 @@
    ]
   },
   {
-   "nome": "botte 45",
+   "nome": "botte 46",
    "posto": "CANTINA",
    "tipo": "botte",
    "dove": [
@@ -19401,7 +19510,7 @@
    ]
   },
   {
-   "nome": "botte 46",
+   "nome": "botte 47",
    "posto": "CANTINA",
    "tipo": "botte",
    "dove": [
@@ -19426,7 +19535,7 @@
    ]
   },
   {
-   "nome": "botte 47",
+   "nome": "botte 48",
    "posto": "CANTINA",
    "tipo": "botte",
    "dove": [
@@ -19557,7 +19666,7 @@
    ]
   },
   {
-   "nome": "cassa 52",
+   "nome": "cassa 55",
    "posto": "TETTI",
    "tipo": "cassa",
    "dove": [
@@ -19725,7 +19834,7 @@
    ]
   },
   {
-   "nome": "cassa 53",
+   "nome": "cassa 56",
    "posto": "TETTI",
    "tipo": "cassa",
    "dove": [
@@ -19753,7 +19862,7 @@
    ]
   },
   {
-   "nome": "botte 48",
+   "nome": "botte 49",
    "posto": "TETTI",
    "tipo": "botte",
    "dove": [
@@ -19831,7 +19940,7 @@
    ]
   },
   {
-   "nome": "cassa 54",
+   "nome": "cassa 57",
    "posto": "TETTI",
    "tipo": "cassa",
    "dove": [
@@ -19859,7 +19968,7 @@
    ]
   },
   {
-   "nome": "botte 49",
+   "nome": "botte 50",
    "posto": "TETTI",
    "tipo": "botte",
    "dove": [
@@ -19909,7 +20018,7 @@
    ]
   },
   {
-   "nome": "cassa 55",
+   "nome": "cassa 58",
    "posto": "FIUME",
    "tipo": "cassa",
    "dove": [
@@ -19937,7 +20046,7 @@
    ]
   },
   {
-   "nome": "cassa 56",
+   "nome": "cassa 59",
    "posto": "FIUME",
    "tipo": "cassa",
    "dove": [
@@ -19965,7 +20074,7 @@
    ]
   },
   {
-   "nome": "botte 50",
+   "nome": "botte 51",
    "posto": "FIUME",
    "tipo": "botte",
    "dove": [
@@ -20065,7 +20174,7 @@
    ]
   },
   {
-   "nome": "botte 51",
+   "nome": "botte 52",
    "posto": "FIUME",
    "tipo": "botte",
    "dove": [
@@ -20090,7 +20199,7 @@
    ]
   },
   {
-   "nome": "cassa 57",
+   "nome": "cassa 60",
    "posto": "FIUME",
    "tipo": "cassa",
    "dove": [
@@ -20118,7 +20227,7 @@
    ]
   },
   {
-   "nome": "botte 52",
+   "nome": "botte 53",
    "posto": "FIUME",
    "tipo": "botte",
    "dove": [
@@ -20171,7 +20280,7 @@
    ]
   },
   {
-   "nome": "cassa 58",
+   "nome": "cassa 61",
    "posto": "FIUME",
    "tipo": "cassa",
    "dove": [
@@ -20682,7 +20791,7 @@
    ]
   },
   {
-   "nome": "botte 53",
+   "nome": "botte 54",
    "posto": "FIUME",
    "tipo": "botte",
    "dove": [
@@ -20707,7 +20816,7 @@
    ]
   },
   {
-   "nome": "cassa 59",
+   "nome": "cassa 62",
    "posto": "FIUME",
    "tipo": "cassa",
    "dove": [
@@ -20735,7 +20844,7 @@
    ]
   },
   {
-   "nome": "botte 54",
+   "nome": "botte 55",
    "posto": "FIUME",
    "tipo": "botte",
    "dove": [
