@@ -1436,7 +1436,7 @@ func avvia_sfida() -> void:
 		_palle.riparti()
 	_concorrenti.append({"nome": "TU", "corpo": _giocatore, "punti": 0, "bandiere": 0,
 			"quando": 0.0, "posto": POSTO_TUO, "colpito": 0, "segnate": [], "gol": 0,
-			"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0,
+			"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
 			"arrivo": 0, "tempo": 0.0})
 	_mostra_le_tacche(0)
 
@@ -1458,7 +1458,7 @@ func avvia_sfida() -> void:
 		var posto := posti_liberi[i % posti_liberi.size()]
 		_concorrenti.append({"nome": String(NOMI[i]), "corpo": null, "punti": 0, "bandiere": 0,
 				"quando": 0.0, "posto": posto, "colpito": 0, "segnate": [], "gol": 0,
-				"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0,
+				"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
 				"arrivo": 0, "tempo": 0.0})
 		var dove := _dove_partenza((_partenza + 1 + i) % quante)
 		if _gara:
@@ -1629,6 +1629,7 @@ func classifica() -> Array:
 			"ordine": i,
 			"eliminazioni": int(riga.get("eliminazioni", 0)),
 			"colpi": int(riga.get("a_segno", 0)),
+			"tiri": int(riga.get("tiri", 0)),
 			"gol": int(riga.get("gol", 0)),
 		})
 		if _gara:
@@ -1942,7 +1943,7 @@ func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
 					else Esito.bandiere(int(r["bandiere"]))
 		tabella.append({"posizione": int(r["posizione"]), "nome": Esito.nome(String(r["nome"])),
 				"tu": bool(r["tu"]), "valore": valore, "gol": int(r["gol"]),
-				"eliminazioni": int(r["eliminazioni"]), "colpi": int(r["colpi"])})
+				"eliminazioni": int(r["eliminazioni"]), "colpi": int(r["colpi"]), "tiri": int(r["tiri"])})
 	var mia: Dictionary = righe[posto - 1]
 	var numeri := {"punti": int(mia["punti"]), "gol": int(mia["gol"]),
 			"tempo": float(mia.get("tempo", 0.0)), "colpi": int(mia["colpi"]),
@@ -2201,6 +2202,8 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	# concorrente. I bersagli bonus danno punti, ma non sono qualcuno che hai colpito.
 	if autore >= 0:
 		_concorrenti[autore]["a_segno"] = int(_concorrenti[autore].get("a_segno", 0)) + 1
+		# Un dardo partito un attimo prima del VIA e arrivato dopo: a segno, quindi anche sparato.
+		_concorrenti[autore]["tiri"] = maxi(int(_concorrenti[autore].get("tiri", 0)), int(_concorrenti[autore]["a_segno"]))
 	if _gara:
 		_colpo_in_gara(chi_spara, chi_incassa)
 		return
@@ -3269,6 +3272,10 @@ func _su_bersaglio_centrato(punti: int, muri: int) -> void:
 func _su_nodo_nuovo(nodo: Node) -> void:
 	if nodo is Proiettile:
 		(nodo as Proiettile).rimbalzato.connect(_su_rimbalzo)
+		# I colpi sparati da ognuno, dal VIA alla fine: per la classifica finale, «7 su 31».
+		var riga := _riga_di((nodo as Proiettile).tiratore)
+		if riga >= 0 and _sfida and not _finita and _conto <= 0.0:
+			_concorrenti[riga]["tiri"] = int(_concorrenti[riga].get("tiri", 0)) + 1
 
 
 # ------------------------------------------------------------------ gli anelli

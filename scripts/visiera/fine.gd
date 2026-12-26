@@ -78,7 +78,10 @@ func _disegna(p: Penna) -> void:
 		p.scritta("%d" % int(r["posizione"]), X, b, 17, stile, Visiera.ORO if tu else Visiera.SPENTA)
 		p.scritta(String(r["nome"]), X + 26, b, 17, stile, tinta)
 		for c: Array in colonne:
-			p.scritta(str(r[c[1]]), c[2], b, 17, stile, tinta, Penna.DESTRA)
+			# I colpi a segno con quelli sparati: in GARA e nella PALLA ogni colpo elimina, e da soli erano la
+			# stessa colonna due volte.
+			var detto := "%d su %d" % [int(r["colpi"]), int(r.get("tiri", r["colpi"]))] if c[1] == "colpi" else str(r[c[1]])
+			p.scritta(detto, c[2], b, 17, stile, tinta, Penna.DESTRA)
 	p.alfa = 1.0
 	var tue: Array = _dati["su_di_te"]
 	for i in tue.size():

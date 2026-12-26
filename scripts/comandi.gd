@@ -765,6 +765,7 @@ func fuori(dati: Dictionary) -> void:
 	_vignetta = 0.0
 	_spegni_i_punti()
 	_accendi_i_comandi(false, false)
+	dati["mappa"] = _mappa()
 	_fuori.racconta(dati)
 
 

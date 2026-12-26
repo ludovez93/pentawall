@@ -10,6 +10,8 @@ uniform sampler2D seconda : filter_linear;
 uniform float scorre = 0.0;
 uniform float passaggio = 0.0;
 uniform float scoperto = 1.0;
+// Il colore della lente: bianco per TU, ambra per TORO.
+uniform vec3 tinta = vec3(1.0);
 
 void fragment() {
 	float x = UV.x + scorre;
@@ -20,5 +22,5 @@ void fragment() {
 	// Il taglio pende di 26 punti su 402: il riquadro del riflesso è alto 191 e comincia a 123.
 	float taglio = scoperto * 1.2 - 0.1 + (0.5 - UV.y) * 0.08;
 	luce *= scoperto >= 1.0 ? 1.0 : smoothstep(0.004, -0.004, UV.x - taglio);
-	COLOR = vec4(luce * texture(maschera, UV).r, COLOR.a);
+	COLOR = vec4(luce * tinta * texture(maschera, UV).r, COLOR.a);
 }
