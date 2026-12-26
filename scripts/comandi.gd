@@ -591,6 +591,8 @@ func _mira_col_dito(dito: int, dove: Vector2) -> void:
 ## **Si mira anche da questo bottone** (tappa 20): il dito che ci si appoggia fa quello che fa il bottone, e trascinando
 ## gira la visuale. Il motore continua a dare al bottone il dito che ci è partito sopra, anche quando ne esce.
 func _si_mira_da(tasto: Button) -> Button:
+	# Il finto mouse arriva prima del dito: il bottone comincia sempre «col mouse», e il dito, se c'è, lo dice subito dopo.
+	tasto.button_down.connect(func() -> void: tasto.set_meta("col_dito", false))
 	tasto.gui_input.connect(func(evento: InputEvent) -> void: _dito_su_un_tasto(tasto, evento))
 	return tasto
 
@@ -599,6 +601,7 @@ func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 	if evento is InputEventScreenDrag:
 		_mira_col_dito(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenDrag).position)
 	elif evento is InputEventScreenTouch and evento.pressed:
+		tasto.set_meta("col_dito", true)
 		_comincia_a_mirare(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenTouch).position)
 		if tasto.has_meta("fuoco"):
 			# L'ultimo arrivato: se il telefono si è perso l'alzata di uno di prima, il fuoco non resta muto.
@@ -618,15 +621,16 @@ func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 				lancio_richiesto.emit()
 
 
-## Il bottone del fuoco ha detto «premuto». Col dito il colpo l'ha già deciso `_dito_su_un_tasto`, e il finto mouse del
-## telefono, che arriva prima, non deve farne partire un altro; col mouse vero, sul PC, il colpo è questo.
+## Il bottone ha detto «premuto». Col dito il colpo l'ha già deciso `_dito_su_un_tasto`, e il finto mouse del telefono non
+## deve farne partire un altro: né quando il dito si alza, né quando il bottone sparisce sotto il dito (chi viene preso col
+## pollice sul fuoco: il motore glielo dà per premuto, e il colpo restava in coda per il rientro). Col mouse vero il colpo è questo.
 func _fuoco_dal_bottone() -> void:
-	if _dito_fuoco == -1:
+	if not _tasto_fuoco.get_meta("col_dito", false):
 		_fuoco = true
 
 
 func _lancio_dal_bottone() -> void:
-	if _dito_lancia == -1:
+	if not _lancia.get_meta("col_dito", false):
 		lancio_richiesto.emit()
 
 

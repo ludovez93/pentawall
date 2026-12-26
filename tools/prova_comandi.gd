@@ -773,6 +773,24 @@ func _il_colpo_in_canna_si_perde(fuoco: Vector2, passo: Vector2) -> void:
 	await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + passo * 3)
 	_conta("e rientrati, il pollice rimasto giù gira ancora la visuale, senza sparare", _ha_girato(passo)
 			and _chiesto["colpi"] == 0, str(_chiesto))
+	# Quando un bottone sparisce sotto il dito il motore a volte lo dà per premuto (una volta su cinque, qui): non è un colpo.
+	var lanci := [0]
+	var conta_i_lanci := func() -> void: lanci[0] += 1
+	_comandi.lancio_richiesto.connect(conta_i_lanci)
+	for nome: String in ["_tasto_fuoco", "_lancia"]:
+		var tasto: Button = _comandi.get(nome)
+		_azzera_il_chiesto()
+		lanci[0] = 0
+		await _dal_motore(MotoreWeb.GIU, DESTRO, tasto.get_global_rect().get_center())
+		_comandi.fuori({"chi": "TORO", "come": "Rientri.", "tacche": true, "per": 1.0})
+		tasto.pressed.emit()
+		_leggi_il_chiesto()
+		_comandi.fuori({})
+		await _dal_motore(MotoreWeb.SU, DESTRO, tasto.get_global_rect().get_center())
+		_leggi_il_chiesto()
+		_conta("%s che sparisce sotto il dito non lascia niente in coda" % nome, _chiesto["colpi"] == 0 and lanci[0] == 0,
+				"%s, lanci %d" % [_chiesto, lanci[0]])
+	_comandi.lancio_richiesto.disconnect(conta_i_lanci)
 
 
 ## Con le due mani e le tre grandezze dei bottoni: si trascina dal fuoco verso il centro mentre l'altro pollice corre.
