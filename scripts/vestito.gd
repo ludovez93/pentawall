@@ -150,6 +150,7 @@ static func _tabelloni(arena: Arena, pianta: Dictionary, interi: Array) -> void:
 			riga.name = "riga_%d" % (k + 1) if k < 3 else "punti"
 			riga.font = Vestizione.carattere_insegne()
 			riga.font_size = 128
+			riga.text = Tribune.LETTERE
 			riga.pixel_size = alta / 128.0 * 0.86
 			riga.modulate = colori[k]
 			riga.outline_size = 0

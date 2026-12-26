@@ -57,8 +57,8 @@ func _lavora() -> void:
 	quit(1 if _errori > 0 else 0)
 
 
-## **Le lettere della partita nascono nella Home** (`LettereVisiera`): quello che i comandi veri scrivono deve essere fra
-## le scritte preparate, stesso carattere, stessa misura e stesso posto, o la prima volta il telefono si ferma.
+## **Le lettere della partita nascono nella Home** (`LettereVisiera`), alla misura con cui si gioca. Che ci siano tutte lo
+## dice `prova_lettere`.
 func _le_lettere() -> void:
 	root.size = Vector2i(SCHERMO.y, SCHERMO.x)
 	LettereVisiera._pronte_per = Vector2.ZERO
@@ -74,51 +74,7 @@ func _le_lettere() -> void:
 	var misura := root.get_visible_rect().size
 	_conta("le lettere della partita si preparano dalla Home, e poi il nodo se ne va",
 			LettereVisiera._pronte_per == misura and not root.has_node("lettere"))
-	var lettere := LettereVisiera.new(misura)
-	lettere.set_process(false)
-	lettere.visible = false
-	root.add_child(lettere)
-	var pronte := {}
-	for come: Callable in lettere.tutte(Modalita.scelta()):
-		for s: Array in LettereVisiera.raccogli(come):
-			pronte[_firma(s)] = true
-	lettere.queue_free()
-	await _tocca(porta.home(), "GIOCA")
-	while Time.get_ticks_msec() < scadenza + 60000 and not (current_scene is Arena):
-		await process_frame
-	var comandi := (current_scene as Arena).comandi()
-	var quadro: QuadroVisiera = comandi.get("_quadro")
-	var fuori: VisieraFuori = comandi.get("_fuori")
-	var mancano := []
-	for testo: String in LettereVisiera.cartelli(Modalita.scelta()) + ["SEI PRIMO!", "PUNTI DOPPI!"]:
-		comandi.annuncia(testo, "Ogni colpo vale il doppio" if testo == "PUNTI DOPPI!" else "1250 PUNTI" if testo == "SEI PRIMO!" else "")
-		mancano.append_array(LettereVisiera.raccogli(quadro._disegna_l_annuncio) + LettereVisiera.raccogli(quadro._disegna_la_parola))
-	comandi.annuncia("")
-	for chi: String in Arena.NOMI:
-		comandi.fuori({"chi": chi, "come": "Rientri con tre tacche piene.", "tacche": true, "per": Arena.STACCO})
-		mancano.append_array(LettereVisiera.raccogli(fuori._disegna_davanti))
-		comandi.fuori({})
-	var scritte := mancano.size()
-	mancano = mancano.filter(func(s: Array) -> bool: return not pronte.has(_firma(s))).map(func(s: Array) -> String: return s[4])
-	_conta("ci sono tutti gli annunci e «FUORI!», come li disegnano i comandi veri", scritte > 40 and mancano.is_empty(),
-			"%d scritte, mancano %s" % [scritte, mancano.slice(0, 5)])
-	# Un cartello nuovo dell'arena, scritto domani: le sue lettere devono esserci già.
-	var cerca := RegEx.create_from_string("_comandi\\.(annuncia|notizia)\\(\"([^\"]+)\"")
-	var senza := []
-	for trovato in cerca.search_all(FileAccess.get_file_as_string("res://scripts/arena.gd")):
-		var testo := trovato.get_string(2).replace("%s", "").replace("%d", "")
-		var note := ""
-		for modo in Modalita.NOMI.size():
-			note += "".join(LettereVisiera.cartelli(modo) if trovato.get_string(1) == "annuncia" else LettereVisiera.notizie(modo))
-		# Il cartello della manopola di prova del dardo: in partita non c'è.
-		if not testo.begins_with("DARDO") and Array(testo.split("")).any(func(l: String) -> bool: return not note.contains(l)):
-			senza.append(testo)
-	_conta("e le lettere di ogni cartello scritto nell'arena", senza.is_empty(), str(senza))
 	_in_fondo += 1
-
-
-static func _firma(s: Array) -> String:
-	return "%d %d %d %.3f %s" % [(s[0] as Font).get_instance_id(), s[1], s[2], (s[3] as Vector2).x, s[4]]
 
 
 ## **La prima volta** c'è il benvenuto, una volta sola: di lì si gioca, o si va al menù.

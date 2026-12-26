@@ -6,6 +6,8 @@ extends SceneTree
 ##   venti volte per modalità: mai una partita nuova, mai la Home, e il podio si vede. Poi un dito nuovo, appoggiato e
 ##   alzato su RIGIOCA, la fa partire.
 ## - Un dito già appoggiato dove compare RIGIOCA, alzato dopo, non la fa partire.
+## - **Lo SCONTRO dove non c'è il podio** (IL PAESE): due secondi di campo con la parola grande e chi ha vinto, poi la
+##   classifica; e le dita che battono, anche lì.
 ## - **In GARA, appena arrivati**, lo stesso.
 ##
 ## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_fine.gd [-- volte=20]
@@ -40,6 +42,22 @@ func _lavora() -> void:
 	await process_frame
 	root.size = Vector2i(874, 402)
 	Arena.modo_partita = true
+	await _apri(Mappe.DI_SERIE)
+	for modo in [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]:
+		await _quattro_dita(modo)
+	await _dito_gia_giu()
+	await _appena_arrivati()
+	_arena.queue_free()
+	await _apri("paese")
+	await _lo_scontro_senza_podio()
+	await _quattro_dita(Modalita.SCONTRO, " nel PAESE")
+	_conta("le prove sono arrivate in fondo", true)
+	print("\nFINE: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
+	quit(1 if _errori > 0 else 0)
+
+
+func _apri(mappa: String) -> void:
+	Arena.mappa = mappa
 	_arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(_arena)
 	await _attendi(func() -> bool: return bool(_arena.get("_sfida")), 30.0)
@@ -47,19 +65,32 @@ func _lavora() -> void:
 	_comandi.rigioca_richiesta.connect(func() -> void: _nuove += 1)
 	_comandi.uscita_richiesta.connect(func() -> void: _uscite += 1)
 	_vista = root.get_visible_rect().size
-	for modo in [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]:
-		await _quattro_dita(modo)
-	await _dito_gia_giu()
-	await _appena_arrivati()
-	_conta("le prove sono arrivate in fondo", true)
-	print("\nFINE: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
-	quit(1 if _errori > 0 else 0)
 
 
 # ------------------------------------------------------------------ le prove
 
-func _quattro_dita(modo: int) -> void:
-	var nome := Modalita.NOMI[modo]
+## Nelle mappe senza tribune il podio non c'è: fino al 26/12/2026 si saltava dritti alla classifica, mentre si sparava.
+func _lo_scontro_senza_podio() -> void:
+	for vince: String in ["TU", "LAMPO"]:
+		await _alla_fine_fra(Modalita.SCONTRO, 0.5)
+		for r: Dictionary in _arena.get("_concorrenti"):
+			r["punti"] = 1000 if r["nome"] == vince else 100
+		_comincia_a_battere()
+		await _batti(func() -> bool: return bool(_arena.get("_finita")), 3.0)
+		var quadro: QuadroVisiera = _comandi.get("_quadro")
+		var chi := String(quadro.get("_dettaglio"))
+		_conta("SCONTRO nel PAESE, vince %s: il campo si vede, con «TEMPO SCADUTO» e sotto chi ha vinto" % vince,
+				_comandi.testo_parola() == "TEMPO SCADUTO" and chi == ("Hai vinto tu!" if vince == "TU" else "Vince Lampo.")
+				and not _arena.in_festa() and not _comandi.fine_aperta() and not root.disable_3d, chi)
+		await _batti(func() -> bool: return _comandi.fine_aperta(), Arena.MOMENTO - 0.1)
+		var presto := _comandi.fine_aperta()
+		await _batti(func() -> bool: return _comandi.fine_aperta(), 0.3)
+		_alza_tutte()
+		_conta("e dopo due secondi, anche battendo, arriva la classifica", not presto and _comandi.fine_aperta(), "presto: %s" % presto)
+
+
+func _quattro_dita(modo: int, dove := "") -> void:
+	var nome := Modalita.NOMI[modo] + dove
 	var ripartite := 0
 	var uscite := 0
 	var senza_podio := 0
@@ -87,7 +118,7 @@ func _quattro_dita(modo: int) -> void:
 		non_riparte += 1 if _nuove != 1 else 0
 	_conta("%s: con quattro dita che battono non parte mai una partita nuova" % nome, ripartite == 0, "%d volte su %d" % [ripartite, _volte])
 	_conta("%s: e non si va mai alla Home" % nome, uscite == 0, "%d volte su %d" % [uscite, _volte])
-	if modo == Modalita.SCONTRO:
+	if modo == Modalita.SCONTRO and dove == "":
 		_conta("%s: il podio si vede anche mentre si batte" % nome, senza_podio == 0, "saltato %d volte su %d" % [senza_podio, _volte])
 	_conta("%s: dopo, un tocco su RIGIOCA la fa partire" % nome, non_riparte == 0, "%d volte su %d non è partita" % [non_riparte, _volte])
 

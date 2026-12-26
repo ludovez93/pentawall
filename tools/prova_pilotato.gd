@@ -154,6 +154,9 @@ var _limite := 0.0
 # nessuno in vista o vicino.
 const DiarioPosti := preload("res://tools/diario_posti.gd")
 var _posti: DiarioPosti
+## Le lettere nate dopo il VIA (`LettereVisiera`): in partita non ne deve nascere quasi nessuna.
+const ContaLettere := preload("res://tools/conta_lettere.gd")
+var _lettere := ContaLettere.new()
 var _da_solo := 0.0
 var _da_solo_massimo := 0.0
 var _da_solo_dove := ""
@@ -260,6 +263,8 @@ func _lavora() -> void:
 			chi.process_mode = Node.PROCESS_MODE_DISABLED
 			chi.global_position = Vector3(0, -80, 0)
 	_diario("VIA, sullo schermo %d × %d" % [root.size.x, root.size.y])
+	_lettere.ricomincia()
+	process_frame.connect(func() -> void: _lettere.guarda(root))
 	if Posti.e_a_posti(_arena.pianta()):
 		_posti = DiarioPosti.new(_arena)
 
@@ -318,6 +323,8 @@ func _lavora() -> void:
 		_diario("schermata finale: %s" % str(_comandi.dati_della_fine().get("motivo", "non c'è")))
 		await _riposa(75)
 	await _riposa(20)
+	_diario("lettere nate dopo il VIA: %d%s" % [_lettere.quante(), "".join(PackedStringArray(_lettere.nate.slice(0, 20).map(
+			func(n: Array) -> String: return "\n    %d  %s" % [n[0], String(n[1]).left(160)])))])
 	_fine("", modalita_di_prima)
 
 

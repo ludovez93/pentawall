@@ -68,6 +68,11 @@ static func filo(lato: int) -> Transform3D:
 			-(BORDO + GRADONI_FUORI + PASSO_FILA * float(FILE) - 0.14)))
 
 
+## Tutto quello che un tabellone può scrivere: le sue righe nascono con questo addosso, così le lettere si fanno preparando
+## l'arena e non una alla volta in partita (`LettereVisiera`).
+const LETTERE := "0123456789:°. suABCEFGILMNOPQRSTUVZ"
+
+
 ## Scrive i tabelloni: in testa la modalità e il tempo, sotto i primi tre coi punti.
 ## `righe` è la classifica dell'arena (`nome` e quello che `Comandi.valore_di` ne legge).
 ## Quello delle mappe a posti (`Vestito`) ha i punti in una colonna sua, `punti`: nelle righe restano i nomi.

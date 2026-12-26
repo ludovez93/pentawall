@@ -7,10 +7,16 @@ extends Control
 ## campo. Sul telefono erano i fermi della prima volta. Qui le stesse scritte si disegnano prima, invisibili, poche per
 ## fotogramma, mentre l'arena si prepara; quello che resta finisce sotto il conto alla rovescia.
 ##
-## **Le scritte non si ricopiano: le fa chi le disegna in partita** (`QuadroVisiera`, `VisieraFuori`), con la penna che
-## raccoglie invece di disegnare (`Penna.raccolta`). Conta anche il posto: spostata di un quarto di punto, per il motore è
-## un'altra lettera. Chi aggiunge un cartello in partita lo aggiunge qui (`prova_ingresso` guarda le lettere di quelli
-## dell'arena).
+## **Le scritte non si ricopiano: le fa chi le disegna in partita** (`QuadroVisiera`, `VisieraFuori`, `VisieraFine`), con la
+## penna che raccoglie invece di disegnare (`Penna.raccolta`). Conta anche il posto: spostata di un quarto di punto, per il
+## motore è un'altra lettera. Dove una scritta cambia coi numeri, e le sue lettere cadono ogni volta altrove, si preparano le
+## lettere una per una, in tutti e quattro i posti (`_a_quarti`).
+##
+## **Chi aggiunge una scritta in partita o alla fine la aggiunge qui**: `prova_lettere` gioca una partita per modalità e dice
+## quale manca.
+##
+## Prima quelle della partita, poi quelle della fine (`_poi`). Chi tocca GIOCA appena si apre il gioco se le trova da finire in
+## campo: lì se ne fa una a fotogramma.
 
 ## Quanto si lavora: un quarto del fotogramma appena passato (a sessanta sono quattro millesimi), la metà se si è già toccato
 ## GIOCA e mancano i secondi del conto. Mai meno del minimo né più del massimo, in millesimi.
@@ -18,8 +24,7 @@ const PARTE := 0.25
 const PARTE_DI_FRETTA := 0.5
 const MINIMO := 4.0
 const MASSIMO := 30.0
-## Fino a che numero si preparano i punti: si va di venticinque in venticinque.
-const PUNTI_FINO_A := 2000
+const CIFRE := "0123456789"
 
 static var _pronte_per := Vector2.ZERO
 static var _modi := {}
@@ -27,12 +32,16 @@ static var _al_lavoro: LettereVisiera = null
 
 ## Quello che manca da raccogliere, e le scritte raccolte: `[font, corpo, contorno, dove, testo]`.
 var _da_raccogliere: Array[Callable] = []
+var _poi: Array[Callable] = []
 var _scritte: Array = []
 var _quanto := MINIMO
-## I secondi di fretta che restano.
+## I secondi di fretta che restano; finiti, si sta giocando.
 var _fretta := 0.0
+var _in_campo := false
+var _u := 1.0
 var _quadro := QuadroVisiera.new()
 var _fuori := VisieraFuori.new()
+var _fine := VisieraFine.new()
 
 
 ## Una volta per misura dello schermo e per modalità: finché lo schermo non cambia, le lettere fatte restano. Il nodo sta
@@ -48,14 +57,22 @@ static func prepara(da: Node, fretta := 0.0) -> void:
 		if _al_lavoro != null:
 			_al_lavoro.queue_free()
 			_al_lavoro = null
-	if not _modi.has(modo):
+	# Il podio c'è solo nello SCONTRO, dove ci sono le tribune (`Arena._festa_possibile`).
+	var podio := modo == Modalita.SCONTRO and bool(Mappe.dati(Arena.mappa).get("apertura", false)) and not _modi.has("podio")
+	if podio or not _modi.has(modo):
 		if _al_lavoro == null:
 			_al_lavoro = LettereVisiera.new(misura)
 			da.get_tree().root.add_child(_al_lavoro)
-		_al_lavoro._da_raccogliere.append_array(_al_lavoro.tutte(modo, _modi.is_empty()))
-		_modi[modo] = true
+		if not _modi.has(modo):
+			_al_lavoro._da_raccogliere.append_array(_al_lavoro.della_partita(modo, _modi.is_empty()))
+			_al_lavoro._poi.append_array(_al_lavoro.della_fine(modo, _modi.is_empty()))
+			_modi[modo] = true
+		if podio:
+			_al_lavoro._poi.append_array(_al_lavoro.del_podio())
+			_modi["podio"] = true
 	if _al_lavoro != null:
 		_al_lavoro._fretta = fretta
+		_al_lavoro._in_campo = fretta > 0.0
 		_al_lavoro.set_process(true)
 
 
@@ -71,8 +88,9 @@ func _init(misura: Vector2) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	modulate.a = 0.0
 	size = misura
+	_u = Visiera.unita(misura)
 	# Dentro l'albero, o non saprebbero quanto è grande lo schermo; spenti, perché qui si leggono e basta.
-	for chi: Control in [_quadro, _fuori]:
+	for chi: Control in [_quadro, _fuori, _fine]:
 		chi.visible = false
 		chi.process_mode = Node.PROCESS_MODE_DISABLED
 		add_child(chi)
@@ -85,8 +103,10 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_quanto = clampf(delta * 1000.0 * (PARTE_DI_FRETTA if _fretta > 0.0 else PARTE), MINIMO, MASSIMO)
+	if _in_campo and _fretta <= 0.0:
+		_quanto = 0.0
 	_fretta -= delta
-	if _scritte.is_empty() and _da_raccogliere.is_empty():
+	if _scritte.is_empty() and _da_raccogliere.is_empty() and _poi.is_empty():
 		queue_free()
 	else:
 		queue_redraw()
@@ -94,13 +114,16 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var da := Time.get_ticks_usec()
-	while Time.get_ticks_usec() - da < _quanto * 1000.0:
+	var fatte := 0
+	while fatte == 0 or Time.get_ticks_usec() - da < _quanto * 1000.0:
 		if _scritte.is_empty():
-			if _da_raccogliere.is_empty():
+			var coda := _poi if _da_raccogliere.is_empty() else _da_raccogliere
+			if coda.is_empty():
 				return
-			_scritte = raccogli(_da_raccogliere.pop_front())
+			_scritte = raccogli(coda.pop_front())
 			continue
 		var s: Array = _scritte.pop_back()
+		fatte += 1
 		if int(s[2]) > 0:
 			draw_string_outline(s[0], s[3], s[4], HORIZONTAL_ALIGNMENT_LEFT, -1, s[1], s[2])
 		else:
@@ -118,9 +141,13 @@ static func raccogli(come: Callable) -> Array:
 
 # ------------------------------------------------------------------ che cosa si scrive in partita
 
+func tutte(modo: int, da_capo := true) -> Array[Callable]:
+	return della_partita(modo, da_capo) + della_fine(modo, da_capo) + del_podio()
+
+
 ## Dalla più urgente: quello che c'è entrando in campo, i colpi, «FUORI!», gli annunci, le sfere, i punti. `da_capo`: anche
 ## quello che è uguale in tutte le modalità.
-func tutte(modo: int, da_capo := true) -> Array[Callable]:
+func della_partita(modo: int, da_capo := true) -> Array[Callable]:
 	var fuori: Array[Callable] = []
 	if da_capo:
 		for d in 10:
@@ -135,54 +162,114 @@ func tutte(modo: int, da_capo := true) -> Array[Callable]:
 		var con_parola: Array[String] = [Comandi.testo_del_colpo(50, 1), Comandi.testo_del_colpo(100, 1), Comandi.TESTO_FERMATO]
 		for punti: int in Pillole.VALORI:
 			con_parola.append("+%d BOTTINO" % punti)
-		for punti in [100, 200, 400]:
+		# I bersagli, e gli stessi coi PUNTI DOPPI.
+		for punti in [100, 200, 400, 800]:
 			con_parola.append(Comandi.testo_del_colpo(punti, 0, true))
 		for testo in con_parola:
 			fuori.append(_sul_campo.bind(testo, Comandi.PUNTI_CON_PAROLA, 14, Comandi.PUNTI_CON_PAROLA))
 	var come: String = {Modalita.SCONTRO: "Rientri con tre tacche piene.", Modalita.GARA: "Riparti dalla partenza.",
 			Modalita.PALLA: "Rientri lontano da tutti."}[modo]
-	for chi: String in Arena.NOMI:
+	for chi: String in Arena.NOMI + [""]:
 		fuori.append(_chi_ti_prende.bind(chi, come))
 	if modo == Modalita.GARA:
-		fuori.append(_chi_ti_prende.bind("TORO", "Riparti dalla bandiera 1."))
+		for i in range(1, Bandiere.COLORI.size()):
+			fuori.append(_chi_ti_prende.bind("TORO", "Riparti dalla bandiera %d." % i))
+		# Il numero della bandiera nel suo disco: segue la freccia, e cade dappertutto.
+		fuori.append(_a_quarti.bind("1234567", 32.0 / _u, Visiera.S_TITOLO))
+		for i in Bandiere.COLORI.size() + 1:
+			fuori.append(_le_bandiere.bind(i))
 		fuori.append(_la_parola.bind("TRAGUARDO!", "Gli altri hanno %d secondi" % int(Arena.ULTIMI)))
+		for posto in range(2, 7):
+			fuori.append(_la_parola.bind("TRAGUARDO!", "Sei arrivato %d°" % posto))
+		fuori.append(_chi_guarda_gli_arrivi)
 	else:
 		fuori.append(_la_parola.bind("PUNTI DOPPI!", "Ogni colpo vale il doppio"))
-	for testo in cartelli(modo):
-		fuori.append(_il_cartello.bind(testo))
+	fuori.append(_la_parola.bind("SEI PRIMO!", ""))
+	var detti := cartelli(modo)
+	for testo: String in detti:
+		fuori.append(_il_cartello.bind(testo, detti[testo]))
 	for testo in notizie(modo):
 		fuori.append(_la_notizia.bind(testo))
 	if da_capo:
+		# I potenziamenti sotto l'orologio, coi secondi: con due o tre insieme ognuno sta in un posto diverso.
+		var effetti := "Rallentato"
 		for tipo: String in Potenziamenti.TIPI:
-			fuori.append(_i_secondi.bind(Esito.nome(String(Potenziamenti.TIPI[tipo]["nome"])), int(Potenziamenti.TIPI[tipo]["durata"])))
-		for punti in range(25, PUNTI_FINO_A, 25):
-			fuori.append(_i_punti.bind(punti))
+			effetti += Esito.nome(String(Potenziamenti.TIPI[tipo]["nome"]))
+		fuori.append(_a_quarti.bind(CIFRE + ":" + effetti, 13.5, Visiera.S_FORTE, true))
+		# I punti accanto ai nomi, sotto il posto, e sotto «SEI PRIMO!».
+		fuori.append(_a_quarti.bind(CIFRE + ":", 13.5, QuadroVisiera.S_RIGA, true))
+		fuori.append(_a_quarti.bind(CIFRE, 15, QuadroVisiera.S_SOTTO, true))
+		fuori.append(_a_quarti.bind(CIFRE + "PUNTI", 15, Visiera.S_NOME, true))
 	return fuori
 
 
-## Gli annunci al centro di una modalità.
-static func cartelli(modo: int) -> Array[String]:
-	var fuori: Array[String] = ["NON SEI PIÙ PRIMO", "TI HANNO COLPITO"]
+## Quello che c'è dal fischio alla classifica (`Arena._finisci_la_partita`, `VisieraFine`).
+func della_fine(modo: int, da_capo := true) -> Array[Callable]:
+	var fuori: Array[Callable] = []
+	var perche: Array[String] = ["TEMPO SCADUTO"]
+	if modo != Modalita.SCONTRO:
+		perche.append("TUTTI AL TRAGUARDO" if modo == Modalita.GARA else "GOL DORATO")
+	for testo in perche:
+		fuori.append(_la_parola.bind(testo, "", true))
+	for chi: String in ["TU"] + Arena.NOMI:
+		var righe := [{"nome": chi, "tu": chi == "TU"}]
+		fuori.append(_la_parola.bind(perche[0], Esito.chi_ha_vinto(modo, righe, "", 1), true))
+		if modo == Modalita.PALLA:
+			fuori.append(_la_parola.bind(perche[0], Esito.chi_ha_vinto(modo, righe, chi), true))
+	if modo == Modalita.GARA:
+		fuori.append(_la_parola.bind(perche[0], Esito.chi_ha_vinto(modo, [], "", 0), true))
+	for posto in range(1, 7):
+		fuori.append(_la_classifica.bind(modo, posto))
+	if da_capo:
+		for stile: Dictionary in [VisieraFine.S_TUA, VisieraFine.S_ALTRI]:
+			fuori.append(_a_quarti.bind(CIFRE + "su", 17, stile))
+		fuori.append(_a_quarti.bind(CIFRE + "Nessun colpi a segno: il tuo primo nuovo record è!.", 14, VisieraFine.S_PRIMA))
+		fuori.append(_a_quarti.bind(CIFRE + "colpi a segno: il tuo primo nuovo record è!.", 13, VisieraFine.S_PRIMA_STRETTA))
+		fuori.append(_a_quarti.bind("abcdefghilmnopqrstuvzèìù023456:.,ATBQLNGHS", 15, Visiera.S_DESCRIZIONE))
+		fuori.append(_a_quarti.bind(CIFRE + "abcdeglmnoprstuvù:.,!PINO", 13.5, Visiera.S_DESCRIZIONE))
+	if modo == Modalita.GARA:
+		for stile: Dictionary in [VisieraFine.S_TUA, VisieraFine.S_ALTRI]:
+			fuori.append(_a_quarti.bind(":,bandiere", 17, stile))
+	return fuori
+
+
+## La festa dello SCONTRO: il posto, e chi ha vinto coi suoi punti (`Arena._apri_la_festa`).
+func del_podio() -> Array[Callable]:
+	var fuori: Array[Callable] = []
+	for posto in range(1, 7):
+		fuori.append(_la_parola.bind(Esito.titolo(posto), "", true))
+	fuori.append(_a_quarti.bind(CIFRE + "Vince con punti" + "".join(PackedStringArray(Arena.NOMI.map(Esito.nome))), 20, Visiera.S_NOME, true))
+	return fuori
+
+
+## Gli annunci al centro di una modalità, ognuno con la riga che lo spiega.
+static func cartelli(modo: int) -> Dictionary:
+	var fuori := {"NON SEI PIÙ PRIMO": "", "TI HANNO COLPITO": ""}
 	for chi: String in Arena.NOMI:
-		fuori.append("TI HA COLPITO %s" % chi)
-		fuori.append("%s TI HA RALLENTATO" % chi)
-		if modo == Modalita.SCONTRO:
-			for punti in [25, 50]:
-				fuori.append("%s TI RUBA %d PUNTI" % [chi, punti])
-		elif modo == Modalita.GARA:
-			fuori.append("%s È ARRIVATO: HAI %d SECONDI" % [chi, int(Arena.ULTIMI)])
+		fuori["TI HA COLPITO %s" % chi] = ""
+		fuori["%s TI HA RALLENTATO" % chi] = ""
+		if modo == Modalita.GARA:
+			fuori["%s È ARRIVATO: HAI %d SECONDI" % [chi, int(Arena.ULTIMI)]] = ""
+		else:
+			for punti in [25, 50, 75, 100]:
+				fuori["%s TI RUBA %d PUNTI" % [chi, punti]] = ""
 	for avviso: Dictionary in Arena.AVVISI_TEMPO:
-		fuori.append(String(avviso["cosa"]))
+		fuori[String(avviso["cosa"])] = ""
 	for tipo: String in Potenziamenti.TIPI:
-		fuori.append(String(Potenziamenti.TIPI[tipo]["nome"]) + "!")
+		fuori[String(Potenziamenti.TIPI[tipo]["nome"]) + "!"] = ""
 	if modo == Modalita.GARA:
 		for i in Bandiere.COLORI.size():
-			fuori.append("BANDIERA %d PRESA!" % (i + 1))
-			fuori.append("PRIMA LA BANDIERA %d" % (i + 1))
+			fuori["BANDIERA %d PRESA!" % (i + 1)] = ""
+			fuori["PRIMA LA BANDIERA %d" % (i + 1)] = ""
 	elif modo == Modalita.PALLA:
-		for colore: String in Arena.NOMI_PALLE:
-			fuori.append("PALLA %s: %d PUNTI" % [colore, 100])
-		fuori.append_array(["GOL! +100 PUNTI", "GOL! +250 PUNTI", "ORA SEGNA LA DORATA!"])
+		for i in Palla.VALORI.size():
+			fuori["PALLA %s: %d PUNTI" % [Arena.NOMI_PALLE[i], Palla.VALORI[i]]] = ""
+			for volte in [1, 2]:
+				fuori["GOL! +%d PUNTI" % (Palla.VALORI[i] * volte)] = "Ti mancano dei colori: si continua." if i == Palla.DORATA else ""
+		fuori["HAI TUTTI I COLORI"] = "Se segni la dorata, è finita."
+		for chi: String in Arena.NOMI:
+			fuori["%s HA TUTTI I COLORI" % chi] = "Se segna la dorata, è finita."
+			fuori["%s SEGNA LA DORATA" % chi] = "Ma gli mancano dei colori: si continua."
 	return fuori
 
 
@@ -196,9 +283,8 @@ static func notizie(modo: int) -> Array[String]:
 		for punti in [100, 200, 400]:
 			fuori.append("%s prende %d punti" % [chi, punti])
 		if modo == Modalita.GARA:
-			fuori.append("%s è arrivato %d°" % [chi, fuori.size() % 6 + 1])
-		elif modo == Modalita.PALLA:
-			fuori.append("Gol dorato di %s" % chi)
+			for posto in range(2, 7):
+				fuori.append("%s è arrivato %d°" % [chi, posto])
 	if modo == Modalita.GARA:
 		for i in Bandiere.COLORI.size():
 			fuori.append("Bandiera %d presa" % (i + 1))
@@ -215,12 +301,12 @@ func _la_fascia(tempo: String, nome: String, cifra: int) -> void:
 	_quadro.call("_draw")
 
 
-## I punti dove si leggono: accanto ai nomi, sotto il posto, e sotto «SEI PRIMO!».
-func _i_punti(punti: int) -> void:
-	_quadro.sotto = "%d punti" % punti
-	_quadro.righe = [{"posizione": 1, "nome": "Tu", "punti": punti, "tu": true}, {"posizione": 2, "nome": "Toro", "punti": punti}]
+## Le bandiere al posto dei punti: sotto il tuo posto, e accanto ai nomi.
+func _le_bandiere(quante: int) -> void:
+	var su := " su %d" % Bandiere.COLORI.size()
+	_quadro.sotto = Esito.bandiere(quante) + su
+	_quadro.righe = [{"posizione": 1, "nome": "Tu", "testo": str(quante) + su, "tu": true}, {"posizione": 2, "nome": "Toro", "testo": str(quante) + su}]
 	_quadro.call("_draw")
-	_la_parola("SEI PRIMO!", "%d PUNTI" % punti)
 
 
 func _la_notizia(testo: String) -> void:
@@ -229,22 +315,48 @@ func _la_notizia(testo: String) -> void:
 	_quadro.notizia("")
 
 
-## Un potenziamento sotto l'orologio, con tutti i suoi secondi.
-func _i_secondi(nome: String, durata: int) -> void:
-	for resto in range(1, durata + 1):
-		_quadro.effetti = [{"testo": "%s %d" % [nome, resto], "colore": Visiera.ORO}]
-		_quadro.call("_draw")
-	_quadro.effetti = []
-
-
-func _il_cartello(testo: String) -> void:
-	_quadro.annuncia(testo)
+func _il_cartello(testo: String, dettaglio := "") -> void:
+	_quadro.annuncia(testo, QuadroVisiera.VITA_ANNUNCIO, dettaglio)
 	_quadro.call("_disegna_l_annuncio")
 
 
-func _la_parola(testo: String, dettaglio: String) -> void:
-	_quadro.parola(testo, dettaglio)
+func _la_parola(testo: String, dettaglio: String, della_fine_ := false) -> void:
+	_quadro.parola(testo, dettaglio, 1.5, della_fine_)
 	_quadro.call("_disegna_la_parola")
+
+
+## La riga che si legge mentre arrivano gli altri (`Comandi._disegna_il_mirino`).
+func _chi_guarda_gli_arrivi() -> void:
+	var p := Penna.new(self, _u)
+	Comandi.tocca_per_la_classifica(p, Visiera.largo(size))
+	p.posa()
+
+
+## La schermata finale in un posto di arrivo: il titolo, le colonne, i nomi, i bottoni. I numeri e le frasi, che cambiano ogni
+## volta, si preparano a parte.
+func _la_classifica(modo: int, posto: int) -> void:
+	var righe := []
+	for i in 6:
+		righe.append({"posizione": i + 1, "nome": Esito.nome((["TU"] + Arena.NOMI)[i]), "tu": i == 0, "valore": "", "gol": "",
+				"eliminazioni": "", "colpi": 0, "tiri": 0})
+	_fine.set("_dati", {"titolo": Esito.titolo(posto), "motivo": "", "misura": Arena.misura_della_fine(modo),
+			"coi_gol": modo == Modalita.PALLA, "righe": righe, "su_di_te": []})
+	_fine.call("_disegna_davanti")
+	for b in _fine.get_children():
+		if b is BottoneVisiera:
+			b.call("_draw")
+
+
+## Le stesse lettere, una per una, in tutti e quattro i posti in cui il motore le distingue (lo spazio compreso: lo conta).
+func _a_quarti(lettere: String, corpo: float, stile: Dictionary, ombra := false) -> void:
+	var p := Penna.new(self, _u)
+	var viste := {}
+	for lettera in " " + lettere:
+		if not viste.has(lettera):
+			viste[lettera] = true
+			for quarto in 4:
+				p.scritta(lettera, 0.25 * quarto / _u, 0.0, corpo, stile, Visiera.BIANCO, Penna.SINISTRA, ombra)
+	p.posa()
 
 
 func _il_consiglio(modo: int, quale: String) -> void:

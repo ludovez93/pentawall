@@ -22,6 +22,9 @@ const C_GOL := 560.0
 const POSTO_SU_DI_TE := 232.0
 const S_PRIMA := {"peso": 740, "largo": 106, "lettere": 0.0, "parole": 0.0}
 const S_PRIMA_STRETTA := {"peso": 740, "largo": 100, "lettere": 0.0, "parole": 0.0}
+## Le righe della tabella: la tua, e le altre.
+const S_TUA := {"peso": 800, "largo": 112, "lettere": 0.0, "parole": 0.0}
+const S_ALTRI := {"peso": 560, "largo": 104, "lettere": 0.0, "parole": 0.0}
 ## Le righe entrano una dopo l'altra, dall'ultima alla prima.
 const FRA_LE_RIGHE := 0.06
 const ENTRA := 0.18
@@ -90,7 +93,7 @@ func _disegna(p: Penna) -> void:
 		var tu := bool(r["tu"])
 		var b := PRIMA_RIGA + i * RIGA
 		p.alfa = smoothstep(0.0, ENTRA, eta - FRA_LE_RIGHE * (righe.size() - 1 - i))
-		var stile := {"peso": 800 if tu else 560, "largo": 112 if tu else 104, "lettere": 0.0, "parole": 0.0}
+		var stile := S_TUA if tu else S_ALTRI
 		var tinta := Visiera.BIANCO if tu else Color("d3d1cc")
 		if tu:
 			p.righe(X, C_COLPI, b + 6.5, Visiera.ORO, 1.5)

@@ -1094,10 +1094,14 @@ func _disegna_il_mirino() -> void:
 	var p := Penna.new(_mirino, Visiera.unita(_mirino.size))
 	var w := Visiera.largo(_mirino.size)
 	if _guarda:
-		p.scritta("Tocca per vedere la classifica.", w * 0.5, 372, 15, Visiera.S_NOME, Visiera.BIANCO, Penna.CENTRO, true)
+		tocca_per_la_classifica(p, w)
 	else:
 		TastiVisiera.mirino(p, w * 0.5, Visiera.ALTO * 0.5)
 	p.posa()
+
+
+static func tocca_per_la_classifica(p: Penna, w: float) -> void:
+	p.scritta("Tocca per vedere la classifica.", w * 0.5, 372, 15, Visiera.S_NOME, Visiera.BIANCO, Penna.CENTRO, true)
 
 
 func _disegna_la_leva() -> void:

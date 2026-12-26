@@ -107,8 +107,9 @@ const DURATA_GARA := 120.0
 const ULTIMI := Esito.ULTIMI
 ## Quanto resta al centro il cartello che lo dice.
 const AVVISO_DEGLI_ULTIMI := 3.0
-## **La fine della PALLA e della GARA ha il suo momento** (tappa 20, passo D): il campo fermo, la parola grande che dice che
-## cosa l'ha chiusa e chi è stato, poi la classifica. Prima era un taglio secco, una volta con la palla in mano.
+## **La fine ha il suo momento** (tappa 20, passo D): il campo fermo, la parola grande che dice che cosa l'ha chiusa e chi ha
+## vinto, poi la classifica. Prima era un taglio secco, una volta con la palla in mano. Vale dovunque non ci sia la festa del
+## podio, che il suo momento ce l'ha già: lo SCONTRO nelle mappe senza tribune compreso.
 const MOMENTO := 2.0
 ## In gara restano TURBO, FULMINE, FANTASMA e RADAR; PUNTI DOPPI e LADRO parlano di punti,
 ## e qui non ce ne sono. Per lo stesso motivo i bersagli bonus si fanno da parte.
@@ -2039,7 +2040,7 @@ func _si_vedono(uno: Node3D, altro: Node3D) -> bool:
 ## traguardo (la settima bandiera, la dorata in porta). Il campo si ferma, la classifica
 ## si apre tutta e sopra arriva il podio con RIGIOCA: è il momento per cui esiste la
 ## tappa 7, perché è lì che si vede se una partita ne chiama un'altra.
-## `perche` è la parola grande del momento finale (GARA e PALLA); vuota, si va dritti alla classifica.
+## `perche` è la parola grande del momento finale; vuota (chi salta gli arrivi della GARA), si va dritti alla classifica.
 func _finisci_la_partita(per_traguardo := false, perche := "") -> void:
 	if _finita:
 		return
@@ -2079,7 +2080,7 @@ func _finisci_la_partita(per_traguardo := false, perche := "") -> void:
 		return
 	for bot in avversari():
 		bot.in_festa(true)
-	if perche != "" and (_gara or _palla):
+	if perche != "":
 		_podio_in_attesa = dati
 		_momento = MOMENTO
 		_comandi.annuncia("")
@@ -2139,9 +2140,14 @@ func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
 			"eliminazioni": int(mia["eliminazioni"])}
 	return {"titolo": Esito.titolo(posto), "posto": posto,
 			"motivo": Esito.motivo(modo, righe, posto, _dorata_di, _arrivati),
-			"misura": "Tempo" if _gara else "Punti", "coi_gol": _palla, "righe": tabella,
+			"misura": misura_della_fine(modo), "coi_gol": _palla, "righe": tabella,
 			"su_di_te": Esito.su_di_te(modo, numeri, Preferenze.segna_la_partita(modo, numeri)),
 			"mappa": _mappa}
+
+
+## Come si chiama la colonna del risultato: la prepara anche `LettereVisiera`.
+static func misura_della_fine(modo: int) -> String:
+	return "Tempo" if modo == Modalita.GARA else "Punti"
 
 
 ## Un'altra partita, a un tocco: stesso posto, punti e tempo da zero. È la

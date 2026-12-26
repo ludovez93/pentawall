@@ -209,6 +209,7 @@ static func _scritta(grande: float, colore: Color) -> Label3D:
 	var riga := Label3D.new()
 	riga.font = Vestizione.carattere_insegne()
 	riga.font_size = 128
+	riga.text = Tribune.LETTERE
 	riga.pixel_size = grande
 	riga.modulate = colore
 	riga.outline_size = 0

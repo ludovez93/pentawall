@@ -371,7 +371,8 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 
 	var comparsa := _la_comparsa()
 	arena.add_child(comparsa)
-	var targhetta := Avversario.targhetta("QUARZO")
+	# Coi nomi di tutti: le loro lettere nascono qui, e non mentre entrano in campo.
+	var targhetta := Avversario.targhetta("".join(PackedStringArray(Arena.NOMI)))
 	targhetta.position = Vector3(0.0, 2.1, 0.0)
 	comparsa.add_child(targhetta)
 	var tacche := Avversario.striscia_di_tacche()

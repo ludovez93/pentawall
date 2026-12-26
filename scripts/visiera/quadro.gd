@@ -8,6 +8,7 @@ extends Control
 const VELO := 84.0
 ## Le righe piccole: una misura sola, che è un disegno in meno per ogni stile in più.
 const S_RIGA := {"peso": 600, "largo": 100, "lettere": 0.0, "parole": 0.0}
+const S_SOTTO := {"peso": 720, "largo": 108, "lettere": 0.0, "parole": 0.0}
 const VITA_NOTIZIA := 3.2
 ## L'annuncio al centro: il posto, e quanto dura quando nessuno dice altro.
 const ANNUNCIO_Y := 88.0
@@ -291,8 +292,7 @@ func _draw() -> void:
 	# Il tuo posto, attaccato al bordo destro.
 	p.dx = w - Visiera.LARGO
 	p.scritta("%d°" % posto, 812, 43, 33, Visiera.S_TITOLO, Visiera.BIANCO, Penna.DESTRA, true)
-	p.scritta(sotto, 752, 31, 15, {"peso": 720, "largo": 108, "lettere": 0.0, "parole": 0.0}, Visiera.BIANCO,
-			Penna.DESTRA, true)
+	p.scritta(sotto, 752, 31, 15, S_SOTTO, Visiera.BIANCO, Penna.DESTRA, true)
 	if tacche >= 0:
 		for i in Arena.COLPI_PER_USCIRE:
 			p.tacca(672 + i * 28, 39, 24, 9, i < tacche)
