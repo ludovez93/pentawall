@@ -266,6 +266,11 @@ func _i_consigli() -> void:
 	await _attendi(func() -> bool: return comandi.testo_del_consiglio() != "", 2000)
 	_conta("poi il secondo, uno alla volta", comandi.testo_del_consiglio() == Consigli.TESTI[Modalita.PALLA][1][0],
 			comandi.testo_del_consiglio())
+	palle.lascia_tutte(tu)
+	await process_frame
+	await process_frame
+	_conta("persa la palla si spegne: la freccia torna alle palle, e «portala alla porta» confonderebbe",
+			comandi.testo_del_consiglio() == "" and _arena.guida().cosa == "palla", comandi.testo_del_consiglio())
 	_arena.chiudi_sfida()
 	_arena.avvia_sfida()
 	await _entrano_tutti(5)
