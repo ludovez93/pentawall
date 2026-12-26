@@ -187,4 +187,6 @@ func _numero() -> Label3D:
 	scritta.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	scritta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	Avversario.a_misura_fissa(scritta)
+	# Le cifre nascono con l'arena, non sotto la prima pillola: ognuna costa una pagina di lettere alla scheda.
+	scritta.text = " ".join(VALORI.map(func(v: int) -> String: return str(v)))
 	return scritta

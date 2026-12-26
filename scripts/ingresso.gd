@@ -60,6 +60,12 @@ func _ready() -> void:
 	add_child(Suoni.new())
 	Suoni.musica("musica_ingresso")
 	_prepara_l_arena()
+	# Aperto in piedi e poi girato: le lettere si preparano alla misura con cui si gioca.
+	get_viewport().size_changed.connect(_prepara_le_lettere)
+
+
+func _prepara_le_lettere() -> void:
+	LettereVisiera.prepara(self)
 
 
 ## Quello che si chiede scrivendo l'indirizzo della pagina: serve a chi misura dal browser.
@@ -300,6 +306,7 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	Arena.in_preparazione = false
 	await arena.preparata
 	_avanti(0.15)
+	_prepara_le_lettere()
 	await _scalda_l_arena(arena, giro)
 	if giro != _giro:
 		return
