@@ -480,6 +480,8 @@ func _la_partita() -> void:
 	# chiude la partita. Gli si ridà un bersaglio: su un avversario già fermo la prova
 	# qui sotto passerebbe senza dimostrare niente.
 	bot.punta_a(giocatore)
+	# Rientrando ci si può cadere sopra i PUNTI DOPPI: qui si guarda quanto vale il colpo da solo.
+	((_arena.get_node("potenziamenti") as Potenziamenti).get("_effetti") as Dictionary).erase(giocatore.get_instance_id())
 	bot.incassa(5, giocatore)
 	await process_frame
 	await process_frame
@@ -728,6 +730,10 @@ func _i_bersagli_bonus(pianta: Dictionary) -> void:
 	altro.global_position = Vector3(0, -60, 0)
 	tiratore.punta_a(null)
 	var punti_prima := _punti_di(tiratore)
+	# Col livello più preciso: qui si prova che tira e che i punti sono suoi, non se ha fortuna. In paese il disco è a
+	# ventisei metri, e a «facile» in dieci secondi lo prendeva due volte su tre (misurato il 26/12/2026, anche sul
+	# codice di prima).
+	tiratore.imposta_livello(Avversario.TARATURE.size() - 1)
 	attesa = Time.get_ticks_msec()
 	while da_100.acceso() and Time.get_ticks_msec() - attesa < 10000:
 		await physics_frame

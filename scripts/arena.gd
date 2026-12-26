@@ -2928,7 +2928,7 @@ func _guida_verso_la_palla(delta: float) -> void:
 			_guida.colore)
 	# Dritti sulla cosa, e in vista: basta la colonna, e la freccia sul bordo se si guarda altrove. Se no il
 	# segnalino sul punto della strada da raggiungere.
-	_comandi.freccia(_guida.passo + Vector3(0, 1.4, 0), _guida.colore, _guida.cosa, not _guida.dritto)
+	_comandi.freccia(_guida.mostrato + Vector3(0, 1.4, 0), _guida.colore, _guida.cosa, not _guida.dritto)
 
 
 func guida() -> GuidaPalla:
@@ -2958,6 +2958,8 @@ func _segui_i_consigli() -> void:
 	elif _e_il_momento(quale):
 		var detto := Consigli.testo(_modalita, quale)
 		_comandi.consiglia(detto[0], detto[1])
+	else:
+		_comandi.consiglia("")
 
 
 func _consiglio_seguito(quale: int) -> bool:
@@ -2987,7 +2989,10 @@ func _e_il_momento(quale: int) -> bool:
 	if _gara and quale == 2:
 		return _bandiere_di(_giocatore) >= 5
 	if _palla and quale >= 1:
-		return not _palle.portate_da(_giocatore).is_empty() or _comandi.testo_del_consiglio() != ""
+		# Persa la palla si torna a cercarne una: «portala verso la porta» con la freccia che va a una palla confonde. Mentre
+		# quella lanciata vola, il consiglio resta.
+		return not _palle.portate_da(_giocatore).is_empty() or _palle.palle().any(
+				func(p: Palla) -> bool: return p.libera() and p.lanciata_da == _giocatore)
 	return true
 
 

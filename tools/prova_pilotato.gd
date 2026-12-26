@@ -22,7 +22,7 @@ extends SceneTree
 ## Uso (vuole la finestra):
 ##   godot --path . --resolution 1280x585 --fixed-fps 30
 ##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [senza_leva] [video] [avversari]
-##       [mappa=piana] [secondi=180] [fino_in_fondo] [pausa]
+##       [mappa=piana] [secondi=180] [fino_in_fondo] [pausa] [solo_freccia] [prima_volta]
 ## Le mappe nuove si giocano solo nello SCONTRO. Su di loro il pilota dice anche **in che posti è
 ## passato**, e per quanto; e, su tutte, **il tempo più lungo senza un avversario in vista o a
 ## portata** (entro 15 m). `secondi` allunga la partita, che di suo è di un minuto.
@@ -48,6 +48,7 @@ extends SceneTree
 ##   camera dal mezzo del corpo, la stessa con cui l'avversario spegne contorno e nome.
 ## `fino_in_fondo` non si ferma quando il pilota ha finito il suo: aspetta la schermata finale (in GARA i venti
 ## secondi degli altri) e la guarda per qualche secondo.
+## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA.
 ## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da
 ## montare con ffmpeg a 30 al secondo. Il registratore di Godot (`--write-movie`) non va:
 ## scrive alla misura base del progetto, 1280 × 720, e taglia i lati dello schermo del
@@ -149,6 +150,7 @@ var _da_solo_dove := ""
 # I cartelli al centro: `{"t", "testo"}`. Uno nuovo si riconosce dal suo tempo che risale.
 var _annunci: Array[Dictionary] = []
 var _resta_annuncio := 0.0
+var _consiglio := ""
 
 
 func _initialize() -> void:
@@ -173,6 +175,10 @@ func _lavora() -> void:
 			_limite = float(a.trim_prefix("secondi="))
 	_senza_leva = argomenti.has("senza_leva")
 	_prova_la_pausa = argomenti.has("pausa")
+	_solo_freccia = argomenti.has("solo_freccia")
+	if argomenti.has("prima_volta"):
+		Preferenze.usa("user://pilota_prima_volta.cfg")
+		Preferenze.ricomincia()
 	_non_spara = argomenti.has("non_spara")
 	_non_schiva = argomenti.has("non_schiva")
 	_con_avversari = _modo == "gara" and argomenti.has("avversari")
@@ -337,6 +343,8 @@ func _un_fotogramma(passo: float) -> void:
 	match _modo:
 		"gara":
 			_gara()
+		"palla" when _solo_freccia:
+			_segue_la_freccia(passo)
 		"palla":
 			_palla(passo)
 		"scontro":
@@ -406,6 +414,102 @@ func _palla(passo: float) -> void:
 	if piano.length() > 1.5 and _mirando <= 0.0:
 		_vai_a(davanti)
 		return
+	_tira_in_porta(porta, passo)
+
+
+## **Chi non sa le regole** (`solo_freccia`, tappa 20): non sa dove sono palle e porte. Guarda lo schermo e fa quello che
+## dice: gira verso la freccia sul bordo, corre verso il segnalino o la colonna di luce, e quando ha LANCIA e una porta
+## grande davanti agli occhi mira con l'arco e la tocca. Non spara mai. Se così arriva a segnare, la PALLA si spiega da
+## sola.
+var _solo_freccia := false
+const PORTA_GRANDE := 230.0     ## punti della tela: la bocca vista da una dozzina di metri
+
+
+func _segue_la_freccia(passo: float) -> void:
+	var palle := _arena.palle()
+	_conta_i_lanci(palle)
+	var lancia: Button = _comandi.get("_lancia")
+	if lancia != null and lancia.visible:
+		var porta := _porta_davanti()
+		if porta >= 0 or _mirando > 0.0:
+			_tira_in_porta(porta if porta >= 0 else _ultima_porta, passo)
+			_ultima_porta = porta if porta >= 0 else _ultima_porta
+			return
+	else:
+		_mirando = 0.0
+	var mezzo := _vista * 0.5
+	var freccia := _comandi.dove_la_freccia()
+	if freccia != Vector2.INF:
+		# Sul bordo: ci si gira, piano coi piedi. In basso è dietro.
+		var lato := signf(freccia.x - mezzo.x)
+		_trascina_la_mira(Vector2((lato if lato != 0.0 else 1.0) * PASSO_MASSIMO, 0))
+		_leva(0.35)
+		_controlla_se_fermo(0.0)
+		return
+	var dove := _comandi.dove_il_segnalino()
+	if dove == Vector2.INF and palle.colonna_accesa():
+		var camera := _tu.camera()
+		var piede := _arena.guida().meta
+		if not camera.is_position_behind(piede):
+			dove = camera.unproject_position(piede + Vector3(0, 1.0, 0))
+	if dove == Vector2.INF:
+		_leva(0.0)
+		return
+	var focale := mezzo.y / tan(deg_to_rad(_tu.camera().fov) * 0.5)
+	var storto := (dove.x - mezzo.x) / focale
+	var pendenza := rad_to_deg(float(_tu.get("_pendenza")))
+	_trascina_la_mira(Vector2(storto * 0.5 / (Comandi.SENSIBILITA * _scala()), clampf((pendenza - PENDENZA_IN_CORSA) * 1.5, -8.0, 8.0)))
+	var spinta := 1.0 if absf(storto) < 0.35 else 0.55
+	# Contro uno spigolo ci si scansa dalla parte libera, come fa chiunque lo abbia davanti agli occhi.
+	if _fermo > 0.25:
+		_scansa = 0.5
+		var lato := _tu.global_transform.basis.x
+		var avanti := -_tu.global_transform.basis.z
+		_scansa_verso = 1.0 if _libero(avanti * 0.8 + lato * 1.2) >= _libero(avanti * 0.8 - lato * 1.2) else -1.0
+	if _scansa > 0.0 and _leva_giu:
+		_scansa -= passo
+		_trascina(DITO_LEVA, _punto(LEVA) + Vector2(_scansa_verso * 0.85, -0.5) * Comandi.RAGGIO_LEVA)
+	else:
+		_leva(spinta)
+	_controlla_se_fermo(spinta)
+
+
+var _scansa := 0.0
+var _scansa_verso := 1.0
+
+
+## Quanti metri ci sono liberi in una direzione, all'altezza delle ginocchia (fino a tre).
+func _libero(verso: Vector3) -> float:
+	var da := _tu.global_position + Vector3(0, 0.6, 0)
+	var urto := _arena.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(da, da + verso.normalized() * 3.0, Strati.SOLIDO))
+	return 3.0 if urto.is_empty() else da.distance_to(urto["position"])
+
+
+var _ultima_porta := 0
+
+
+## La porta che si vede intera davanti, e grande abbastanza da provarci; -1 se non ce n'è.
+func _porta_davanti() -> int:
+	var palle := _arena.palle()
+	var camera := _tu.camera()
+	for i in palle.porte().size():
+		var base: Transform3D = palle.porte()[i]["base"]
+		var a := base * Vector3(-Palle.LARGA * 0.5, 1.2, 0)
+		var b := base * Vector3(Palle.LARGA * 0.5, 1.2, 0)
+		if camera.is_position_behind(a) or camera.is_position_behind(b):
+			continue
+		var qui := camera.unproject_position(a)
+		var li := camera.unproject_position(b)
+		var schermo := Rect2(Vector2.ZERO, _vista).grow(-20.0)
+		if schermo.has_point(qui) and schermo.has_point(li) and absf(qui.x - li.x) > PORTA_GRANDE \
+				and _si_vede(palle.centro_della_porta(i), null):
+			return i
+	return -1
+
+
+func _tira_in_porta(porta: int, passo: float) -> void:
+	var palle := _arena.palle()
 	# Fermo davanti alla porta: si gira verso la bocca e si alza o abbassa la mira
 	# finché l'anello dell'arco cade dentro. È l'arco che vede chi gioca.
 	_leva(0.0)
@@ -942,6 +1046,9 @@ func _guarda_il_cartello() -> void:
 		_annunci.append({"t": _tempo, "testo": _comandi.testo_annunciato()})
 		_diario("cartello: %s" % _comandi.testo_annunciato())
 	_resta_annuncio = resta
+	if _comandi.testo_del_consiglio() != _consiglio:
+		_diario("consiglio: %s" % (_comandi.testo_del_consiglio() if _comandi.testo_del_consiglio() != "" else "fatto"))
+		_consiglio = _comandi.testo_del_consiglio()
 
 
 ## I due numeri del blocco F: i «TI HA COLPITO …» coperti da un altro cartello prima della

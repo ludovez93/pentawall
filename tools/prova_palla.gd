@@ -33,7 +33,10 @@ func _lavora() -> void:
 	await _la_rete_c_e()
 
 	_porte_e_cannoni()
+	await _i_palloni_ci_sono(true)
 	await _la_partita_comincia()
+	await _i_palloni_ci_sono(false)
+	await _la_freccia_porta_alla_palla_e_poi_alla_porta()
 	await _si_raccolgono()
 	await _in_porta()
 	await _colpito_le_perde()
@@ -44,6 +47,9 @@ func _lavora() -> void:
 	await _le_palle_perse()
 	await _l_avversario_segna()
 	await _poi_lo_scontro_di_sempre()
+	await _i_palloni_ci_sono(true)
+	await _i_consigli()
+	await _la_linea_si_accende()
 	await _partite_accelerate()
 	_arena.queue_free()
 	await process_frame
@@ -134,6 +140,192 @@ func _la_partita_comincia() -> void:
 	# Fermi tutti: da qui le palle le prende solo la prova.
 	for bot in _arena.avversari():
 		bot.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## **I palloni d'arredo** (tappa 20, C1): sette, a spicchi come le palle che contano. Nella PALLA non ci sono: né il
+## disegno, né il solido, né l'ombra a terra; nelle altre modalità sì.
+func _i_palloni_ci_sono(attesi: bool) -> void:
+	var palloni: Palloni = _arena.get("_palloni")
+	# Le toppe si preparano una per fotogramma.
+	for i in 12:
+		await process_frame
+	var spazio := _arena.get_world_3d().direct_space_state
+	await physics_frame
+	var solidi := 0
+	var disegnati := 0
+	for o in Gonfiabile.in_campo:
+		if o["tipo"] != "palla":
+			continue
+		var domanda := PhysicsPointQueryParameters3D.new()
+		domanda.position = (o["posto"] as Transform3D).origin + Vector3(0, 0.85, 0)
+		domanda.collision_mask = Strati.SOLIDO
+		solidi += 1 if not spazio.intersect_point(domanda, 1).is_empty() else 0
+	for t: Dictionary in palloni.get("_tratti"):
+		for tratti in Arena.i_tratti():
+			if tratti.di(t["mesh"]):
+				var punti: PackedByteArray = tratti.get("_punti")
+				var suoi := punti.slice(int(t["da"]) * 12, int(t["da"]) * 12 + (t["vertici"] as PackedByteArray).size())
+				disegnati += 1 if suoi == t["vertici"] else 0
+	var scure := 0
+	var viste := 0
+	for ombra: Array in Palloni.OMBRE:
+		var pelle: ShaderMaterial = (palloni.get("_pavimenti") as Dictionary)[ombra[0]]["pelle"]
+		var foto := (pelle.get_shader_parameter("luce") as Texture2D).get_image()
+		if foto == null:
+			continue
+		viste += 1
+		scure += 1 if foto.get_pixelv(ombra[1]).get_luminance() < 0.2 else 0
+	var quanti := 7 if attesi else 0
+	_conta("%s i palloni d'arredo %s: disegno, solido e ombra" % ["fuori dalla PALLA" if attesi else "nella PALLA",
+			"ci sono tutti e sette" if attesi else "non ci sono"], palloni.quanti() == 7 and solidi == quanti
+			and disegnati == quanti and viste == 7 and scure == quanti,
+			"%d solidi, %d disegnati, %d ombre su %d guardate" % [solidi, disegnati, scure, viste])
+
+
+## **La freccia** (tappa 20, C1): verso la palla da prendere, seguendo la strada; con la palla in mano, verso la porta.
+## Chi fa quello che dice, passo dopo passo, ci arriva: si prova da otto posti sparsi, senza guardare dove sono le palle.
+func _la_freccia_porta_alla_palla_e_poi_alla_porta() -> void:
+	var palle := _arena.palle()
+	var tu := _arena.giocatore()
+	await process_frame
+	_conta("senza palle in mano la freccia porta a una palla, con la colonna di luce sopra",
+			_arena.guida().cosa == "palla" and _arena.guida().palla != null and palle.colonna_accesa())
+	var spazio := _arena.get_world_3d().direct_space_state
+	var arrivati := 0
+	var nel_muro := 0
+	var dove_no := ""
+	var partenze: Array = _arena.pianta()["partenze"]
+	for i in partenze.size():
+		var p: Dictionary = partenze[i]
+		await _porta(tu, Vector3(float(p["dove"][0]), float(p["quota"]), float(p["dove"][1])))
+		_arena.guida().spegni()
+		var preso := false
+		# Un passo alla volta verso il punto indicato, come chi corre dove dice il segnalino.
+		for k in 90:
+			_arena.guida().aggiorna(_arena, 1.0)
+			var guida := _arena.guida()
+			if not guida.dritto and not spazio.intersect_ray(PhysicsRayQueryParameters3D.create(
+					tu.global_position + Vector3(0, 1.3, 0), guida.passo + Vector3(0, 0.9, 0), Strati.SOLIDO)).is_empty() \
+					and tu.global_position.distance_to(guida.passo) > 3.5:
+				nel_muro += 1
+			var verso := guida.passo - tu.global_position
+			if verso.length() < 1.2 and guida.dritto:
+				preso = true
+				break
+			var li := tu.global_position + verso.limit_length(1.5)
+			tu.global_position = NavigationServer3D.map_get_closest_point(tu.get_world_3d().navigation_map, li)
+			await physics_frame
+			if not palle.portate_da(tu).is_empty():
+				preso = true
+				break
+		arrivati += 1 if preso else 0
+		dove_no += "" if preso else " %s" % p["nome"]
+		palle.lascia_tutte(tu)
+	_conta("da ogni partenza, facendo solo quello che dice, si arriva a una palla", arrivati == partenze.size(),
+			"%d su %d:%s" % [arrivati, partenze.size(), dove_no])
+	_conta("e non manda mai dentro a un muro", nel_muro == 0, "%d volte" % nel_muro)
+	# In mano una palla: la freccia passa alla porta più vicina, e il disco lo dice.
+	var blu := palle.palle()[0]
+	await _porta(tu, Vector3(-27.0, 0.0, 14.0))
+	await _ferma(blu, tu.global_position + Vector3(0, 0.4, 0))
+	await _attendi(func() -> bool: return palle.portate_da(tu).has(blu), 2000)
+	await process_frame
+	await process_frame
+	_conta("con la palla in mano la freccia passa alla porta più vicina", _arena.guida().cosa == "porta"
+			and _arena.guida().porta == _arena._porta_vicina(tu.global_position)
+			and _arena.guida().colore == blu.colore, _arena.guida().cosa)
+	palle.lascia_tutte(tu)
+
+
+## **I consigli della prima volta** (tappa 20, C1): uno alla volta, spariscono quando la cosa è fatta, e fatti una volta
+## non tornano. In un file di preferenze suo.
+func _i_consigli() -> void:
+	var di_prima := Preferenze.file
+	Preferenze.usa("user://prova_consigli.cfg")
+	Preferenze.ricomincia()
+	_arena.set("_modo_partita", true)
+	var tu := _arena.giocatore()
+	var comandi: Comandi = tu.comandi
+	_arena.imposta_modalita(Modalita.PALLA)
+	_arena.avvia_sfida()
+	await _entrano_tutti(5)
+	_conta("durante il conto alla rovescia niente consigli", comandi.testo_del_consiglio() == "")
+	await _il_via()
+	for b in _arena.avversari():
+		b.process_mode = Node.PROCESS_MODE_DISABLED
+	await process_frame
+	await process_frame
+	_conta("al VIA il primo consiglio della PALLA", comandi.testo_del_consiglio() == Consigli.TESTI[Modalita.PALLA][0][0],
+			comandi.testo_del_consiglio())
+	var palle := _arena.palle()
+	await _porta(tu, Vector3(0, 0, -24))
+	await _ferma(palle.palle()[0], tu.global_position + Vector3(0, 0.4, 0))
+	await _attendi(func() -> bool: return Preferenze.visto(Consigli.chiave(Modalita.PALLA, 0)), 2000)
+	_conta("presa la palla è fatto, e resta segnato", Preferenze.visto(Consigli.chiave(Modalita.PALLA, 0))
+			and comandi.testo_del_consiglio() == "")
+	await _attendi(func() -> bool: return comandi.testo_del_consiglio() != "", 2000)
+	_conta("poi il secondo, uno alla volta", comandi.testo_del_consiglio() == Consigli.TESTI[Modalita.PALLA][1][0],
+			comandi.testo_del_consiglio())
+	palle.lascia_tutte(tu)
+	await process_frame
+	await process_frame
+	_conta("persa la palla si spegne: la freccia torna alle palle, e «portala alla porta» confonderebbe",
+			comandi.testo_del_consiglio() == "" and _arena.guida().cosa == "palla", comandi.testo_del_consiglio())
+	_arena.chiudi_sfida()
+	_arena.avvia_sfida()
+	await _entrano_tutti(5)
+	await _il_via()
+	for b in _arena.avversari():
+		b.process_mode = Node.PROCESS_MODE_DISABLED
+	await _porta(tu, Vector3(0, 0, -24))
+	await _ferma(palle.palle()[1], tu.global_position + Vector3(0, 0.4, 0))
+	await _attendi(func() -> bool: return comandi.testo_del_consiglio() != "", 2000)
+	_conta("la partita dopo si riprende da lì: il primo non torna", comandi.testo_del_consiglio()
+			== Consigli.TESTI[Modalita.PALLA][1][0], comandi.testo_del_consiglio())
+	for modo in Modalita.NOMI.size():
+		for i in 3:
+			Preferenze.segna_visto(Consigli.chiave(modo, i))
+	_arena.chiudi_sfida()
+	_arena.imposta_modalita(Modalita.SCONTRO)
+	_arena.avvia_sfida()
+	await _entrano_tutti(5)
+	await _il_via()
+	for i in 20:
+		await process_frame
+	_conta("controprova: fatti tutti, non se ne vede più nessuno", comandi.testo_del_consiglio() == "")
+	_arena.chiudi_sfida()
+	_arena.set("_modo_partita", false)
+	Preferenze.ricomincia()
+	Preferenze.usa(di_prima)
+	Preferenze.applica()
+
+
+## **La linea di mira si accende** mentre si tiene premuto il fuoco (tappa 20, C1), e si spegne lasciandolo.
+func _la_linea_si_accende() -> void:
+	var tu := _arena.giocatore()
+	var comandi: Comandi = tu.comandi
+	var linea: LineaMira = tu.get("_linea")
+	_arena.avvia_sfida()
+	await _entrano_tutti(5)
+	await _il_via()
+	comandi.modalita_partita("2:59", 1, 0)
+	var fuoco: Button = comandi.get("_tasto_fuoco")
+	var spenta := linea.accesa()
+	var tocco := InputEventScreenTouch.new()
+	tocco.index = 6
+	tocco.position = fuoco.get_global_rect().get_center() * Vector2(root.size) / root.get_visible_rect().size
+	tocco.pressed = true
+	Input.parse_input_event(tocco)
+	await _attendi(func() -> bool: return linea.accesa() >= 1.0, 2000)
+	var accesa := linea.accesa()
+	var via := tocco.duplicate() as InputEventScreenTouch
+	via.pressed = false
+	Input.parse_input_event(via)
+	await _attendi(func() -> bool: return linea.accesa() <= 0.0, 2000)
+	_conta("la linea di mira si accende col fuoco premuto, e si spegne lasciandolo", spenta == 0.0 and accesa == 1.0
+			and linea.accesa() == 0.0, "%.1f, %.1f, %.1f" % [spenta, accesa, linea.accesa()])
+	_arena.chiudi_sfida()
+	await process_frame
 
 
 func _si_raccolgono() -> void:

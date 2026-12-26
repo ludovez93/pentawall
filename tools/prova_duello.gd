@@ -270,6 +270,14 @@ func _il_terzo_colpo() -> void:
 			float(_tu.get("_immunita")) > Giocatore.IMMUNITA and not _tu.incassa(0, lui),
 			"%.1f s" % float(_tu.get("_immunita")))
 
+	# I colpi sparati si contano anche loro, per «3 su 5» nella classifica finale: due a vuoto a testa.
+	for chi: Node3D in [_tu, lui]:
+		for k in 2:
+			Proiettile.lancia(arena, Vector3(0, 30, 0), Vector3.RIGHT, [], chi)
+	_conta("e i colpi sparati, anche quelli a vuoto", int(tue["tiri"]) == int(tue["a_segno"]) + 2
+			and int(sue["tiri"]) == int(sue["a_segno"]) + 2 and int(arena.classifica()[0]["tiri"]) >= int(arena.classifica()[0]["colpi"]),
+			"tu %s su %s, lui %s su %s" % [tue["a_segno"], tue["tiri"], sue["a_segno"], sue["tiri"]])
+
 	# Dieci secondi a terra e sparisce, da sola.
 	_conta("la tua pillola è a terra", arena.pillole().in_campo().size() == 1)
 	# Il secondo fuori è già passato, con la pillola a terra.

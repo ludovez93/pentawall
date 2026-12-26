@@ -168,15 +168,15 @@ func _guarda(arena: Node3D) -> void:
 	# cannoni della PALLA si saltano (da 42 a 32).
 	_conta("almeno venticinque oggetti in campo", oggetti >= 25, "%d oggetti" % oggetti)
 	print("         %d oggetti in campo" % oggetti)
-	# I nomi delle ali, dipinti a terra dove si entra: prima erano decalcomanie sui muri. Le lettere coprono da un quinto
-	# a due terzi del loro rettangolo; due metri e mezzo più in là non c'è scritto niente.
+	# I nomi delle ali non si leggono più a terra (tappa 20, C1): OCRA e PORTICO sono parole nostre, di lavorazione, e chi
+	# gioca non le capisce. Nel vestito cotto le lettere ci sono ancora (un quinto e più del loro rettangolo): prendono il
+	# colore del pavimento.
 	var scritte := PackedStringArray()
 	for nome: String in VestitoArena.NOMI:
 		var qui := _dipinto(arena, nome, 0.0)
-		var fuori := _dipinto(arena, nome, 2.5)
-		if qui < 0.2 or qui > 0.67 or fuori > 0.08:
-			scritte.append("%s %.2f, accanto %.2f" % [nome, qui, fuori])
-	_conta("le quattro ali hanno il loro nome scritto a terra, e accanto no", scritte.is_empty(), ", ".join(scritte))
+		if qui > 0.02:
+			scritte.append("%s %.2f" % [nome, qui])
+	_conta("a terra non c'è scritto nessun nome di lavorazione", scritte.is_empty(), ", ".join(scritte))
 	var pianta: Dictionary = arena.call("pianta")
 	_conta("le sponde ci sono tutte, compresa quella sopra la buca",
 			sponde == (pianta["sponde"] as Array).size(),
