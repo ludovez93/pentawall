@@ -94,7 +94,10 @@ func _leggi(arena: Node, tabella: Dictionary) -> void:
 	_da = _tre(tabella["da"])
 	_passo = _tre(tabella["passo"])
 	_quante = Vector3i(_tre(tabella["quante"]))
+	# Strette (26/12/2026): le celle di una mappa grande erano 130 mila lettere nel pacchetto, e ne restano quindicimila.
 	_celle = Marshalls.base64_to_raw(tabella["celle"])
+	if tabella.has("larghe"):
+		_celle = _celle.decompress(int(tabella["larghe"]), FileAccess.COMPRESSION_DEFLATE)
 	var gruppi: Array = tabella["gruppi"]
 	_tutti = (1 << gruppi.size()) - 1
 	_accesi = _tutti
