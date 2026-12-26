@@ -225,7 +225,8 @@ func _alla_rinascita(punti: Array[Vector3]) -> void:
 			await process_frame
 		var prima := _tu.global_position
 		ultimo.nella_fisica = func() -> void:
-			_arena.call("_ricompari", _tu, null)
+			# Il momento in cui si ricompare: da `_ricompari` ci si arriva dopo il secondo fuori (tappa 20).
+			_arena.call("_rientra", _tu)
 			ultimo.nel_disegno = func() -> void:
 				ultimo.nel_disegno = Callable()
 				rinati[0] += 1 if _tu.global_position.distance_to(prima) > 1.0 else 0

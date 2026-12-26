@@ -22,7 +22,7 @@ extends SceneTree
 ## Uso (vuole la finestra):
 ##   godot --path . --resolution 1280x585 --fixed-fps 30
 ##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [senza_leva] [video] [avversari]
-##       [mappa=piana] [secondi=180] [fino_in_fondo]
+##       [mappa=piana] [secondi=180] [fino_in_fondo] [pausa]
 ## Le mappe nuove si giocano solo nello SCONTRO. Su di loro il pilota dice anche **in che posti è
 ## passato**, e per quanto; e, su tutte, **il tempo più lungo senza un avversario in vista o a
 ## portata** (entro 15 m). `secondi` allunga la partita, che di suo è di un minuto.
@@ -172,6 +172,7 @@ func _lavora() -> void:
 		if a.begins_with("secondi="):
 			_limite = float(a.trim_prefix("secondi="))
 	_senza_leva = argomenti.has("senza_leva")
+	_prova_la_pausa = argomenti.has("pausa")
 	_non_spara = argomenti.has("non_spara")
 	_non_schiva = argomenti.has("non_schiva")
 	_con_avversari = _modo == "gara" and argomenti.has("avversari")
@@ -240,6 +241,9 @@ func _lavora() -> void:
 		_tempo += passo
 		_un_fotogramma(passo)
 		await process_frame
+		if _prova_la_pausa and _tempo > 20.0 and not _arena.fuori():
+			_prova_la_pausa = false
+			await _fai_la_pausa()
 		if bool(_arena.get("_finita")) and not _verde and _rosso == "":
 			break
 	# La settima bandiera chiude la partita nello stesso fotogramma in cui si tocca.
@@ -281,6 +285,38 @@ func _lavora() -> void:
 		await _riposa(75)
 	await _riposa(20)
 	_fine("", modalita_di_prima)
+
+
+## **La pausa coi tocchi** (tappa 20, C1): PAUSA, Esci, RESTA, RIPRENDI. Il tempo della partita non deve scorrere,
+## nessuno deve muoversi, e dopo si gioca come prima.
+var _prova_la_pausa := false
+
+
+func _fai_la_pausa() -> void:
+	_lascia_il_tasto()
+	_lascia_il_tasto()
+	var tempo := _arena.tempo_rimasto()
+	var dove := _tu.global_position
+	await _tocca(_comandi.get("_bottone_pausa"))
+	await _riposa(45)
+	var schermata := _comandi.get("_pausa") as Node
+	for nome in ["Esci", "RESTA", "RIPRENDI"]:
+		for figlio in schermata.get_children():
+			if figlio is Button and String(figlio.get_meta("nome", "")) == nome:
+				await _tocca(figlio)
+				break
+		await _riposa(45 if nome != "RIPRENDI" else 0)
+	_diario("pausa, Esci, RESTA, RIPRENDI: passati %.2f s di partita, spostato di %.2f m, %s" % [tempo - _arena.tempo_rimasto(),
+			_tu.global_position.distance_to(dove), "in gioco" if not paused else "ancora fermo"])
+	if paused or tempo - _arena.tempo_rimasto() > 0.5:
+		_rosso = "la pausa non ferma, o non riparte"
+	# I pollici si riappoggiano, come chi torna a giocare.
+	_alza_tutto()
+	await _riposa(2)
+	_appoggia_la_mira()
+	if not _senza_leva:
+		_tocco(DITO_LEVA, _punto(LEVA), true)
+		_leva_giu = true
 
 
 func _un_fotogramma(passo: float) -> void:
