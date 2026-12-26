@@ -1204,7 +1204,7 @@ func _segui_i_potenziamenti() -> void:
 		var resto := _potenziamenti.resto(_giocatore, tipo)
 		if resto > 0.0:
 			var dati: Dictionary = Potenziamenti.TIPI[tipo]
-			voci.append({"testo": "%s %d" % [String(dati["nome"]), int(ceil(resto))],
+			voci.append({"testo": "%s %d" % [Esito.nome(String(dati["nome"])), int(ceil(resto))],
 					"colore": dati["colore"]})
 	_comandi.potenziamenti(voci)
 
@@ -1636,7 +1636,7 @@ func classifica() -> Array:
 			righe[i]["arrivo"] = arrivo
 			righe[i]["tempo"] = float(riga.get("tempo", 0.0))
 			righe[i]["manca"] = _quanto_manca(riga) if _ultimi else 0.0
-			righe[i]["testo"] = Esito.tempo(righe[i]["tempo"]) if arrivo > 0 \
+			righe[i]["testo"] = Esito.tempo(righe[i]["tempo"]).get_slice(",", 0) if arrivo > 0 \
 					else "%d su %d" % [int(riga["bandiere"]), _bandiere.quante()]
 	var gara := _gara
 	righe.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -2553,14 +2553,11 @@ func orologio() -> float:
 	return _orologio
 
 
-## La riga sotto la posizione: in gara, al posto dei punti, la bandiera da toccare.
+## La riga accanto alla posizione: in gara, al posto dei punti, quante bandiere hai preso.
 func _bandiera_scritta() -> String:
 	if not _gara:
 		return ""
-	var fatte := _bandiere_di(_giocatore)
-	if fatte >= _bandiere.quante():
-		return "TRAGUARDO!"
-	return "BANDIERA %d DI %d" % [fatte + 1, _bandiere.quante()]
+	return "%s su %d" % [Esito.bandiere(_bandiere_di(_giocatore)), _bandiere.quante()]
 
 
 ## Chi tocca la sua prossima bandiera, e se tu ne tocchi una fuori ordine.

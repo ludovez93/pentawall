@@ -21,13 +21,13 @@ const DI_SERIE := "palestra"
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
 ## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei).
 static var elenco: Array[Dictionary] = [
-	{"chiave": "palestra", "nome": "ARENA", "riga": "LA PRIMA, RACCOLTA", "cartella": "res://arene",
+	{"chiave": "palestra", "nome": "L'ARENA", "riga": "Gli spalti e la vasca in mezzo.", "cartella": "res://arene",
 			"apertura": true, "modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
-	{"chiave": "piana", "nome": "PIANA", "riga": "SEI POSTI, QUASI TUTTA A TERRA", "cartella": "res://arene",
+	{"chiave": "piana", "nome": "LA FIERA", "riga": "Sei zone, quasi tutte a terra.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
-	{"chiave": "alta", "nome": "ALTA", "riga": "SEI POSTI, SU CINQUE PIANI", "cartella": "res://arene",
+	{"chiave": "alta", "nome": "LE TERRAZZE", "riga": "Sei zone su cinque piani.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
-	{"chiave": "paese", "nome": "IL PAESE", "riga": "CASE, VICOLI E UNA FONTANA", "cartella": "res://arene",
+	{"chiave": "paese", "nome": "IL PAESE", "riga": "La piazza, i vicoli e i tetti.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
 ]
 

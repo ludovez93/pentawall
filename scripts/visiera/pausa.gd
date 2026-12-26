@@ -1,0 +1,87 @@
+class_name VisieraPausa
+extends SchermataVisiera
+
+## **La pausa**, con la conferma prima di uscire: un tocco per sbaglio non deve buttare via una partita. Quello che
+## succede ai tocchi lo decide chi la apre (`Comandi`): qui ci sono solo i tre segnali.
+
+signal ripresa
+signal uscita
+signal impostazioni
+
+var _tempo := ""
+var _conto := ""
+var _uscire := false
+## «In arrivo» sotto Impostazioni, se la schermata non c'è ancora.
+var _in_arrivo := 0.0
+var _primi: Array[BottoneVisiera] = []
+var _secondi: Array[BottoneVisiera] = []
+
+
+func _init() -> void:
+	super()
+	scuro = 0.80
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_primi = [posa(BottoneVisiera.contorno("Impostazioni"), 440, 200, 212, 56),
+			posa(BottoneVisiera.contorno("Esci"), 668, 200, 144, 56),
+			posa(BottoneVisiera.oro("RIPRENDI", 37), 440, 299, 372, 82)]
+	_secondi = [posa(BottoneVisiera.contorno("Esci dalla partita"), 440, 200, 232, 56),
+			posa(BottoneVisiera.oro("RESTA", 41), 440, 299, 372, 82)]
+	_primi[0].pressed.connect(func() -> void: impostazioni.emit())
+	_primi[1].pressed.connect(func() -> void: _chiedi(true))
+	_primi[2].pressed.connect(func() -> void: ripresa.emit())
+	_secondi[0].pressed.connect(func() -> void: uscita.emit())
+	_secondi[1].pressed.connect(func() -> void: _chiedi(false))
+
+
+## `tempo`: quanto manca, «2:49»; `conto`: come va, «Sei 3° con 100 punti.».
+func ferma(mappa: String, tempo: String, conto: String) -> void:
+	_tempo = tempo
+	_conto = conto
+	_in_arrivo = 0.0
+	col_casco(mappa)
+	_chiedi(false)
+	apri()
+
+
+func chiede_conferma() -> bool:
+	return visible and _uscire
+
+
+func impostazioni_in_arrivo() -> void:
+	_in_arrivo = 1.6
+	ridisegna()
+
+
+func _chiedi(uscire: bool) -> void:
+	_uscire = uscire
+	eta = 0.0
+	for b in _primi:
+		b.visible = not uscire
+	for b in _secondi:
+		b.visible = uscire
+	ridisegna()
+
+
+func _righe(p: Penna) -> void:
+	p.righe(360, 440.0 + p.larga(_titolo(), 52, Visiera.S_TITOLO), 107)
+
+
+func _titolo() -> String:
+	return "USCIRE?" if _uscire else "PAUSA"
+
+
+func _disegna(p: Penna) -> void:
+	p.scritta(_titolo(), 440, 98, 52, Visiera.S_TITOLO)
+	p.scritta("Se esci, questa partita non conta." if _uscire else "La partita ti aspetta: mancano %s." % _tempo,
+			440, 138, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
+	p.scritta("Mancano %s: puoi ancora vincerla." % _tempo if _uscire else _conto,
+			440, 158, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	if _in_arrivo > 0.0:
+		p.scritta("In arrivo", 546, 276, 13.5, Visiera.S_FORTE, Visiera.ORO, Penna.CENTRO)
+
+
+func _a_ogni_fotogramma(delta: float) -> void:
+	if _in_arrivo > 0.0:
+		_in_arrivo -= delta
+		if _in_arrivo <= 0.0:
+			ridisegna()

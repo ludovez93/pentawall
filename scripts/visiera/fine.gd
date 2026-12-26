@@ -1,0 +1,89 @@
+class_name VisieraFine
+extends SchermataVisiera
+
+## **La fine della partita**: il posto, perché è finita, la tabella dei sei con eliminazioni e colpi a segno, tre
+## righe su di te, RIGIOCA e Home. I dati li prepara l'arena (`Arena._racconta_la_fine`); qui si dispongono.
+
+signal rigioca
+signal casa
+
+const X := 250.0
+const RIGA := 28.0
+const PRIMA_RIGA := 144.0
+## Le colonne: il loro bordo destro.
+const C_COLPI := 812.0
+const C_ELIMINAZIONI := 682.0
+const C_MISURA := 546.0
+## Coi gol, che sono una colonna in più, i punti si fanno più in là.
+const C_PUNTI_COI_GOL := 490.0
+const C_GOL := 560.0
+## Le righe entrano una dopo l'altra, dall'ultima alla prima.
+const FRA_LE_RIGHE := 0.06
+const ENTRA := 0.18
+
+var _dati := {}
+
+
+func _init() -> void:
+	super()
+	posa(BottoneVisiera.contorno("Home"), 490, 315, 96, 64).pressed.connect(func() -> void: casa.emit())
+	posa(BottoneVisiera.oro("RIGIOCA", 29), 598, 313, 214, 68).pressed.connect(func() -> void: rigioca.emit())
+
+
+func racconta(dati: Dictionary) -> void:
+	_dati = dati
+	muro = Visiera.della_mappa("stanza", String(dati["mappa"]))
+	col_casco(String(dati["mappa"]), 187.0)
+	apri()
+
+
+## Quello che c'è scritto: lo leggono i collaudi e il pilota.
+func dati() -> Dictionary:
+	return _dati if visible else {}
+
+
+func _righe(p: Penna) -> void:
+	if not _dati.is_empty():
+		p.righe(100, X + p.larga(String(_dati["titolo"]), 43, Visiera.S_TITOLO), 71)
+
+
+func _disegna(p: Penna) -> void:
+	if _dati.is_empty():
+		return
+	p.scritta(String(_dati["titolo"]), X, 62, 43, Visiera.S_TITOLO)
+	p.scritta(String(_dati["motivo"]), X, 95, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
+	var coi_gol := bool(_dati["coi_gol"])
+	var colonne := [[String(_dati["misura"]), "valore", C_PUNTI_COI_GOL if coi_gol else C_MISURA],
+			["Eliminazioni", "eliminazioni", C_ELIMINAZIONI], ["Colpi a segno", "colpi", C_COLPI]]
+	if coi_gol:
+		colonne.insert(1, ["Gol", "gol", C_GOL])
+	for c: Array in colonne:
+		p.scritta(c[0], c[2], 120, 13, {"peso": 600, "largo": 100, "lettere": 0.0, "parole": 0.0},
+				Visiera.SPENTA, Penna.DESTRA)
+	var righe: Array = _dati["righe"]
+	for i in righe.size():
+		var r: Dictionary = righe[i]
+		var tu := bool(r["tu"])
+		var b := PRIMA_RIGA + i * RIGA
+		p.alfa = smoothstep(0.0, ENTRA, eta - FRA_LE_RIGHE * (righe.size() - 1 - i))
+		var stile := {"peso": 800 if tu else 560, "largo": 112 if tu else 104, "lettere": 0.0, "parole": 0.0}
+		var tinta := Visiera.BIANCO if tu else Color("d3d1cc")
+		if tu:
+			p.righe(X, C_COLPI, b + 6.5, Visiera.ORO, 1.5)
+		p.scritta("%d" % int(r["posizione"]), X, b, 17, stile, Visiera.ORO if tu else Visiera.SPENTA)
+		p.scritta(String(r["nome"]), X + 26, b, 17, stile, tinta)
+		for c: Array in colonne:
+			p.scritta(str(r[c[1]]), c[2], b, 17, stile, tinta, Penna.DESTRA)
+	p.alfa = 1.0
+	var tue: Array = _dati["su_di_te"]
+	for i in tue.size():
+		if i == 0:
+			p.scritta(tue[0], X, 335, 14, {"peso": 740, "largo": 106, "lettere": 0.0, "parole": 0.0}, Visiera.ORO)
+		else:
+			p.scritta(tue[i], X, 338 + 17 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+
+
+func _a_ogni_fotogramma(_delta: float) -> void:
+	# Finché le righe entrano; poi la schermata è ferma e non si ridisegna.
+	if eta < FRA_LE_RIGHE * 6.0 + ENTRA + 0.1:
+		_davanti.queue_redraw()
