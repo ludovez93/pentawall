@@ -1042,6 +1042,7 @@ func _finche_c_e_il_mondo(dove: Vector3) -> bool:
 	var sotto := PhysicsRayQueryParameters3D.create(dove + Vector3.UP, dove + Vector3.DOWN * 2.0, Strati.SOLIDO)
 	for tentativo in 120:
 		if Strada.c_e(self) and not get_world_3d().direct_space_state.intersect_ray(sotto).is_empty():
+			_il_mondo_c_e = true
 			return true
 		await get_tree().physics_frame
 		if not is_inside_tree():
@@ -1049,6 +1050,7 @@ func _finche_c_e_il_mondo(dove: Vector3) -> bool:
 	return false
 
 
+var _il_mondo_c_e := false
 ## I versi già trovati, per partenza: ricominciando non si ricercano.
 var _versi_di_partenza := {}
 
@@ -1197,6 +1199,8 @@ func _process(delta: float) -> void:
 			_fai_entrare_il_prossimo()
 		elif _conto > 0.0:
 			_scorre_il_conto(delta)
+			if _il_mondo_c_e and not _gara:
+				_cerca_un_verso()
 		else:
 			_orologio += delta
 			if _fuori > 0.0:
@@ -3531,8 +3535,9 @@ func _verso_alla_ricomparsa(posto: Dictionary) -> float:
 	return posto["verso"]
 
 
-## Un posto per fotogramma, mentre sullo schermo c'è «FUORI!», che è fermo: cercare il verso costa qualche millesimo di
-## secondo, in fondo alle grotte cento, e così non si paga mai mentre si gioca.
+## Un posto per fotogramma, sotto al conto alla rovescia: cercare il verso costa una decina di millesimi di secondo, in fondo
+## alle grotte cento, e così non si paga mai mentre si gioca. Fino al 26/12/2026 si cercavano sotto al primo «FUORI!»: venti
+## fotogrammi lunghi di fila, e la nitidezza (`Resa`) li prendeva per una scena che pesa. Lì si finisce quello che manca.
 func _cerca_un_verso() -> void:
 	for posto in _rinascite:
 		if not posto.has("verso"):

@@ -401,6 +401,13 @@ func _la_prima_partita() -> void:
 	var corsa := Strada.quanto_si_corre(tu, tu.global_position, -tu.global_transform.basis.z, 8.0)
 	_conta("entrando dalla Home si guarda una strada vera, non il varco finto", corsa >= 7.9,
 			"%.1f m a %.0f°" % [corsa, rad_to_deg(tu.rotation.y)])
+	while (current_scene as Arena).conto_alla_rovescia() > 0.0:
+		await process_frame
+	var posti: Array = current_scene.get("_rinascite")
+	var pronti := posti.filter(func(r: Dictionary) -> bool: return r.has("verso") and Strada.quanto_si_corre(tu, r["dove"],
+			Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(r["verso"])), 8.0) >= 7.9)
+	_conta("al VIA ogni ricomparsa sa già da che parte si corre: non si cerca sotto al primo «FUORI!»", posti.size() > 20
+			and pronti.size() == posti.size(), "%d su %d" % [pronti.size(), posti.size()])
 	(current_scene as Arena).torna_all_ingresso()
 	await _la_porta()
 	_in_fondo += 1
