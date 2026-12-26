@@ -393,6 +393,12 @@ func _cerca_il_suolo(a: Assetto, a_terra: bool) -> void:
 			a.pendio[lato] = sotto["normal"]
 
 
+## Di quanto i piedi stanno sotto al piano su cui si cammina: sulle scale il gradino che si vede è più in basso, e l'anello
+## a terra deve starci sopra anche lui.
+func sotto_il_piano() -> float:
+	return _assetto.abbassato()
+
+
 ## Vicino a chi guarda, deciso dal ritmo dell'animazione (`_ogni`).
 var _da_vicino := true
 static var _domanda := _la_domanda()
@@ -465,7 +471,7 @@ const PARAMETRI := ["avanti/blend_position", "indietro/blend_position", "verso/b
 
 
 ## La posa di un altro corpo uguale, e da lì la caduta (`Caduto`).
-func prendi_la_posa_di(vivo: Umano) -> void:
+func prendi_la_posa_di(vivo: Umano, avanti := false) -> void:
 	for nome in ["_giro", "_muove", "_indietro", "_verso_marcia", "_posto_marcia", "_ritardo", "_in_aria", "_in_mira",
 			"_scossa", "_verso_scossa", "_di_spalla", "_da_quando_non_tira"]:
 		set(nome, vivo.get(nome))
@@ -480,7 +486,7 @@ func prendi_la_posa_di(vivo: Umano) -> void:
 	_gesto = &""
 	_turno = 1 << 20
 	_assetto.azzera_i_piedi()
-	gesto(&"eliminazione")
+	gesto(&"eliminazione_avanti" if avanti else &"eliminazione")
 
 
 ## Il mezzo del corpo com'è adesso, anche disteso: lì scoppia chi è caduto.
@@ -498,7 +504,7 @@ func gesto(nome: StringName) -> void:
 
 
 func _gesticola(delta: float) -> void:
-	_in_gesto = move_toward(_in_gesto, 0.0 if _gesto == &"" else 1.0, delta * (10.0 if _gesto == &"eliminazione" else 6.0))
+	_in_gesto = move_toward(_in_gesto, 0.0 if _gesto == &"" else 1.0, delta * (10.0 if String(_gesto).begins_with("eliminazione") else 6.0))
 	_albero.set("parameters/gesto/blend_amount", smoothstep(0.0, 1.0, _in_gesto))
 	if _in_gesto <= 0.0:
 		return

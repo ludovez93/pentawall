@@ -299,6 +299,11 @@ func schiva(_verso: Vector3) -> void:
 	pass
 
 
+## Di quanto i piedi stanno sotto al piano su cui si cammina (`Umano`, sulle scale). I pupazzi stanno sul piano.
+func sotto_il_piano() -> float:
+	return 0.0
+
+
 ## Il colpo incassato: il corpo si schiaccia, si piega dalla parte opposta a chi ha tirato e torna
 ## molleggiando, come un gonfiabile preso a pugni. Schizzo e scoppio li mette il dardo (`Scintille`).
 func colpito(da: Object = null) -> void:

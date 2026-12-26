@@ -270,6 +270,7 @@ func _process(delta: float) -> void:
 		_piega_il_corpo()
 		if _anello_a_terra != null:
 			_anello_a_terra.visible = _corpo.si_vede()
+			_anello_a_terra.position.y = 0.035 + _corpo.sotto_il_piano()
 
 
 ## La mira, da qualunque parte arrivi: mouse o pollice.

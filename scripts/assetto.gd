@@ -124,6 +124,11 @@ func bocca_in_mira(punta: Vector3) -> Array:
 	return [mondo * dove, (mondo.basis * (canna * Vector3.BACK)).normalized()]
 
 
+## Quanto il più basso dei due piedi sta sotto al piano del corpo (metri, negativo).
+func abbassato() -> float:
+	return _giu_bacino if active else 0.0
+
+
 func piede_fermo(lato: int) -> bool:
 	return _inchiodato[lato]
 

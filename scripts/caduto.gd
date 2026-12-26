@@ -39,11 +39,14 @@ func cadi(vivo: Umano) -> void:
 	var base := vivo.global_transform.basis.orthonormalized()
 	global_transform = Transform3D(base, vivo.global_position)
 	var spazio := get_world_3d().direct_space_state
-	# Con le spalle al muro non si cade dentro il muro: ci si gira dove c'è posto.
+	# Chi gioca cade **in avanti**: la camera gli sta dietro, e all'indietro il corpo le finiva sotto. Gli altri sulla schiena.
+	var avanti := vivo.tiene_la_canna_in_su()
+	var verso := -1.0 if avanti else 1.0
+	# Col muro addosso non si cade dentro il muro: ci si gira dove c'è posto.
 	for gradi in GIRI:
 		var prova := base * Basis(Vector3.UP, deg_to_rad(gradi))
 		var da := vivo.global_position + Vector3(0.0, GUARDA_A, 0.0)
-		if spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + prova.z * DISTESO, Strati.SOLIDO)).is_empty():
+		if spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + prova.z * verso * DISTESO, Strati.SOLIDO)).is_empty():
 			global_transform.basis = prova
 			break
 	# Chi esce a mezz'aria cade anche in giù.
@@ -52,7 +55,7 @@ func cadi(vivo: Umano) -> void:
 	_terra = (sotto["position"] as Vector3).y if not sotto.is_empty() else vivo.global_position.y
 	_cade = 0.0
 	_vita = DURATA
-	_corpo.prendi_la_posa_di(vivo)
+	_corpo.prendi_la_posa_di(vivo, avanti)
 	visible = true
 	process_mode = Node.PROCESS_MODE_INHERIT
 
