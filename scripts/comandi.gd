@@ -680,6 +680,23 @@ func testo_della_notizia() -> String:
 	return _quadro.testo_della_notizia()
 
 
+## Il consiglio della prima volta (`Consigli`): che cosa fare, e perché. Vuoto, si spegne.
+func consiglia(che: String, perche := "") -> void:
+	_quadro.consiglia(che, perche)
+
+
+func consiglio_fatto() -> void:
+	_quadro.consiglio_fatto()
+
+
+func testo_del_consiglio() -> String:
+	return _quadro.testo_del_consiglio()
+
+
+func consiglio_in_uscita() -> bool:
+	return _quadro.consiglio_in_uscita()
+
+
 ## Quello che l'annuncio dice adesso: lo leggono i collaudi.
 func testo_annunciato() -> String:
 	return _testo_avviso
@@ -1318,7 +1335,29 @@ func _disegna_la_freccia() -> void:
 func _disco(p: Penna, centro: Vector2) -> void:
 	p.tondo(centro.x, centro.y, 28.0, Color(Visiera.GOMMA, 0.8))
 	p.anello(centro.x, centro.y, 28.0, _freccia_colore, 4.0)
+	if _freccia_testo in ["palla", "porta"]:
+		_figurina(p, centro)
+		return
 	p.scritta(_freccia_testo, centro.x, centro.y + 11.8, 32, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
+
+
+## Nella PALLA il disco non ha un numero: ha una palla a spicchi, o una porta con la rete.
+func _figurina(p: Penna, centro: Vector2) -> void:
+	if _freccia_testo == "palla":
+		p.tondo(centro.x, centro.y, 16.0, Color.WHITE)
+		for k in 3:
+			var spicchio := PackedVector2Array([centro])
+			for i in 7:
+				spicchio.append(centro + Vector2.from_angle(TAU * (k / 3.0 + i / 36.0) - PI * 0.5) * 16.0)
+			p.pieno(spicchio, _freccia_colore)
+		return
+	for i in 3:
+		p.linea(PackedVector2Array([centro + Vector2(-8.0 + 8.0 * i, -10.0), centro + Vector2(-8.0 + 8.0 * i, 12.0)]),
+				Color(1, 1, 1, 0.45), 1.6)
+	for y in [-3.0, 5.0]:
+		p.linea(PackedVector2Array([centro + Vector2(-15.0, y), centro + Vector2(15.0, y)]), Color(1, 1, 1, 0.45), 1.6)
+	p.linea(PackedVector2Array([centro + Vector2(-16.0, 12.0), centro + Vector2(-16.0, -11.0), centro + Vector2(16.0, -11.0),
+			centro + Vector2(16.0, 12.0)]), Color.WHITE, 4.0)
 
 
 ## Il giro che si fa una volta sola, quando la partita comincia: via i pulsanti di prova, e i quattro del

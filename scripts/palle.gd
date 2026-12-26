@@ -65,6 +65,8 @@ var _orologio := 0.0
 var _controllo := CONTROLLO
 var _attiva := false
 var _ultimo_cannone := -1
+## La colonna di luce sulla palla da prendere, o sulla porta dove portarla.
+var _colonna: Colonna
 
 
 static var _da_evitare: Array = []
@@ -112,8 +114,19 @@ func prepara(percorso: Dictionary) -> void:
 		var dove := Vector3(float(c["dove"][0]), float(c["quota"]), float(c["dove"][1]))
 		_cannoni.append(dove)
 	_vestito()
+	_colonna = Colonna.new()
+	add_child(_colonna)
 	for i in Palla.VALORI.size():
 		_palle.append(Palla.crea(self, i))
+
+
+## La colonna di luce: `Vector3.INF` la spegne.
+func segna(dove: Vector3, colore := Color.WHITE) -> void:
+	_colonna.segna(dove, colore)
+
+
+func colonna_accesa() -> bool:
+	return _colonna.visible
 
 
 ## Accese o spente: si vedono solo nella PALLA. Spente, le palle escono dal campo e le porte
