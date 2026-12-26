@@ -159,6 +159,20 @@ const TREGUA := 5.0
 ## La ronda va in un altro posto, non dietro l'angolo.
 const RONDA_LONTANO := 25.0
 const PASSO_PRESO_STRETTO := 0.7
+## **Una mappa piccola si gira a turni** (tappa 19, IL PAESE): entro i 22 metri di `ADDOSSO` c'è quasi tutto il paese, e gli
+## avversari stavano in piazza quattro minuti su cinque. Qui ogni punto di ronda sa in che zona sta (`{"dove", "zona"}`); si
+## va nella zona dove non si va da più tempo e dove non sta andando un altro, e ci si resta per qualche punto. `giro` sono i
+## numeri della mappa al posto dei tre qui sopra (`Mappe`, "giro"). Vuoti nelle altre: lì resta com'era.
+## Difficoltà, mira e danni non c'entrano: è solo dove si va quando non si sta combattendo.
+static var posti_di_ronda: Array[Dictionary] = []
+static var giro := {}
+const RONDA_ARRIVATO_STRETTO := 1.6
+const RESTA := 3                 ## punti di fila nella stessa zona
+const QUANTO_PESA_UN_ALTRO := 25.0  ## secondi
+var _zona := ""
+var _resta := 0
+var _stato_in := {}
+var _vissuto := 0.0
 
 ## Le tre tarature. Cambiano **solo** come esegue, mai cosa sa fare — con un'eccezione,
 ## i bersagli bonus a «facile» (tappa 12, A2: lì li lascia a chi gioca).
@@ -809,7 +823,7 @@ func dove_cerca() -> Vector3:
 func senti_sparo(dove: Vector3, chi: Object) -> void:
 	if not caccia or chi == self or chi != bersaglio:
 		return
-	if global_position.distance_to(dove) > (ADDOSSO if a_posti else ORECCHIO):
+	if global_position.distance_to(dove) > (float(giro.get("addosso", ADDOSSO)) if a_posti else ORECCHIO):
 		return
 	_notizia = dove
 	_eta_notizia = 0.0
@@ -830,12 +844,13 @@ static func si_e_sparato(albero: SceneTree, dove: Vector3, chi: Object) -> void:
 func _gira_per_l_arena(delta: float) -> void:
 	if not caccia or in_gara() or bersaglio == null or not is_instance_valid(bersaglio):
 		return
+	_vissuto += delta
 	if a_posti:
 		_tregua = maxf(_tregua - delta, 0.0)
 		_arriva = maxf(_arriva - delta, 0.0)
 		_duello_da = _duello_da + delta if _gli_va_addosso() else 0.0
-		if _duello_da > DUELLO:
-			_tregua = TREGUA
+		if _duello_da > float(giro.get("duello", DUELLO)):
+			_tregua = float(giro.get("tregua", TREGUA))
 			_eta_notizia = MEMORIA
 	# Arrivato dov'era, o fin dove porta la strada: chi si è visto l'ultima volta a mezz'aria sopra uno
 	# scivolo non si raggiunge, e ci si restava fermi in cima ad aspettare.
@@ -847,11 +862,14 @@ func _gira_per_l_arena(delta: float) -> void:
 		_ronda = Vector3.ZERO
 		return
 	_ronda_da += delta
-	if _ronda == Vector3.ZERO or _ronda_da > (RONDA_PAZIENZA_LUNGA if a_posti else RONDA_PAZIENZA) 			or global_position.distance_to(_ronda) < RONDA_ARRIVATO:
+	if _ronda == Vector3.ZERO or _ronda_da > (RONDA_PAZIENZA_LUNGA if a_posti else RONDA_PAZIENZA) 			or global_position.distance_to(_ronda) < (RONDA_ARRIVATO if posti_di_ronda.is_empty() else RONDA_ARRIVATO_STRETTO):
 		_scegli_la_ronda()
 
 
 func _scegli_la_ronda() -> void:
+	if not posti_di_ronda.is_empty():
+		_scegli_la_zona()
+		return
 	if punti_di_ronda.is_empty():
 		_ronda = Vector3.ZERO
 		return
@@ -866,6 +884,32 @@ func _scegli_la_ronda() -> void:
 	if a_posti and randf() < 0.5 and not Potenziamenti.disponibili.is_empty():
 		candidati.assign(Potenziamenti.disponibili)
 	_ronda = candidati[randi() % candidati.size()]
+	_ronda_da = 0.0
+	ricomincia_il_cammino()
+
+
+## La ronda a turni: ancora un punto della zona in cui si è, o la zona dove si manca da più tempo.
+func _scegli_la_zona() -> void:
+	_resta -= 1
+	if _resta <= 0 or _zona == "":
+		if _zona != "":
+			_stato_in[_zona] = _vissuto
+		var meglio := -INF
+		var nuova := _zona
+		for posto in posti_di_ronda:
+			var z: String = posto["zona"]
+			var voto := _vissuto - float(_stato_in.get(z, -60.0)) + randf() * 12.0
+			for altro in get_tree().get_nodes_in_group(GRUPPO):
+				if altro != self and (altro as Avversario)._zona == z:
+					voto -= QUANTO_PESA_UN_ALTRO
+			if z != _zona and voto > meglio:
+				meglio = voto
+				nuova = z
+		_zona = nuova
+		_resta = RESTA
+	var suoi := posti_di_ronda.filter(func(p: Dictionary) -> bool: return p["zona"] == _zona and p["dove"] != _ronda)
+	if not suoi.is_empty():
+		_ronda = suoi[randi() % suoi.size()]["dove"]
 	_ronda_da = 0.0
 	ricomincia_il_cammino()
 
@@ -1085,7 +1129,7 @@ func _prossimo_passo() -> Vector3:
 ## Se lo vede e gli va addosso: nella mappa di oggi, e nel poligono, è la stessa cosa.
 func _gli_va_addosso() -> bool:
 	return _vede and (not a_posti or not caccia or (_tregua <= 0.0
-			and bersaglio.global_position.distance_to(global_position) <= ADDOSSO))
+			and bersaglio.global_position.distance_to(global_position) <= float(giro.get("addosso", ADDOSSO))))
 
 
 ## Se lo vede: la risposta di questo fotogramma, calcolata una volta sola.

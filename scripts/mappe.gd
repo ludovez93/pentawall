@@ -24,7 +24,9 @@ const LUCE_PAESE := {"cielo": "res://assets/cielo/cielo_paese.jpg", "sole": Vect
 
 ## `apertura`: la pianta è quella della palestra chiusa del 1999 e passa da `Apertura.apri`; le
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
-## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei).
+## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei). `case_vuote`: dentro ai muri grossi non
+## c'è niente e da dentro non si vedono, quindi la camera ci può entrare (`Arena.case_vuote`). `giro`: come la girano gli avversari quando è piccola
+## (`Avversario.posti_di_ronda`).
 static var elenco: Array[Dictionary] = [
 	{"chiave": "palestra", "nome": "ARENA", "riga": "LA PRIMA, RACCOLTA", "cartella": "res://arene",
 			"apertura": true, "modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
@@ -33,7 +35,8 @@ static var elenco: Array[Dictionary] = [
 	{"chiave": "alta", "nome": "ALTA", "riga": "SEI POSTI, SU CINQUE PIANI", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
 	{"chiave": "paese", "nome": "IL PAESE", "riga": "CASE, VICOLI E UNA FONTANA", "cartella": "res://arene",
-			"apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE},
+			"apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE, "case_vuote": true,
+			"giro": {"addosso": 12.0, "duello": 4.0, "tregua": 8.0}},
 ]
 
 ## **La mappa finta dei collaudi**: due posti, un'apertura, una rampa, e una forma per tipo. Sta
