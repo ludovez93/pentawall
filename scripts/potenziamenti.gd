@@ -61,6 +61,8 @@ var _effetti := {}
 ## Chi ha avuto la velocità cambiata da noi: a fine partita torna a uno, anche chi è
 ## stato solo rallentato dal FULMINE di un altro e non ha mai preso niente.
 var _spinte := {}
+## Chi porta ai piedi l'anello del FULMINE di un altro (`segna_il_rallentato`).
+var _rallentati := {}
 var _tempo := 0.0
 var _ricomparsa := RICOMPARSA
 ## I tipi che in questa partita non ci sono: in GARA PUNTI DOPPI e LADRO, che parlano di
@@ -124,6 +126,26 @@ func resto(chi: Object, tipo: String) -> float:
 		return 0.0
 	var effetti: Dictionary = _effetti.get(chi.get_instance_id(), {})
 	return float(effetti.get(tipo, 0.0))
+
+
+## Per quanto ancora il FULMINE di un altro lo frena, in secondi.
+func rallentato(chi: Object) -> float:
+	var quanto := 0.0
+	for chiave in _effetti:
+		if chi != null and int(chiave) != chi.get_instance_id():
+			quanto = maxf(quanto, float((_effetti[chiave] as Dictionary).get("fulmine", 0.0)))
+	return quanto
+
+
+## Chi è frenato porta ai piedi l'anello del FULMINE, se non ne ha già uno suo.
+func segna_il_rallentato(chi: Node3D, si: bool) -> void:
+	if _rallentati.has(chi.get_instance_id()) == si:
+		return
+	if si:
+		_rallentati[chi.get_instance_id()] = true
+	else:
+		_rallentati.erase(chi.get_instance_id())
+	_rifai_l_aura(chi)
 
 
 func quante_disponibili() -> int:
@@ -251,6 +273,8 @@ func _rifai_l_aura(corpo: Node3D) -> void:
 		for t in effetti:
 			if tipo == "" or float(effetti[t]) > float(effetti[tipo]):
 				tipo = String(t)
+		if tipo == "" and _rallentati.has(corpo.get_instance_id()):
+			tipo = "fulmine"
 	var vecchia := corpo.get_node_or_null("aura_potenziamento")
 	if vecchia != null:
 		if tipo != "" and vecchia.get_meta("tipo", "") == tipo:

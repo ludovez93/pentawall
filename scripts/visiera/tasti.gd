@@ -37,6 +37,13 @@ static func leva(w: float) -> Vector2:
 	return Vector2(w - LEVA.x if Preferenze.mancino() else LEVA.x, Visiera.ALTO - LEVA.y)
 
 
+## Il posto libero in basso fra la leva e il salto, da sinistra a destra: ci stanno i consigli.
+static func fra_i_pollici(w: float) -> Vector2:
+	var dalla_leva := LEVA.x + 52.0 + 8.0
+	var dal_salto := (float(POSTI["SALTA"][0].x) + float(POSTI["SALTA"][1])) * Preferenze.misura_dei_bottoni() + 8.0
+	return Vector2(dal_salto, w - dalla_leva) if Preferenze.mancino() else Vector2(dalla_leva, w - dal_salto)
+
+
 ## Un tasto quieto, col suo segno: `quota` è quanto manca alla ricarica, da uno a zero.
 static func quieto(tasto: Control, u: float, nome: String, giu: bool, quota := 0.0) -> void:
 	var p := Penna.new(tasto, u)

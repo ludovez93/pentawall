@@ -192,7 +192,7 @@ func _le_licenze() -> void:
 
 func _da_capo() -> void:
 	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 6})
-	Preferenze.segna_visto(Consigli.chiave(Modalita.SCONTRO, 0))
+	Preferenze.segna_visto(Consigli.chiave(Modalita.SCONTRO, "corri"))
 	Modalita.scegli(Modalita.SCONTRO)
 	Mappe.scegli("paese")
 	Preferenze.scrivi("mano", "sinistra")
@@ -212,7 +212,7 @@ func _da_capo() -> void:
 	Mappe._scelta = ""
 	_conta("Cancella tutto cancella impostazioni, record, consigli già visti e mappa, anche dal telefono",
 			Preferenze.record(Modalita.SCONTRO, "punti") == 0.0 and not Preferenze.mancino() and float(Preferenze.leggi("musica")) == 1.0
-			and not Preferenze.visto(Consigli.chiave(Modalita.SCONTRO, 0)) and Mappe.scelta() == Mappe.DI_SERIE)
+			and not Preferenze.visto(Consigli.chiave(Modalita.SCONTRO, "corri")) and Mappe.scelta() == Mappe.DI_SERIE)
 	_conta("e si riparte dal benvenuto, come la prima volta", _porta.benvenuto() != null and _porta.benvenuto().visible
 			and not _s.conferma().visible and Arena.mappa == Mappe.DI_SERIE)
 	await _tocca(_porta.benvenuto(), "Vai al menù")

@@ -56,8 +56,13 @@ func _telefono(p: Penna, x: float, y: float, gesto: int) -> void:
 	p.anello(x + 22, y + 33, 6, Visiera.CONTORNO, 1.6)
 	if gesto == 1:
 		p.tondo(x + 80, y + 28, 12, Visiera.ORO)
-		p.linea(PackedVector2Array([p.punto(x + 58, y + 28), p.punto(x + 47, y + 28)]), Visiera.BIANCO, 2.6)
-		p.linea(PackedVector2Array([p.punto(x + 51, y + 23), p.punto(x + 46, y + 28), p.punto(x + 51, y + 33)]), Visiera.BIANCO, 2.6)
+		# Chi corre, e davanti a lui il cerchio bianco dell'anticipo: è lì che si mira, non a lui.
+		p.tondo(x + 27, y + 11, 3.4, Comandi.SEGNO_FILO)
+		p.linea(PackedVector2Array([p.punto(x + 26, y + 17.5), p.punto(x + 25, y + 21.5)]), Comandi.SEGNO_FILO, 5.0)
+		p.tondo(x + 34, y + 17, 1.3, Comandi.SEGNO_FILO)
+		p.tondo(x + 38.5, y + 17, 1.3, Comandi.SEGNO_FILO)
+		p.anello(x + 49, y + 17, 6.5, Visiera.BIANCO, 2.6)
+		p.linea(PackedVector2Array([p.punto(x + 65, y + 25), p.punto(x + 59, y + 21.5)]), Visiera.BIANCO, 2.2)
 		for a in 4:
 			var verso := Vector2.from_angle(PI * 0.5 * a)
 			p.linea(PackedVector2Array([p.punto(x + 80 + verso.x * 4.3, y + 28 + verso.y * 4.3), p.punto(x + 80 + verso.x * 8, y + 28 + verso.y * 8)]),

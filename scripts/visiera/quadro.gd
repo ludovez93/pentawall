@@ -165,6 +165,8 @@ func parola(testo: String, dettaglio := "", durata := 1.5, del_podio := false) -
 func consiglia(che: String, perche := "") -> void:
 	if che == "":
 		_consigliato = []
+		# Anche se stava uscendo: restava «in uscita» per sempre, e da lì in poi non se ne vedeva più nessuno.
+		_vita_fatto = 0.0
 		_consiglio.visible = false
 		return
 	if not _consigliato.is_empty() and _consigliato[0] == che and _vita_fatto <= 0.0:
@@ -350,16 +352,30 @@ func _disegna_il_consiglio() -> void:
 	if _consigliato.is_empty():
 		return
 	var p := Penna.new(_consiglio, _u)
-	var m := _mezzo()
 	var via := _vita_fatto > 0.0
-	var w := maxf(p.larga(_consigliato[0], 15, Visiera.S_NOME), p.larga(_consigliato[1], 13.5, Visiera.S_DESCRIZIONE)) + 60.0
+	var posto := posto_del_consiglio(p, _consigliato, Visiera.largo(size))
+	var m := posto.x
+	var w := posto.y
+	var k := posto.z
 	var forma := Visiera.sagoma(p.riquadro(m - w * 0.5, CONSIGLIO_Y, w, CONSIGLIO_ALTO))
 	p.pieno(forma, Visiera.ORO if via else Color(Visiera.GOMMA, 0.78))
 	p.bordo(forma, Visiera.GOMMA if via else Visiera.CONTORNO, 2.0)
-	p.scritta(_consigliato[0], m, CONSIGLIO_Y + 23.0, 15, Visiera.S_NOME, Visiera.SULL_ORO if via else Visiera.BIANCO, Penna.CENTRO)
-	p.scritta(_consigliato[1], m, CONSIGLIO_Y + 41.0, 13.5, Visiera.S_DESCRIZIONE,
+	p.scritta(_consigliato[0], m, CONSIGLIO_Y + 23.0, 15 * k, Visiera.S_NOME, Visiera.SULL_ORO if via else Visiera.BIANCO, Penna.CENTRO)
+	p.scritta(_consigliato[1], m, CONSIGLIO_Y + 41.0, 13.5 * k, Visiera.S_DESCRIZIONE,
 			Visiera.SULL_ORO if via else Visiera.TESTO, Penna.CENTRO)
 	p.posa()
+
+
+## Dove sta la targa del consiglio: il suo mezzo, quant'è larga, e di quanto si stringono le lettere. In mezzo allo schermo
+## se ci sta; se no in mezzo ai due pollici, e solo se serve ancora un poco più piccola (a 667 × 375 la più lunga perde due
+## decimi di punto).
+static func posto_del_consiglio(p: Penna, detto: Array, largo: float) -> Vector3:
+	const ARIA := 52.0
+	var parole := maxf(p.larga(detto[0], 15, Visiera.S_NOME), p.larga(detto[1], 13.5, Visiera.S_DESCRIZIONE))
+	var fra := TastiVisiera.fra_i_pollici(largo)
+	var k := minf((fra.y - fra.x - ARIA) / parole, 1.0)
+	var w := parole * k + ARIA
+	return Vector3(clampf(largo * 0.5, fra.x + w * 0.5, fra.y - w * 0.5), w, k)
 
 
 func _disegna_la_parola() -> void:

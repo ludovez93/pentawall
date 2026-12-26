@@ -440,6 +440,7 @@ func _ready() -> void:
 	_giocatore.schivato.connect(func() -> void:
 		if _sfida and not _finita and _conto <= 0.0:
 			_schivate += 1)
+	_giocatore.saltato.connect(func() -> void: _saltato = true)
 	_mettiti_alla_partenza(0)
 
 	if _in_preparazione:
@@ -1214,7 +1215,7 @@ func _process(delta: float) -> void:
 		_segui_la_tua_bandiera(delta)
 		_segui_la_tua_palla()
 		_guida_verso_la_palla(delta)
-		_segui_i_consigli()
+		_segui_i_consigli(delta)
 	_segui_i_potenziamenti()
 	for tasto in SCORCIATOIE:
 		var giu := Input.is_physical_key_pressed(tasto)
@@ -1319,6 +1320,12 @@ func _segui_i_potenziamenti() -> void:
 				bot.corpo().radar(radar, Potenziamenti.TIPI["radar"]["colore"])
 	# Le pillole sotto il cronometro: tutti quelli che hai, con quanto ti resta.
 	var voci: Array = []
+	# Prima quello che ti hanno fatto gli altri: «ti ha rallentato» passava, e non si sapeva per quanto (tappa 20, passo D).
+	# Ai piedi, finché dura, c'è l'anello del FULMINE.
+	var rallentato := _potenziamenti.rallentato(_giocatore) if _sfida and not _finita else 0.0
+	_potenziamenti.segna_il_rallentato(_giocatore, rallentato > 0.0)
+	if rallentato > 0.0:
+		voci.append({"testo": "Rallentato %d" % int(ceil(rallentato)), "colore": Potenziamenti.TIPI["fulmine"]["colore"]})
 	for tipo in Potenziamenti.TIPI:
 		var resto := _potenziamenti.resto(_giocatore, tipo)
 		if resto > 0.0:
@@ -1559,11 +1566,17 @@ func avvia_sfida() -> void:
 		_palloni.togli(_palla)
 	_guida.spegni()
 	_strada.spegni()
-	_consigli.modo = _modalita
+	_consigli.riparti(_modalita)
+	_saltato = false
+	_di_sponda = false
+	_bersagli_presi = 0
 	_corso = 0.0
 	_girato = 0.0
 	_dov_ero = Vector3.INF
 	_comandi.consiglia("")
+	# Quello che si diceva alla fine della partita di prima è finito con lei.
+	_comandi.annuncia("")
+	_comandi.notizia("")
 	if _palla:
 		_palle.riparti()
 	_concorrenti.append({"nome": "TU", "corpo": _giocatore, "punti": 0, "bandiere": 0,
@@ -2531,6 +2544,7 @@ func _su_bonus_preso(chi: Object, punti: int, bersaglio: BersaglioBonus) -> void
 	if autore < 0:
 		return
 	_concorrenti[autore]["punti"] = int(_concorrenti[autore]["punti"]) + punti
+	_bersagli_presi += 1 if chi == _giocatore else 0
 	if chi != _giocatore and bersaglio.valore >= BONUS_ANNUNCIATO:
 		_comandi.notizia("%s prende %d punti" % [Esito.nome(String(_concorrenti[autore]["nome"])),
 				bersaglio.valore])
@@ -3096,9 +3110,9 @@ func guida() -> GuidaPalla:
 	return _guida
 
 
-## **I consigli della prima volta** (`Consigli`): quello che tocca adesso, finché non è fatto. Dal VIA, e non mentre si è
-## fuori o si guardano gli arrivi.
-func _segui_i_consigli() -> void:
+## **I consigli della prima volta** (`Consigli`): quello che tocca adesso, finché non è fatto o non stanca. Dal VIA, e non
+## mentre si è fuori o si guardano gli arrivi.
+func _segui_i_consigli(delta: float) -> void:
 	if not _modo_partita or not _sfida or _finita or _conto > 0.0 or _guardo:
 		_comandi.consiglia("")
 		return
@@ -3109,54 +3123,122 @@ func _segui_i_consigli() -> void:
 		_girato += absf(angle_difference(_giro_di_prima, _giocatore.rotation.y))
 	_dov_ero = _giocatore.global_position
 	_giro_di_prima = _giocatore.rotation.y
-	var quale := _consigli.quale()
-	if quale < 0:
-		_comandi.consiglia("")
-		return
-	if _consiglio_seguito(quale):
-		_consigli.fatto(quale)
+	_contro_un_muretto = _contro_un_muretto + delta if _davanti_a_un_muretto() else 0.0
+	if _consigli.passa(delta, _consiglio_seguito, _e_il_momento):
 		_comandi.consiglio_fatto()
-	elif _e_il_momento(quale):
-		var detto := Consigli.testo(_modalita, quale)
-		_comandi.consiglia(detto[0], detto[1])
-	else:
-		_comandi.consiglia("")
+		return
+	var detto := Consigli.testo(_modalita, _consigli.in_mostra())
+	_comandi.consiglia(detto[0], detto[1])
 
 
-func _consiglio_seguito(quale: int) -> bool:
-	match _modalita * 10 + quale:
-		Modalita.GARA * 10:
+## Le cose fatte in questa partita che spengono un consiglio e non stanno già in un altro conto.
+var _saltato := false
+var _di_sponda := false
+var _bersagli_presi := 0
+var _contro_un_muretto := 0.0
+
+
+func _consiglio_seguito(quale: String) -> bool:
+	match quale:
+		"corri":
+			return _corso > 6.0 and _girato > 0.6
+		"spara":
+			return _tiri > 0
+		"cerchio":
+			return _a_segno > 0
+		"elimina":
+			return int(_righe_di(_giocatore).get("eliminazioni", 0)) > 0
+		"bandiera":
 			return _bandiere_di(_giocatore) >= 1
-		Modalita.GARA * 10 + 1:
+		"ferma":
 			# Chi corre davanti a tutti non ha nessuno da colpire: a cinque bandiere basta così.
 			return _a_segno > 0 or _bandiere_di(_giocatore) >= 5
-		Modalita.GARA * 10 + 2:
+		"traguardo":
 			return _bandiere_di(_giocatore) >= _bandiere.quante()
-		Modalita.PALLA * 10:
+		"prendi":
 			return not _palle.portate_da(_giocatore).is_empty()
-		Modalita.PALLA * 10 + 1:
+		"porta":
 			return _davanti_a_una_porta() or int(_righe_di(_giocatore).get("gol", 0)) > 0
-		Modalita.PALLA * 10 + 2:
+		"lancia":
 			return int(_righe_di(_giocatore).get("gol", 0)) > 0
-		0:
-			return _corso > 6.0 and _girato > 0.6
-		1:
-			return _tiri > 0
-	return _a_segno > 0
+		"schiva":
+			return _schivate > 0
+		"salta":
+			return _saltato
+		"bersaglio":
+			return _bersagli_presi > 0
+		"sponda":
+			return _di_sponda
+	return false
 
 
-## L'ultimo della GARA si dice quando il traguardo è vicino; i due della porta quando si ha una palla in mano.
-func _e_il_momento(quale: int) -> bool:
-	if _gara and quale == 2:
-		return _bandiere_di(_giocatore) >= 5
-	if _palla and quale >= 1:
-		# Persa la palla si torna a cercarne una: «portala verso la porta» con la freccia che va a una palla confonde. Mentre
-		# quella lanciata vola, il consiglio resta.
-		# «Tocca LANCIA» solo davanti alla porta: da lontano la palla finirebbe in mezzo al campo.
-		var ce_l_hai := not _palle.portate_da(_giocatore).is_empty() if quale == 1 else _davanti_a_una_porta()
-		return ce_l_hai or _palle.palle().any(
-				func(p: Palla) -> bool: return p.libera() and p.lanciata_da == _giocatore and p.ferma_da < 1.5)
+## Se è il momento di dirlo; `gia_detto`, se si vede già: allora di solito resta, anche se il cerchio o il bersaglio sono
+## usciti dallo schermo.
+func _e_il_momento(quale: String, gia_detto: bool) -> bool:
+	match quale:
+		"cerchio":
+			return gia_detto or _comandi.dove_il_segno() != Vector2.INF
+		"elimina":
+			return gia_detto or Consigli.visto(_modalita, "cerchio")
+		"ferma":
+			return _bandiere_di(_giocatore) >= 1
+		"traguardo":
+			return _bandiere_di(_giocatore) >= 5
+		"porta", "lancia":
+			# Persa la palla si torna a cercarne una: «portala verso la porta» con la freccia che va a una palla confonde. Mentre
+			# quella lanciata vola, il consiglio resta.
+			# «Tocca LANCIA» solo davanti alla porta: da lontano la palla finirebbe in mezzo al campo.
+			var ce_l_hai := not _palle.portate_da(_giocatore).is_empty() if quale == "porta" else _davanti_a_una_porta()
+			return ce_l_hai or _palle.palle().any(
+					func(p: Palla) -> bool: return p.libera() and p.lanciata_da == _giocatore and p.ferma_da < 1.5)
+		"schiva":
+			return gia_detto or _cartello_del_colpo > 0.0
+		"salta":
+			return gia_detto or _contro_un_muretto > 0.4
+		"bersaglio":
+			return gia_detto or (not _gara and _bonus.any(func(b: BersaglioBonus) -> bool:
+				return b.acceso() and _ce_l_hai_davanti(b.centro(), 20.0, b)))
+		"sponda":
+			return gia_detto or (not _gara and _consigli_sulle_sponde())
 	return true
+
+
+## Un punto che si vede in mezzo allo schermo, abbastanza vicino da tirarci.
+func _ce_l_hai_davanti(punto: Vector3, entro: float, suo: CollisionObject3D = null) -> bool:
+	var camera := _giocatore.camera()
+	var verso := punto - camera.global_position
+	if verso.length() > entro or verso.normalized().dot(-camera.global_transform.basis.z) < 0.9:
+		return false
+	var domanda := PhysicsRayQueryParameters3D.create(camera.global_position, punto - verso.normalized() * 0.4, Strati.SOLIDO)
+	if suo != null:
+		domanda.exclude = [suo.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(domanda).is_empty()
+
+
+## Una sponda in piedi, di fronte, a portata: è lì che si può provare.
+func _consigli_sulle_sponde() -> bool:
+	for s: Dictionary in _pianta["sponde"]:
+		if String(s.get("sdraiata", "")) == "" \
+				and _ce_l_hai_davanti(Vector3(float(s["centro"][0]), float(s["quota"]), float(s["centro"][1])), 12.0):
+			return true
+	return false
+
+
+## Fin qui si sale con un salto: 1,06 metri il balzo (`Giocatore.SPINTA_SALTO`), più il fondo tondo del corpo sullo spigolo.
+## Provato contro i muri di due mappe (26/12/2026): da 1,18 si passa sempre, da 1,20 mai.
+const SI_SALTA := 1.19
+
+
+## Si spinge in avanti contro una cosa alta fra il gradino e il salto: di lì si passa saltando.
+func _davanti_a_un_muretto() -> bool:
+	var spinta := _comandi.movimento()
+	if spinta.length() < 0.6 or Vector2(_giocatore.velocity.x, _giocatore.velocity.z).length() > 1.0 or not _giocatore.is_on_floor():
+		return false
+	var verso := (_giocatore.global_transform.basis * Vector3(spinta.x, 0, spinta.y)).normalized()
+	var spazio := get_world_3d().direct_space_state
+	var piedi := _giocatore.global_position
+	return not Strada.si_vede(spazio, piedi + Vector3(0, Strada.GINOCCHIA, 0), piedi + Vector3(0, Strada.GINOCCHIA, 0) + verso * 0.9) \
+			and Strada.si_vede(spazio, piedi + Vector3(0, SI_SALTA, 0), piedi + Vector3(0, SI_SALTA, 0) + verso * 1.4)
 
 
 ## Con una palla in mano, abbastanza vicino a una porta che si vede: da lì si tira.
@@ -3566,6 +3648,8 @@ func _su_bersaglio_centrato(punti: int, muri: int) -> void:
 func _su_nodo_nuovo(nodo: Node) -> void:
 	if nodo is Proiettile:
 		(nodo as Proiettile).rimbalzato.connect(_su_rimbalzo)
+		if (nodo as Proiettile).tiratore == _giocatore:
+			(nodo as Proiettile).rimbalzato.connect(func(_dove: Vector3, _normale: Vector3, _muri: int) -> void: _di_sponda = true)
 		# I colpi sparati da ognuno, dal VIA alla fine: per la classifica finale, «7 su 31».
 		var riga := _riga_di((nodo as Proiettile).tiratore)
 		if riga >= 0 and _sfida and not _finita and _conto <= 0.0:

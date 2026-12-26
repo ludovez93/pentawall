@@ -20,6 +20,7 @@ signal incassato(punti: int, muri: int)
 signal preso_da(chi: Object, punti: int, muri: int)
 ## È partita una schivata: la conta l'arena, per la sonda.
 signal schivato
+signal saltato
 
 const VELOCITA := 7.62          ## 400 u/s del 1999
 const ACCELERAZIONE := 39.0     ## 2048 u/s²
@@ -376,6 +377,7 @@ func salta() -> void:
 	if is_on_floor():
 		velocity.y = SPINTA_SALTO
 		Suoni.salto()
+		saltato.emit()
 
 
 ## **Il balzo**, dove spinge la leva; a leva ferma di lato, dalla parte con più spazio: chi

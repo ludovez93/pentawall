@@ -837,12 +837,24 @@ func _le_parole_del_gesto() -> void:
 	var benvenuto := FileAccess.get_file_as_string("res://scripts/visiera/benvenuto.gd")
 	_conta("il benvenuto lo dice in una riga, e ci sta", benvenuto.contains("Tieni premuto, trascina per mirare, lascia.") and riga <= 372.0,
 			"%.0f punti su 372" % riga)
-	var detto := Consigli.testo(Modalita.SCONTRO, 1)
-	var targa := maxf(p.larga(detto[0], 15, Visiera.S_NOME), p.larga(detto[1], 13.5, Visiera.S_DESCRIZIONE)) + 60.0
-	var salta: Array = TastiVisiera.POSTI["SALTA"]
-	var posto := 874.0 - 2.0 * ((salta[0] as Vector2).x + float(salta[1]) + TastiVisiera.ATTORNO) * float(Preferenze.MISURE["grandi"])
-	_conta("e il consiglio della prima volta pure", String(detto[0]).contains("trascina per mirare") and targa <= posto,
-			"%.0f punti su %.0f" % [targa, posto])
+	_conta("e il consiglio della prima volta pure", String(Consigli.testo(Modalita.SCONTRO, "spara")[0]).contains("trascina per mirare"))
+	# Tutti i consigli stanno fra i pollici, e si leggono: sull'iPhone coi bottoni grandi, e a 667 × 375 con quelli normali.
+	var strette := PackedStringArray()
+	var di_prima := String(Preferenze.leggi("bottoni"))
+	for schermo: Array in [[874.0, "normali"], [874.0, "grandi"], [715.0, "normali"]]:
+		Preferenze.prova("bottoni", schermo[1])
+		for modo in Modalita.NOMI.size():
+			for quale in Consigli.di(modo):
+				var posto := QuadroVisiera.posto_del_consiglio(p, Consigli.testo(modo, quale), schermo[0])
+				if posto.z < 0.9:
+					strette.append("%s a %.0f, %s: %.2f" % [quale, schermo[0], schermo[1], posto.z])
+	Preferenze.prova("bottoni", di_prima)
+	_conta("e tutti i consigli stanno fra i due pollici, anche a 667 × 375, senza farsi piccoli", strette.is_empty(), "; ".join(strette))
+	var lunghe := PackedStringArray()
+	for frase in VisieraCaricamento.LO_SAI:
+		if p.larga(frase, 15, Visiera.S_DESCRIZIONE) > VisieraCaricamento.X1 - VisieraCaricamento.X:
+			lunghe.append(frase)
+	_conta("e i «Lo sai?» stanno in una riga", lunghe.is_empty(), "; ".join(lunghe))
 
 
 ## **FUORI!** (tappa 20, C1): i tasti spariscono per un secondo, ma il pollice che spingeva la leva è ancora lì, e al

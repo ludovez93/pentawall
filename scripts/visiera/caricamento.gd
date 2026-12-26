@@ -7,7 +7,9 @@ extends SchermataVisiera
 const X := 440.0
 const X1 := 812.0
 const LO_SAI: Array[String] = ["Un colpo di sponda vale il doppio.", "Chi esce lascia un bottino: prendilo.",
-		"La palla dorata chiude la partita."]
+		"La palla dorata chiude la partita.", "I bersagli accesi valgono 100, 200 o 400 punti.",
+		"Sui pannelli turchesi il dardo rimbalza.", "Col salto si passa sopra alle cose basse.",
+		"La schivata è un balzo dalla parte dove corri."]
 
 var _quota := 0.0
 var _consiglio := ""
