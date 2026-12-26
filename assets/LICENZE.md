@@ -32,7 +32,8 @@ usciti Russo One, Bebas Neue e Barlow Condensed: tutto il gioco scrive con un ca
 | `arene/vestiti/*`, `giocattolo/cotto*.gdshader*` | le forme gonfie dei posti con la luce cotta dentro, l'immagine della luce dei pavimenti e gli shader che le disegnano | nostri | — | `tools/esporta_vestito.gd` e `tools/esporta_arena.gd`, `cuoci_posto.py` e `cuoci_arena.py` (Blender), `tools/monta_vestito.gd`, 25/12/2026. La luce del cielo viene da `cielo/cielo_giorno.jpg`, qui sopra |
 | `paese/*`, `arene/vestiti/paese_*` | IL PAESE: case, tetti, scale, finestre, alberi, cespugli, carretto, casse, tavoli e le loro superfici | Quaternius («Medieval Village MegaKit», «Fantasy Props MegaKit», «Stylized Nature MegaKit», versioni gratuite), alleggeriti e ricolorati da noi; selciato, erba, ardesia, muretti, fontana, bancarelle, torre, festoni e pannelli sono nostri | CC0 1.0 | quaternius.com · `fai_paese.py`, `superfici.py`, `cuoci_paese.py`, 25/12/2026 |
 | `effetti/colpi.png` | scoppi, pezzi di gomma e palline dei colpi | nostri | — | `tools/prepara_colpi.py`, 25/12/2026 |
-| `home/avvio.png` | l'immagine che si vede mentre il gioco si scarica: scattata dentro il gioco | nostra | — | 25/12/2026 |
+| `visiera/avvio.png` | l'immagine che il motore mostra mentre si accende: scattata dentro il gioco | nostra | — | 26/12/2026 |
+| `web/*` (fuori dal pacchetto) | la pagina, e le lenti accese per il suo caricamento | nostre | — | 26/12/2026 |
 
 CC0 non chiede nemmeno il credito: gli autori restano nominati qui per correttezza.
 L'OFL chiede che i caratteri restino sotto la stessa licenza se ridistribuiti da soli: dentro

@@ -42,12 +42,15 @@ func _lavora() -> void:
 	await _la_mira()
 	await _le_scelte()
 	await _i_volumi()
+	await _la_grafica()
 	await _le_altre_sezioni()
+	await _le_licenze()
+	await _da_capo()
 	await _dalla_pausa()
 	for f in [Mappe.file, Preferenze.file]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	Modalita.scegli(modalita_di_prima)
-	_conta("le prove sono arrivate in fondo", _in_fondo == 5, "%d su 5" % _in_fondo)
+	_conta("le prove sono arrivate in fondo", _in_fondo == 8, "%d su 8" % _in_fondo)
 	print("\nIMPOSTAZIONI: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
 
@@ -130,14 +133,95 @@ func _i_volumi() -> void:
 	_in_fondo += 1
 
 
+# ------------------------------------------------------------------ grafica
+
+func _la_grafica() -> void:
+	await _tocca(_s, "Grafica")
+	await _aspetta(0.3)
+	_conta("di serie: qualità automatica, sessanta fotogrammi", String(Preferenze.leggi("qualita")) == "automatica"
+			and int(Preferenze.leggi("fluidita")) == 60 and Engine.max_fps == 0)
+	for prova: Array in [["Leggera", "leggera", Resa.SCALA_LEGGERA], ["Alta", "alta", Resa.SCALA_TELEFONO],
+			["Automatica", "automatica", Resa.SCALA_TELEFONO]]:
+		await _tocca(_s, prova[0])
+		_conta("%s: resta, e la partita comincia con la sua nitidezza" % prova[0], _riletta("qualita") == prova[1]
+				and is_equal_approx(Resa.scala_di_partenza(), prova[2]), "%s, %.2f" % [_riletta("qualita"), Resa.scala_di_partenza()])
+	for prova: Array in [["30", 30, 30], ["60", 60, 0]]:
+		await _tocca(_s, prova[0])
+		_conta("%s fotogrammi: vale subito, e resta" % prova[0], _riletta("fluidita") == prova[1] and Engine.max_fps == prova[2],
+				"%s, tetto %d" % [_riletta("fluidita"), Engine.max_fps])
+	_in_fondo += 1
+
+
+# ------------------------------------------------------------------ licenze, e ricominciare da capo
+
+func _le_licenze() -> void:
+	await _tocca(_porta.home(), "Impostazioni")
+	await _aspetta(0.5)
+	await _tocca(_s, "Informazioni")
+	await _tocca(_s, "Leggi")
+	await _aspetta(0.6)
+	var l := _s.licenze()
+	_conta("Leggi apre le licenze", l != null and l.visible and not _s.visible)
+	var testo := l.testo()
+	_conta("ci sono autori, carattere, motore e i testi per intero", ["Kenney", "Quaternius", "Mona Sans", "Godot Engine",
+			"SIL OPEN FONT LICENSE", "Permission is hereby granted"].all(func(p: String) -> bool: return testo.contains(p)))
+	_conta("senza i segni del file, senza date, e senza quello che è nostro", not testo.contains("`") and not testo.contains("**")
+			and RegEx.create_from_string("\\d{2}/\\d{2}/\\d{4}").search(testo) == null and not testo.contains("Autore: nostr"))
+	var qui: Control = l.get("_foglio")
+	var prima := qui.position.y
+	var mezzo := root.get_visible_rect().size * Vector2(0.6, 0.8)
+	await _dito([mezzo, mezzo - Vector2(0, 80), mezzo - Vector2(0, 160), mezzo - Vector2(0, 240)])
+	_conta("si scorrono col dito", qui.position.y < prima - 100.0, "%.0f" % (qui.position.y - prima))
+	l.set("_dove", 1.0e6)
+	l.call("_metti")
+	var fondo := l.get("_pezzi")[-1] as Control
+	_conta("fino in fondo, e non oltre", absf(fondo.get_global_rect().end.y - root.get_visible_rect().size.y) < 40.0
+			* Visiera.unita(root.get_visible_rect().size), "%.0f" % fondo.get_global_rect().end.y)
+	await _tocca(l, "Indietro")
+	await _aspetta(0.6)
+	_conta("indietro torna alle Informazioni", _s.visible and _s.sezione() == 4 and not l.visible)
+	_in_fondo += 1
+
+
+func _da_capo() -> void:
+	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 6})
+	Preferenze.segna_visto(Consigli.chiave(Modalita.SCONTRO, 0))
+	Modalita.scegli(Modalita.SCONTRO)
+	Mappe.scegli("paese")
+	Preferenze.scrivi("mano", "sinistra")
+	await _tocca(_s, "Cancella")
+	await _aspetta(0.6)
+	_conta("Cancella chiede conferma, e non ha ancora toccato niente", _s.conferma() != null and _s.conferma().visible
+			and Preferenze.record(Modalita.SCONTRO, "punti") == 525.0)
+	await _tocca(_s.conferma(), "TIENI TUTTO")
+	await _aspetta(0.6)
+	_conta("TIENI TUTTO torna indietro con tutto com'era", _s.visible and Preferenze.record(Modalita.SCONTRO, "punti") == 525.0
+			and Preferenze.mancino() and Mappe.scelta() == "paese")
+	await _tocca(_s, "Cancella")
+	await _aspetta(0.6)
+	await _tocca(_s.conferma(), "Cancella tutto")
+	await _aspetta(0.6)
+	Preferenze.usa(Preferenze.file)
+	Mappe._scelta = ""
+	_conta("Cancella tutto cancella impostazioni, record, consigli già visti e mappa, anche dal telefono",
+			Preferenze.record(Modalita.SCONTRO, "punti") == 0.0 and not Preferenze.mancino() and float(Preferenze.leggi("musica")) == 1.0
+			and not Preferenze.visto(Consigli.chiave(Modalita.SCONTRO, 0)) and Mappe.scelta() == Mappe.DI_SERIE)
+	_conta("e si riparte dal benvenuto, come la prima volta", _porta.benvenuto() != null and _porta.benvenuto().visible
+			and not _s.conferma().visible and Arena.mappa == Mappe.DI_SERIE)
+	await _tocca(_porta.benvenuto(), "Vai al menù")
+	await _aspetta(0.6)
+	_conta("da lì, il menù", _porta.home().visible and _porta.home().mappa_mostrata() == Mappe.DI_SERIE)
+	_in_fondo += 1
+
+
 # ------------------------------------------------------------------ le altre
 
 func _le_altre_sezioni() -> void:
-	for nome: String in ["Grafica", "Lingua"]:
-		await _tocca(_s, nome)
-		await _aspetta(0.3)
-		var testi := await _testi(_s)
-		_conta("%s non c'è ancora, e lo dice" % nome, testi.has("In arrivo") and not testi.has("Musica"), str(testi))
+	await _tocca(_s, "Lingua")
+	await _aspetta(0.3)
+	var testi := await _testi(_s)
+	_conta("nella Lingua c'è l'italiano, e l'inglese dice che deve arrivare", testi.has("Italiano") and testi.has("English")
+			and testi.has("In arrivo"), str(testi))
 	await _tocca(_s, "Informazioni")
 	await _aspetta(0.3)
 	_conta("nelle Informazioni c'è la versione", (await _testi(_s)).has(String(ProjectSettings.get_setting("application/config/version"))))
@@ -194,6 +278,14 @@ func _dalla_pausa() -> void:
 	for i in VisieraImpostazioni.TOCCHI_PER_APRIRE + 1:
 		await _tocca(_s, "Versione")
 	_conta("da qui i cinque tocchi non aprono niente: butterebbero via la partita", not _s.attrezzi_aperti())
+	_conta("e nemmeno si ricomincia da capo", _s.bottone("Cancella") == null and _s.bottone("Leggi") != null)
+	await _tocca(_s, "Leggi")
+	await _aspetta(0.6)
+	_conta("le licenze si leggono anche da qui, col gioco fermo", _s.licenze().visible and comandi.in_pausa() and paused)
+	await _tocca(_s.licenze(), "Indietro")
+	await _aspetta(0.6)
+	await _tocca(_s, "Grafica")
+	await _tocca(_s, "Leggera")
 	comandi.metti_in_pausa()
 	_conta("se il telefono passa a un'altra app, le impostazioni restano aperte", _s.visible and not pausa.visible)
 	await _tocca(_s, "Indietro")
@@ -209,6 +301,9 @@ func _dalla_pausa() -> void:
 			"da %.0f a %.0f" % [di_qua, fuoco.get_global_rect().get_center().x])
 	_conta("e la mira è la più veloce", is_equal_approx(float(comandi.get("_sensibilita")), Comandi.SENSIBILITA * Preferenze.MIRA_MASSIMA),
 			str(comandi.get("_sensibilita")))
+	# Sul PC la nitidezza non si tocca (`Giocatore.a_pollice`): si guarda che la scelta nuova sia arrivata a chi la fa valere.
+	var resa := arena.find_children("*", "Resa", true, false)[0] as Resa
+	_conta("e la qualità leggera è arrivata alla scena", String(resa.get("_qualita")) == "leggera" and float(resa.get("_attesa")) > 0.0)
 	current_scene.queue_free()
 	await process_frame
 	_in_fondo += 1

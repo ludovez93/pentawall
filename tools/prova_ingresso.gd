@@ -37,18 +37,119 @@ func _lavora() -> void:
 	# Al primo fotogramma la finestra senza schermo si rimette alla sua misura: la nostra si dà dopo.
 	await process_frame
 	root.size = SCHERMO
+	await _il_benvenuto()
 	await _la_prima_apertura()
 	await _gioca_prima_del_tempo()
 	await _la_scelta_della_mappa()
+	await _i_quattro_menu()
 	await _a_tutte_le_misure()
 	await _fino_a_sei_mappe()
 	await _le_mappe_lasciate_a_meta()
+	await _il_telefono_in_piedi()
 	for f in [Mappe.file, Preferenze.file]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	Modalita.scegli(modalita_di_prima)
-	_conta("le prove sono arrivate in fondo", _in_fondo == 6, "%d su 6" % _in_fondo)
+	_conta("le prove sono arrivate in fondo", _in_fondo == 9, "%d su 9" % _in_fondo)
 	print("\nINGRESSO: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
+
+
+## **La prima volta** c'è il benvenuto, una volta sola: di lì si gioca, o si va al menù.
+func _il_benvenuto() -> void:
+	var porta := await _apri()
+	var b := porta.benvenuto()
+	_conta("la prima volta si apre il benvenuto, non la Home", b != null and b.visible and not porta.home().visible)
+	_conta("che dice dove vanno i pollici", (await _testi(b)).has("Corri.") and (await _testi(b)).has("Bottone d’oro"))
+	await _tocca(b, "GIOCA")
+	await _aspetta(0.1)
+	_conta("GIOCA porta in partita, o al caricamento finché non è pronta", current_scene is Arena
+			or (porta.get("_caricamento") != null and (porta.get("_caricamento") as VisieraCaricamento).visible))
+	var scadenza := Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < scadenza and not (current_scene is Arena):
+		await process_frame
+	Preferenze.usa(Preferenze.file)
+	porta = await _apri()
+	_conta("la seconda volta c'è la Home", porta.benvenuto() == null and porta.home().visible)
+	_in_fondo += 1
+
+
+## I quattro menù della Home: ognuno si apre, dice le cose sue e torna indietro.
+func _i_quattro_menu() -> void:
+	Mappe.scegli("palestra")
+	Modalita.scegli(Modalita.GARA)
+	var porta := await _apri()
+	var casa := porta.home()
+	for quale in VisieraHome.MENU:
+		await _tocca(casa, quale)
+		await _aspetta(0.6)
+		var m := porta.menu(quale)
+		_conta("%s si apre, e la Home se ne va" % quale, m != null and m.visible and not casa.visible)
+		var testi := await _testi(m)
+		_conta("col suo titolo", testi.has(quale.to_upper()), str(testi.slice(0, 3)))
+		match quale:
+			"Classifica":
+				_conta("senza partite giocate dice che cosa fare, e niente zeri", not testi.has("0")
+						and testi.any(func(t: String) -> bool: return t.begins_with("Gioca uno Scontro")), str(testi))
+			"Sfide":
+				_conta("e dice che devono arrivare", testi.has("In arrivo") and m.get_children().filter(func(b: Node) -> bool:
+					return b is BottoneVisiera).size() == 1)
+			"Personaggi":
+				await _tocca(m, "Brace")
+				_conta("toccato un casco in ombra, la sua luce si accende", float(m.get("_luci")[2]) > 0.3)
+				await _aspetta(0.8)
+				_conta("e si rispegne", float(m.get("_luci")[2]) == 0.0)
+		await _tocca(m, "Indietro")
+		await _aspetta(0.6)
+		_conta("indietro si torna alla Home, col casco al suo posto", casa.visible and not m.visible and absf(casa.casco.spostato) < 1.0,
+				"%.0f" % casa.casco.spostato)
+	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 0})
+	Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 65.23, "colpi": 9, "eliminazioni": 2})
+	await _tocca(casa, "Classifica")
+	await _aspetta(0.6)
+	var scritte := await _testi(porta.menu("Classifica"))
+	_conta("coi record veri ci sono i numeri: 525, 1:05,2, e la Palla dice ancora che cosa fare", scritte.has("525") and scritte.has("1:05,2")
+			and scritte.has("18") and scritte.has("0") and scritte.any(func(t: String) -> bool: return t.begins_with("Segna un gol")), str(scritte))
+	_conta("sotto al minuto il tempo è in secondi", VisieraClassifica.numero(Modalita.GARA, 42.34) == "42,3"
+			and VisieraClassifica.numero(Modalita.GARA, 59.96) == "1:00,0")
+	await _tocca(porta.menu("Classifica"), "Indietro")
+	await _aspetta(0.6)
+	await _tocca(casa, "Novità")
+	await _aspetta(0.6)
+	await _tocca(porta.menu("Novità"), "Il paese")
+	await _aspetta(0.6)
+	_conta("dalle novità si va alla Home con quella mappa, in una modalità dove ci si gioca", casa.visible
+			and casa.mappa_mostrata() == "paese" and Mappe.scelta() == "paese" and Modalita.scelta() == Modalita.SCONTRO
+			and Arena.mappa == "paese")
+	_in_fondo += 1
+
+
+## **Il telefono in piedi**: si copre tutto con «Gira il telefono», e in partita ci si mette in pausa.
+func _il_telefono_in_piedi() -> void:
+	Mappe.scegli("palestra")
+	var porta := await _apri()
+	var gira := root.get_node_or_null(GiraTelefono.NOME) as GiraTelefono
+	_conta("in orizzontale non si vede", gira != null and not gira.visible)
+	root.size = Vector2i(SCHERMO.y, SCHERMO.x)
+	await _aspetta(0.1)
+	_conta("in piedi si vede", gira.visible)
+	root.size = SCHERMO
+	await _aspetta(0.1)
+	_conta("rimesso in orizzontale se ne va, e la Home è al suo posto", not gira.visible
+			and is_equal_approx(porta.home().bottone("GIOCA").get_global_rect().size.x, 372.0 * Visiera.unita(porta.home().size)))
+	await _pronta(porta)
+	await _tocca(porta.home(), "GIOCA")
+	var arena := current_scene as Arena
+	while arena.conto_alla_rovescia() > 0.0:
+		await process_frame
+	_conta("(la premessa: si gioca)", not paused)
+	root.size = Vector2i(SCHERMO.y, SCHERMO.x)
+	await _aspetta(0.1)
+	_conta("in partita, in piedi, il gioco si ferma", gira.visible and paused and arena.comandi().in_pausa())
+	root.size = SCHERMO
+	await _aspetta(0.1)
+	_conta("e girandolo resta in pausa, finché non si tocca RIPRENDI", not gira.visible and paused and arena.comandi().in_pausa())
+	paused = false
+	_in_fondo += 1
 
 
 ## La Home com'è appena aperta, e **l'arena che si prepara dietro** (tappa 9): dal telefono, premuto GIOCA, un
@@ -225,14 +326,6 @@ func _la_scelta_della_mappa() -> void:
 	await _aspetta(0.6)
 	_conta("e tornando allo Scontro si ritrova", casa.mappa_mostrata() == "alta" and Arena.mappa == "alta")
 
-	# I menù che non ci sono ancora lo dicono, invece di stare zitti.
-	for nome in VisieraHome.MENU:
-		await _tocca(casa, nome)
-		testi = await _testi(casa)
-		_conta("%s: dice «In arrivo» al suo posto" % nome, testi.has("In arrivo") and not testi.has(nome), str(testi))
-	await _aspetta(VisieraHome.AVVISO + 0.3)
-	_conta("e poi torna il suo nome", not (await _testi(casa)).has("In arrivo"))
-
 	# Si gioca, si esce, si ritrova.
 	await _pronta(porta)
 	await _tocca(casa, "GIOCA")
@@ -271,8 +364,32 @@ func _a_tutte_le_misure() -> void:
 			await _tocca(porta.get("_impostazioni"), sezione)
 			await _aspetta(0.4)
 			await _guarda(porta.get("_impostazioni"), schermo, "impostazioni, %s" % sezione)
-		await _tocca(porta.get("_impostazioni"), "Indietro")
+		var i: VisieraImpostazioni = porta.get("_impostazioni")
+		await _tocca(i, "Leggi")
 		await _aspetta(0.6)
+		await _tocca(i.licenze(), "Indietro")
+		await _aspetta(0.6)
+		await _tocca(i, "Cancella")
+		await _aspetta(0.6)
+		await _guarda(i.conferma(), schermo, "la conferma")
+		await _tocca(i.conferma(), "TIENI TUTTO")
+		await _aspetta(0.6)
+		await _tocca(i, "Indietro")
+		await _aspetta(0.6)
+		for quale in VisieraHome.MENU:
+			await _tocca(porta.home(), quale)
+			await _aspetta(0.6)
+			await _guarda(porta.menu(quale), schermo, quale)
+			await _tocca(porta.menu(quale), "Indietro")
+			await _aspetta(0.6)
+		var b := VisieraBenvenuto.new()
+		porta.add_child(b)
+		b.della_mappa("paese")
+		b.apri()
+		await _aspetta(0.5)
+		await _guarda(b, schermo, "il benvenuto")
+		b.queue_free()
+		await process_frame
 		await _pronta(porta)
 		(porta.get("_arena_pronta") as Node).get_parent()
 		porta.set("_arena_pronta", null)

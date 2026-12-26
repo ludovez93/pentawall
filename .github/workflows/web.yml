@@ -216,44 +216,21 @@ jobs:
             fi
           done
 
-      - name: L'app che si installa sulla Home, e l'operaio che la tiene aggiornata
+      - name: L'app che si installa sulla Home, il caricamento, e l'operaio che la tiene aggiornata
         run: |
           set -euo pipefail
-          # Con la spunta PWA accesa, Godot genera il manifesto, le icone e un
-          # operaio di servizio che serve **prima la copia in cache**: una versione
-          # appena pubblicata arriverebbe sul telefono solo al secondo avvio, e
-          # si finirebbe a discutere di difetti gia' corretti. Il nostro fa il
-          # contrario — prima la rete, `no-cache`, e la cache solo se manca il
-          # campo — ed e' per questo che qui prende il posto di quello di Godot.
-          test -f build/web/index.service.worker.js
-          cp tools/pwa_service_worker.js build/web/index.service.worker.js
+          # Accanto alla pagina vanno il nostro operaio di servizio (quello di Godot serve prima la copia in cache: una
+          # versione nuova arriverebbe solo al secondo avvio), le immagini del caricamento e il carattere. Lo stesso
+          # attrezzo controlla che ci siano i pezzi di un'app a schermo intero con la sua icona, e non di un segnalibro
+          # dentro Safari: se ne manca uno non lo dice nessuno, sul telefono si vede solo che «e' rimasto come prima».
+          python3 tools/prepara_web.py build/web
           grep -q "no-cache" build/web/index.service.worker.js
-          # I pezzi che fanno la differenza fra un'app a schermo intero con la sua
-          # icona e un segnalibro dentro Safari. Se ne manca uno non lo dice
-          # nessuno: sul telefono si vede solo che «e' rimasto come prima».
-          for pezzo in index.manifest.json index.apple-touch-icon.png index.144x144.png index.180x180.png index.512x512.png; do
-            if [ -f "build/web/$pezzo" ]; then
-              echo "  ok   $pezzo"
-            else
-              echo "  NO   manca $pezzo — la spunta PWA e' spenta nel preset?"
-              exit 1
-            fi
-          done
-          grep -q 'rel="manifest"' build/web/index.html
-          grep -q "serviceWorker.register" build/web/index.html
-          grep -q "apple-mobile-web-app-capable" build/web/index.html
-          tr -d ' ' < build/web/index.manifest.json | grep -q '"display":"fullscreen"'
-          cat build/web/index.manifest.json
           # Una riga che dice quale versione sta servendo la pagina. E' la sonda
           # con cui si controlla da fuori, in un secondo, che il telefono non sia
           # rimasto a una pubblicazione vecchia — e serve anche di la', il giorno
           # che un difetto sembra non essersi mai chiuso.
           printf '%s %s\n' "$GITHUB_SHA" "$(date -u '+%Y-%m-%dT%H:%MZ')" > build/web/versione.txt
           cat build/web/versione.txt
-          # La paginetta che misura lo schermo del telefono: serve quando il gioco
-          # si vede storto e bisogna sapere che finestra dichiara iOS, invece di
-          # provare rimedi a caso.
-          cp tools/misure.html build/web/misure.html
 
       - name: Prepara le pagine
         uses: actions/configure-pages@v5
