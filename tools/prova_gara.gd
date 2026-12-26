@@ -363,6 +363,10 @@ func _la_settima_vince() -> void:
 			"finita %s, restano %.1f s" % [_arena.get("_finita"), _arena.tempo_rimasto()])
 	_conta("e te lo dice al centro", tu.comandi.testo_annunciato()
 			== "%s È ARRIVATO: HAI 20 SECONDI" % primo.personaggio, tu.comandi.testo_annunciato())
+	_arena._bandiera_toccata(_arena._riga_di(tu), 2)
+	_conta("una bandiera presa in quel momento non copre il cartello: si dice di lato",
+			tu.comandi.testo_annunciato().ends_with("HAI 20 SECONDI")
+			and tu.comandi.testo_della_notizia() == "Bandiera 3 presa", tu.comandi.testo_annunciato())
 	_conta("chi è arrivato non si può più colpire, e nessuno gli tira", not primo.incassa(0, tu)
 			and _arena._chi_attaccare(_arena.avversari()[1]) != primo and _arena._chi_attaccare(primo) == null)
 	_conta("e lascia libera la settima bandiera per chi viene dopo", await _si_scosta(primo, b.dove(6)))

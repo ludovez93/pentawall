@@ -105,6 +105,8 @@ const DURATA_GARA := 120.0
 ## arriva si mette in ordine d'arrivo; allo scadere gli altri vanno in ordine di bandiere, e a pari
 ## bandiere davanti chi è più vicino, in linea d'aria, alla sua prossima.
 const ULTIMI := Esito.ULTIMI
+## Quanto resta al centro il cartello che lo dice.
+const AVVISO_DEGLI_ULTIMI := 3.0
 ## In gara restano TURBO, FULMINE, FANTASMA e RADAR; PUNTI DOPPI e LADRO parlano di punti,
 ## e qui non ce ne sono. Per lo stesso motivo i bersagli bonus si fanno da parte.
 const FUORI_GARA := ["doppio", "ladro"]
@@ -2586,7 +2588,11 @@ func _bandiera_toccata(riga: int, indice: int) -> void:
 		_bandiere.segna(indice + 1)
 		Suoni.bandiera(ultima)
 		if not ultima:
-			_comandi.annuncia("BANDIERA %d PRESA!" % (indice + 1))
+			# «HAI 20 SECONDI» vale di più, e nella prova vera ci restava due decimi: finché c'è lui, di lato.
+			if _ultimi and _tempo > ULTIMI - AVVISO_DEGLI_ULTIMI:
+				_comandi.notizia("Bandiera %d presa" % (indice + 1))
+			else:
+				_comandi.annuncia("BANDIERA %d PRESA!" % (indice + 1))
 	if ultima:
 		_arriva(riga)
 		return
@@ -2637,7 +2643,8 @@ func _arriva(riga: int) -> void:
 	if sei_tu:
 		_guarda_arrivare_gli_altri()
 	elif _arrivati == 1:
-		_comandi.annuncia("%s È ARRIVATO: HAI %d SECONDI" % [String(r["nome"]), int(ULTIMI)], "", -1, 3.0)
+		_comandi.annuncia("%s È ARRIVATO: HAI %d SECONDI" % [String(r["nome"]), int(ULTIMI)], "", -1,
+				AVVISO_DEGLI_ULTIMI)
 	else:
 		_comandi.notizia("%s è arrivato %d°" % [Esito.nome(String(r["nome"])), _arrivati])
 
