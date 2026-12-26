@@ -2991,7 +2991,9 @@ func _e_il_momento(quale: int) -> bool:
 	if _palla and quale >= 1:
 		# Persa la palla si torna a cercarne una: «portala verso la porta» con la freccia che va a una palla confonde. Mentre
 		# quella lanciata vola, il consiglio resta.
-		return not _palle.portate_da(_giocatore).is_empty() or _palle.palle().any(
+		# «Tocca LANCIA» solo davanti alla porta: da lontano la palla finirebbe in mezzo al campo.
+		var ce_l_hai := not _palle.portate_da(_giocatore).is_empty() if quale == 1 else _davanti_a_una_porta()
+		return ce_l_hai or _palle.palle().any(
 				func(p: Palla) -> bool: return p.libera() and p.lanciata_da == _giocatore)
 	return true
 

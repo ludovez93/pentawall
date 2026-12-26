@@ -224,6 +224,16 @@ func _la_freccia_porta_alla_palla_e_poi_alla_porta() -> void:
 	_conta("da ogni partenza, facendo solo quello che dice, si arriva a una palla", arrivati == partenze.size(),
 			"%d su %d:%s" % [arrivati, partenze.size(), dove_no])
 	_conta("e non manda mai dentro a un muro", nel_muro == 0, "%d volte" % nel_muro)
+	# La palla indicata la prende un altro: la freccia passa subito a una libera, non gli corre dietro.
+	await _porta(tu, Vector3(0, 0, -24))
+	_arena.guida().spegni()
+	_arena.guida().aggiorna(_arena, 1.0)
+	var indicata := _arena.guida().palla
+	indicata.prendi(_arena.avversari()[0])
+	_arena.guida().aggiorna(_arena, 1.0)
+	_conta("se la prende un altro, la freccia passa a una palla libera", _arena.guida().palla != indicata
+			and _arena.guida().palla.libera())
+	palle.lascia_tutte(_arena.avversari()[0])
 	# In mano una palla: la freccia passa alla porta più vicina, e il disco lo dice.
 	var blu := palle.palle()[0]
 	await _porta(tu, Vector3(-27.0, 0.0, 14.0))
@@ -266,6 +276,15 @@ func _i_consigli() -> void:
 	await _attendi(func() -> bool: return comandi.testo_del_consiglio() != "", 2000)
 	_conta("poi il secondo, uno alla volta", comandi.testo_del_consiglio() == Consigli.TESTI[Modalita.PALLA][1][0],
 			comandi.testo_del_consiglio())
+	Preferenze.segna_visto(Consigli.chiave(Modalita.PALLA, 1))
+	await process_frame
+	await process_frame
+	_conta("lontano dalla porta non si dice di toccare LANCIA", comandi.testo_del_consiglio() == "",
+			comandi.testo_del_consiglio())
+	await _porta(tu, palle.davanti_alla_porta(0, 7.0))
+	await _attendi(func() -> bool: return comandi.testo_del_consiglio() != "", 2000)
+	_conta("davanti alla porta sì", comandi.testo_del_consiglio() == Consigli.TESTI[Modalita.PALLA][2][0],
+			comandi.testo_del_consiglio())
 	palle.lascia_tutte(tu)
 	await process_frame
 	await process_frame
@@ -279,9 +298,11 @@ func _i_consigli() -> void:
 		b.process_mode = Node.PROCESS_MODE_DISABLED
 	await _porta(tu, Vector3(0, 0, -24))
 	await _ferma(palle.palle()[1], tu.global_position + Vector3(0, 0.4, 0))
+	await _attendi(func() -> bool: return not palle.portate_da(tu).is_empty(), 2000)
+	await _porta(tu, palle.davanti_alla_porta(0, 7.0))
 	await _attendi(func() -> bool: return comandi.testo_del_consiglio() != "", 2000)
-	_conta("la partita dopo si riprende da lì: il primo non torna", comandi.testo_del_consiglio()
-			== Consigli.TESTI[Modalita.PALLA][1][0], comandi.testo_del_consiglio())
+	_conta("la partita dopo si riprende da lì: i primi due non tornano", comandi.testo_del_consiglio()
+			== Consigli.TESTI[Modalita.PALLA][2][0], comandi.testo_del_consiglio())
 	for modo in Modalita.NOMI.size():
 		for i in 3:
 			Preferenze.segna_visto(Consigli.chiave(modo, i))

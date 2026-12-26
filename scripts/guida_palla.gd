@@ -10,9 +10,11 @@ extends RefCounted
 ## Quanto più vicina dev'essere un'altra per cambiare idea: due palle quasi alla stessa distanza farebbero ballare la
 ## freccia. A sette, nei primi secondi, quando le palle rotolano e gli altri le prendono, cambiava ogni secondo e mezzo.
 const FEDELTA := 14.0
-## Chi va a prendere una palla che ha già segnato, o che ha in mano un altro, la conta tanti metri più lontana.
+## Chi va a prendere una palla che ha già segnato la conta tanti metri più lontana. Quella in mano a un altro si indica solo
+## se di libere non ce n'è: chi corre non si raggiunge, e la freccia ci faceva girare in tondo per un minuto (pilota,
+## 26/12/2026).
 const GIA_SEGNATA := 40.0
-const IN_MANO_A_UN_ALTRO := 25.0
+const IN_MANO_A_UN_ALTRO := 500.0
 const OGNI := 0.2
 const PASSO := 1.5
 const AVANTI := 12.0
@@ -90,7 +92,7 @@ func _la_palla(palle: Palle, tu: Node3D, segnate: Array) -> Palla:
 			quanto += GIA_SEGNATA
 		if p.portata_da != null:
 			quanto += IN_MANO_A_UN_ALTRO
-		if p == palla:
+		elif p == palla:
 			quanto -= FEDELTA
 		if quanto < voto:
 			voto = quanto
