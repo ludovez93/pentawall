@@ -31,7 +31,7 @@ const SUOLA := 0.027
 
 ## Il lanciadardi rispetto al mezzo delle spalle: in guardia (canna in su, davanti al petto) e in mira.
 const POSTO_PORTA := Vector3(-0.115, -0.215, 0.265)
-const POSTO_MIRA := Vector3(-0.140, 0.040, 0.305)
+const POSTO_MIRA := Vector3(-0.172, 0.034, 0.300)
 
 # --------------------------------------------- quello che dice il corpo, a ogni fotogramma
 
@@ -170,7 +170,7 @@ func _componi(delta: float) -> void:
 		bacino += acc / forte * quanto * 0.30
 	bacino.y -= molla
 	var via := verso_botta * botta
-	bacino += via * 0.055
+	bacino += via * 0.075
 	dp = Quaternion(Vector3.UP, -_giro_del_busto() * 0.35) * inclina * dp
 
 	# ------------------------------------------------ le gambe
@@ -204,7 +204,7 @@ func _componi(delta: float) -> void:
 	# ------------------------------------------------ la schiena e la testa
 	var colpo := Quaternion.IDENTITY
 	if absf(botta) > 0.004:
-		colpo = Quaternion(Vector3.UP.cross(verso_botta).normalized(), botta * 0.44)
+		colpo = Quaternion(Vector3.UP.cross(verso_botta).normalized(), botta * 0.56)
 	# In corsa le spalle girano al contrario del bacino; chi mira le tiene più ferme.
 	var spalle := Quaternion(Vector3.UP, ondeggia * (1.0 - 0.65 * mira))
 	var alza := mira_su * lerpf(0.30, 0.52, mira)
@@ -215,7 +215,7 @@ func _componi(delta: float) -> void:
 	d3 = petto * schiena * d3
 	var guarda := gira_mira * Quaternion(Vector3.RIGHT, -mira_su * 0.88 + 0.05)
 	# La guancia verso il calcio del lanciadardi, e la testa che accusa il colpo dopo il petto.
-	guarda = Quaternion.IDENTITY.slerp(colpo, 0.55) * guarda * Quaternion(Vector3.BACK, 0.10 * mira * braccia)
+	guarda = Quaternion.IDENTITY.slerp(colpo, 0.55) * guarda * Quaternion(Vector3.BACK, 0.04 * mira * braccia)
 	var testa := (guarda * dh).slerp(petto * dh, 1.0 - braccia) if braccia < 1.0 else guarda * dh
 	var collo := (petto * dn).slerp(testa, 0.55)
 	var p1 := bacino + dp * _o[1]
@@ -246,9 +246,12 @@ func _componi(delta: float) -> void:
 	var canna := gira_mira * Quaternion(Vector3.RIGHT, -mira_su)
 	var pende := gira_mira * Quaternion(Vector3.RIGHT, -mira_su * 0.75)
 	var arma := (canna * _guardia()).slerp(canna, mira)
+	# In guardia il lanciadardi va dietro alla corsa: gira con le spalle e dondola.
+	var dondola := ondeggia * (1.0 - mira)
+	arma = Quaternion(Vector3.UP, dondola * 0.7) * Quaternion(Vector3.BACK, dondola * 0.8) * arma
 	arma = Quaternion.IDENTITY.slerp(colpo, 0.7) * arma * Quaternion(Vector3.RIGHT, -0.13 * calcio)
 	var dove := mezzo + pende * POSTO_PORTA.lerp(POSTO_MIRA, mira)
-	dove += arma * Vector3(0.0, 0.0, -0.052 * calcio)
+	dove += arma * Vector3(0.0, 0.0, -0.052 * calcio) + Vector3(dondola * 0.10, 0.0, 0.0)
 	var bs := Basis(d3)
 	_braccio(s, 0, 7, bs, cl, sl, arma * _polso[0] + dove, arma * _impugna[0], bs * Vector3(0.55, -1.0, 0.10), d3)
 	_braccio(s, 1, 11, bs, cr, sr, arma * _polso[1] + dove, arma * _impugna[1],

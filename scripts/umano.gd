@@ -240,7 +240,7 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	_in_mira = move_toward(_in_mira, vuole, delta * (VA_IN_MIRA if vuole > _in_mira else TORNA_IN_GUARDIA))
 	a.mira = smoothstep(0.0, 1.0, _in_mira)
 	a.calcio = _rinculo * _rinculo
-	a.ondeggia = 0.12 * _muove * clampf(quanto / VELOCI[2], 0.0, 1.0) * cos(TAU * (_giro - 0.04)) \
+	a.ondeggia = 0.20 * _muove * clampf(quanto / VELOCI[2], 0.0, 1.0) * cos(TAU * (_giro - 0.04)) \
 			* (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
 	a.piedi = maxf(maxf(_in_aria, _in_balzo), _in_gesto) < 0.55
 	a.fermo = _muove <= 0.0 and quanto < 0.1

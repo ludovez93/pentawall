@@ -54,6 +54,8 @@ var _camera: Camera3D
 var _vista := "lato"
 var _foto := ""
 var _ogni := 1
+var _dista := 4.6
+var _alta := 0.95
 var _sta_misurando := ""
 var _diario := false      ## stampa ogni piede che scivola piu' di 4 millimetri in un fotogramma
 var _passi := {}          ## {nome: [scivolate dei passi, in metri]}
@@ -89,6 +91,8 @@ func _lavora() -> void:
 		if q.begins_with("foto="): _foto = q.trim_prefix("foto=")
 		if q.begins_with("ogni="): _ogni = int(q.trim_prefix("ogni="))
 		if q == "diario": _diario = true
+		if q.begins_with("dista="): _dista = float(q.trim_prefix("dista="))
+		if q.begins_with("alta="): _alta = float(q.trim_prefix("alta="))
 	await process_frame
 	var palco := Node3D.new()
 	root.add_child(palco)
@@ -106,6 +110,8 @@ func _lavora() -> void:
 	palco.add_child(_finti)
 	_chi.comandi = _finti
 	(_chi.get("_linea") as Node3D).visible = false
+	# L'anello del gioco copre i piedi, che qui sono la cosa da guardare.
+	(_chi.get("_anello_a_terra") as Node3D).scale = Vector3.ONE * 0.001
 	_camera = Camera3D.new()
 	palco.add_child(_camera)
 	if _vista != "gioco":
@@ -169,9 +175,9 @@ func _passo(nome: String, misura: bool) -> void:
 	if _vista != "gioco":
 		var viste := {"lato": Vector3(1, 0.10, 0), "sinistra": Vector3(-1, 0.10, 0), "dietro": Vector3(0, 0.16, 1), "tre": Vector3(0.8, 0.14, -0.9), "fronte": Vector3(0, 0.1, -1)}
 		var verso: Vector3 = _chi.global_transform.basis * (viste[_vista] as Vector3).normalized()
-		var mira := _chi.global_position + Vector3(0, 0.95, 0)
+		var mira := _chi.global_position + Vector3(0, _alta, 0)
 		_camera.fov = 30.0
-		_camera.look_at_from_position(mira + verso * 4.6, mira)
+		_camera.look_at_from_position(mira + verso * _dista, mira)
 	if _foto != "" and _fotogrammi % _ogni == 0 and nome != "prologo":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%s-%s-%04d.jpg" % [_foto, nome, _vista, _fotogrammi], 0.92)
