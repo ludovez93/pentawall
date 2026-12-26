@@ -6,7 +6,8 @@ extends CanvasLayer
 ## Schema: pollice sinistro sulla metà sinistra dello schermo per muoversi (la
 ## leva compare dove si appoggia il dito, non in un punto fisso), pollice destro
 ## sulla metà destra per mirare. Un tocco destro che non trascina è un colpo, e
-## c'è comunque il pulsante FUOCO per chi preferisce.
+## c'è comunque il pulsante FUOCO per chi preferisce. **Si mira anche trascinando dai
+## bottoni** (tappa 20): il dito che parte lì sopra gira la visuale come sullo schermo libero.
 ##
 ## Tutto è ancorato ai bordi e mai a coordinate fisse: sul telefono lo schermo è
 ## più largo di quello di prova e i pulsanti devono restare sotto il pollice.
@@ -37,7 +38,7 @@ const RAGGIO_LEVA := 96.0
 const ZONA_MORTA := 12.0
 const SOGLIA_TRASCINAMENTO := 16.0  ## pixel oltre i quali un tocco è mira, non colpo
 const TEMPO_COLPO := 0.28           ## secondi entro cui un tocco breve vale come colpo
-const SENSIBILITA := 0.0034
+const SENSIBILITA := 0.0034          ## radianti per punto della tela; in partita per `Preferenze.mira()`
 
 ## La seconda colonna di pulsanti, quella che riempie la scena: a sinistra della
 ## prima e più in alto di SALTA, così non si accavalla con niente.
@@ -47,6 +48,8 @@ const PASSO_SCENA := -94.0
 
 var _dito_sinistro := -1
 var _dito_destro := -1
+## Il dito che tiene giù il fuoco: può essere lo stesso che mira, o un altro.
+var _dito_fuoco := -1
 var _centro_leva := Vector2.ZERO
 var _punta_leva := Vector2.ZERO
 ## Dove stava il pollice destro l'ultima volta che l'abbiamo visto. Lo teniamo
@@ -167,6 +170,7 @@ func _notification(cosa: int) -> void:
 func _lascia_tutto() -> void:
 	_dito_sinistro = -1
 	_dito_destro = -1
+	_dito_fuoco = -1
 	_movimento = Vector2.ZERO
 	_mira = Vector2.ZERO
 	_fuoco = false
@@ -210,7 +214,9 @@ func _process(delta: float) -> void:
 ## Il fuoco si riempie mentre lo si tiene giù; si ridisegna solo se qualcosa si muove.
 func _muovi_il_fuoco(delta: float) -> void:
 	var prima := _carica
-	_carica = minf(_carica + delta / RIEMPIE, 1.0) if _tasto_fuoco.button_pressed else 0.0
+	# Trascinando il dito esce dal cerchio e il colpo resta in canna: si guarda il dito, non il bottone (che vale per il mouse).
+	var giu := _dito_fuoco != -1 or _tasto_fuoco.button_pressed
+	_carica = minf(_carica + delta / RIEMPIE, 1.0) if giu else 0.0
 	if _carica != prima or _quota_ricarica > 0.0 or _fuoco_acceso:
 		_tasto_fuoco.queue_redraw()
 	_fuoco_acceso = _carica > 0.0 or _quota_ricarica > 0.0
@@ -531,18 +537,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 				_dito_sinistro = evento.index
 				_centro_leva = evento.position
 				_punta_leva = evento.position
-			elif not dalla_leva and _dito_destro == -1:
-				_dito_destro = evento.index
-				_punto_destro = evento.position
-				_percorso_destro = 0.0
-				_tempo_destro = 0.0
+			elif not dalla_leva:
+				_comincia_a_mirare(evento.index, evento.position)
 		else:
 			if evento.index == _dito_sinistro:
 				_dito_sinistro = -1
 				_movimento = Vector2.ZERO
 			elif evento.index == _dito_destro:
 				# Tocco corto e fermo: è un colpo. Se ha trascinato, stava mirando.
-				if _percorso_destro < SOGLIA_TRASCINAMENTO and _tempo_destro < TEMPO_COLPO:
+				if _percorso_destro < SOGLIA_TRASCINAMENTO and _tempo_destro < TEMPO_COLPO and not _fuori.visible:
 					_fuoco = true
 				_dito_destro = -1
 
@@ -555,13 +558,61 @@ func _unhandled_input(evento: InputEvent) -> void:
 				_movimento = Vector2.ZERO
 			else:
 				_movimento = scarto.limit_length(RAGGIO_LEVA) / RAGGIO_LEVA
-		elif evento.index == _dito_destro:
-			# Lo scarto se lo calcola il gioco, da dove stava questo dito la
-			# volta prima. `evento.relative` sulla pagina web è quello sbagliato.
-			var passo: Vector2 = evento.position - _punto_destro
-			_punto_destro = evento.position
-			_percorso_destro += passo.length()
-			_mira += passo * _sensibilita
+		else:
+			_mira_col_dito(evento.index, evento.position)
+
+
+## Un dito alla volta comanda la mira: il primo che arriva, e finché non si alza resta il suo.
+func _comincia_a_mirare(dito: int, dove: Vector2) -> void:
+	if _dito_destro != -1:
+		return
+	_dito_destro = dito
+	_punto_destro = dove
+	_percorso_destro = 0.0
+	_tempo_destro = 0.0
+
+
+func _mira_col_dito(dito: int, dove: Vector2) -> void:
+	if dito != _dito_destro:
+		return
+	# Lo scarto se lo calcola il gioco, da dove stava questo dito la
+	# volta prima. `evento.relative` sulla pagina web è quello sbagliato.
+	var passo := dove - _punto_destro
+	_punto_destro = dove
+	_percorso_destro += passo.length()
+	# Mentre si è fuori il dito si segue e basta: al rientro la visuale non fa il salto di quello che ha strisciato intanto.
+	if not _fuori.visible:
+		_mira += passo * _sensibilita
+
+
+## **Si mira anche da questo bottone** (tappa 20): il dito che ci si appoggia fa quello che fa il bottone, e trascinando
+## gira la visuale. Il motore continua a dare al bottone il dito che ci è partito sopra, anche quando ne esce.
+func _si_mira_da(tasto: Button) -> Button:
+	tasto.gui_input.connect(func(evento: InputEvent) -> void: _dito_su_un_tasto(tasto, evento))
+	return tasto
+
+
+func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
+	if evento is InputEventScreenDrag:
+		_mira_col_dito(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenDrag).position)
+	elif evento is InputEventScreenTouch and evento.pressed:
+		_comincia_a_mirare(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenTouch).position)
+		if tasto.has_meta("fuoco") and _dito_fuoco == -1:
+			_dito_fuoco = evento.index
+	elif evento is InputEventScreenTouch:
+		if evento.index == _dito_destro:
+			_dito_destro = -1
+		if evento.index == _dito_fuoco:
+			# **Il colpo parte qui, dovunque sia arrivato il dito.** Un tocco che il telefono si riprende (una notifica) no.
+			_dito_fuoco = -1
+			_fuoco = _fuoco or not evento.canceled
+
+
+## Il bottone del fuoco ha detto «premuto». Col dito il colpo l'ha già deciso `_dito_su_un_tasto`, e il finto mouse del
+## telefono, che arriva prima, non deve farne partire un altro; col mouse vero, sul PC, il colpo è questo.
+func _fuoco_dal_bottone() -> void:
+	if _dito_fuoco == -1:
+		_fuoco = true
 
 
 ## Lo scarto della leva, da −1 a 1. La y è positiva verso il basso, come lo schermo.
@@ -616,7 +667,7 @@ func lancia(visibile: bool, colore := Color.WHITE) -> void:
 	if _lancia == null:
 		if not visibile:
 			return
-		_lancia = _tasto("LANCIA", func() -> void: lancio_richiesto.emit())
+		_lancia = _si_mira_da(_tasto("LANCIA", func() -> void: lancio_richiesto.emit()))
 		_lancia.set_meta("lancia", true)
 		_lancia.draw.connect(func() -> void:
 			TastiVisiera.lancia(_lancia, _u, _lancia.button_pressed, _colore_lancia))
@@ -774,6 +825,14 @@ func _accendi_i_comandi(accesi: bool, lascia := true) -> void:
 
 ## **FUORI!** (`VisieraFuori`): `dati` è `{"chi", "come", "tacche", "per"}`; vuoto, si torna in campo.
 func fuori(dati: Dictionary) -> void:
+	# Le dita già giù continuano a comandare leva e mira, ma quello che stavano per fare è finito lì: niente colpo in coda.
+	_dito_fuoco = -1
+	_tempo_destro = TEMPO_COLPO
+	_mira = Vector2.ZERO
+	_fuoco = false
+	_salto = false
+	_schivata = false
+	_carica = 0.0
 	if dati.is_empty():
 		if _fuori.visible:
 			_fuori.chiudi()
@@ -1071,10 +1130,10 @@ func _costruisci() -> void:
 	_quadro = QuadroVisiera.new()
 	add_child(_quadro)
 
-	_pulsante("FUOCO", Vector2(-190, -190), Vector2(150, 150), Color(0.95, 0.3, 0.35),
-			func() -> void: _fuoco = true)
-	_pulsante("SALTA", Vector2(-352, -150), Vector2(112, 112), Color(0.2, 0.6, 1.0),
-			func() -> void: _salto = true)
+	_si_mira_da(_pulsante("FUOCO", Vector2(-190, -190), Vector2(150, 150), Color(0.95, 0.3, 0.35),
+			_fuoco_dal_bottone)).set_meta("fuoco", true)
+	_si_mira_da(_pulsante("SALTA", Vector2(-352, -150), Vector2(112, 112), Color(0.2, 0.6, 1.0),
+			func() -> void: _salto = true))
 	_pulsante("VISUALE", Vector2(-160, -330), Vector2(120, 96), Color(0.35, 0.4, 0.55),
 			func() -> void: camera_richiesta.emit())
 	_pulsante("COLORE", Vector2(-160, -430), Vector2(120, 84), Color(0.35, 0.4, 0.55),
@@ -1370,7 +1429,7 @@ func _accendi_la_partita() -> void:
 		TastiVisiera.fuoco(_tasto_fuoco, _u, _carica, _quota_ricarica))
 	_tasto_salta.draw.connect(func() -> void:
 		TastiVisiera.quieto(_tasto_salta, _u, "SALTA", _tasto_salta.button_pressed))
-	_tasto_schivata = _tasto("SCHIVATA", func() -> void: _schivata = true)
+	_tasto_schivata = _si_mira_da(_tasto("SCHIVATA", func() -> void: _schivata = true))
 	_tasto_schivata.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_tasto_schivata.draw.connect(func() -> void:
 		TastiVisiera.quieto(_tasto_schivata, _u, "SCHIVATA", _tasto_schivata.button_pressed, _quota_schivata))
