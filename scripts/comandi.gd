@@ -159,7 +159,7 @@ const BORDO_PAROLA := 0.055
 ## la voleva in basso al centro, ma lì c'è la schiena di chi gioca col suo numero.
 const STRISCIA_IN_PARTITA := 48.0
 const STRISCIA_DEL_PODIO := 60.0
-## Le sei facce: fotografie dei corpi a cartone, fatte con `tools/scatti_facce.gd`.
+## Le sei facce: i caschi dei concorrenti, resi con gli stessi modelli del gioco (`tappa19/attrezzi-s3/menu`).
 const FACCIA := "res://assets/ui/faccia_%s.png"
 
 var _parola: Label
