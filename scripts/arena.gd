@@ -2994,7 +2994,7 @@ func _e_il_momento(quale: int) -> bool:
 		# «Tocca LANCIA» solo davanti alla porta: da lontano la palla finirebbe in mezzo al campo.
 		var ce_l_hai := not _palle.portate_da(_giocatore).is_empty() if quale == 1 else _davanti_a_una_porta()
 		return ce_l_hai or _palle.palle().any(
-				func(p: Palla) -> bool: return p.libera() and p.lanciata_da == _giocatore)
+				func(p: Palla) -> bool: return p.libera() and p.lanciata_da == _giocatore and p.ferma_da < 1.5)
 	return true
 
 
