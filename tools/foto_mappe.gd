@@ -19,7 +19,7 @@ const VISTE := {
 	"alta": {"pedana": Vector3(49.5, 4.0, 26.5), "giro": 70.0,
 			"da": Vector3(24, 18, 18), "a": Vector3(-20, 8, 8), "campo": 42.0},
 	"paese": {"pedana": Vector3(3.4, 0.0, 12.4), "giro": 6.0,
-			"da": Vector3(11.5, 8.6, 14.6), "a": Vector3(-1.5, 3.4, -6), "campo": 50.0},
+			"da": Vector3(10.6, 8.2, 16.4), "a": Vector3(0.6, 5.0, -8), "campo": 54.0},
 }
 const MISURA_CARTA := Vector2i(768, 512)
 const QUALITA := 0.86

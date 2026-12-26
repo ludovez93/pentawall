@@ -3465,8 +3465,8 @@
   {
    "nome": "TERRAZZA 1",
    "dove": [
-    -1.0,
-    -14.4
+    1.0,
+    -14.2
    ],
    "quota": 3.6,
    "giro": 180.0
@@ -3595,8 +3595,8 @@
   {
    "nome": "TERRAZZA 1",
    "dove": [
-    -1.0,
-    -14.4
+    1.0,
+    -14.2
    ],
    "quota": 3.6,
    "giro": 180.0,
@@ -3615,8 +3615,8 @@
   {
    "nome": "TERRAZZA 3",
    "dove": [
-    2.4,
-    -15.6
+    5.4,
+    -16.0
    ],
    "quota": 3.6,
    "giro": 150.0,
@@ -3726,7 +3726,7 @@
    "nome": "PIAZZA 11",
    "dove": [
     1.0,
-    -0.6000000000000001
+    -0.6
    ],
    "quota": 0.0,
    "giro": 120.0,
@@ -3775,11 +3775,11 @@
    "solo_di_sponda": true
   },
   {
-   "nome": "SOTTO LA TERRAZZA",
+   "nome": "IN TERRAZZA",
    "posto": "PIAZZA",
    "dove": [
-    7.4,
-    -16.9
+    -5.5,
+    -14.0
    ],
    "quota": 3.6,
    "solo_di_sponda": true
