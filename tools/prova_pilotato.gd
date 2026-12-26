@@ -458,8 +458,30 @@ func _segue_la_freccia(passo: float) -> void:
 	var pendenza := rad_to_deg(float(_tu.get("_pendenza")))
 	_trascina_la_mira(Vector2(storto * 0.5 / (Comandi.SENSIBILITA * _scala()), clampf((pendenza - PENDENZA_IN_CORSA) * 1.5, -8.0, 8.0)))
 	var spinta := 1.0 if absf(storto) < 0.35 else 0.55
-	_leva(spinta)
+	# Contro uno spigolo ci si scansa dalla parte libera, come fa chiunque lo abbia davanti agli occhi.
+	if _fermo > 0.25:
+		_scansa = 0.5
+		var lato := _tu.global_transform.basis.x
+		var avanti := -_tu.global_transform.basis.z
+		_scansa_verso = 1.0 if _libero(avanti * 0.8 + lato * 1.2) >= _libero(avanti * 0.8 - lato * 1.2) else -1.0
+	if _scansa > 0.0 and _leva_giu:
+		_scansa -= passo
+		_trascina(DITO_LEVA, _punto(LEVA) + Vector2(_scansa_verso * 0.85, -0.5) * Comandi.RAGGIO_LEVA)
+	else:
+		_leva(spinta)
 	_controlla_se_fermo(spinta)
+
+
+var _scansa := 0.0
+var _scansa_verso := 1.0
+
+
+## Quanti metri ci sono liberi in una direzione, all'altezza delle ginocchia (fino a tre).
+func _libero(verso: Vector3) -> float:
+	var da := _tu.global_position + Vector3(0, 0.6, 0)
+	var urto := _arena.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(da, da + verso.normalized() * 3.0, Strati.SOLIDO))
+	return 3.0 if urto.is_empty() else da.distance_to(urto["position"])
 
 
 var _ultima_porta := 0

@@ -637,6 +637,8 @@ func _le_preferenze() -> void:
 	var peggio := Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 80.0, "colpi": 4, "eliminazioni": 1})
 	var senza := Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 0.0, "colpi": 9, "eliminazioni": 0})
 	var meglio := Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 68.1, "colpi": 12, "eliminazioni": 0})
+	# L'ultima è peggiore in tutto: se si salvasse sempre, il record sarebbe il suo.
+	Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 90.0, "colpi": 2, "eliminazioni": 0})
 	Preferenze.usa(Preferenze.file)
 	_conta("i record restano sul telefono, e si battono solo facendo meglio",
 			not bool(peggio["tempo"]["nuovo"]) and not bool(senza["tempo"]["nuovo"]) and bool(meglio["tempo"]["nuovo"])

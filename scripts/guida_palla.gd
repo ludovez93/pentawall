@@ -15,7 +15,10 @@ const GIA_SEGNATA := 40.0
 const IN_MANO_A_UN_ALTRO := 25.0
 const OGNI := 0.2
 const PASSO := 1.5
-const AVANTI := 15.0
+const AVANTI := 12.0
+## Quanto posto si lascia fra la spalla e gli spigoli. Chi mette il segnalino in mezzo allo schermo corre 85 centimetri più a
+## sinistra della camera (`Giocatore.SPALLA_TERZA`): con dieci centimetri finiva contro lo spigolo.
+const AGIO := 0.4
 ## Una strada lunga meno di così rispetto alla linea d'aria è dritta: si va addosso alla cosa.
 const DRITTA := 1.15
 
@@ -122,7 +125,8 @@ func _lungo_la_strada(arena: Arena, tu: Node3D) -> Vector3:
 		lunga += strada[i - 1].distance_to(strada[i])
 	var spazio := arena.get_world_3d().direct_space_state
 	var occhi := da + Vector3(0, 1.3, 0)
-	if lunga <= maxf(da.distance_to(verso) * DRITTA, 3.0) and _si_vede(spazio, occhi, meta + Vector3(0, 0.8, 0)):
+	if lunga <= maxf(da.distance_to(verso) * DRITTA, 3.0) and _si_vede(spazio, occhi, meta + Vector3(0, 0.8, 0)) \
+			and _ci_si_passa(spazio, da, meta):
 		dritto = true
 		return meta
 	# Il punto più lontano della strada che si vede da qui, entro `AVANTI` metri.
@@ -136,12 +140,26 @@ func _lungo_la_strada(arena: Arena, tu: Node3D) -> Vector3:
 			# Non basta vederlo: da una terrazza si vede il campo oltre il parapetto, ma la strada fa il giro
 			# dalla rampa. Il punto dev'essere raggiungibile quasi dritti.
 			if prossimo > 3.0 and (prossimo > da.distance_to(qui) * 1.12 + 0.5 \
-					or not _si_vede(spazio, occhi, qui + Vector3(0, 0.9, 0))):
+					or not _ci_si_passa(spazio, da, qui)):
 				return scelto
 			scelto = qui
 			prossimo += PASSO
 		fatta += tratto
 	return scelto
+
+
+## Ci passa un corpo, non uno sguardo: tre raggi all'altezza delle ginocchia, uno in mezzo e uno per spalla. Con uno solo la
+## freccia rasentava gli spigoli, e chi la seguiva ci restava contro (pilota, 26/12/2026).
+static func _ci_si_passa(spazio: PhysicsDirectSpaceState3D, da: Vector3, a: Vector3) -> bool:
+	var verso := Vector3(a.x - da.x, 0, a.z - da.z)
+	if verso.length_squared() < 0.04:
+		return true
+	var spalla := verso.normalized().cross(Vector3.UP) * (Giocatore.RAGGIO_CORPO + AGIO)
+	for lato in [0.0, 1.0, -1.0]:
+		var su: Vector3 = spalla * float(lato) + Vector3(0, 0.6, 0)
+		if not _si_vede(spazio, da + su, a + su):
+			return false
+	return true
 
 
 static func _si_vede(spazio: PhysicsDirectSpaceState3D, da: Vector3, a: Vector3) -> bool:
