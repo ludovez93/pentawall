@@ -98,6 +98,12 @@ func _le_scelte() -> void:
 		_conta("%s: vale subito, e resta" % prova[0], Preferenze.giro > prima and _riletta(prova[1]) == prova[2], str(_riletta(prova[1])))
 		if prova[1] == "vibrazione":
 			_conta("e il telefono %s" % ("vibra" if prova[2] else "non vibra"), Preferenze.vibra(1) == prova[2])
+	# Il browser dell'iPhone non sa vibrare: la voce lo dice e non si accende.
+	Preferenze._vibra_qui = 0
+	await _tocca(_s, "Spenta")
+	_conta("dove non si può vibrare c'è scritto, e la voce non cambia", (await _testi(_s)).has("Il browser di questo telefono non la fa.")
+			and Preferenze.leggi("vibrazione") == true)
+	Preferenze._vibra_qui = -1
 	_in_fondo += 1
 
 

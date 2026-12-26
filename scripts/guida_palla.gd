@@ -1,0 +1,142 @@
+class_name GuidaPalla
+extends RefCounted
+
+## **Dove andare nella PALLA** (tappa 20, C1): la palla da prendere, e con quella in mano la porta. Chi non sapeva le
+## regole girava per tre partite senza capire che cosa fare (`critica/CRITICA.md`).
+##
+## **La freccia segue la strada, non la linea d'aria**: indica il punto più avanti della strada che si vede da dove si
+## sta, sulla stessa rete di cammino degli avversari. Dritta verso una palla dietro a un muro manderebbe nel muro.
+
+## Quanto più vicina dev'essere un'altra per cambiare idea: due palle quasi alla stessa distanza farebbero ballare la
+## freccia.
+const FEDELTA := 7.0
+## Chi va a prendere una palla che ha già segnato, o che ha in mano un altro, la conta tanti metri più lontana.
+const GIA_SEGNATA := 40.0
+const IN_MANO_A_UN_ALTRO := 25.0
+const OGNI := 0.2
+const PASSO := 1.5
+const AVANTI := 15.0
+## Una strada lunga meno di così rispetto alla linea d'aria è dritta: si va addosso alla cosa.
+const DRITTA := 1.15
+
+## Che cosa si cerca: «palla», «porta», o niente.
+var cosa := ""
+var palla: Palla = null
+var porta := -1
+var colore := Color.WHITE
+## Dove sta la meta (la palla, o il pavimento davanti alla porta), e il punto da seguire adesso.
+var meta := Vector3.INF
+var passo := Vector3.INF
+## Ci si arriva dritti, e si vede.
+var dritto := false
+
+var _fra := 0.0
+
+
+func spegni() -> void:
+	cosa = ""
+	palla = null
+	porta = -1
+	meta = Vector3.INF
+	passo = Vector3.INF
+	dritto = false
+	_fra = 0.0
+
+
+func aggiorna(arena: Arena, delta: float) -> void:
+	var tu := arena.giocatore()
+	var palle := arena.palle()
+	var segnate := arena.segnate_da(tu)
+	var prima := [cosa, palla, porta]
+	var in_mano := palle.prossima(tu, segnate)
+	if in_mano != null:
+		cosa = "porta"
+		colore = in_mano.colore
+		palla = null
+		porta = _la_porta(palle, tu.global_position)
+		meta = palle.davanti_alla_porta(porta, 0.4)
+	else:
+		porta = -1
+		palla = _la_palla(palle, tu, segnate)
+		cosa = "palla" if palla != null else ""
+		if palla == null:
+			spegni()
+			return
+		colore = palla.colore
+		meta = palla.global_position if palla.portata_da == null else (palla.portata_da as Node3D).global_position
+	_fra -= delta
+	if _fra <= 0.0 or prima != [cosa, palla, porta]:
+		_fra = OGNI
+		var nuovo := _lungo_la_strada(arena, tu)
+		passo = nuovo if passo == Vector3.INF or prima != [cosa, palla, porta] else passo.lerp(nuovo, 0.6)
+	if dritto:
+		passo = meta
+
+
+func _la_palla(palle: Palle, tu: Node3D, segnate: Array) -> Palla:
+	var migliore: Palla = null
+	var voto := INF
+	for p in palle.palle():
+		if not p.in_campo() or p.portata_da == tu:
+			continue
+		var quanto := tu.global_position.distance_to(p.global_position)
+		if segnate.has(p.indice):
+			quanto += GIA_SEGNATA
+		if p.portata_da != null:
+			quanto += IN_MANO_A_UN_ALTRO
+		if p == palla:
+			quanto -= FEDELTA
+		if quanto < voto:
+			voto = quanto
+			migliore = p
+	return migliore
+
+
+func _la_porta(palle: Palle, dove: Vector3) -> int:
+	var migliore := 0
+	var voto := INF
+	for i in palle.porte().size():
+		var quanto := dove.distance_to(palle.davanti_alla_porta(i, 0.0)) - (FEDELTA if i == porta else 0.0)
+		if quanto < voto:
+			voto = quanto
+			migliore = i
+	return migliore
+
+
+func _lungo_la_strada(arena: Arena, tu: Node3D) -> Vector3:
+	var mappa := arena.get_world_3d().navigation_map
+	var da := tu.global_position
+	dritto = false
+	if NavigationServer3D.map_get_iteration_id(mappa) == 0:
+		return meta
+	var verso := meta if cosa == "palla" else arena.palle().davanti_alla_porta(porta, 3.0)
+	var strada := NavigationServer3D.map_get_path(mappa, NavigationServer3D.map_get_closest_point(mappa, da),
+			NavigationServer3D.map_get_closest_point(mappa, verso), true)
+	if strada.size() < 2:
+		return meta
+	var lunga := 0.0
+	for i in range(1, strada.size()):
+		lunga += strada[i - 1].distance_to(strada[i])
+	var spazio := arena.get_world_3d().direct_space_state
+	var occhi := da + Vector3(0, 1.3, 0)
+	if lunga <= maxf(da.distance_to(verso) * DRITTA, 3.0) and _si_vede(spazio, occhi, meta + Vector3(0, 0.8, 0)):
+		dritto = true
+		return meta
+	# Il punto più lontano della strada che si vede da qui, entro `AVANTI` metri.
+	var scelto := strada[1]
+	var fatta := 0.0
+	var prossimo := PASSO
+	for i in range(1, strada.size()):
+		var tratto := strada[i - 1].distance_to(strada[i])
+		while prossimo <= fatta + tratto and prossimo <= AVANTI:
+			var qui := strada[i - 1].lerp(strada[i], (prossimo - fatta) / tratto)
+			if prossimo > 3.0 and not _si_vede(spazio, occhi, qui + Vector3(0, 0.9, 0)):
+				return scelto
+			scelto = qui
+			prossimo += PASSO
+		fatta += tratto
+	return scelto
+
+
+static func _si_vede(spazio: PhysicsDirectSpaceState3D, da: Vector3, a: Vector3) -> bool:
+	return spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, a, Strati.SOLIDO)).is_empty()

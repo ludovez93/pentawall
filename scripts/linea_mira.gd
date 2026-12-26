@@ -20,6 +20,7 @@ const SPESSORE := 0.035
 var _segmenti: Array[MeshInstance3D] = []
 var _marcatore: MeshInstance3D
 var _colore := Color(1.0, 0.62, 0.24)
+var _accesa := 0.0
 
 
 func _ready() -> void:
@@ -52,12 +53,36 @@ func _ready() -> void:
 ## la linea è una promessa, il dardo è la cosa vera.
 func imposta_colore(colore: Color) -> void:
 	_colore = colore
+	_tingi()
+
+
+## **Si accende mentre si tiene premuto il fuoco** (tappa 20, C1): da zero a uno si fa più spessa, piena e chiara. Dice
+## che il dito è arrivato e che il colpo partirà di lì, quando si lascia. Si tocca solo quello che cambia.
+func accendi(quanto: float) -> void:
+	if is_equal_approx(quanto, _accesa):
+		return
+	_accesa = quanto
+	_tingi()
+	for segmento in _segmenti:
+		segmento.scale.x = _spessa()
+		segmento.scale.y = _spessa()
+
+
+func accesa() -> float:
+	return _accesa
+
+
+func _spessa() -> float:
+	return lerpf(1.0, 2.4, _accesa)
+
+
+func _tingi() -> void:
+	var viva := _colore.lerp(Color.WHITE, 0.45 * _accesa)
 	for i in _segmenti.size():
-		var materiale: StandardMaterial3D = _segmenti[i].material_override
-		materiale.albedo_color = Color(colore.r, colore.g, colore.b, 0.55 if i == 0 else 0.85)
+		(_segmenti[i].material_override as StandardMaterial3D).albedo_color = Color(viva,
+				lerpf(0.55 if i == 0 else 0.85, 1.0, _accesa))
 	if _marcatore != null:
-		var materiale_marcatore: StandardMaterial3D = _marcatore.material_override
-		materiale_marcatore.albedo_color = Color(colore.r, colore.g, colore.b, 0.9)
+		(_marcatore.material_override as StandardMaterial3D).albedo_color = Color(viva, lerpf(0.9, 1.0, _accesa))
 
 
 ## `dalla_bocca`: dove si vede la bocca del blaster in mano al corpo (tappa 16). Cambia solo
@@ -81,7 +106,7 @@ func aggiorna(tratti: Array, dalla_bocca := Vector3.INF) -> void:
 		segmento.visible = true
 		segmento.global_position = (da + tratto.a) * 0.5
 		_orienta(segmento, tratto.a)
-		segmento.scale = Vector3(1.0, 1.0, lunghezza)
+		segmento.scale = Vector3(_spessa(), _spessa(), lunghezza)
 
 	# Il segno sul punto d'impatto: è quello che il pollice insegue.
 	var primo = tratti[0]

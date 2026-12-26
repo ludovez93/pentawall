@@ -11,19 +11,22 @@ uniform sampler2D seconda : filter_linear, repeat_disable;
 uniform float scorre = 0.0;
 uniform float passaggio = 0.0;
 uniform float scoperto = 1.0;
+// Il colore della lente: bianco per TU, ambra per TORO.
+uniform vec3 tinta = vec3(1.0);
 
 const float SCORRE_NEL_PASSAGGIO = 0.07;
 
 void fragment() {
-	float x = UV.x + scorre;
+	// Un poco più grande, tenuto fermo a sinistra: andando e venendo, a destra non deve mai finire l'immagine.
+	float x = UV.x * 0.982 + scorre;
 	// Il taglio pende di 26 punti su 402: il riquadro del riflesso è alto 191 e comincia a 123.
 	float pende = (0.5 - UV.y) * 0.08;
 	vec3 luce = texture(TEXTURE, vec2(x + passaggio * SCORRE_NEL_PASSAGGIO, UV.y)).rgb;
 	if (passaggio > 0.0) {
 		float dal_taglio = UV.x - (1.1 - passaggio * 1.2 + pende);
 		vec3 nuova = texture(seconda, vec2(x - (1.0 - passaggio) * SCORRE_NEL_PASSAGGIO, UV.y)).rgb;
-		luce = mix(luce, nuova, smoothstep(-0.004, 0.004, dal_taglio)) + smoothstep(0.02, 0.0, abs(dal_taglio)) * 0.5;
+		luce = mix(luce, nuova, smoothstep(-0.004, 0.004, dal_taglio)) + (1.0 - smoothstep(0.0, 0.02, abs(dal_taglio))) * 0.5;
 	}
-	luce *= scoperto >= 1.0 ? 1.0 : smoothstep(0.004, -0.004, UV.x - (scoperto * 1.2 - 0.1 + pende));
-	COLOR = vec4(luce * texture(maschera, UV).r, COLOR.a);
+	luce *= scoperto >= 1.0 ? 1.0 : 1.0 - smoothstep(-0.004, 0.004, UV.x - (scoperto * 1.2 - 0.1 + pende));
+	COLOR = vec4(luce * tinta * texture(maschera, UV).r, COLOR.a);
 }

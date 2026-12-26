@@ -112,11 +112,15 @@ func _fai_i_comandi() -> void:
 	_scelta(0, "Destra", DESTRA + 137, 190, 128, 48, func() -> void: Preferenze.scrivi("mano", "destra"))
 	for m: Array in MISURE:
 		_scelta(0, m[1], X + float(m[2]) - 44, 310, 88, 71, func() -> void: Preferenze.scrivi("bottoni", m[0]))
-	_scelta(0, "Spenta", DESTRA, 313, 132, 54, func() -> void: Preferenze.scrivi("vibrazione", false))
-	_scelta(0, "Accesa", DESTRA + 133, 313, 132, 54, func() -> void:
-		Preferenze.scrivi("vibrazione", true)
-		# Si sente subito che cosa si è acceso.
-		Preferenze.vibra(40))
+	_scelta(0, "Spenta", DESTRA, 313, 132, 54, func() -> void: _vibrazione(false))
+	_scelta(0, "Accesa", DESTRA + 133, 313, 132, 54, func() -> void: _vibrazione(true))
+
+
+func _vibrazione(accesa: bool) -> void:
+	if Preferenze.si_puo_vibrare():
+		Preferenze.scrivi("vibrazione", accesa)
+		# Accendendola, si sente subito che cosa si è acceso.
+		Preferenze.vibra(40)
 
 
 func _fai_l_audio() -> void:
@@ -188,8 +192,12 @@ func _disegna_i_comandi(p: Penna) -> void:
 		p.anello(x, 337, float(m[3]), Visiera.ORO if sua else Visiera.CONTORNO, 2.0)
 		SegniVisiera.dardo(p, x, 337, float(m[3]), Visiera.SULL_ORO if sua else Visiera.BIANCO)
 		p.scritta(m[1], x, 380, 14, S_SCRITTA, Visiera.ORO if sua else Visiera.BIANCO, Penna.CENTRO)
-	_voce(p, DESTRA, 280.5, "Vibrazione", "Un tocco quando colpisci o ti colpiscono.")
-	_doppio(p, DESTRA, 313, LARGO, 54, "Spenta", "Accesa", 1 if bool(Preferenze.leggi("vibrazione")) else 0)
+	var si_puo := Preferenze.si_puo_vibrare()
+	_voce(p, DESTRA, 280.5, "Vibrazione", "Un tocco quando colpisci o ti colpiscono." if si_puo
+			else "Il browser di questo telefono non la fa.")
+	p.alfa = 1.0 if si_puo else 0.4
+	_doppio(p, DESTRA, 313, LARGO, 54, "Spenta", "Accesa", 1 if si_puo and bool(Preferenze.leggi("vibrazione")) else 0)
+	p.alfa = 1.0
 
 
 ## Un telefono coi comandi al loro posto: il bottone del fuoco pieno, la leva dall'altra parte.

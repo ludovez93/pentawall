@@ -23,7 +23,11 @@ var scuro := 0.0
 var muro: Texture2D = null
 var casco: CascoVisiera = null
 ## Di quanto il casco sta più a sinistra del suo posto, in punti.
-var casco_a_sinistra := 0.0
+var casco_a_sinistra := 0.0:
+	set(v):
+		casco_a_sinistra = v
+		if _moto == null:
+			_casco_ora = v
 var eta := 0.0
 var _u := 1.0
 var _dietro: Control
@@ -66,8 +70,8 @@ func col_casco(mappa: String, a_sinistra := 0.0) -> void:
 		add_child(casco)
 		move_child(casco, _davanti.get_index())
 	casco_a_sinistra = a_sinistra
-	_casco_ora = a_sinistra
-	casco.mostra(mappa)
+	if mappa != "":
+		casco.mostra(mappa)
 	_disponi()
 
 
@@ -147,7 +151,7 @@ func chiudi() -> void:
 func vai_a(altra: SchermataVisiera, indietro := false) -> void:
 	var da := _casco_ora
 	altra.apri()
-	altra._entra(da, self, indietro)
+	altra._arriva(da, self, indietro)
 	_va_via(indietro)
 
 
@@ -156,7 +160,7 @@ func in_uscita() -> bool:
 	return _esce
 
 
-func _entra(da: float, prima: SchermataVisiera, indietro: bool) -> void:
+func _arriva(da: float, prima: SchermataVisiera, indietro: bool) -> void:
 	if (muro == null) != (prima.muro == null):
 		# Da sopra il campo al muro dei menù, o al contrario: lo sfondo non salta.
 		_muro_prima = prima.muro
@@ -191,11 +195,12 @@ func _fermo() -> void:
 	if _moto != null:
 		_moto.kill()
 		_moto = null
-	_esce = false
-	_dietro.visible = true
+	if _esce:
+		_esce = false
+		_dietro.visible = true
+		if casco != null:
+			casco.visible = true
 	_casco_ora = casco_a_sinistra
-	if casco != null:
-		casco.visible = true
 	_sposta_la_colonna(0.0, 1.0)
 	_disponi()
 	_dietro.queue_redraw()

@@ -25,10 +25,10 @@ const GOMMA := Color("08080a")
 const ORO := Color("ffbe1f")
 
 ## Gli stili delle scritte: peso, larghezza, quanto si stringono le lettere e quanto si allarga lo spazio
-## fra le parole, in parti del corpo. Il titolo in maiuscolo ha lo spazio più largo: a quello di serie si
-## leggeva «TIHA COLPITO».
-const S_TITOLO := {"peso": 900, "largo": 125, "lettere": -0.02, "parole": 0.12}
-const S_SCELTA := {"peso": 750, "largo": 112, "lettere": -0.025, "parole": 0.05}
+## fra le parole, in parti del corpo. Il titolo in maiuscolo ha lo spazio un poco più largo: a quello di serie si
+## leggeva «TIHA COLPITO», a 0,12 «HAI  VINTO!».
+const S_TITOLO := {"peso": 900, "largo": 125, "lettere": -0.02, "parole": 0.05}
+const S_SCELTA := {"peso": 750, "largo": 112, "lettere": -0.025, "parole": 0.03}
 const S_VOCE := {"peso": 550, "largo": 108, "lettere": -0.01, "parole": 0.02}
 const S_NOME := {"peso": 720, "largo": 112, "lettere": -0.01, "parole": 0.03}
 const S_PICCOLA := {"peso": 620, "largo": 100, "lettere": 0.0, "parole": 0.0}

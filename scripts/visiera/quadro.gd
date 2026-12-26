@@ -20,6 +20,11 @@ const PAROLA_BASE := 122.0
 const PAROLA_CORPO := 44.0
 const PAROLA_DEL_PODIO := 58.0
 
+## Il consiglio della prima volta: in basso al centro, fra i pollici. Fatto, si accende d'oro un attimo e se ne va.
+const CONSIGLIO_Y := 330.0
+const CONSIGLIO_ALTO := 52.0
+const FATTO := 0.55
+
 var tempo := ""
 var resta := 1.0
 var ultimi := false
@@ -47,6 +52,10 @@ var _dettaglio := ""
 var _vita_grande := 0.0
 var _durata_grande := 0.0
 var _corpo_grande := PAROLA_CORPO
+var _consiglio: Control
+var _consigliato: Array = []
+var _vita_fatto := 0.0
+var _eta_consiglio := 0.0
 
 
 func _init() -> void:
@@ -54,6 +63,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_annuncio = _tela(_disegna_l_annuncio)
 	_parola = _tela(_disegna_la_parola)
+	_consiglio = _tela(_disegna_il_consiglio)
 
 
 func _tela(come: Callable) -> Control:
@@ -94,6 +104,14 @@ func _process(delta: float) -> void:
 		if _vita_grande <= 0.0:
 			_grande = ""
 			_parola.visible = false
+	if not _consigliato.is_empty():
+		_eta_consiglio += delta
+		if _vita_fatto > 0.0:
+			_vita_fatto -= delta
+			if _vita_fatto <= 0.0:
+				_consigliato = []
+		_consiglio.visible = not _consigliato.is_empty() and not spento
+		_consiglio.modulate.a = smoothstep(0.0, 0.2, _eta_consiglio) * (clampf(_vita_fatto / ESCE, 0.0, 1.0) if _vita_fatto > 0.0 else 1.0)
 	# La riga sotto l'orologio si muove a scatti di mezzo punto: sotto, l'occhio non li vede.
 	var firma := str([tempo, int(resta * 240.0), ultimi, posto, sotto, righe, tacche, effetti, pallini, _notizia, spento, size])
 	if firma != _disegnato:
@@ -137,6 +155,35 @@ func parola(testo: String, dettaglio := "", durata := 1.5, del_podio := false) -
 	_parola.visible = testo != ""
 	_parola.modulate.a = 0.0
 	_parola.queue_redraw()
+
+
+## Il consiglio che si vede: che cosa fare, e perché. Vuoto, si spegne subito.
+func consiglia(che: String, perche := "") -> void:
+	if che == "":
+		_consigliato = []
+		_consiglio.visible = false
+		return
+	if not _consigliato.is_empty() and _consigliato[0] == che and _vita_fatto <= 0.0:
+		return
+	_consigliato = [che, perche]
+	_vita_fatto = 0.0
+	_eta_consiglio = 0.0
+	_consiglio.queue_redraw()
+
+
+## È stato fatto: si accende e se ne va.
+func consiglio_fatto() -> void:
+	if not _consigliato.is_empty() and _vita_fatto <= 0.0:
+		_vita_fatto = FATTO
+		_consiglio.queue_redraw()
+
+
+func testo_del_consiglio() -> String:
+	return String(_consigliato[0]) if not _consigliato.is_empty() and _vita_fatto <= 0.0 else ""
+
+
+func consiglio_in_uscita() -> bool:
+	return _vita_fatto > 0.0
 
 
 func testo_annunciato() -> String:
@@ -276,6 +323,22 @@ func _disegna_l_annuncio() -> void:
 	p.pieno(forma, Color(Visiera.GOMMA, 0.74))
 	p.bordo(forma, Visiera.ORO, 2.0)
 	p.scritta(_testo, m, ANNUNCIO_Y + 21.0 + corpo * 0.36, corpo, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
+	p.posa()
+
+
+func _disegna_il_consiglio() -> void:
+	if _consigliato.is_empty():
+		return
+	var p := Penna.new(_consiglio, _u)
+	var m := _mezzo()
+	var via := _vita_fatto > 0.0
+	var w := maxf(p.larga(_consigliato[0], 15, Visiera.S_NOME), p.larga(_consigliato[1], 13.5, Visiera.S_DESCRIZIONE)) + 60.0
+	var forma := Visiera.sagoma(p.riquadro(m - w * 0.5, CONSIGLIO_Y, w, CONSIGLIO_ALTO))
+	p.pieno(forma, Visiera.ORO if via else Color(Visiera.GOMMA, 0.78))
+	p.bordo(forma, Visiera.GOMMA if via else Visiera.CONTORNO, 2.0)
+	p.scritta(_consigliato[0], m, CONSIGLIO_Y + 23.0, 15, Visiera.S_NOME, Visiera.SULL_ORO if via else Visiera.BIANCO, Penna.CENTRO)
+	p.scritta(_consigliato[1], m, CONSIGLIO_Y + 41.0, 13.5, Visiera.S_DESCRIZIONE,
+			Visiera.SULL_ORO if via else Visiera.TESTO, Penna.CENTRO)
 	p.posa()
 
 

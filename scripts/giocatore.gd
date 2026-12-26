@@ -1088,6 +1088,8 @@ func _aggiorna_linea() -> void:
 	var tiro := _soluzione_di_tiro()
 	var tratti := Balistica.traiettoria(get_world_3d().direct_space_state, tiro[0], tiro[1],
 			Balistica.PORTATA_MIRA, Balistica.MURI_MASSIMI, [get_rid()])
+	if comandi != null and comandi.has_method("carica_del_fuoco"):
+		_linea.accendi(comandi.call("carica_del_fuoco"))
 	var si_vede_in_mano: bool = _corpo != null and _corpo.is_visible_in_tree()
 	_linea.aggiorna(tratti, _corpo.bocca() if si_vede_in_mano else Vector3.INF)
 

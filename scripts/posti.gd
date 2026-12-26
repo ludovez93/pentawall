@@ -528,6 +528,23 @@ class Tratti:
 			_sposta(_rado, _tratti[k], vicino == 1)
 		_gemello.visible = _quanti > 0
 
+	## Se è lui che disegna questo pezzo.
+	func di(mesh: ArrayMesh) -> bool:
+		return mesh == _pieno
+
+	## Cambia le posizioni vere dei vertici dal numero `da` in poi, e rimette a posto chi li sta disegnando
+	## (`Palloni`).
+	func sostituisci(da: int, byte: PackedByteArray) -> void:
+		var fino := da + byte.size() / 12
+		var nuovi := _punti.slice(0, da * 12)
+		nuovi.append_array(byte)
+		nuovi.append_array(_punti.slice(fino * 12))
+		_punti = nuovi
+		for k in _tratti.size():
+			if _tratti[k].x < fino and _tratti[k].y > da:
+				_sposta(_pieno, _tratti[k], _accesi[k] == 0)
+				_sposta(_rado, _tratti[k], _accesi[k] == 1)
+
 	## Le posizioni vere di un tratto, o tutte in un punto. Una posizione sono tre numeri da quattro
 	## byte, e nella memoria della scheda stanno tutte in fila, prima del resto.
 	func _sposta(mesh: ArrayMesh, tratto: Vector2i, vere: bool) -> void:

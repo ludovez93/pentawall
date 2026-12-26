@@ -88,7 +88,9 @@ const SONDA_INIT = `(() => {
   // bene per contare, non per guardare (visto il 04/10/2026).
   // La finestra si apre fuori dallo schermo: sul PC di Ludovico una partita tutta blu
   // sembra un gioco rotto (04/10/2026). Gli scatti escono lo stesso.
-  const argomenti = ['--ignore-gpu-blocklist', '--window-position=-3200,0'];
+  // Sulla scheda integrata: la NVIDIA di questo PC ha un guasto aperto (26/12/2026), e se il browser prende quella
+  // ci si ferma. Con PW_NVIDIA=1 si va lo stesso.
+  const argomenti = ['--ignore-gpu-blocklist', '--force_low_power_gpu', '--window-position=-3200,0'];
   if (process.env.PW_ANGLE) argomenti.push('--use-angle=' + process.env.PW_ANGLE);
   const browser = await chromium.launch({ headless: false, args: argomenti });
   const pagina = await browser.newPage({ viewport: { width: 854, height: 390 } });
@@ -96,6 +98,10 @@ const SONDA_INIT = `(() => {
   await pagina.route(/sonda\.92-4-172-126/, (r) => { sonda.push(decodeURIComponent(r.request().url().split('?')[1] || '')); r.fulfill({ status: 204, body: '' }); });
   const consolle = [];
   pagina.on('console', (m) => { const t = m.text(); if (!/glBlitFramebuffer/.test(t)) consolle.push(t); });
+  const scheda = await pagina.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2');
+    const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'ignota'; });
+  console.log('scheda: ' + scheda);
+  if (/nvidia/i.test(scheda) && !process.env.PW_NVIDIA) { console.log('e\' la NVIDIA: non misuro'); await browser.close(); process.exit(2); }
   await pagina.addInitScript(SONDA_INIT);
   const t0 = Date.now();
   await pagina.goto(URL);
@@ -133,6 +139,10 @@ const SONDA_INIT = `(() => {
   const ingresso = F.slice(0, segno.f), partita = F.slice(segno.f, segnoRegime), regime = F.slice(segnoRegime);
   const pIngresso = P.filter((p) => p.quando <= segno.f), pPartita = P.filter((p) => p.quando > segno.f);
   console.log(`[${ETICHETTA}] pagina pronta e ferma in ${pronta.toFixed(1)} s; dopo GIOCA ferma in ${assestata.toFixed(1)} s`);
+  // La prima Home: il primo fotogramma che disegna piu' della sola immagine d'avvio.
+  const prima = F.findIndex((x) => x.disegni > 3);
+  if (prima >= 0) console.log(`la Home si vede ${((F[prima].inizio + F[prima].ms) / 1000).toFixed(2)} s dopo aver aperto la pagina, con ${P.filter((p) => p.quando <= prima).length} programmi; ` +
+    `il gioco era partito a ${(F[0].inizio / 1000).toFixed(2)} s; fotogramma peggiore dell'ingresso ${Math.max(...ingresso.map((x) => x.ms)).toFixed(0)} ms`);
   console.log(`ingresso: ${pIngresso.length} programmi (${somma(pIngresso, 'ms').toFixed(0)} ms), ${somma(ingresso, 'tex')} texture (${somma(ingresso, 'texMs').toFixed(0)} ms)`);
   console.log(`audio: ingresso ${somma(ingresso, 'audio')} buffer (${somma(ingresso, 'audioS').toFixed(0)} s), dopo GIOCA ${somma(partita, 'audio') + somma(regime, 'audio')} buffer (${(somma(partita, 'audioS') + somma(regime, 'audioS')).toFixed(0)} s)`);
   console.log(`dopo GIOCA: ${pPartita.length} programmi (${somma(pPartita, 'ms').toFixed(0)} ms), ${somma(partita, 'tex')} texture (${somma(partita, 'texMs').toFixed(0)} ms)`);

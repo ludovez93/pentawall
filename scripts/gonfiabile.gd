@@ -26,7 +26,7 @@ const VERSO_IL_SOLE := Vector3(-0.359, 0.829, 0.428)
 
 const PAVIMENTO := "res://assets/giocattolo/pavimento.gdshader"
 
-## Quello che `oggetti` ha messo nell'ultima arena: `{nome, tipo, posto, tinta, altra}`.
+## Quello che `oggetti` ha messo nell'ultima arena: `{nome, tipo, posto, tinta, altra, corpo}`.
 static var in_campo: Array[Dictionary] = []
 
 
@@ -79,7 +79,7 @@ static func oggetti(arena: Arena) -> void:
 		# Il colore dei pezzetti che schizzano quando ci si tira (`Scintille`); il pallone è di tutti i colori.
 		if cosa != "palla":
 			corpo.set_meta(&"tinta", tinta)
-		in_campo.append({"nome": nome, "tipo": cosa, "posto": posto, "tinta": tinta, "altra": altra})
+		in_campo.append({"nome": nome, "tipo": cosa, "posto": posto, "tinta": tinta, "altra": altra, "corpo": corpo})
 
 
 ## I solidi di un oggetto, nel suo spazio: `[[forma, posto]]`.

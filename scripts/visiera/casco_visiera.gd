@@ -9,6 +9,9 @@ extends Control
 const CASCO := Vector2(384, 402)
 const RIFLESSO := Rect2(57, 123, 312, 191)
 const VA_E_VIENE := 3.0
+## I caschi grandi degli altri, per «FUORI!»: l'immagine con la visiera nera, larga quanto dice, e il colore della
+## lente. La visiera è la stessa di TU, nello stesso posto. Chi manca non ce l'ha ancora.
+const GRANDI := {"TORO": {"immagine": "casco_grande_toro", "largo": 528.0, "lente": Vector3(1.0, 0.75, 0.31)}}
 const GIRO := 9.0
 ## Quanto dura il cambio di mappa: il riflesso nuovo entra da destra, il casco sfuma.
 const CAMBIO := 0.35
@@ -18,6 +21,7 @@ var spostato := 0.0:
 		spostato = v
 		disponi()
 var _u := 1.0
+var _largo := CASCO.x
 var _casco: TextureRect
 var _riflesso: TextureRect
 ## Il casco della mappa nuova, che sfuma sopra a quello di prima mentre si cambia.
@@ -79,6 +83,18 @@ func mappa_mostrata() -> String:
 	return _mappa
 
 
+## Il casco grande di un altro, con la mappa dove lo si è incontrato. Falso se quel casco non c'è.
+func mostra_di(chi: String, mappa: String) -> bool:
+	if not GRANDI.has(chi):
+		return false
+	_casco.texture = Visiera.immagine(GRANDI[chi]["immagine"])
+	_riflesso.texture = Visiera.della_mappa("riflesso", mappa)
+	_largo = GRANDI[chi]["largo"]
+	materiale().set_shader_parameter("tinta", GRANDI[chi]["lente"])
+	disponi()
+	return true
+
+
 func materiale() -> ShaderMaterial:
 	return _riflesso.material
 
@@ -91,7 +107,7 @@ func unita(quanto: float) -> void:
 func disponi() -> void:
 	var via := Vector2(-spostato * _u, 0.0)
 	_casco.position = via
-	_casco.size = CASCO * _u
+	_casco.size = Vector2(_largo, CASCO.y) * _u
 	_nuovo.position = via
 	_nuovo.size = CASCO * _u
 	_riflesso.position = via + RIFLESSO.position * _u

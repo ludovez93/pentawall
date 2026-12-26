@@ -335,6 +335,15 @@ var _camera_arrivo: Camera3D
 var _fuori := 0.0
 ## Chi ha segnato la dorata che ha chiuso la PALLA.
 var _dorata_di := ""
+## Dove andare nella PALLA, e i palloni d'arredo che lì non ci sono.
+var _guida := GuidaPalla.new()
+var _palloni: Palloni
+## I consigli della prima volta, e quanto si è corso e girato dal VIA (serve al primo).
+var _consigli := Consigli.new()
+var _corso := 0.0
+var _girato := 0.0
+var _dov_ero := Vector3.INF
+var _giro_di_prima := 0.0
 var _fuori_ordine := -1
 var _attesa_fuori_ordine := 0.0
 ## La festa del podio (tappa 14, blocco F): quanto ne resta, da quanto dura, chi festeggia
@@ -372,6 +381,7 @@ func _ready() -> void:
 	else:
 		await VestitoArena.veste(self)
 		_tabellone = VestitoArena.cubo(self)
+		_palloni = Palloni.new(self)
 	await _sfuma_da_vicino()
 	# Le bandiere della GARA nascono sempre, spente: così l'arena preparata dietro
 	# l'ingresso le scalda con tutto il resto, qualunque modalità si scelga dopo.
@@ -533,6 +543,11 @@ func _sfuma_da_vicino() -> void:
 	_accesi.resize(_sfumabili.size())
 	_accesi.fill(0)
 	sfuma(_quanto_sfuma)
+
+
+## I gemelli diradati dei pezzi cotti (`Palloni` ci cambia dei vertici).
+static func i_tratti() -> Array[Posti.Tratti]:
+	return _a_tratti
 
 
 ## Quanto si diradano i pezzi a ridosso della camera: 1 in terza persona, 0 in prima.
@@ -1098,6 +1113,8 @@ func _process(delta: float) -> void:
 	if _comandi != null:
 		_segui_la_tua_bandiera()
 		_segui_la_tua_palla()
+		_guida_verso_la_palla(delta)
+		_segui_i_consigli()
 	_segui_i_potenziamenti()
 	for tasto in SCORCIATOIE:
 		var giu := Input.is_physical_key_pressed(tasto)
@@ -1432,11 +1449,19 @@ func avvia_sfida() -> void:
 			# Il tempo parte dal VIA, non dal fischio: il conto alla rovescia si aggiunge.
 			bonus.accendi_fra(_conto + bonus.spento_per * PRIMA_ACCENSIONE_BONUS)
 	_palle.mostra(_palla)
+	if _palloni != null:
+		_palloni.togli(_palla)
+	_guida.spegni()
+	_consigli.modo = _modalita
+	_corso = 0.0
+	_girato = 0.0
+	_dov_ero = Vector3.INF
+	_comandi.consiglia("")
 	if _palla:
 		_palle.riparti()
 	_concorrenti.append({"nome": "TU", "corpo": _giocatore, "punti": 0, "bandiere": 0,
 			"quando": 0.0, "posto": POSTO_TUO, "colpito": 0, "segnate": [], "gol": 0,
-			"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0,
+			"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
 			"arrivo": 0, "tempo": 0.0})
 	_mostra_le_tacche(0)
 
@@ -1458,7 +1483,7 @@ func avvia_sfida() -> void:
 		var posto := posti_liberi[i % posti_liberi.size()]
 		_concorrenti.append({"nome": String(NOMI[i]), "corpo": null, "punti": 0, "bandiere": 0,
 				"quando": 0.0, "posto": posto, "colpito": 0, "segnate": [], "gol": 0,
-				"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0,
+				"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
 				"arrivo": 0, "tempo": 0.0})
 		var dove := _dove_partenza((_partenza + 1 + i) % quante)
 		if _gara:
@@ -1542,6 +1567,7 @@ func chiudi_sfida() -> void:
 	if _palla:
 		_palla = false
 		_palle.mostra(false)
+		_palloni.togli(false)
 		_comandi.lancia(false)
 		_arco.nascondi()
 	_comandi.spegni_la_classifica()
@@ -1629,6 +1655,7 @@ func classifica() -> Array:
 			"ordine": i,
 			"eliminazioni": int(riga.get("eliminazioni", 0)),
 			"colpi": int(riga.get("a_segno", 0)),
+			"tiri": int(riga.get("tiri", 0)),
 			"gol": int(riga.get("gol", 0)),
 		})
 		if _gara:
@@ -1942,7 +1969,7 @@ func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
 					else Esito.bandiere(int(r["bandiere"]))
 		tabella.append({"posizione": int(r["posizione"]), "nome": Esito.nome(String(r["nome"])),
 				"tu": bool(r["tu"]), "valore": valore, "gol": int(r["gol"]),
-				"eliminazioni": int(r["eliminazioni"]), "colpi": int(r["colpi"])})
+				"eliminazioni": int(r["eliminazioni"]), "colpi": int(r["colpi"]), "tiri": int(r["tiri"])})
 	var mia: Dictionary = righe[posto - 1]
 	var numeri := {"punti": int(mia["punti"]), "gol": int(mia["gol"]),
 			"tempo": float(mia.get("tempo", 0.0)), "colpi": int(mia["colpi"]),
@@ -2201,6 +2228,8 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	# concorrente. I bersagli bonus danno punti, ma non sono qualcuno che hai colpito.
 	if autore >= 0:
 		_concorrenti[autore]["a_segno"] = int(_concorrenti[autore].get("a_segno", 0)) + 1
+		# Un dardo partito un attimo prima del VIA e arrivato dopo: a segno, quindi anche sparato.
+		_concorrenti[autore]["tiri"] = maxi(int(_concorrenti[autore].get("tiri", 0)), int(_concorrenti[autore]["a_segno"]))
 	if _gara:
 		_colpo_in_gara(chi_spara, chi_incassa)
 		return
@@ -2882,6 +2911,96 @@ func _lancia_la_tua() -> void:
 	Suoni.salto()
 
 
+## **La freccia della PALLA** (tappa 20, C1): verso la palla da prendere, e con quella in mano verso la porta. È la
+## stessa della GARA, con la colonna di luce; ma segue la strada (`GuidaPalla`).
+func _guida_verso_la_palla(delta: float) -> void:
+	if not _palla or not _sfida or _finita or _fuori > 0.0 or _palle.palle().is_empty():
+		if _palla:
+			_palle.segna(Vector3.INF)
+			_comandi.freccia(Vector3.INF)
+		return
+	_guida.aggiorna(self, delta)
+	if _guida.cosa == "":
+		_palle.segna(Vector3.INF)
+		_comandi.freccia(Vector3.INF)
+		return
+	_palle.segna(Vector3(_guida.meta.x, _guida.meta.y - (Palla.RAGGIO if _guida.cosa == "palla" else 0.0), _guida.meta.z),
+			_guida.colore)
+	# Dritti sulla cosa, e in vista: basta la colonna, e la freccia sul bordo se si guarda altrove. Se no il
+	# segnalino sul punto della strada da raggiungere.
+	_comandi.freccia(_guida.passo + Vector3(0, 1.4, 0), _guida.colore, _guida.cosa, not _guida.dritto)
+
+
+func guida() -> GuidaPalla:
+	return _guida
+
+
+## **I consigli della prima volta** (`Consigli`): quello che tocca adesso, finché non è fatto. Dal VIA, e non mentre si è
+## fuori o si guardano gli arrivi.
+func _segui_i_consigli() -> void:
+	if not _modo_partita or not _sfida or _finita or _conto > 0.0 or _guardo:
+		_comandi.consiglia("")
+		return
+	if _fuori > 0.0 or _comandi.consiglio_in_uscita():
+		return
+	if _dov_ero != Vector3.INF:
+		_corso += minf(_giocatore.global_position.distance_to(_dov_ero), 1.0)
+		_girato += absf(angle_difference(_giro_di_prima, _giocatore.rotation.y))
+	_dov_ero = _giocatore.global_position
+	_giro_di_prima = _giocatore.rotation.y
+	var quale := _consigli.quale()
+	if quale < 0:
+		_comandi.consiglia("")
+		return
+	if _consiglio_seguito(quale):
+		_consigli.fatto(quale)
+		_comandi.consiglio_fatto()
+	elif _e_il_momento(quale):
+		var detto := Consigli.testo(_modalita, quale)
+		_comandi.consiglia(detto[0], detto[1])
+
+
+func _consiglio_seguito(quale: int) -> bool:
+	match _modalita * 10 + quale:
+		Modalita.GARA * 10:
+			return _bandiere_di(_giocatore) >= 1
+		Modalita.GARA * 10 + 1:
+			# Chi corre davanti a tutti non ha nessuno da colpire: a cinque bandiere basta così.
+			return _a_segno > 0 or _bandiere_di(_giocatore) >= 5
+		Modalita.GARA * 10 + 2:
+			return _bandiere_di(_giocatore) >= _bandiere.quante()
+		Modalita.PALLA * 10:
+			return not _palle.portate_da(_giocatore).is_empty()
+		Modalita.PALLA * 10 + 1:
+			return _davanti_a_una_porta() or int(_righe_di(_giocatore).get("gol", 0)) > 0
+		Modalita.PALLA * 10 + 2:
+			return int(_righe_di(_giocatore).get("gol", 0)) > 0
+		0:
+			return _corso > 6.0 and _girato > 0.6
+		1:
+			return _tiri > 0
+	return _a_segno > 0
+
+
+## L'ultimo della GARA si dice quando il traguardo è vicino; i due della porta quando si ha una palla in mano.
+func _e_il_momento(quale: int) -> bool:
+	if _gara and quale == 2:
+		return _bandiere_di(_giocatore) >= 5
+	if _palla and quale >= 1:
+		return not _palle.portate_da(_giocatore).is_empty() or _comandi.testo_del_consiglio() != ""
+	return true
+
+
+## Con una palla in mano, abbastanza vicino a una porta che si vede: da lì si tira.
+func _davanti_a_una_porta() -> bool:
+	if _palle.portate_da(_giocatore).is_empty():
+		return false
+	var porta := _porta_vicina(_giocatore.global_position)
+	var bocca := _palle.centro_della_porta(porta)
+	var occhi := _giocatore.global_position + Vector3(0, 1.4, 0)
+	return occhi.distance_to(bocca) < TIRO_IN_PORTA and _vede(occhi, bocca)
+
+
 ## Dove guardi: la camera, in prima o in terza persona.
 func _mira_tua() -> Vector3:
 	return -_giocatore.camera().global_transform.basis.z
@@ -3269,6 +3388,10 @@ func _su_bersaglio_centrato(punti: int, muri: int) -> void:
 func _su_nodo_nuovo(nodo: Node) -> void:
 	if nodo is Proiettile:
 		(nodo as Proiettile).rimbalzato.connect(_su_rimbalzo)
+		# I colpi sparati da ognuno, dal VIA alla fine: per la classifica finale, «7 su 31».
+		var riga := _riga_di((nodo as Proiettile).tiratore)
+		if riga >= 0 and _sfida and not _finita and _conto <= 0.0:
+			_concorrenti[riga]["tiri"] = int(_concorrenti[riga].get("tiri", 0)) + 1
 
 
 # ------------------------------------------------------------------ gli anelli

@@ -41,6 +41,7 @@ const RECORD := {
 const CANALI := {"musica": &"Musica", "effetti": &"Effetti", "voce": &"Voce"}
 
 static var giro := 0
+static var _vibra_qui := -1
 static var _cfg: ConfigFile = null
 
 
@@ -102,6 +103,15 @@ static func mancino() -> bool:
 
 static func misura_dei_bottoni() -> float:
 	return float(MISURE.get(String(leggi("bottoni")), 1.0))
+
+
+## Se questo telefono sa vibrare da qui: il browser dell'iPhone no, e le impostazioni lo dicono invece di fare finta.
+static func si_puo_vibrare() -> bool:
+	if _vibra_qui < 0:
+		_vibra_qui = 1
+		if OS.has_feature("web"):
+			_vibra_qui = 1 if bool(JavaScriptBridge.eval("typeof navigator.vibrate === 'function'", true)) else 0
+	return _vibra_qui == 1
 
 
 ## Un tocco in mano, se la vibrazione è accesa. Dice se l'ha chiesto al telefono.
