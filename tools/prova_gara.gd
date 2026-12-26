@@ -543,21 +543,26 @@ func _la_freccia() -> void:
 	var cima := b.dove(0) + Vector3(0, Bandiere.ALTA + 1.0, 0)
 	var domanda := PhysicsRayQueryParameters3D.create(tu.camera().global_position, cima, Strati.SOLIDO)
 	var coperta := not _arena.get_world_3d().direct_space_state.intersect_ray(domanda).is_empty()
-	if coperta:
-		_conta("girati verso la bandiera coperta: niente freccia, il segnalino sopra di lei",
-				comandi.dove_la_freccia() == Vector2.INF and comandi.dove_il_segnalino() != Vector2.INF,
-				"freccia %s, segnalino %s" % [comandi.dove_la_freccia(), comandi.dove_il_segnalino()])
-	else:
-		_conta("girati verso la bandiera, in vista dalla griglia: né freccia né segnalino",
-				comandi.dove_la_freccia() == Vector2.INF and comandi.dove_il_segnalino() == Vector2.INF,
-				"freccia %s, segnalino %s" % [comandi.dove_la_freccia(), comandi.dove_il_segnalino()])
-	# In vista, a sette metri: né freccia né segnalino, c'è la colonna.
+	# Dal passo D della tappa 20 il segnalino dice dove sta, e la freccia da che parte si gira se dritti non ci si arriva.
+	var strada: Strada = _arena.get("_strada")
+	_conta("girati verso la bandiera: il segnalino solo se è coperta", (comandi.dove_il_segnalino() != Vector2.INF) == coperta,
+			"coperta %s, segnalino %s" % [coperta, comandi.dove_il_segnalino()])
+	_conta("e la freccia solo se bisogna girare", (comandi.dove_la_freccia() != Vector2.INF) == not strada.dritto,
+			"dritto %s, freccia %s" % [strada.dritto, comandi.dove_la_freccia()])
+	# In vista, a sette metri e senza niente in mezzo: né freccia né segnalino, c'è la colonna. (Dalla parte della partenza c'è
+	# un muretto: la bandiera si vede, ma ci si gira intorno, e lì la freccia fa bene a esserci.)
 	var verso := b.partenza() - b.dove(0)
 	verso.y = 0.0
 	var davanti := b.dove(0) + verso.normalized() * 7.0
+	for k in 24:
+		var li := b.dove(0) + verso.normalized().rotated(Vector3.UP, TAU * k / 24.0) * 7.0
+		if Strada.ci_si_passa(_arena.get_world_3d().direct_space_state, li, b.dove(0)):
+			davanti = li
+			break
 	tu.global_position = davanti + Vector3(0, 0.4, 0)
 	tu.punta(Bandiere.giro_verso(davanti, b.dove(0)), -4.0)
-	for i in 4:
+	# La strada si ricalcola ogni due decimi di secondo.
+	for i in 30:
 		await physics_frame
 		await process_frame
 	_conta("controprova: in vista, né freccia né segnalino", comandi.dove_la_freccia() == Vector2.INF

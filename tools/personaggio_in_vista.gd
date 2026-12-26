@@ -66,7 +66,8 @@ static func posti(arena: Arena, modo: int) -> Array[Dictionary]:
 		arena.call("_mettiti_in_griglia", Arena.POSTO_TUO)
 		fuori.append(_da_dove_sta(arena, "griglia"))
 		for i in bandiere.quante() - 1:
-			var r := bandiere.posto_di_ripartenza(i, arena.get_world_3d().direct_space_state)
+			arena._righe_di(arena.giocatore())["bandiere"] = i + 1
+			var r := arena._posto_in_gara(arena.giocatore())
 			fuori.append({"nome": "dopo la bandiera %d" % (i + 1), "dove": r["dove"], "giro": r["giro"]})
 		return fuori
 	for i in (arena.pianta()["partenze"] as Array).size():

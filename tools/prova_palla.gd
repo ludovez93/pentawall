@@ -204,12 +204,14 @@ func _la_freccia_porta_alla_palla_e_poi_alla_porta() -> void:
 		for k in 90:
 			_arena.guida().aggiorna(_arena, 1.0)
 			var guida := _arena.guida()
-			if not guida.dritto and not spazio.intersect_ray(PhysicsRayQueryParameters3D.create(
-					tu.global_position + Vector3(0, 1.3, 0), guida.passo + Vector3(0, 0.9, 0), Strati.SOLIDO)).is_empty() \
-					and tu.global_position.distance_to(guida.passo) > 3.5:
+			var dritto := guida.strada.dritto
+			var passo := guida.meta if dritto else guida.strada.svolta
+			if not dritto and not spazio.intersect_ray(PhysicsRayQueryParameters3D.create(
+					tu.global_position + Vector3(0, 1.3, 0), passo + Vector3(0, 0.9, 0), Strati.SOLIDO)).is_empty() \
+					and tu.global_position.distance_to(passo) > 3.5:
 				nel_muro += 1
-			var verso := guida.passo - tu.global_position
-			if verso.length() < 1.2 and guida.dritto:
+			var verso := passo - tu.global_position
+			if verso.length() < 1.2 and dritto:
 				preso = true
 				break
 			var li := tu.global_position + verso.limit_length(1.5)

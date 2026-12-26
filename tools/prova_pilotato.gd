@@ -51,7 +51,8 @@ extends SceneTree
 ## `dal_fuoco` (SCONTRO, tappa 20): il pollice destro sta **solo sul bottone del fuoco**: lo tiene giù, trascina per girare e
 ## mirare, e alzarlo è sparare. Se il dito finisce lo schermo si alza e si riappoggia sul bottone, e quello è un colpo
 ## buttato, come per chi gioca.
-## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA.
+## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA e per la GARA:
+## si va dove dice la freccia, e nient'altro.
 ## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da
 ## montare con ffmpeg a 30 al secondo. Il registratore di Godot (`--write-movie`) non va:
 ## scrive alla misura base del progetto, 1280 × 720, e taglia i lati dello schermo del
@@ -371,7 +372,7 @@ func _un_fotogramma(passo: float) -> void:
 				Vector2(_tu.velocity.x, _tu.velocity.z).length()])
 	match _modo:
 		"gara":
-			_gara()
+			_gara(passo)
 		"palla" when _solo_freccia:
 			_segue_la_freccia(passo)
 		"palla":
@@ -382,7 +383,7 @@ func _un_fotogramma(passo: float) -> void:
 
 # ------------------------------------------------------------------ le tre partite
 
-func _gara() -> void:
+func _gara(passo: float) -> void:
 	var b := _arena.bandiere()
 	var toccate := _arena.bandiere_di(_tu)
 	# Un colpo preso riporta all'ultima bandiera: il conto è quello dell'arena.
@@ -401,7 +402,10 @@ func _gara() -> void:
 			_diario("bandiera %d" % toccate)
 		_meta = meta
 		_ricalcolo = 0.0
-	_cammina()
+	if _solo_freccia:
+		_segue_la_freccia(passo)
+	else:
+		_cammina()
 
 
 func _palla(passo: float) -> void:
@@ -469,16 +473,18 @@ func _segue_la_freccia(passo: float) -> void:
 	var mezzo := _vista * 0.5
 	var freccia := _comandi.dove_la_freccia()
 	if freccia != Vector2.INF:
-		# Sul bordo: ci si gira, piano coi piedi. In basso è dietro.
-		var lato := signf(freccia.x - mezzo.x)
-		_trascina_la_mira(Vector2((lato if lato != 0.0 else 1.0) * PASSO_MASSIMO, 0))
-		_leva(0.35)
-		_controlla_se_fermo(0.0)
+		# In su è davanti, di lato è di lato, in giù è dietro: ci si gira di quanto dice, e si corre quando è davanti.
+		var storta := atan2(freccia.x - mezzo.x, mezzo.y - freccia.y)
+		var testa := rad_to_deg(float(_tu.get("_pendenza")))
+		_trascina_la_mira(Vector2(storta * 0.5 / (_sensibilita() * _scala()), clampf((testa - PENDENZA_IN_CORSA) * 1.5, -8.0, 8.0)))
+		var quanta := 1.0 if absf(storta) < 0.5 else 0.55 if absf(storta) < 1.2 else 0.35
+		_leva(quanta)
+		_controlla_se_fermo(quanta)
 		return
 	var dove := _comandi.dove_il_segnalino()
-	if dove == Vector2.INF and palle.colonna_accesa():
+	if dove == Vector2.INF and (palle.colonna_accesa() or _modo == "gara"):
 		var camera := _tu.camera()
-		var piede := _arena.guida().meta
+		var piede := _meta if _modo == "gara" else _arena.guida().meta
 		if not camera.is_position_behind(piede):
 			dove = camera.unproject_position(piede + Vector3(0, 1.0, 0))
 	if dove == Vector2.INF:

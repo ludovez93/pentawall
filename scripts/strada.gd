@@ -3,10 +3,137 @@ extends RefCounted
 
 ## **Dove si passa davvero** (tappa 20, passo D): le domande alla rete di cammino cotta e ai solidi, le stesse per la freccia
 ## e per il verso di chi compare. Valgono su qualunque mappa che ha la sua rete: qui non c'è nessun nome.
+##
+## Un oggetto `Strada` è una freccia: `segui(arena, da, meta, delta)` a ogni fotogramma, e in `giro` c'è **il verso della
+## prossima svolta**, non della meta. Fino al passo D in GARA la freccia era in linea d'aria e portava contro i muri: il
+## critico ci è finito in tutte e tre le gare. `dritto` vuol dire che alla meta ci si arriva senza girare, e si vede.
 
 ## Quanto posto si lascia fra la spalla e gli spigoli. Chi mette il segnalino in mezzo allo schermo corre 85 centimetri più a
 ## sinistra della camera (`Giocatore.SPALLA_TERZA`): con dieci centimetri finiva contro lo spigolo.
 const AGIO := 0.4
+## A che altezza si guarda se ci si passa: appena sopra il gradino che si sale da soli. A sessanta centimetri un muretto da
+## cinquantacinque, nel PAESE, pareva niente, e fermava.
+const GINOCCHIA := Gradino.ALTEZZA + 0.04
+## Ogni quanto si ricalcola la strada, e ogni quanti metri si prova un punto, fino a che distanza.
+const OGNI := 0.2
+const PASSO := 1.5
+const AVANTI := 12.0
+## **La svolta cambia solo quando ci si è vicini**, o non ci si arriva più: se no la freccia balla.
+const VICINO := 2.5
+const FUORI_STRADA := 2.0
+## Una strada lunga meno di così rispetto alla linea d'aria è dritta: si va addosso alla cosa.
+const DRITTA := 1.15
+## Quanto in fretta gira la freccia (1/s): un quarto di giro in tre decimi di secondo.
+const GIRA := 9.0
+## Una meta che salta di tanto in un fotogramma è un'altra meta.
+const SALTO := 3.0
+
+var svolta := Vector3.INF
+var dritto := false
+## In gradi come `Giocatore.punta`; `NAN` finché non si segue niente.
+var giro := NAN
+var _meta := Vector3.INF
+var _fra := 0.0
+var _storto := 0
+
+
+func spegni() -> void:
+	svolta = Vector3.INF
+	dritto = false
+	giro = NAN
+	_meta = Vector3.INF
+	_fra = 0.0
+
+
+## `arrivo` è il punto della rete a cui si va, se non è la meta stessa (il pavimento davanti a una porta).
+func segui(arena: Node3D, da: Vector3, meta: Vector3, delta: float, arrivo := Vector3.INF) -> void:
+	var nuova := _meta == Vector3.INF or _meta.distance_to(meta) > SALTO
+	_meta = meta
+	_fra -= delta
+	var vicino := svolta != Vector3.INF and not dritto and Vector2(da.x - svolta.x, da.z - svolta.z).length() < VICINO
+	# Fra due svolte strette ci si è sempre vicini: anche lì al massimo dieci volte al secondo.
+	if nuova or _fra <= 0.0 or (vicino and _fra <= OGNI * 0.5):
+		_fra = OGNI
+		_ricalcola(arena, da, meta, arrivo if arrivo != Vector3.INF else meta, nuova or vicino)
+	if not dritto and svolta == Vector3.INF:
+		# Senza la strada non si inventa niente: resta la freccia che dice dov'è la meta.
+		giro = NAN
+		return
+	var verso := giro_verso(da, meta if dritto else svolta)
+	giro = verso if is_nan(giro) else rad_to_deg(lerp_angle(deg_to_rad(giro), deg_to_rad(verso), 1.0 - exp(-GIRA * delta)))
+
+
+func _ricalcola(arena: Node3D, da: Vector3, meta: Vector3, arrivo: Vector3, cambia: bool) -> void:
+	var strada := da_a(arena, da, arrivo)
+	if strada.size() < 2:
+		svolta = Vector3.INF
+		dritto = false
+		return
+	var lunga := 0.0
+	for i in range(1, strada.size()):
+		lunga += strada[i - 1].distance_to(strada[i])
+	var spazio := arena.get_world_3d().direct_space_state
+	if lunga <= maxf(da.distance_to(arrivo) * DRITTA, 3.0) and ci_si_passa(spazio, da, meta) \
+			and si_vede(spazio, da + Vector3(0, 1.3, 0), meta + Vector3(0, 0.8, 0)):
+		dritto = true
+		_storto = 0
+		return
+	# Uno spigolo che passa in mezzo per un attimo non basta a dire che non è più dritta.
+	if dritto and not cambia and _storto < 2:
+		_storto += 1
+		return
+	if not dritto and not cambia and _da_quella_strada(strada, svolta) and ci_si_passa(spazio, da, svolta):
+		return
+	dritto = false
+	svolta = _la_piu_avanti(spazio, da, strada)
+
+
+static func _da_quella_strada(strada: PackedVector3Array, punto: Vector3) -> bool:
+	for i in range(1, strada.size()):
+		if Geometry3D.get_closest_point_to_segment(punto, strada[i - 1], strada[i]).distance_to(punto) < FUORI_STRADA:
+			return true
+	return false
+
+
+## Il punto più lontano della strada a cui si arriva andando dritti, entro `AVANTI` metri.
+static func _la_piu_avanti(spazio: PhysicsDirectSpaceState3D, da: Vector3, strada: PackedVector3Array) -> Vector3:
+	var scelto := a_metri(strada, PASSO)
+	if not ci_si_passa(spazio, da, scelto):
+		# La strada gira subito: si va al suo primo angolo, senza tagliarlo.
+		for punto in strada:
+			if punto.distance_to(da) > 0.8:
+				return punto if punto.distance_to(da) < PASSO else scelto
+	var fatta := 0.0
+	var prossimo := PASSO * 2.0
+	for i in range(1, strada.size()):
+		var tratto := strada[i - 1].distance_to(strada[i])
+		while prossimo <= fatta + tratto and prossimo <= AVANTI:
+			var qui := strada[i - 1].lerp(strada[i], (prossimo - fatta) / tratto)
+			# Non basta vederlo: da una terrazza si vede il campo oltre il parapetto, ma la strada fa il giro
+			# dalla rampa. Il punto dev'essere raggiungibile quasi dritti.
+			if (prossimo > 3.0 and prossimo > da.distance_to(qui) * 1.12 + 0.5) or not ci_si_passa(spazio, da, qui):
+				return scelto
+			scelto = qui
+			prossimo += PASSO
+		fatta += tratto
+	return scelto
+
+
+## Il punto di una strada a tanti metri dal suo inizio, o la fine se è più corta.
+static func a_metri(strada: PackedVector3Array, metri: float) -> Vector3:
+	for i in range(1, strada.size()):
+		var tratto := strada[i - 1].distance_to(strada[i])
+		if tratto >= metri and tratto > 0.0:
+			return strada[i - 1].lerp(strada[i], metri / tratto)
+		metri -= tratto
+	return strada[strada.size() - 1]
+
+
+## Il verso della prima svolta andando da qui a là: chi riparte in gara guarda già da quella parte.
+static func primo_giro(arena: Node3D, da: Vector3, a: Vector3) -> float:
+	var una := Strada.new()
+	una.segui(arena, da, a, 0.0)
+	return giro_verso(da, a) if is_nan(una.giro) else una.giro
 
 
 ## Il verso, in gradi come `Giocatore.punta`, da un punto a un altro.
@@ -14,9 +141,12 @@ static func giro_verso(da: Vector3, a: Vector3) -> float:
 	return rad_to_deg(atan2(da.x - a.x, da.z - a.z))
 
 
-## La rete è pronta: appena l'arena arriva sullo schermo per un passo o due non lo è.
+## La rete è pronta: appena l'arena arriva sullo schermo per un passo o due non lo è. Non basta che la mappa ci sia: nasce
+## vuota, e la regione le arriva dopo.
 static func c_e(arena: Node3D) -> bool:
-	return NavigationServer3D.map_get_iteration_id(arena.get_world_3d().navigation_map) != 0
+	var mappa := arena.get_world_3d().navigation_map
+	return NavigationServer3D.map_get_iteration_id(mappa) != 0 \
+			and NavigationServer3D.map_get_closest_point_owner(mappa, Vector3.ZERO).is_valid()
 
 
 ## I punti della strada da qui a là, o niente.
@@ -29,16 +159,18 @@ static func da_a(arena: Node3D, da: Vector3, a: Vector3) -> PackedVector3Array:
 
 
 ## Ci passa un corpo, non uno sguardo: tre raggi all'altezza delle ginocchia, uno in mezzo e uno per spalla. Con uno solo la
-## freccia rasentava gli spigoli, e chi la seguiva ci restava contro (pilota, 26/12/2026).
+## freccia rasentava gli spigoli, e chi la seguiva ci restava contro (pilota, 26/12/2026). E tre all'altezza della testa:
+## sotto una rampa che scende, coi piedi si passa e col casco no.
 static func ci_si_passa(spazio: PhysicsDirectSpaceState3D, da: Vector3, a: Vector3) -> bool:
 	var verso := Vector3(a.x - da.x, 0, a.z - da.z)
 	if verso.length_squared() < 0.04:
 		return true
 	var spalla := verso.normalized().cross(Vector3.UP) * (Giocatore.RAGGIO_CORPO + AGIO)
 	for lato in [0.0, 1.0, -1.0]:
-		var su: Vector3 = spalla * float(lato) + Vector3(0, 0.6, 0)
-		if not si_vede(spazio, da + su, a + su):
-			return false
+		for alto: float in [GINOCCHIA, Giocatore.ALTEZZA_CORPO]:
+			var su: Vector3 = spalla * float(lato) + Vector3(0, alto, 0)
+			if not si_vede(spazio, da + su, a + su):
+				return false
 	return true
 
 
@@ -49,7 +181,7 @@ static func pare_libero(arena: Node3D, da: Vector3, verso: Vector3, metri: float
 	var spazio := arena.get_world_3d().direct_space_state
 	var alle_ginocchia := metri
 	for lato in [0.0, 1.0, -1.0]:
-		var su := verso.cross(Vector3.UP) * Giocatore.RAGGIO_CORPO * float(lato) + Vector3(0, 0.6, 0)
+		var su := verso.cross(Vector3.UP) * Giocatore.RAGGIO_CORPO * float(lato) + Vector3(0, GINOCCHIA, 0)
 		var urto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da + su, da + su + verso * metri, Strati.SOLIDO))
 		if not urto.is_empty():
 			alle_ginocchia = minf(alle_ginocchia, (da + su).distance_to(urto["position"]))

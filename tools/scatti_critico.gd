@@ -3,7 +3,7 @@ extends SceneTree
 ## Scatti di quello che ha trovato il secondo critico (tappa 20, passo D), nel gioco vero e a misura di telefono.
 ##   godot --path . --resolution 874x402 --rendering-method mobile --rendering-driver vulkan --gpu-index 1
 ##       -s tools/scatti_critico.gd -- <cartella> <scena> [<scena> ...] [mappa=paese]
-## Le scene: `partenza`, `fine`, `dorata`.
+## Le scene: `partenza`, `fine`, `dorata`, `freccia`.
 
 var _cartella := ""
 var _arena: Arena
@@ -91,6 +91,31 @@ func _scena_dorata() -> void:
 	await _finche(func() -> bool: return bool(_arena.get("_finita")))
 	await _secondi(0.7)
 	await _scatta("dorata-6-gara-scaduta")
+
+
+## La gara dalla griglia, come nella foto del critico, seguendo la freccia; e la porta della PALLA dietro a un muro.
+func _scena_freccia() -> void:
+	await _parti(Modalita.GARA)
+	_via_gli_altri()
+	await _secondi(1.2)
+	await _scatta("freccia-1-griglia")
+	for i in 5:
+		await _segui_la_freccia(1.5)
+		await _scatta("freccia-%d" % (i + 2))
+
+
+func _segui_la_freccia(quanto: float) -> void:
+	var passati := 0.0
+	var mezzo := _comandi._disegno.size * 0.5
+	while passati < quanto:
+		var passo := root.get_process_delta_time()
+		passati += passo
+		var freccia := _comandi.dove_la_freccia()
+		var storto := atan2(freccia.x - mezzo.x, mezzo.y - freccia.y) if freccia != Vector2.INF else 0.0
+		_arena.giocatore().gira(-clampf(storto * 0.2, -3.0 * passo, 3.0 * passo), 0.0)
+		_comandi.set("_movimento", Vector2(0, -1.0 if absf(storto) < 0.6 else -0.4))
+		await process_frame
+	_comandi.set("_movimento", Vector2.ZERO)
 
 
 # ------------------------------------------------------------------ gli attrezzi

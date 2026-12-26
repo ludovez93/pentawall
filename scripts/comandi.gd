@@ -120,8 +120,12 @@ var senza_punti := false
 var _freccia_meta := Vector3.INF
 var _freccia_colore := Color.WHITE
 var _freccia_testo := ""
-## La bandiera è nello schermo ma dietro un muro: al posto della freccia, il segnalino.
+## La bandiera è nello schermo ma dietro un muro: sopra il punto dove sta, il segnalino.
 var _freccia_coperta := false
+## Il verso della prossima svolta, in gradi (`Strada.giro`): `NAN` se alla meta ci si va dritti.
+var _freccia_giro := NAN
+## Da che parte sta il disco della freccia che punta in su: a sinistra (−1) o a destra (1).
+var _freccia_disco := 1.0
 ## La PALLA (tappa 11, blocco D2): il pulsante LANCIA, e i sette pallini in alto — `0`
 ## niente, `1` segnata, `2` portata, `3` segnata e portata. Vuoto: spenti.
 var _lancia: Button
@@ -131,6 +135,8 @@ const MARGINE_FRECCIA := 110.0
 ## il fuoco, cioè sotto il pollice. Mezze misure del riquadro su cui corre, in punti: fra i pollici, sotto l'annuncio e
 ## sopra il consiglio.
 const RIQUADRO_FRECCIA := Vector2(186, 84)
+## In su c'è meno posto: fra l'annuncio e il mirino.
+const FRECCIA_IN_SU := 54.0
 ## Di quanti punti di schermo l'etichetta parte sopra il colpo: grande (tappa 11), la
 ## scritta coprirebbe chi l'ha preso.
 const ALZA_ETICHETTE := 70.0
@@ -1323,8 +1329,12 @@ func modalita_partita(tempo: String, posizione: int, punti: int, sotto := "", re
 ## sta compare il suo numero in un tondo, che punta giù: dalla griglia la prima bandiera è
 ## dietro un muro, e senza niente non si sapeva dove andare (scatto del 23/10/2026). In
 ## vista, niente: c'è la colonna. `Vector3.INF` la spegne.
-func freccia(meta: Vector3, colore := Color.WHITE, testo := "", coperta := false) -> void:
+##
+## **Quando per arrivarci bisogna girare** (`giro`, tappa 20, passo D) la freccia c'è sempre, e dice da che parte: in su è
+## dritto davanti, di lato è la svolta, in giù è dietro. Fino a qui diceva dove sta la meta, e portava contro i muri.
+func freccia(meta: Vector3, colore := Color.WHITE, testo := "", coperta := false, giro := NAN) -> void:
 	_freccia_meta = meta
+	_freccia_giro = giro
 	_freccia_colore = colore
 	_freccia_testo = testo
 	_freccia_coperta = coperta
@@ -1362,6 +1372,10 @@ func dove_la_freccia() -> Vector2:
 		return Vector2.INF
 	var misura := _disegno.size
 	var centro := misura * 0.5
+	if not is_nan(_freccia_giro):
+		var avanti := -camera.global_transform.basis.z
+		var scarto := angle_difference(atan2(-avanti.x, -avanti.z), deg_to_rad(_freccia_giro))
+		return centro + _sul_riquadro(Vector2(-sin(scarto), -cos(scarto)), misura)
 	var dietro := camera.is_position_behind(_freccia_meta)
 	var punto := camera.unproject_position(_freccia_meta)
 	if not dietro and _si_vede_li(punto):
@@ -1373,30 +1387,41 @@ func dove_la_freccia() -> Vector2:
 		verso = Vector2(-verso.x, absf(verso.y) + misura.y * 0.5)
 	if verso.length_squared() < 1.0:
 		verso = Vector2(0, 1)
-	verso = verso.normalized()
-	var mezzo := RIQUADRO_FRECCIA * Visiera.unita(misura)
-	return centro + verso * minf(mezzo.x / maxf(absf(verso.x), 0.001), mezzo.y / maxf(absf(verso.y), 0.001))
+	return centro + _sul_riquadro(verso.normalized(), misura)
+
+
+static func _sul_riquadro(verso: Vector2, misura: Vector2) -> Vector2:
+	var mezzo := Vector2(RIQUADRO_FRECCIA.x, FRECCIA_IN_SU if verso.y < 0.0 else RIQUADRO_FRECCIA.y) * Visiera.unita(misura)
+	return verso * minf(mezzo.x / maxf(absf(verso.x), 0.001), mezzo.y / maxf(absf(verso.y), 0.001))
 
 
 func _disegna_la_freccia() -> void:
 	var segnalino := dove_il_segnalino()
-	if segnalino != Vector2.INF:
-		_disegna_il_segnalino(segnalino)
-		return
 	var dove := dove_la_freccia()
-	if dove == Vector2.INF:
+	# Il segnalino proprio dietro alla freccia che punta in su: resta la freccia, col suo disco.
+	if segnalino != Vector2.INF and (dove == Vector2.INF or (segnalino - Vector2(0, 46.0)).distance_to(dove) > 84.0):
+		_disegna_il_segnalino(segnalino)
+	else:
+		segnalino = Vector2.INF
+	if dove == Vector2.INF or (segnalino != Vector2.INF and is_nan(_freccia_giro)):
 		return
 	var verso := (dove - _disegno.size * 0.5).normalized()
 	var lato := Vector2(-verso.y, verso.x)
-	# Grande e col bordo bianco: piccola e blu, sul pavimento chiaro si perdeva (23/10/2026).
+	# Bianca col bordo nero, come il mirino: è quella che si segue, e nera col filo di colore si perdeva sui tabelloni e sui
+	# muri scuri (26/12/2026). Di che bandiera è lo dice il disco.
 	var punta := dove + verso * 34.0
-	var dietro := dove - verso * 20.0
-	var tre := PackedVector2Array([punta, dietro + lato * 32.0, dietro - lato * 32.0])
+	var incavo := dove - verso * 10.0
+	var sinistra := dove - verso * 26.0 - lato * 33.0
+	var destra := dove - verso * 26.0 + lato * 33.0
 	var p := Penna.new(_disegno, 1.0)
-	p.pieno(tre, Color(Visiera.GOMMA, 0.8))
-	p.bordo(tre, _freccia_colore, 4.0)
-	if _freccia_testo != "":
-		_disco(p, dove - verso * 64.0)
+	p.bordo(PackedVector2Array([punta, destra, incavo, sinistra]), Color(Visiera.GOMMA, 0.9), 12.0)
+	p.pieno(PackedVector2Array([punta, destra, incavo]), Visiera.BIANCO)
+	p.pieno(PackedVector2Array([punta, incavo, sinistra]), Visiera.BIANCO)
+	if _freccia_testo != "" and segnalino == Vector2.INF:
+		# Il disco sta dietro alla freccia; quando punta in su lì c'è il mirino, e le passa di fianco.
+		if absf(verso.x) > 0.35:
+			_freccia_disco = -signf(verso.x)
+		_disco(p, dove + (-verso * 64.0).lerp(Vector2(_freccia_disco * 66.0, 6.0), smoothstep(0.35, 0.75, -verso.y)))
 	p.posa()
 
 

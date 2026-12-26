@@ -338,8 +338,9 @@ var _camera_arrivo: Camera3D
 var _fuori := 0.0
 ## Chi ha segnato la dorata che ha chiuso la PALLA.
 var _dorata_di := ""
-## Dove andare nella PALLA, e i palloni d'arredo che lì non ci sono.
+## Dove andare nella PALLA, la strada fino alla tua bandiera in GARA, e i palloni d'arredo che nella PALLA non ci sono.
 var _guida := GuidaPalla.new()
+var _strada := Strada.new()
 var _palloni: Palloni
 ## I consigli della prima volta, e quanto si è corso e girato dal VIA (serve al primo).
 var _consigli := Consigli.new()
@@ -1020,19 +1021,25 @@ func _mettiti_alla_partenza(quale: int) -> void:
 	_giocatore.global_position = _dove_partenza(quale)
 	_giocatore.ferma()
 	_giocatore.punta(float(p["giro"]), PENDENZA_RICOMPARSA)
-	# Appena l'arena arriva sullo schermo i solidi non sono ancora nella fisica: si aspetta che ci siano il
-	# pavimento e la rete di cammino, un passo o due, sotto il conto alla rovescia.
 	var dove := _giocatore.global_position
-	var sotto := PhysicsRayQueryParameters3D.create(dove + Vector3.UP, dove + Vector3.DOWN * 2.0, Strati.SOLIDO)
-	for tentativo in 10:
-		if Strada.c_e(self) and not get_world_3d().direct_space_state.intersect_ray(sotto).is_empty():
-			break
-		await get_tree().physics_frame
-		if not is_inside_tree() or _partenza != quale:
-			return
+	await _finche_c_e_il_mondo(dove)
+	if not is_inside_tree() or _partenza != quale or _gara:
+		return
 	if not _versi_di_partenza.has(quale):
 		_versi_di_partenza[quale] = _verso_con_aria(dove, float(p["giro"]))
 	_giocatore.punta(_versi_di_partenza[quale], PENDENZA_RICOMPARSA)
+
+
+## Appena l'arena arriva sullo schermo i solidi non sono ancora nella fisica: si aspetta che ci siano il pavimento e la rete
+## di cammino, che si prepara per conto suo, sotto il conto alla rovescia: di solito un passo o due, al massimo due secondi.
+func _finche_c_e_il_mondo(dove: Vector3) -> void:
+	var sotto := PhysicsRayQueryParameters3D.create(dove + Vector3.UP, dove + Vector3.DOWN * 2.0, Strati.SOLIDO)
+	for tentativo in 120:
+		if Strada.c_e(self) and not get_world_3d().direct_space_state.intersect_ray(sotto).is_empty():
+			return
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
 
 
 ## I versi già trovati, per partenza: ricominciando non si ricercano.
@@ -1060,7 +1067,7 @@ func _verso_con_aria(dove: Vector3, giro: float) -> float:
 	for r in _rinascite:
 		in_mezzo += (r["dove"] as Vector3) / float(_rinascite.size())
 	var strada := Strada.da_a(self, dove, in_mezzo)
-	var al_campo := Strada.giro_verso(dove, _piu_avanti(strada, STRADA_DAVANTI)) if strada.size() > 1 else giro
+	var al_campo := Strada.giro_verso(dove, Strada.a_metri(strada, STRADA_DAVANTI)) if strada.size() > 1 else giro
 	var di_ripiego := NAN
 	# Prima quelli che paiono liberi, che sono pochi; se lì non si corre, tutti gli altri.
 	for almeno in [STRADA_DAVANTI, 0.0]:
@@ -1087,16 +1094,6 @@ static func _davanti(giro: float) -> Vector3:
 
 func _si_corre(dove: Vector3, giro: float) -> bool:
 	return Strada.quanto_si_corre(_giocatore, dove, _davanti(giro), STRADA_DAVANTI + 0.1) >= STRADA_DAVANTI + 0.1
-
-
-## Il punto di una strada a tanti metri dal suo inizio, o la fine se è più corta.
-static func _piu_avanti(strada: PackedVector3Array, metri: float) -> Vector3:
-	for i in range(1, strada.size()):
-		var tratto := strada[i - 1].distance_to(strada[i])
-		if tratto >= metri:
-			return strada[i - 1].lerp(strada[i], metri / tratto)
-		metri -= tratto
-	return strada[strada.size() - 1]
 
 
 ## Dove si nasce: il piede della partenza, quaranta centimetri sopra il pavimento
@@ -1214,7 +1211,7 @@ func _process(delta: float) -> void:
 		_comandi.modalita_partita(tempo_scritto(), maxi(posizione_mia(), 1), punteggi()[0],
 				_bandiera_scritta(), quota_del_tempo(), _ultimi)
 	if _comandi != null:
-		_segui_la_tua_bandiera()
+		_segui_la_tua_bandiera(delta)
 		_segui_la_tua_palla()
 		_guida_verso_la_palla(delta)
 		_segui_i_consigli()
@@ -1287,7 +1284,7 @@ func _su_potenziamento_preso(chi: Node3D, tipo: String) -> void:
 				bot.punta_a(_chi_attaccare(bot))
 	if chi == _giocatore:
 		# I punti doppi presi da te sono una parola grande: sotto si dice che cosa fanno.
-		_comandi.annuncia(String(dati["nome"]) + "!", "Ogni colpo vale il doppio")
+		_comandi.annuncia(String(dati["nome"]) + "!", "Ogni colpo vale il doppio" if tipo == "doppio" else "")
 		Suoni.potenziamento(true)
 	else:
 		Suoni.potenziamento(false)
@@ -1561,6 +1558,7 @@ func avvia_sfida() -> void:
 	if _palloni != null:
 		_palloni.togli(_palla)
 	_guida.spegni()
+	_strada.spegni()
 	_consigli.modo = _modalita
 	_corso = 0.0
 	_girato = 0.0
@@ -2645,6 +2643,7 @@ func _rientra(chi: Node3D) -> void:
 		_giocatore.ferma()
 		_giocatore.punta(_verso_alla_ricomparsa(posto), PENDENZA_RICOMPARSA)
 		Suoni.ricomparsa()
+		_strada.spegni()
 	elif chi is Avversario:
 		(chi as Avversario).global_position = dove
 		(chi as Avversario).velocity = Vector3.ZERO
@@ -2921,39 +2920,44 @@ func _colpo_in_gara(chi_spara: Object, chi_incassa: Node3D) -> void:
 ## in griglia se ancora nessuna.
 func _posto_in_gara(chi: Node3D) -> Dictionary:
 	var fatte := _bandiere_di(chi)
-	if fatte > 0:
-		return _bandiere.posto_di_ripartenza(mini(fatte, _bandiere.quante()) - 1,
-				get_world_3d().direct_space_state)
 	var riga := _riga_di(chi)
 	var posto := int(_concorrenti[riga]["posto"]) if riga >= 0 else POSTO_TUO
-	var griglia := _bandiere.griglia()
-	return {"dove": griglia[posto] + Vector3(0, 0.4, 0),
-			"giro": Bandiere.giro_verso(griglia[posto], _bandiere.dove(0))}
+	var dove := _bandiere.griglia()[posto] + Vector3(0, 0.4, 0)
+	if fatte > 0:
+		dove = _bandiere.posto_di_ripartenza(mini(fatte, _bandiere.quante()) - 1, get_world_3d().direct_space_state)["dove"]
+	# Si riparte girati dalla parte da cui si passa, non verso il muro che sta davanti alla bandiera (tappa 20, passo D).
+	return {"dove": dove, "giro": Strada.primo_giro(self, dove, _bandiere.dove(mini(fatte, _bandiere.quante() - 1)))}
 
 
-## Il giocatore al suo posto in griglia, girato verso la prima bandiera.
+## Il giocatore al suo posto in griglia, girato da dove si va alla prima bandiera.
 func _mettiti_in_griglia(posto: int) -> void:
-	var griglia := _bandiere.griglia()
-	_giocatore.global_position = griglia[posto] + Vector3(0, 0.4, 0)
+	var dove := _bandiere.griglia()[posto] + Vector3(0, 0.4, 0)
+	_giocatore.global_position = dove
 	_giocatore.ferma()
-	_giocatore.punta(Bandiere.giro_verso(griglia[posto], _bandiere.dove(0)), -4.0)
+	_giocatore.punta(Bandiere.giro_verso(dove, _bandiere.dove(0)), PENDENZA_RICOMPARSA)
+	await _finche_c_e_il_mondo(dove)
+	if is_inside_tree() and _gara and _sfida:
+		_giocatore.punta(Strada.primo_giro(self, dove, _bandiere.dove(0)), PENDENZA_RICOMPARSA)
 
 
-## La freccia sul bordo dello schermo segue la bandiera che devi toccare tu.
-func _segui_la_tua_bandiera() -> void:
+## **La freccia segue la strada fino alla bandiera che devi toccare tu** (`Strada`): dice da che parte si gira. Dove sta la
+## bandiera lo dicono il suo numero, la colonna di luce e, dietro a un muro, il segnalino.
+func _segui_la_tua_bandiera(delta: float) -> void:
 	var prossima := _bandiere_di(_giocatore)
 	if not _gara or not _sfida or _finita or prossima >= _bandiere.quante():
 		_comandi.freccia(Vector3.INF)
 		return
-	# Il segnalino sta sopra la punta dell'asta; se fra la camera e lì c'è un muro, la
-	# bandiera è coperta. Un raggio a fotogramma.
+	# Il segnalino sta sopra la punta dell'asta.
 	var cima := _bandiere.dove(prossima) + Vector3(0, Bandiere.ALTA + 1.0, 0)
+	_strada.segui(self, _giocatore.global_position, _bandiere.dove(prossima), delta)
+	_comandi.freccia(cima, _bandiere.colore_di(prossima), "%d" % (prossima + 1), _dietro_a_un_muro(cima),
+			NAN if _strada.dritto else _strada.giro)
+
+
+## Fra la camera e quel punto c'è un muro. Un raggio a fotogramma.
+func _dietro_a_un_muro(punto: Vector3) -> bool:
 	var camera := get_viewport().get_camera_3d()
-	var coperta := false
-	if camera != null:
-		var domanda := PhysicsRayQueryParameters3D.create(camera.global_position, cima, Strati.SOLIDO)
-		coperta = not get_world_3d().direct_space_state.intersect_ray(domanda).is_empty()
-	_comandi.freccia(cima, _bandiere.colore_di(prossima), "%d" % (prossima + 1), coperta)
+	return camera != null and not Strada.si_vede(get_world_3d().direct_space_state, camera.global_position, punto)
 
 
 # ------------------------------------------------------------------ la palla
@@ -3082,9 +3086,10 @@ func _guida_verso_la_palla(delta: float) -> void:
 		return
 	_palle.segna(Vector3(_guida.meta.x, _guida.meta.y - (Palla.RAGGIO if _guida.cosa == "palla" else 0.0), _guida.meta.z),
 			_guida.colore)
-	# Dritti sulla cosa, e in vista: basta la colonna, e la freccia sul bordo se si guarda altrove. Se no il
-	# segnalino sul punto della strada da raggiungere.
-	_comandi.freccia(_guida.mostrato + Vector3(0, 1.4, 0), _guida.colore, _guida.cosa, not _guida.dritto)
+	# Dritti sulla cosa, e in vista: basta la colonna, e la freccia sul bordo se si guarda altrove. Se no la freccia dice da che
+	# parte si gira, e il segnalino dove sta la cosa.
+	var dove := _guida.meta + Vector3(0, 1.4, 0)
+	_comandi.freccia(dove, _guida.colore, _guida.cosa, _dietro_a_un_muro(dove), NAN if _guida.strada.dritto else _guida.strada.giro)
 
 
 func guida() -> GuidaPalla:
