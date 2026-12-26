@@ -31,14 +31,16 @@ signal preso(chi: Object, punti: int)
 ## una volta e mezzo o due la misura normale (`DrawScale` 1,5-2).
 const RAGGIO := 0.8
 const SPESSORE := 0.1
-## Quanto gira dopo il colpo, mostrando ancora i colori: poi si spegne.
+## Quanto gira dopo il colpo, ancora aperto: poi si chiude.
 const GIRA := 1.2
 const VELOCITA_GIRO := 14.0
+## **Spento è chiuso** (tappa 19): le due metà del disco girano sul cardine e stanno faccia contro faccia, come i bersagli
+## girevoli di un poligono vero. Da davanti resta un filo dentro al telaio; prima era un disco grigio appeso ai tetti.
+const CHIUSO := deg_to_rad(90.0)
+const APRE := 0.22  ## secondi per aprirsi o chiudersi
 
+## I colori del disco, che stanno nel foglio (`Attrezzatura`): li usano le scintille.
 const ORO := Color(1.0, 0.74, 0.16)
-const BIANCO := Color(0.95, 0.95, 0.97)
-const BORDO := Color(0.10, 0.13, 0.32)
-const GRIGIO := Color(0.34, 0.35, 0.42)
 const NUMERO := Color(0.08, 0.10, 0.26)
 
 var valore := 100
@@ -51,10 +53,11 @@ var conta := Callable()
 var _spento := 0.0
 var _gira := 0.0
 var _faccia: Node3D
-var _anelli: Array[MeshInstance3D] = []
-var _accesi: Array[Material] = []
-var _grigio: StandardMaterial3D
+var _meta: Array[MeshInstance3D] = []
 var _numero: Label3D
+## Quanto è aperto, da 0 a 1, e dove sta andando.
+var _aperto := 1.0
+var _voluto := 1.0
 
 
 ## `giro`: in gradi, dove guarda il disco — 0 verso sud (+z), 90 verso est (+x).
@@ -104,7 +107,7 @@ func riparti() -> void:
 	_spento = 0.0
 	_gira = 0.0
 	_faccia.rotation = Vector3.ZERO
-	_colori(true)
+	_voluto = 1.0
 	collision_layer = Strati.BERSAGLIO
 
 
@@ -115,7 +118,8 @@ func riparti() -> void:
 func accendi_fra(secondi: float) -> void:
 	riparti()
 	_spento = secondi
-	_colori(false)
+	_voluto = 0.0
+	_metti(0.0)
 	collision_layer = 0
 
 
@@ -136,18 +140,22 @@ func _process(delta: float) -> void:
 		_faccia.rotate_y(VELOCITA_GIRO * delta)
 		if _gira <= 0.0:
 			_faccia.rotation = Vector3.ZERO
-			_colori(false)
+			_voluto = 0.0
 	if _spento > 0.0:
 		_spento -= delta
 		if _spento <= 0.0:
 			riparti()
 			Suoni.bersaglio_acceso(global_position)
+	if _aperto != _voluto:
+		_metti(move_toward(_aperto, _voluto, delta / APRE))
 
 
-func _colori(acceso_: bool) -> void:
-	for i in _anelli.size():
-		_anelli[i].material_override = _accesi[i] if acceso_ else _grigio
-	_numero.visible = acceso_
+func _metti(aperto: float) -> void:
+	_aperto = aperto
+	var giro := CHIUSO * (1.0 - smoothstep(0.0, 1.0, aperto))
+	_meta[0].rotation.y = -giro
+	_meta[1].rotation.y = giro
+	_numero.visible = aperto > 0.98
 
 
 func _costruisci() -> void:
@@ -162,31 +170,13 @@ func _costruisci() -> void:
 
 	_faccia = Node3D.new()
 	add_child(_faccia)
-	# Il retro scuro e tre anelli davanti, ognuno un dito più avanti dell'altro: mai due
-	# facce nello stesso piano (`tools/facce_doppie.gd`).
-	var pezzi := [
-		{"raggio": RAGGIO, "alto": SPESSORE, "avanti": 0.0, "colore": BORDO},
-		{"raggio": RAGGIO * 0.9, "alto": 0.02, "avanti": SPESSORE * 0.5 + 0.007, "colore": ORO},
-		{"raggio": RAGGIO * 0.66, "alto": 0.02, "avanti": SPESSORE * 0.5 + 0.013, "colore": BIANCO},
-		{"raggio": RAGGIO * 0.4, "alto": 0.02, "avanti": SPESSORE * 0.5 + 0.019, "colore": ORO},
-	]
-	_grigio = _materiale(GRIGIO, 0.12)
-	for pezzo in pezzi:
-		var anello := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = pezzo["raggio"]
-		mesh.bottom_radius = pezzo["raggio"]
-		mesh.height = pezzo["alto"]
-		mesh.radial_segments = 24
-		anello.mesh = mesh
-		anello.rotation_degrees = Vector3(90, 0, 0)
-		anello.position = Vector3(0, 0, pezzo["avanti"])
-		anello.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var materiale := _materiale(pezzo["colore"], 0.35)
-		anello.material_override = materiale
-		_faccia.add_child(anello)
-		_anelli.append(anello)
-		_accesi.append(materiale)
+	# Le due metà col cardine sul filo davanti, e il telaio, che resta fermo quando la faccia gira.
+	for lato: float in [1.0, -1.0]:
+		var meta := Attrezzatura.pezzo(Attrezzatura.mezzo_disco(RAGGIO, SPESSORE, lato))
+		meta.position.z = SPESSORE * 0.5 + 0.01
+		_faccia.add_child(meta)
+		_meta.append(meta)
+	add_child(Attrezzatura.pezzo(Attrezzatura.telaio(RAGGIO)))
 
 	# Il numero, scritto come le scritte dell'arena (`Vestizione._campo_del_catino`):
 	# stesso carattere e stesse impostazioni, così sul telefono non nasce uno shader nuovo.
@@ -202,15 +192,3 @@ func _costruisci() -> void:
 	_numero.double_sided = true
 	_numero.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	_faccia.add_child(_numero)
-
-
-## Lo stesso materiale dei bersagli del poligono (`Bersaglio`): colore, un filo di luce
-## propria sotto la soglia del bagliore. Cambiano i valori, non lo shader.
-func _materiale(colore: Color, luce: float) -> StandardMaterial3D:
-	var materiale := StandardMaterial3D.new()
-	materiale.albedo_color = colore
-	materiale.emission_enabled = true
-	# La forza sta nel colore e non nell'energia: l'energia nei due disegni di Godot non è lo stesso conto (`Disegno`).
-	materiale.emission = colore * luce
-	materiale.roughness = 0.5
-	return materiale

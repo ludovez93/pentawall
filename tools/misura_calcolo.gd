@@ -41,7 +41,7 @@ func _lavora() -> void:
 			for albero in _arena.find_children("*", "AnimationTree", true, false):
 				(albero as AnimationTree).active = not spento],
 		["senza torsione del busto", func(spento: bool) -> void:
-			for t in _arena.find_children("*", "Torsione", true, false):
+			for t in _arena.find_children("*", "Assetto", true, false):
 				(t as SkeletonModifier3D).active = not spento],
 		["senza pubblico", func(spento: bool) -> void:
 			var p := _arena.get_node_or_null("tribune")

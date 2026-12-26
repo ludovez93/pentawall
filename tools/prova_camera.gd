@@ -278,7 +278,7 @@ func _chi_copre_si_dirada() -> void:
 	var davanti := [bot.diradato(), _col_contorno(bot), _a_puntini(bot)]
 	_conta("lo stesso, un passo davanti a chi gioca, è pieno e col suo contorno", davanti == [false, true, false], str(davanti))
 	_conta("e il radar acceso mentre era diradato sta sulla sua pelle vera", (bot.corpo().get("_passate") as Dictionary).keys().all(
-			func(m: Material) -> bool: return (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED))
+			func(m: Material) -> bool: return (m as ShaderMaterial).shader == Umano.pelle_di("TU").shader))
 	bot.corpo().radar(false, Color.GREEN)
 	# Spalle al muro: il braccio è corto, e uno davanti può stare a due metri dalla camera.
 	_tu.set_physics_process(false)
@@ -294,9 +294,12 @@ func _chi_copre_si_dirada() -> void:
 	_tu.in_festa(true)
 	_conta("con la festa tornano tutti pieni", not bot.diradato() and _col_contorno(bot))
 	_tu.in_festa(false)
-	# Niente da compilare in partita: la copia a puntini di ogni avversario ha lo shader di quella di chi gioca, che
-	# l'ingresso ha già scaldato.
+	# Niente da compilare in partita: la copia a puntini di ogni avversario ha lo shader di quella di chi gioca o della
+	# comparsa dell'ingresso, che l'ingresso ha già scaldato (dal 26/12/2026 chi gioca ha una pelle diversa dai pupazzi).
 	var miei := _shader_radi(_tu.corpo())
+	var comparsa := Ingresso._la_comparsa()
+	miei.append_array(_shader_radi(comparsa))
+	comparsa.free()
 	var nuovi := PackedStringArray()
 	for altro in _arena.avversari():
 		for chiave: String in _shader_radi(altro.corpo()):
@@ -325,7 +328,7 @@ func _col_contorno(bot: Avversario) -> bool:
 
 func _a_puntini(bot: Avversario) -> bool:
 	return _pelli(bot).all(func(m: Material) -> bool:
-		return (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER)
+		return (m as ShaderMaterial).shader == Umano.pelle_di("TU", true).shader)
 
 
 ## I materiali che si vedono addosso, blaster a parte: il contorno non ce l'ha.

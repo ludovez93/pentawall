@@ -17,9 +17,17 @@ extends RefCounted
 
 const DI_SERIE := "palestra"
 
+## **Il pomeriggio del PAESE** (tappa 19): il cielo fotografato e il sole basso, a 37 gradi, con cui è cotta la mappa. Vale
+## per i corpi e per le cose che si muovono; le altre mappe tengono la luce di `Giocattolo.illumina`.
+const LUCE_PAESE := {"cielo": "res://assets/cielo/cielo_paese.jpg", "sole": Vector3(-37.4, -40.0, 0.0),
+		"colore_sole": Color(1.0, 0.90, 0.74), "forza_sole": 0.62, "colore_ombra": Color(0.86, 0.91, 1.0), "forza_ombra": 0.74}
+
 ## `apertura`: la pianta è quella della palestra chiusa del 1999 e passa da `Apertura.apri`; le
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
-## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei).
+## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei). `case_vuote`: dentro ai muri grossi non
+## c'è niente e da dentro non si vedono, quindi la camera ci può entrare (`Arena.case_vuote`). `campioni`: quanti per ogni punto, se non quelli del progetto (quattro): dove i triangoli
+## sono piccoli erano più di metà del costo per la scheda, e alla nitidezza del telefono due non si distinguono da quattro. `giro`: come la girano gli avversari quando è piccola
+## (`Avversario.posti_di_ronda`).
 static var elenco: Array[Dictionary] = [
 	{"chiave": "palestra", "nome": "L’arena", "riga": "Gli spalti e la vasca in mezzo.", "cartella": "res://arene",
 			"apertura": true, "modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
@@ -28,7 +36,9 @@ static var elenco: Array[Dictionary] = [
 	{"chiave": "alta", "nome": "Le terrazze", "riga": "Sei zone su cinque piani.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
 	{"chiave": "paese", "nome": "Il paese", "riga": "La piazza, i vicoli e i tetti.", "cartella": "res://arene",
-			"apertura": false, "modi": [Modalita.SCONTRO]},
+			"apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE, "case_vuote": true, "campioni": Viewport.MSAA_2X,
+			"giro": {"addosso": 10.0, "duello": 3.0, "tregua": 12.0, "memoria": 2.0, "sfere": 6.0,
+					"in_mezzo": "PIAZZA, la piazza"}},
 ]
 
 ## **La mappa finta dei collaudi**: due posti, un'apertura, una rampa, e una forma per tipo. Sta

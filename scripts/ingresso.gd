@@ -330,6 +330,17 @@ func _un_fotogramma() -> void:
 		await tree_entered
 
 
+## Un avversario che esiste solo per scaldare quello che gli avversari avranno addosso in partita.
+static func _la_comparsa() -> Corpo:
+	var comparsa := Corpo.crea("QUARZO")
+	comparsa.contorni(Color(0.03, 0.03, 0.06), Color(Avversario.ALONI[0]["colore"]),
+			Avversario.SPESSORE_FILO)
+	# E la sagoma del RADAR (tappa 11, blocco B), l'unico shader nuovo dei potenziamenti:
+	# il velo del FANTASMA è lo shader del contorno, già qui sopra.
+	comparsa.radar(true, Potenziamenti.TIPI["radar"]["colore"])
+	return comparsa
+
+
 ## **Il riscaldamento**: ogni pezzo dell'arena si disegna una volta nella vetrina,
 ## un gruppo di materiali per fotogramma. Il browser compila uno shader quando lo
 ## disegna la prima volta, e in partita quel momento era tutto insieme; qui è a
@@ -347,13 +358,8 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 			Vector3(0.0, 80.0, 0.0))
 	occhio.current = true
 
-	var comparsa := Corpo.crea("QUARZO")
+	var comparsa := _la_comparsa()
 	arena.add_child(comparsa)
-	comparsa.contorni(Color(0.03, 0.03, 0.06), Color(Avversario.ALONI[0]["colore"]),
-			Avversario.SPESSORE_FILO)
-	# E la sagoma del RADAR (tappa 11, blocco B), l'unico shader nuovo dei potenziamenti:
-	# il velo del FANTASMA è lo shader del contorno, già qui sopra.
-	comparsa.radar(true, Potenziamenti.TIPI["radar"]["colore"])
 	var targhetta := Avversario.targhetta("QUARZO")
 	targhetta.position = Vector3(0.0, 2.1, 0.0)
 	comparsa.add_child(targhetta)

@@ -34,6 +34,9 @@ extends SceneTree
 ## sotto l'orologio, sopra il mirino, mai su un tasto. E la Visiera (tappa 20, C1): il fuoco che si riempie, la
 ## pausa che ferma tutto e chiede prima di uscire, mano sinistra e bottoni grandi, record e parole della fine.
 ##
+## E **si mira anche trascinando dai bottoni** (tappa 20): coi tocchi veri del motore, quindi col finto mouse che il telefono
+## ci mette davanti, e con lo scarto sbagliato del browser. Ogni gesto si conta dopo ogni evento: una volta, non due.
+##
 ## Uso:  godot --headless --path . -s tools/prova_comandi.gd
 
 
@@ -115,6 +118,7 @@ func _lavora() -> void:
 	await _la_parola_grande()
 	await _il_tasto_della_schivata()
 	await _il_fuoco_si_riempie()
+	await _si_mira_dai_bottoni()
 	await _fuori_per_un_secondo()
 	await _la_pausa()
 	await _le_preferenze()
@@ -543,6 +547,304 @@ func _il_fuoco_si_riempie() -> void:
 			and _comandi.carica_del_fuoco() == 0.0, "pieno a %.2f" % _comandi.carica_del_fuoco())
 
 
+## Quello che i comandi hanno chiesto al gioco finora, contato dopo ogni evento come farebbe chi gioca.
+var _chiesto := {}
+
+
+func _azzera_il_chiesto() -> void:
+	_apri()
+	_leggi_il_chiesto()
+	_chiesto = {"mira": Vector2.ZERO, "colpi": 0, "salti": 0, "schivate": 0, "lanci": 0}
+
+
+func _leggi_il_chiesto() -> void:
+	_chiesto["mira"] = Vector2(_chiesto.get("mira", Vector2.ZERO)) + _comandi.mira_consumata()
+	for voce: Array in [["colpi", _comandi.fuoco_richiesto()], ["salti", _comandi.salto_richiesto()],
+			["schivate", _comandi.schivata_richiesta()]]:
+		_chiesto[voce[0]] = int(_chiesto.get(voce[0], 0)) + int(voce[1])
+
+
+## Un tocco vero: passa dal motore, col finto mouse, i bottoni e lo scarto sbagliato del browser. `punto` è sulla tela.
+func _dal_motore(tipo: int, dito: int, punto: Vector2, annullato := false) -> void:
+	for evento: InputEvent in _web.eventi(tipo, [[dito, punto * Vector2(root.size) / root.get_visible_rect().size]]):
+		if annullato:
+			(evento as InputEventScreenTouch).canceled = true
+		Input.parse_input_event(evento)
+	for i in 2:
+		await process_frame
+		if not paused:
+			_leggi_il_chiesto()
+
+
+func _ha_girato(quanto: Vector2) -> bool:
+	return Vector2(_chiesto["mira"]).distance_to(quanto * float(_comandi.get("_sensibilita"))) < 0.002
+
+
+## **Si mira anche trascinando dai bottoni** (tappa 20). Ludovico, 26/12/2026: «Premevo sia per girare che per mirare»: se
+## il dito partiva sopra un bottone la visuale restava ferma.
+func _si_mira_dai_bottoni() -> void:
+	var lanci := [0]
+	_comandi.lancio_richiesto.connect(func() -> void: lanci[0] += 1)
+	_comandi.lancia(true, Color.RED)
+	await process_frame
+	await process_frame
+	var schermo := root.get_visible_rect().size
+	var libero := Vector2(schermo.x * 0.62, schermo.y * 0.4)
+	var leva := Vector2(schermo.x * 0.15, schermo.y * 0.72)
+	var passo := Vector2(-90, -40)
+	var centro := {}
+	for figlio in _comandi.get_children():
+		if figlio is Button and (figlio as Button).visible:
+			centro[String(figlio.get_meta("nome", ""))] = (figlio as Button).get_global_rect().get_center()
+	var fuoco: Vector2 = centro["FUOCO"]
+
+	# Quanto gira la stessa strisciata sullo schermo libero: è il metro di tutte le altre.
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, DESTRO, libero)
+	for i in 4:
+		await _dal_motore(MotoreWeb.MUOVE, DESTRO, libero + passo * (i + 1))
+	await _dal_motore(MotoreWeb.SU, DESTRO, libero + passo * 4)
+	var metro: Vector2 = _chiesto["mira"]
+	_conta("premessa: sullo schermo libero la strisciata gira la visuale, e non è un colpo", metro.length() > 0.5
+			and _ha_girato(passo * 4) and _chiesto["colpi"] == 0, str(_chiesto))
+
+	# Il fuoco: prima da solo, poi con l'altro pollice sulla leva (allora il finto mouse è della leva).
+	for con_la_leva: bool in [false, true]:
+		var come := "correndo" if con_la_leva else "da fermi"
+		_azzera_il_chiesto()
+		if con_la_leva:
+			await _dal_motore(MotoreWeb.GIU, SINISTRO, leva)
+			await _dal_motore(MotoreWeb.MUOVE, SINISTRO, leva + Vector2(0, -90))
+		await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+		await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo)
+		if con_la_leva:
+			await _dal_motore(MotoreWeb.MUOVE, SINISTRO, leva + Vector2(30, -90))
+		for i in 3:
+			await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo * (i + 2))
+		await create_timer(0.1).timeout
+		await process_frame
+		_conta("trascinando dal fuoco, %s, la visuale gira come sullo schermo libero" % come,
+				Vector2(_chiesto["mira"]).distance_to(metro) < 0.002, "%s contro %s" % [_chiesto["mira"], metro])
+		_conta("fuori dal bottone il colpo resta in canna: pieno, e non è ancora partito", _comandi.carica_del_fuoco() > 0.2
+				and _chiesto["colpi"] == 0, "pieno a %.2f, colpi %d" % [_comandi.carica_del_fuoco(), _chiesto["colpi"]])
+		await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + passo * 4)
+		await process_frame
+		_conta("alzando il dito, %s, parte un colpo solo, anche se è uscito dal bottone" % come, _chiesto["colpi"] == 1
+				and _comandi.carica_del_fuoco() == 0.0 and _chiesto["salti"] + _chiesto["schivate"] == 0, str(_chiesto))
+		if con_la_leva:
+			_conta("e la leva non se n'è accorta", _comandi.movimento().y < -0.8, str(_comandi.movimento()))
+			await _dal_motore(MotoreWeb.SU, SINISTRO, leva)
+		await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+		await _dal_motore(MotoreWeb.SU, DESTRO, fuoco)
+		_conta("e un tocco fermo ne fa partire un altro, uno solo", _chiesto["colpi"] == 2, str(_chiesto["colpi"]))
+
+	# L'ultima strisciata e il dito che si alza, tutto fra due letture del gioco: la mira c'è già quando parte il colpo.
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+	var k := Vector2(root.size) / schermo
+	for evento: InputEvent in _web.eventi(MotoreWeb.MUOVE, [[DESTRO, (fuoco + passo) * k]]) + _web.eventi(MotoreWeb.SU, [[DESTRO, (fuoco + passo) * k]]):
+		Input.parse_input_event(evento)
+	Input.flush_buffered_events()
+	_conta("il colpo parte dove si sta mirando alzando il dito", _comandi.get("_mira") != Vector2.ZERO and bool(_comandi.get("_fuoco")))
+	await process_frame
+
+	# Gli altri tre: fanno la loro cosa una volta, e trascinando girano la visuale.
+	for prova: Array in [["SALTA", "salti"], ["SCHIVATA", "schivate"], ["LANCIA", "lanci"]]:
+		var da: Vector2 = centro[prova[0]]
+		_azzera_il_chiesto()
+		lanci[0] = 0
+		await _dal_motore(MotoreWeb.GIU, DESTRO, da)
+		await _dal_motore(MotoreWeb.SU, DESTRO, da)
+		_chiesto["lanci"] = lanci[0]
+		var toccato := int(_chiesto[prova[1]])
+		await _dal_motore(MotoreWeb.GIU, DESTRO, da)
+		for i in 4:
+			await _dal_motore(MotoreWeb.MUOVE, DESTRO, da + passo * (i + 1))
+		await _dal_motore(MotoreWeb.SU, DESTRO, da + passo * 4)
+		_chiesto["lanci"] = lanci[0]
+		_conta("%s: toccato fa la sua cosa una volta, trascinando la rifà una volta e la visuale gira, e non è mai un colpo" % prova[0],
+				toccato == 1 and _ha_girato(passo * 4) and _chiesto["colpi"] == 0 and int(_chiesto[prova[1]]) == 2, str(_chiesto))
+
+	# La palla si lancia alzando il dito, dopo aver mirato: non prima, e non se il telefono si riprende il tocco o si è fuori.
+	lanci[0] = 0
+	await _dal_motore(MotoreWeb.GIU, DESTRO, centro["LANCIA"])
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, centro["LANCIA"] + passo * 3)
+	var mentre: int = lanci[0]
+	await _dal_motore(MotoreWeb.SU, DESTRO, centro["LANCIA"] + passo * 3)
+	var alzato: int = lanci[0]
+	await _dal_motore(MotoreWeb.GIU, DESTRO, centro["LANCIA"])
+	await _dal_motore(MotoreWeb.SU, DESTRO, centro["LANCIA"], true)
+	_conta("LANCIA: la palla parte alzando il dito, una volta sola, e un tocco annullato non la lancia", mentre == 0 and alzato == 1
+			and lanci[0] == 1, "%d, %d, %d" % [mentre, alzato, lanci[0]])
+
+	# Un dito alla volta comanda la mira.
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, DESTRO, libero)
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, libero + passo)
+	await _dal_motore(MotoreWeb.GIU, SINISTRO, fuoco)
+	await _dal_motore(MotoreWeb.MUOVE, SINISTRO, fuoco + passo * 3)
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, libero + passo * 2)
+	await _dal_motore(MotoreWeb.SU, SINISTRO, fuoco + passo * 3)
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, libero + passo * 3)
+	_conta("un dito mira già: il secondo sul fuoco spara, e la mira resta al primo", _ha_girato(passo * 3)
+			and _chiesto["colpi"] == 1, str(_chiesto))
+	await _dal_motore(MotoreWeb.SU, DESTRO, libero + passo * 3)
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+	await _dal_motore(MotoreWeb.GIU, SINISTRO, libero)
+	await _dal_motore(MotoreWeb.MUOVE, SINISTRO, libero + passo * 2)
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo)
+	await _dal_motore(MotoreWeb.SU, SINISTRO, libero + passo * 2)
+	await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + passo)
+	_conta("e se il primo è quello sul fuoco, la mira è la sua", _ha_girato(passo) and _chiesto["colpi"] == 1, str(_chiesto))
+
+	# Un tocco che il telefono si riprende (una notifica, una chiamata) non è un colpo; il mouse del PC sì, uno.
+	for con_la_leva: bool in [false, true]:
+		_azzera_il_chiesto()
+		if con_la_leva:
+			await _dal_motore(MotoreWeb.GIU, SINISTRO, leva)
+		await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+		await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + Vector2(-10, 0))
+		await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + Vector2(-10, 0), true)
+		if con_la_leva:
+			await _dal_motore(MotoreWeb.SU, SINISTRO, leva)
+		_conta("un tocco annullato dal telefono non spara%s" % (" (correndo)" if con_la_leva else ""),
+				_chiesto["colpi"] == 0 and _ha_girato(Vector2(-10, 0)), str(_chiesto))
+	_azzera_il_chiesto()
+	for giu: bool in [true, false]:
+		var clic := InputEventMouseButton.new()
+		clic.button_index = MOUSE_BUTTON_LEFT
+		clic.position = fuoco * k
+		clic.global_position = clic.position
+		clic.pressed = giu
+		Input.parse_input_event(clic)
+		await process_frame
+		_leggi_il_chiesto()
+	_conta("col mouse vero, sul PC, il fuoco spara ancora, una volta", _chiesto["colpi"] == 1, str(_chiesto))
+
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, 91, fuoco)
+	await _dal_motore(MotoreWeb.GIU, 92, fuoco)
+	await _dal_motore(MotoreWeb.SU, 92, fuoco)
+	_conta("se il telefono si perde l'alzata di un dito, il fuoco spara ancora col prossimo", _chiesto["colpi"] == 1, str(_chiesto))
+	await _dal_motore(MotoreWeb.SU, 91, fuoco)
+
+	await _il_colpo_in_canna_si_perde(fuoco, passo)
+	await _dai_bottoni_in_ogni_mano(passo)
+	_le_parole_del_gesto()
+	_comandi.lancia(false)
+
+
+## Pausa, «FUORI!» e fine col dito giù sul fuoco: il colpo in canna si perde, e la mira non resta in coda. Il dito si alza
+## prima di tornare in gioco, o dopo: in tutti e due i casi niente.
+func _il_colpo_in_canna_si_perde(fuoco: Vector2, passo: Vector2) -> void:
+	var casi := {
+		"la pausa": [func() -> void: _comandi.metti_in_pausa(), func() -> void: _comandi.riprendi()],
+		"FUORI!": [func() -> void: _comandi.fuori({"chi": "TORO", "come": "Rientri.", "tacche": true, "per": 1.0}),
+				func() -> void: _comandi.fuori({})],
+		"la fine della partita": [func() -> void: _comandi.festa(true), func() -> void: _comandi.festa(false)],
+	}
+	for nome: String in casi:
+		for alzato_prima: bool in [true, false]:
+			_azzera_il_chiesto()
+			await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+			await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo)
+			var girava := _ha_girato(passo)
+			(casi[nome][0] as Callable).call()
+			await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo * 2)
+			if alzato_prima:
+				await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + passo * 2)
+			(casi[nome][1] as Callable).call()
+			await process_frame
+			_leggi_il_chiesto()
+			if not alzato_prima:
+				await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + passo * 2)
+			_conta("%s col dito giù sul fuoco, alzato %s: niente colpo e niente mira in coda" % [nome,
+					"intanto" if alzato_prima else "al ritorno"], girava and _ha_girato(passo) and _chiesto["colpi"] == 0
+					and _comandi.carica_del_fuoco() == 0.0 and _comandi.get("_dito_destro") == -1,
+					"%s, atteso %s, dito %d" % [_chiesto, passo * float(_comandi.get("_sensibilita")), _comandi.get("_dito_destro")])
+	# Al rientro il pollice rimasto giù riprende a girare da dov'è: senza salto, e senza sparare.
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+	_comandi.fuori({"chi": "TORO", "come": "Rientri.", "tacche": true, "per": 1.0})
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo * 2)
+	_comandi.fuori({})
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo * 3)
+	await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + passo * 3)
+	_conta("e rientrati, il pollice rimasto giù gira ancora la visuale, senza sparare", _ha_girato(passo)
+			and _chiesto["colpi"] == 0, str(_chiesto))
+	# Quando un bottone sparisce sotto il dito il motore a volte lo dà per premuto (una volta su cinque, qui): non è un colpo.
+	var lanci := [0]
+	var conta_i_lanci := func() -> void: lanci[0] += 1
+	_comandi.lancio_richiesto.connect(conta_i_lanci)
+	for nome: String in ["_tasto_fuoco", "_lancia"]:
+		var tasto: Button = _comandi.get(nome)
+		_azzera_il_chiesto()
+		lanci[0] = 0
+		await _dal_motore(MotoreWeb.GIU, DESTRO, tasto.get_global_rect().get_center())
+		_comandi.fuori({"chi": "TORO", "come": "Rientri.", "tacche": true, "per": 1.0})
+		tasto.pressed.emit()
+		_leggi_il_chiesto()
+		_comandi.fuori({})
+		await _dal_motore(MotoreWeb.SU, DESTRO, tasto.get_global_rect().get_center())
+		_leggi_il_chiesto()
+		_conta("%s che sparisce sotto il dito non lascia niente in coda" % nome, _chiesto["colpi"] == 0 and lanci[0] == 0,
+				"%s, lanci %d" % [_chiesto, lanci[0]])
+	_comandi.lancio_richiesto.disconnect(conta_i_lanci)
+
+
+## Con le due mani e le tre grandezze dei bottoni: si trascina dal fuoco verso il centro mentre l'altro pollice corre.
+func _dai_bottoni_in_ogni_mano(passo: Vector2) -> void:
+	var di_prima := Preferenze.file
+	Preferenze.usa("user://prova_trascina.cfg")
+	Preferenze.ricomincia()
+	var schermo := root.get_visible_rect().size
+	var storti := PackedStringArray()
+	for mano: String in ["destra", "sinistra"]:
+		for grandi: String in ["piccoli", "normali", "grandi"]:
+			Preferenze.scrivi("mano", mano)
+			Preferenze.scrivi("bottoni", grandi)
+			await process_frame
+			await process_frame
+			var verso := passo if mano == "destra" else Vector2(-passo.x, passo.y)
+			var leva := Vector2(schermo.x * (0.15 if mano == "destra" else 0.85), schermo.y * 0.72)
+			for nome: String in ["_tasto_fuoco", "_tasto_salta", "_tasto_schivata", "_lancia"]:
+				var da := (_comandi.get(nome) as Button).get_global_rect().get_center()
+				_azzera_il_chiesto()
+				await _dal_motore(MotoreWeb.GIU, SINISTRO, leva)
+				await _dal_motore(MotoreWeb.MUOVE, SINISTRO, leva + Vector2(0, -90))
+				await _dal_motore(MotoreWeb.GIU, DESTRO, da)
+				await _dal_motore(MotoreWeb.MUOVE, DESTRO, da + verso)
+				await _dal_motore(MotoreWeb.MUOVE, DESTRO, da + verso * 2)
+				var corre := _comandi.movimento().y < -0.8
+				await _dal_motore(MotoreWeb.SU, DESTRO, da + verso * 2)
+				await _dal_motore(MotoreWeb.SU, SINISTRO, leva)
+				if not corre or not _ha_girato(verso * 2) or _chiesto["colpi"] != (1 if nome == "_tasto_fuoco" else 0):
+					storti.append("%s, %s, %s: %s" % [mano, grandi, nome, _chiesto])
+	_conta("vale con la destra e con la sinistra, coi bottoni piccoli, normali e grandi", storti.is_empty(), "\n        ".join(storti))
+	Preferenze.ricomincia()
+	Preferenze.usa(di_prima)
+	Preferenze.applica()
+	await process_frame
+	await process_frame
+
+
+## Il gesto si dice in una riga, e ci sta: nel benvenuto larga quanto GIOCA, nel consiglio fra i due pollici, anche coi bottoni
+## grandi (SALTA è quello che arriva più in mezzo) sull'iPhone 17 Pro, largo 874 punti.
+func _le_parole_del_gesto() -> void:
+	var p := Penna.new(_comandi.get("_disegno"), root.get_visible_rect().size.y / Visiera.ALTO)
+	var riga := p.larga("Tieni premuto, trascina per mirare, lascia.", 13.5, Visiera.S_DESCRIZIONE)
+	var benvenuto := FileAccess.get_file_as_string("res://scripts/visiera/benvenuto.gd")
+	_conta("il benvenuto lo dice in una riga, e ci sta", benvenuto.contains("Tieni premuto, trascina per mirare, lascia.") and riga <= 372.0,
+			"%.0f punti su 372" % riga)
+	var detto := Consigli.testo(Modalita.SCONTRO, 1)
+	var targa := maxf(p.larga(detto[0], 15, Visiera.S_NOME), p.larga(detto[1], 13.5, Visiera.S_DESCRIZIONE)) + 60.0
+	var salta: Array = TastiVisiera.POSTI["SALTA"]
+	var posto := 874.0 - 2.0 * ((salta[0] as Vector2).x + float(salta[1]) + TastiVisiera.ATTORNO) * float(Preferenze.MISURE["grandi"])
+	_conta("e il consiglio della prima volta pure", String(detto[0]).contains("trascina per mirare") and targa <= posto,
+			"%.0f punti su %.0f" % [targa, posto])
+
+
 ## **FUORI!** (tappa 20, C1): i tasti spariscono per un secondo, ma il pollice che spingeva la leva è ancora lì, e al
 ## rientro spinge ancora; se si alza mentre si è fuori, la leva torna a zero.
 func _fuori_per_un_secondo() -> void:
@@ -749,7 +1051,7 @@ func _chiudi_dita(sx: Vector2, dx: Vector2) -> void:
 func _conta(nome: String, esito: bool, dettaglio: String = "") -> bool:
 	_prove += 1
 	if esito:
-		print("  OK   ", nome)
+		print("  OK   ", nome, "  ·  " + dettaglio if dettaglio.contains(" punti su ") else "")
 	else:
 		_errori += 1
 		print("  NO   ", nome, "  →  ", dettaglio)

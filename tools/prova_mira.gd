@@ -104,9 +104,9 @@ func _tira(con_aiuto: bool) -> float:
 		var manca := Vector2(wrapf(atan2(-la.x, -la.z) - atan2(-avanti.x, -avanti.z), -PI, PI),
 				asin(la.y) - asin(avanti.y))
 		var tremito := Vector2(randf_range(-TREMITO, TREMITO), randf_range(-TREMITO, TREMITO))
-		# `mira_consumata` rende già radianti (`Comandi`): i punti del pollice si convertono.
-		_pollice.mira = (-manca * 0.5 + tremito * Comandi.SENSIBILITA).limit_length(
-				PASSO * Comandi.SENSIBILITA)
+		# `mira_consumata` rende già radianti (`Comandi`): i punti del pollice si convertono, alla velocità di serie.
+		var gira := Comandi.SENSIBILITA * Preferenze.MIRA_DI_SERIE
+		_pollice.mira = (-manca * 0.5 + tremito * gira).limit_length(PASSO * gira)
 		# Con l'aiuto si preme quando l'anello si accende, come farebbe chi gioca.
 		_pollice.fuoco = _tu.sul_segno() if con_aiuto else manca.length() < ZONA
 	Giocatore.aiuto = true

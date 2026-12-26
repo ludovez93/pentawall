@@ -33,12 +33,14 @@ const ALTEZZA_DEL_PETTO := 0.95
 const RAGGIO_CORPO := 0.42
 const ALTEZZA_CORPO := 1.8
 
-const BRACCIO_TERZA := 3.9
-const SPALLA_TERZA := 0.85
-## Di quanto la camera sta sopra gli occhi in terza persona (tappa 11): la testa del corpo a
-## cartone è larga ottanta centimetri, e più in basso copriva il campo vicino al mirino
-## (scatti dell'11/10/2026).
-const SOPRA_TERZA := 0.62
+## **La camera dietro a una persona** (tappa 19, 26/12/2026): prima stava a 3,9 metri e 62 centimetri sopra gli occhi, le
+## misure di un pupazzo col testone largo un metro. Provate tre camere negli stessi nove momenti
+## (`tools/scatti_camera_umano.gd`): così il corpo è alto il 42% dello schermo da fermo e il 38% in corsa, i piedi si
+## vedono, e il casco sta sotto e a sinistra del mirino.
+const BRACCIO_TERZA := 3.75
+const SPALLA_TERZA := 0.82
+## Di quanto la camera sta sopra gli occhi in terza persona.
+const SOPRA_TERZA := 0.42
 ## Quanto la camera resta lontana da muri e soffitti. Gli angoli del piano vicino
 ## stanno a 11 cm dal suo centro (5 cm avanti, schermo del telefono a 2,17 di formato,
 ## campo in corsa di 81 gradi), e non devono mai entrare in un muro; facendo scorrere
@@ -46,9 +48,13 @@ const SOPRA_TERZA := 0.62
 ## 20 no: a salto pieno la testa arriva a 2,68 m e sotto le terrazze il soffitto sta a
 ## 2,90.
 const RAGGIO_CAMERA := 0.2
+const PIANO_VICINO := 0.05
 ## Quanto la spalla resta più lontana dagli ostacoli del raggio della camera (`_spalla_libera`).
 const MARGINE_SPALLA := 0.05
 var _sfera_spalla := SphereShape3D.new()
+## Dove finisce il braccio prima del muro, nell'ultimo posto guardato: oltre, la camera è dentro una casa.
+var _fino_al_muro := BRACCIO_TERZA
+var _comincia_da := PIANO_VICINO
 var _corsa_libera := PhysicsShapeQueryParameters3D.new()
 
 ## **Con le spalle al muro il personaggio si vede lo stesso** (tappa 18, passo 7, 25/12/2026). Fino a
@@ -63,20 +69,35 @@ var _corsa_libera := PhysicsShapeQueryParameters3D.new()
 ## questo **l'altra spalla parte svantaggiata, e una volta passati ci si resta due secondi** (`_cerca`).
 ## Sono posti della spalla (destra, su) rispetto agli occhi; il primo è quello di sempre.
 const SPALLE: Array[Vector2] = [Vector2(SPALLA_TERZA, SOPRA_TERZA),
-	Vector2(0.85, 1.2), Vector2(0.45, 1.2), Vector2(0.0, 1.2),
-	Vector2(0.45, 0.62), Vector2(0.0, 0.62), Vector2(-0.45, 0.62), Vector2(-0.85, 0.62)]
-## Il casco visto dalla camera: a che altezza sta il suo centro, e quanto è grande (misurati sul modello:
-## dal sottogola a 0,92 alla calotta a 1,96, largo 1,08; le punte della stella non contano).
-const ALTEZZA_CASCO := 1.43
-const RAGGIO_CASCO := 0.53
-## Più vicina di così al centro del casco, la camera gli finirebbe dentro: il corpo si dirada.
-const CASCO_ADDOSSO := 0.66
+	Vector2(0.82, 1.0), Vector2(0.45, 1.0), Vector2(0.0, 1.0),
+	Vector2(0.45, 0.42), Vector2(0.0, 0.72), Vector2(-0.45, 0.42), Vector2(-0.82, 0.42)]
+## Il casco visto dalla camera: a che altezza sta il suo centro, e quanto è grande (misurati sul modello dell'umano: un casco
+## vero, largo trentadue centimetri, in guardia con le ginocchia piegate).
+const ALTEZZA_CASCO := 1.63
+const RAGGIO_CASCO := 0.17
+## Più vicina di così al centro del casco, la camera avrebbe addosso solo quello: il corpo si dirada. E dentro questo raggio
+## sparisce: ci sono anche le spalle, che sono larghe il doppio.
+const CASCO_ADDOSSO := 0.52
+const CASCO_DENTRO := 0.34
 const BRACCIO_LARGO := 2.2      ## metri: con tanto braccio il posto di sempre va bene, e non si cerca
 const SPOSTA_SPALLA := 14.0     ## quanto in fretta la spalla va al posto nuovo (1/s)
 const ALLUNGA_BRACCIO := 14.0   ## m/s
 const FRA_POCO := 0.12          ## secondi
 const ALTRA_SPALLA := 0.3       ## quanto dev'essere migliore un posto dall'altra parte, oltre al resto
 const ATTESA_SPALLA := 2.2      ## secondi: in quattro, al più due cambi
+## Fra le case i muri sono da tutte e due le parti: si passa di là solo se di qua il personaggio non si vede, e ci si resta.
+const ATTESA_SE_NASCOSTO := 0.3
+const NASCOSTO_DAVVERO := 0.2
+const ATTESA_FRA_LE_CASE := 4.0
+## **In un paese vero la camera entra nelle case** (tappa 19): col muro alle spalle non c'era un posto da cui vedere una persona
+## intera, e il corpo spariva fino a un secondo e mezzo di fila. Le case sono disegnate solo da fuori: da dentro il muro non si
+## vede, e la camera resta a questa distanza. Ci entra solo se tutta l'inquadratura esce dallo stesso muro da cui è entrata.
+const DENTRO_CASA := 2.4
+const DENTRO_LIBERA := 0.3       ## dagli altri muri della casa
+const ESCE_DA_CASA := 20.0       ## m/s
+const OLTRE_LA_SPONDA := 1.5     ## metri dietro a una sponda (si dirada fino a 1,8)
+## I posti in più dove il muro è di traverso: bassi e di fianco. Il casco di una persona non riempie lo schermo.
+const SPALLE_BASSE: Array[Vector2] = [Vector2(-0.6, 0.15), Vector2(0.6, 0.15), Vector2(-1.2, 0.42), Vector2(0.4, 0.3)]
 ## Dal mezzo della testa della capsula agli occhi: da lì ogni solido sta ad almeno `RAGGIO_CORPO`.
 const COLLO := ALTEZZA_OCCHI - ALTEZZA_CORPO + RAGGIO_CORPO
 ## Il campo in terza persona (tappa 11, blocco C2): con 75 gradi un corpo a quindici metri
@@ -159,6 +180,7 @@ var _schivata := 0.0            ## secondi che mancano alla fine del balzo
 var _ricarica_schivata := 0.0
 var _verso_schivata := Vector3.ZERO
 var _anello_a_terra: MeshInstance3D
+var _su_dell_anello := Vector3.UP
 var _immunita := 0.0
 var _sensibilita_mouse := 0.0022
 var _corsa := 0.0               ## 0 fermo, 1 a piena velocità, lisciato
@@ -178,6 +200,7 @@ var _cercate := 0
 var _migliore := SPALLE[0]
 var _voto_migliore := 0.0
 var _dal_cambio := ATTESA_SPALLA   ## da quanto si sta da questa parte
+var _nascosto_da := 0.0           ## da quanto, dal posto di adesso, il personaggio non si vede
 var _rado := 0.0
 var _si_dirada := false
 var _giro_di_prima := 0.0
@@ -266,6 +289,11 @@ func _process(delta: float) -> void:
 		_piega_il_corpo()
 		if _anello_a_terra != null:
 			_anello_a_terra.visible = _corpo.si_vede()
+			# Sulle scale e in salita l'anello si stende sulla pendenza: piatto, tagliava le gambe a mezz'aria.
+			var su := (global_transform.basis.inverse() * get_floor_normal()).normalized() if is_on_floor() else Vector3.UP
+			_su_dell_anello = _su_dell_anello.lerp(su, 1.0 - exp(-delta * 12.0)).normalized()
+			_anello_a_terra.basis = Basis(Quaternion(Vector3.UP, _su_dell_anello)) * Basis.from_scale(Vector3(1.0, 0.12, 1.0))
+			_anello_a_terra.position.y = 0.035 + _corpo.sotto_il_piano() * 0.35
 
 
 ## La mira, da qualunque parte arrivi: mouse o pollice.
@@ -370,6 +398,8 @@ func schiva() -> bool:
 	if is_on_floor():
 		velocity.y = SPINTA_SCHIVATA
 		Scintille.spento(global_position + Vector3(0, 0.2, 0), Vector3.UP)
+	if _corpo != null:
+		_corpo.schiva(_verso_schivata)
 	Suoni.schivata()
 	schivato.emit()
 	return true
@@ -449,7 +479,6 @@ func in_festa(accesa: bool) -> void:
 		if comandi != null and comandi.has_method("ricarica"):
 			comandi.call("ricarica", 0.0)
 		return
-	festeggia(0.0)
 	# La sfumatura si rifà da capo al primo fotogramma: l'arena l'ha azzerata.
 	_sfumatura = -1.0
 	if comandi != null and comandi.has_method("mira_consumata"):
@@ -458,12 +487,6 @@ func in_festa(accesa: bool) -> void:
 		comandi.call("salto_richiesto")
 		if comandi.has_method("schivata_richiesta"):
 			comandi.call("schivata_richiesta")
-
-
-## Il salto della festa: il corpo sale di `quota` metri, l'anello e l'ombra restano a terra.
-func festeggia(quota: float) -> void:
-	if _corpo != null:
-		_corpo.position.y = quota
 
 
 ## L'hanno preso. Stesso conto di tutti: 25 punti, 50 se di sponda.
@@ -671,6 +694,8 @@ func _aggiorna_camera(delta: float) -> void:
 	if _camera.current:
 		Arena.avvicina(_camera.global_position)
 	_metti_la_spalla()
+	# Quello che la camera ha scavalcato — un davanzale, il telaio di una sponda — non si disegna: comincia dal filo del muro.
+	_camera.near = _comincia_da if quota == 0.0 else PIANO_VICINO
 	# Il campo si allarga di qualche grado in corsa e torna fermo da fermi: è il
 	# segnale di velocità che costa meno di tutti.
 	_camera.fov = lerpf(CAMPO_TERZA, CAMPO_PRIMA, quota) + CAMPO_CORSA * _corsa
@@ -707,7 +732,7 @@ func _aggiorna_camera(delta: float) -> void:
 	# O pieno o niente, con un passaggio di un decimo e mezzo: fermi in un angolo non si resta a metà.
 	_si_dirada = dal_casco < CASCO_ADDOSSO + (0.08 if _si_dirada else 0.0)
 	_rado = move_toward(_rado, 1.0 if _si_dirada else 0.0, delta / 0.15)
-	if dal_casco < RAGGIO_CASCO:
+	if dal_casco < CASCO_DENTRO:
 		_rado = 1.0
 	_corpo_visibile.visible = quota < 0.7 and _rado < 1.0
 	_corpo.dirada(_rado)
@@ -791,6 +816,7 @@ func _cerca_la_spalla(delta: float) -> void:
 	if _camera_nuova > 0.0:
 		_giro_al_secondo = 0.0
 	_dal_cambio += delta
+	_nascosto_da += delta
 	var fra_poco := _testa_fra(FRA_POCO)
 	var adesso := minf(_braccio.spring_length, _braccio.get_hit_length())
 	var poi := _posto_che_vede(fra_poco, _spalla).z
@@ -801,24 +827,55 @@ func _cerca_la_spalla(delta: float) -> void:
 		_dal_cambio = ATTESA_SPALLA
 		_cercate = 0
 		_cerca([fra_poco, fra_poco])
-		if _cercate > 0:
+		while _cercate > 0:
 			_cerca([fra_poco, fra_poco])
 	elif not _in_prima and (_cercate != 0 or _spalla_voluta != SPALLE[0]
 			or minf(adesso, poi) < minf(BRACCIO_LARGO, lungo - 0.1)
 			or _qualcosa_in_mezzo(_camera.global_position, _casco())):
 		_cerca([fra_poco, _testa_fra(FRA_POCO * 2.5)])
+	else:
+		_nascosto_da = 0.0
 	if _camera_nuova > 0.0:
 		_camera_nuova = 0.0 if is_on_floor() else _camera_nuova - delta
 		_spalla = _spalla_voluta
 		_braccio.spring_length = minf(lungo, _posto_che_vede(_testa.global_transform, _spalla).z)
+		if not Arena.case_vuote.is_empty():
+			_ferma_il_braccio(delta)
 		return
 	# Se per strada c'è uno spigolo che chiude il braccio, la spalla aspetta dove sta.
-	var passo_di_spalla := _spalla.lerp(_spalla_voluta, 1.0 - exp(-SPOSTA_SPALLA * delta))
+	var svelta := 1.0 if Arena.case_vuote.is_empty() or adesso > 0.6 else 1.8
+	var passo_di_spalla := _spalla.lerp(_spalla_voluta, 1.0 - exp(-SPOSTA_SPALLA * svelta * delta))
 	if passo_di_spalla.distance_to(_spalla) < 0.005 or _posto_della_camera(_testa.global_transform, passo_di_spalla).z > adesso - 0.4:
 		_spalla = passo_di_spalla
 	poi = minf(poi, lungo)
 	_braccio.spring_length = minf(poi, adesso + ALLUNGA_BRACCIO * delta) if poi > adesso \
 			else lerpf(adesso, poi, minf(delta / FRA_POCO, 1.0))
+	if not Arena.case_vuote.is_empty():
+		_ferma_il_braccio(delta)
+
+
+## Dove ci sono case vuote i muri li guarda chi gioca e non il braccio, che si fermerebbe al primo: la camera sta dove può
+## stare adesso, fuori o dentro una casa.
+func _ferma_il_braccio(delta: float) -> void:
+	_braccio.collision_mask = 0
+	var adesso := _posto_della_camera(_testa.global_transform, _spalla)
+	# Chi è già dentro una casa ne esce scorrendo; chi è fuori si ferma sul muro, come sempre.
+	if _braccio.spring_length > adesso.z:
+		_braccio.spring_length = maxf(adesso.z, _braccio.spring_length - ESCE_DA_CASA * delta) if Arena.camera_dentro > 0.05 else adesso.z
+	Arena.camera_dentro = maxf(_braccio.spring_length - _fino_al_muro, 0.0) if _camera.current else 0.0
+	# Da dove si comincia a disegnare: dal filo del muro, ma mai oltre un muro che sta di fianco.
+	_comincia_da = PIANO_VICINO
+	if Arena.camera_dentro > 0.05:
+		_comincia_da = clampf(Arena.camera_dentro - RAGGIO_CAMERA + 0.16, PIANO_VICINO, maxf(_braccio.spring_length - 0.25, PIANO_VICINO))
+		var qui := _testa.global_transform * Vector3(_spalla.x, _spalla.y, _braccio.spring_length)
+		var vista := get_viewport().get_visible_rect().size
+		var alto := tan(deg_to_rad(CAMPO_TERZA + CAMPO_CORSA) * 0.5)
+		for angolo: Vector2 in [Vector2(-1, -0.6), Vector2(1, -0.6), Vector2(1, 0.8), Vector2(-1, 0.8), Vector2(-0.6, 0.0), Vector2(0.6, 0.0)]:
+			var verso := _testa.global_transform.basis * Vector3(angolo.x * alto * vista.x / vista.y, angolo.y * alto, -1.0)
+			var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(qui, qui + verso * _comincia_da,
+					Strati.SOLIDO, [get_rid()] + Arena.camera_passa))
+			if not urto.is_empty():
+				_comincia_da = maxf((urto["position"] as Vector3).distance_to(qui) / verso.length() - 0.05, PIANO_VICINO)
 
 
 ## La testa fra tanti secondi, se si continua a correre e a girare come adesso. Senza attraversare i muri.
@@ -834,16 +891,23 @@ func _cerca(teste: Array[Transform3D]) -> void:
 		_cercate += 1
 		return
 	if _cercate == 0:
-		if (_spalla_voluta.x >= 0.0 or _dal_cambio >= ATTESA_SPALLA) and _voto_della_spalla(SPALLE[0], teste) >= 1.0:
+		if (_spalla_voluta.x >= 0.0 or _dal_cambio >= (ATTESA_SPALLA if Arena.case_vuote.is_empty() else ATTESA_FRA_LE_CASE)) and _voto_della_spalla(SPALLE[0], teste) >= 1.0:
+			_nascosto_da = 0.0
 			_vai_alla_spalla(SPALLE[0])
 			return
 		# Chi c'è già ha un vantaggio, e uno lontano è svantaggiato: fra due posti che si equivalgono la camera
 		# non va avanti e indietro.
 		_migliore = _spalla_voluta
 		_voto_migliore = _voto_della_spalla(_migliore, teste) + 0.2
-	for posto: Vector2 in SPALLE.slice(_cercate, _cercate + 4):
+		if _voto_migliore > 0.4:
+			_nascosto_da = 0.0
+	var spalle := SPALLE if Arena.case_vuote.is_empty() else SPALLE + SPALLE_BASSE
+	var attesa := ATTESA_SPALLA
+	if spalle != SPALLE:
+		attesa = ATTESA_FRA_LE_CASE if _nascosto_da < NASCOSTO_DAVVERO else ATTESA_SE_NASCOSTO
+	for posto: Vector2 in spalle.slice(_cercate, _cercate + 4):
 		var di_la := (posto.x < 0.0) != (_spalla_voluta.x < 0.0)
-		if di_la and _dal_cambio < ATTESA_SPALLA:
+		if di_la and _dal_cambio < attesa:
 			continue
 		var svantaggio := 0.25 * posto.distance_to(_spalla) + (ALTRA_SPALLA if di_la else 0.0)
 		var suo := _voto_della_spalla(posto, teste, _voto_migliore + svantaggio) - svantaggio
@@ -851,7 +915,7 @@ func _cerca(teste: Array[Transform3D]) -> void:
 			_voto_migliore = suo
 			_migliore = posto
 	_cercate += 4
-	if _cercate >= SPALLE.size():
+	if _cercate >= spalle.size():
 		# Due passi di riposo, poi si ricomincia: un posto nuovo quindici volte al secondo basta.
 		_cercate = -2
 		_vai_alla_spalla(_migliore)
@@ -867,15 +931,93 @@ func _vai_alla_spalla(posto: Vector2) -> void:
 ## dietro fin dove arriva.
 func _posto_della_camera(testa: Transform3D, spalla: Vector2) -> Vector3:
 	var posto := _spalla_libera(testa, spalla)
-	posto.z = BRACCIO_TERZA * _corre(testa * posto, testa.basis.z * BRACCIO_TERZA, _braccio.shape)
+	var da := testa * posto
+	posto.z = BRACCIO_TERZA * _corre(da, testa.basis.z * BRACCIO_TERZA, _braccio.shape)
+	_fino_al_muro = posto.z
+	if posto.z < DENTRO_CASA and not Arena.case_vuote.is_empty():
+		# Una sponda o un muro di cinta si scavalcano, se si hanno proprio dietro e finché restano a ridosso della camera.
+		var fino_a := DENTRO_CASA
+		if _alle_spalle(da, testa.basis.z):
+			fino_a = posto.z + OLTRE_LA_SPONDA
+			posto.z = minf(BRACCIO_TERZA * _corre(da, testa.basis.z * BRACCIO_TERZA, _braccio.shape, Arena.camera_passa), fino_a)
+		if posto.z < fino_a - 0.05:
+			posto.z = maxf(posto.z, minf(_dentro_una_casa(testa, posto), fino_a))
 	return posto
+
+
+## Se quello che ferma il braccio si può scavalcare, ed è girato verso chi gioca: di sbieco la camera ne vedrebbe la costa.
+func _alle_spalle(da: Vector3, indietro: Vector3) -> bool:
+	var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + indietro * DENTRO_CASA,
+			Strati.SOLIDO, [get_rid()]))
+	if urto.is_empty() or not Arena.camera_passa.has(urto["rid"]):
+		return false
+	# Una sponda è sottile: anche di traverso la camera ci passa dietro. Un muro di cinta no.
+	var sottile := (urto["collider"] as Node).is_in_group(Muratura.GRUPPO_SPONDE)
+	return absf((urto["normal"] as Vector3).dot(indietro)) > (0.45 if sottile else 0.84)
+
+
+## Quanto può restare indietro la camera entrando nella casa che ha alle spalle: quello che c'è, se non può. Conta l'inquadratura
+## intera: dagli angoli dello schermo si deve uscire dalle case in un punto che si vede anche da dove la camera starebbe di
+## solito. Uscendo dal fianco o dal tetto si vedrebbe il retro delle case, che nessuno ha disegnato.
+func _dentro_una_casa(testa: Transform3D, posto: Vector3) -> float:
+	var indietro := testa.basis.z
+	var prima := testa * posto
+	if _casa_di(testa * Vector3(posto.x, posto.y, posto.z + RAGGIO_CAMERA + 0.15), 0.0) == null \
+			and _casa_di(testa * Vector3(posto.x, posto.y, DENTRO_CASA), 0.0) == null:
+		return posto.z
+	var vista := get_viewport().get_visible_rect().size
+	var alto := tan(deg_to_rad(CAMPO_TERZA + CAMPO_CORSA) * 0.5)
+	var largo := alto * vista.x / vista.y
+	for lungo: float in [DENTRO_CASA, 2.0, 1.6, 1.25]:
+		if lungo < posto.z + 0.1:
+			break
+		var dove := testa * Vector3(posto.x, posto.y, lungo)
+		if _casa_di(dove, DENTRO_LIBERA) == null or _qualcosa_in_mezzo(dove, testa.origin + Vector3(0.0, ALTEZZA_CASCO - ALTEZZA_OCCHI, 0.0)):
+			continue
+		var passa := true
+		for angolo: Vector2 in [Vector2.ZERO, Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var verso := -indietro + testa.basis.x * angolo.x * largo + testa.basis.y * angolo.y * alto
+			var fuori := _esce_dalle_case(dove, verso)
+			if fuori == Vector3.INF or (angolo != Vector2.ZERO and _qualcosa_in_mezzo(fuori, prima)):
+				passa = false
+				break
+		if passa:
+			return lungo
+	return posto.z
+
+
+## La casa in cui sta un punto, ad almeno `margine` da ogni suo muro che non tocchi un'altra casa.
+func _casa_di(punto: Vector3, margine: float) -> Variant:
+	for casa in Arena.case_vuote:
+		if casa.has_point(punto):
+			if margine > 0.0:
+				for verso: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+					if _casa_di(punto + verso * margine, 0.0) == null:
+						return null
+			return casa
+	return null
+
+
+## Il punto, un dito fuori, in cui andando da `da` verso `verso` si esce dalle case, passando da una all'altra se si toccano.
+func _esce_dalle_case(da: Vector3, verso: Vector3) -> Vector3:
+	var dove := da
+	for passo in 4:
+		var casa: Variant = _casa_di(dove, 0.0)
+		if casa == null:
+			return dove
+		var quanto := INF
+		for asse in 3:
+			if absf(verso[asse]) > 0.00001:
+				quanto = minf(quanto, (((casa as AABB).end[asse] if verso[asse] > 0.0 else (casa as AABB).position[asse]) - dove[asse]) / verso[asse])
+		dove += verso * quanto + verso.normalized() * 0.03
+	return Vector3.INF
 
 
 ## Lo stesso, ma dai posti di ripiego il braccio si ferma prima di quello che coprirebbe il personaggio:
 ## passato uno stipite, la camera restava a quattro metri con lo stipite davanti a mezzo schermo.
 func _posto_che_vede(testa: Transform3D, spalla: Vector2) -> Vector3:
 	var posto := _posto_della_camera(testa, spalla)
-	if spalla.distance_to(SPALLE[0]) > 0.05:
+	if spalla.distance_to(SPALLE[0]) > 0.05 and posto.z <= _fino_al_muro:
 		var casco := testa.origin + Vector3(0.0, ALTEZZA_CASCO - ALTEZZA_OCCHI, 0.0)
 		posto.z *= _corre(casco, testa * posto - casco, _braccio.shape)
 	return posto
@@ -884,11 +1026,15 @@ func _posto_che_vede(testa: Transform3D, spalla: Vector2) -> Vector3:
 ## Quanta strada fa una sfera prima di toccare un solido: da 0 a 1. Si ferma **un centimetro prima**: da lì ne parte
 ## un'altra, e una sfera che nasce a contatto il motore la fa passare. La domanda è sempre la stessa, che si riempie:
 ## se ne fanno una decina a ogni passo.
-func _corre(da: Vector3, quanto: Vector3, sfera: Shape3D) -> float:
+func _corre(da: Vector3, quanto: Vector3, sfera: Shape3D, oltre: Array[RID] = []) -> float:
 	_corsa_libera.shape = sfera
 	_corsa_libera.transform = Transform3D(Basis.IDENTITY, da)
 	_corsa_libera.motion = quanto
+	if not oltre.is_empty():
+		_corsa_libera.exclude = [get_rid()] + oltre
 	var libera := get_world_3d().direct_space_state.cast_motion(_corsa_libera)[0]
+	if not oltre.is_empty():
+		_corsa_libera.exclude = [get_rid()]
 	return libera if libera >= 1.0 else maxf(libera - 0.01 / maxf(quanto.length(), 0.01), 0.0)
 
 
@@ -897,7 +1043,7 @@ func _casco() -> Vector3:
 
 
 func _qualcosa_in_mezzo(da: Vector3, a: Vector3) -> bool:
-	var raggio := PhysicsRayQueryParameters3D.create(da, a, Strati.SOLIDO, [get_rid()])
+	var raggio := PhysicsRayQueryParameters3D.create(da, a, Strati.SOLIDO, [get_rid()] + Arena.camera_passa)
 	return not get_world_3d().direct_space_state.intersect_ray(raggio).is_empty()
 
 
@@ -1124,10 +1270,10 @@ func _costruisci() -> void:
 	# Il blaster della prima persona: lo stesso giocattolo che il corpo tiene in
 	# mano, davanti agli occhi. Sta nell'anima del gioco del 1999 e resta.
 	_arma = Node3D.new()
-	var blaster: Node3D = (load(Corpo.BLASTER) as PackedScene).instantiate()
+	var blaster := Umano.lanciadardi()
 	# Nel file guarda verso +Z: girato, la bocca va avanti.
 	blaster.rotation_degrees = Vector3(0, 180, 0)
-	blaster.scale = Vector3.ONE * 0.62
+	blaster.scale = Vector3.ONE * 0.74
 	_arma.add_child(blaster)
 
 	_testa = Node3D.new()
@@ -1163,7 +1309,7 @@ func _costruisci() -> void:
 
 	_camera = Camera3D.new()
 	_camera.fov = CAMPO_TERZA
-	_camera.near = 0.05
+	_camera.near = PIANO_VICINO
 	# 270 dal 06/10/2026: con l'arena a 80 metri il secondo anello del canyon arriva
 	# a 250 dall'angolo opposto, e oltre 220 spariva a pezzi.
 	_camera.far = 270.0

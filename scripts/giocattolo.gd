@@ -59,12 +59,14 @@ const POLVERE := Color(0.96, 0.80, 0.84)
 const ORIZZONTE := Color(0.78, 0.81, 0.97)
 
 ## Dopo le luci: il cielo e il sole.
-static func illumina(arena: Node3D, ambiente: Environment) -> void:
+## `sua`: la luce di una mappa che ne ha una (`Mappe.LUCE_PAESE`).
+static func illumina(arena: Node3D, ambiente: Environment, sua := {}) -> void:
 	var pelle := PanoramaSkyMaterial.new()
-	pelle.panorama = load(CIELO)
+	pelle.panorama = load(sua.get("cielo", CIELO))
 	# Le nuvole bianche restano sotto la soglia del bagliore, che è del dardo.
-	# Nel disegno dell'app l'energia moltiplica la luce e non il colore: 0,92 alla 2,2 è lo stesso cielo.
-	pelle.energy_multiplier = 0.832 if Disegno.lineare() else 0.92
+	var quanto := 0.92 if sua.is_empty() else 1.0
+	# Nel disegno dell'app l'energia moltiplica la luce e non il colore: alla 2,2 è lo stesso cielo.
+	pelle.energy_multiplier = pow(quanto, 2.2) if Disegno.lineare() else quanto
 	var cielo := Sky.new()
 	cielo.sky_material = pelle
 	cielo.radiance_size = Sky.RADIANCE_SIZE_32
@@ -73,10 +75,10 @@ static func illumina(arena: Node3D, ambiente: Environment) -> void:
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	# Molta luce dal cielo e poca dal sole: in Superblast l'arancio resta arancio anche
 	# sul fianco in ombra. Con 0,70 di cielo e 0,62 di sole diventava marrone.
-	ambiente.ambient_light_color = Color(0.90, 0.94, 1.0)
+	ambiente.ambient_light_color = sua.get("colore_ombra", Color(0.90, 0.94, 1.0))
 	# Le ombre a terra sono cotte (tappa 16, blocco B): un po' più di sole e di cielo che in
 	# GIOCATTOLO, perché l'ombra scurisca lei e non tutta la scena.
-	ambiente.ambient_light_energy = 0.87
+	ambiente.ambient_light_energy = sua.get("forza_ombra", 0.87)
 	ambiente.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	# Lineare: i colori escono come sono scritti, saturi, come in Superblast. Con ACES
 	# l'arancio e il blu si spegnevano verso il grigio.
@@ -88,10 +90,10 @@ static func illumina(arena: Node3D, ambiente: Environment) -> void:
 	for figlio in arena.get_children():
 		if figlio is DirectionalLight3D:
 			var sole := figlio as DirectionalLight3D
-			sole.light_color = Color(1.0, 0.95, 0.86)
-			sole.light_energy = 0.46
+			sole.light_color = sua.get("colore_sole", Color(1.0, 0.95, 0.86))
+			sole.light_energy = sua.get("forza_sole", 0.46)
 			# Alto e da sud-ovest: le cime piene di luce, i fianchi a metà.
-			sole.rotation_degrees = Vector3(-56.0, -40.0, 0.0)
+			sole.rotation_degrees = sua.get("sole", Vector3(-56.0, -40.0, 0.0))
 			sole.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 
 

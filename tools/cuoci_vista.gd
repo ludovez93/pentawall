@@ -289,7 +289,8 @@ func _le_celle() -> Dictionary:
 	return {"da": [_da.x, _da.y, _da.z], "passo": [PASSO.x, PASSO.y, PASSO.z],
 			"quante": [celle.x, celle.y, celle.z], "gruppi": _gruppi,
 			"insiemi": insiemi.keys().map(func(m: int) -> String: return "%x" % m),
-			"celle": Marshalls.raw_to_base64(tabella)}
+			"larghe": tabella.size(),
+			"celle": Marshalls.raw_to_base64(tabella.compress(FileAccess.COMPRESSION_DEFLATE))}
 
 
 ## Un punto che si vede da `occhio`, o -1: prima `sicuro`, poi `A_TESTA` sparsi su tutto

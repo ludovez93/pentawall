@@ -10,8 +10,14 @@ const CASCO := Vector2(384, 402)
 const RIFLESSO := Rect2(57, 123, 312, 191)
 const VA_E_VIENE := 3.0
 ## I caschi grandi degli altri, per «FUORI!»: l'immagine con la visiera nera, larga quanto dice, e il colore della
-## lente. La visiera è la stessa di TU, nello stesso posto. Chi manca non ce l'ha ancora.
-const GRANDI := {"TORO": {"immagine": "casco_grande_toro", "largo": 528.0, "lente": Vector3(1.0, 0.75, 0.31)}}
+## lente. La visiera è la stessa di TU, nello stesso posto.
+const GRANDI := {
+	"TORO": {"immagine": "casco_grande_toro", "largo": 551.0, "lente": Vector3(1.0, 0.75, 0.31)},
+	"BRACE": {"immagine": "casco_grande_brace", "largo": 382.0, "lente": Vector3(0.78, 0.60, 0.46)},
+	"LAMPO": {"immagine": "casco_grande_lampo", "largo": 382.0, "lente": Vector3(0.80, 0.57, 0.95)},
+	"QUARZO": {"immagine": "casco_grande_quarzo", "largo": 426.0, "lente": Vector3(0.92, 1.0, 0.80)},
+	"NEBBIA": {"immagine": "casco_grande_nebbia", "largo": 465.0, "lente": Vector3(1.0, 0.52, 0.66)},
+}
 const GIRO := 9.0
 ## Quanto dura il cambio di mappa: il riflesso nuovo entra da destra, il casco sfuma.
 const CAMBIO := 0.35
