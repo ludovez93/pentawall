@@ -216,6 +216,7 @@ func _colpito_le_perde() -> void:
 	tu.incassa(0, bot)
 	await process_frame
 	await process_frame
+	await _attendi(func() -> bool: return not _arena.fuori(), 4000)
 	# Tappa 12, C3: un colpo fa cadere solo la palla in mano (la prima non segnata, la rossa).
 	_conta("colpito, perde solo la palla che ha in mano",
 			palle.portate_da(tu).size() == 1 and palle.portate_da(tu)[0] == viola,
@@ -234,6 +235,8 @@ func _lanciata_addosso() -> void:
 	var arancio := palle.palle()[3]
 	await _attendi(func() -> bool: return arancio.libera(), 3000)
 	await _porta(tu, Vector3(-6, 0, -24))
+	# La rossa caduta nella prova di prima sta ferma a metà strada: il lancio la prendeva in pieno.
+	await _ferma(palle.palle()[4], Vector3(-34, 0.4, -9))
 	await _ferma(arancio, tu.global_position + Vector3(0, 0.4, 0))
 	await _attendi(func() -> bool: return arancio.portata_da == tu, 2000)
 	bot.global_position = Vector3(2, 0.4, -24)
@@ -323,7 +326,13 @@ func _la_dorata() -> void:
 	_conta("e torna in campo", palle.dorata().in_campo())
 	await _gol(tu, palle.dorata())
 	_conta("segnata da chi ha le sei chiude la partita", bool(_arena.get("_finita")))
-	_conta("e sale il podio", tu.comandi._podio != null and tu.comandi._podio.visible)
+	var dati: Dictionary = tu.comandi.dati_della_fine()
+	_conta("e la schermata finale dice perché: il gol dorato tuo", tu.comandi.fine_aperta()
+			and String(dati["motivo"]).begins_with("Gol dorato tuo: partita finita."), str(dati.get("motivo")))
+	_conta("coi gol di tutti, oltre ai punti", bool(dati["coi_gol"])
+			and dati["righe"].any(func(r: Dictionary) -> bool: return bool(r["tu"]) and int(r["gol"]) >= 2), str(dati["righe"]))
+	_conta("e a PALLA finita non ci si muove più", not tu.is_physics_processing()
+			and not tu.comandi.tasti_accesi())
 	_arena.rigioca()
 	await _entrano_tutti(5)
 	await _il_via()

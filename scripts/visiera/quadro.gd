@@ -274,7 +274,7 @@ func _disegna_l_annuncio() -> void:
 	var w := _largo_l_annuncio(p)
 	var m := _mezzo()
 	var forma := Visiera.sagoma(p.riquadro(m - w * 0.5, ANNUNCIO_Y, w, ANNUNCIO_ALTO))
-	_annuncio.draw_colored_polygon(forma, Color(Visiera.GOMMA, 0.74))
+	p.pieno(forma, Color(Visiera.GOMMA, 0.74))
 	p.bordo(forma, Visiera.ORO, 2.0)
 	p.scritta(_testo, m, ANNUNCIO_Y + 21.0 + corpo * 0.36, corpo, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
 
@@ -290,4 +290,5 @@ func _disegna_la_parola() -> void:
 	var corre := smoothstep(0.0, 0.24, _durata_grande - _vita_grande)
 	p.righe(m - larga * 0.5, m - larga * 0.5 + larga * corre, base + 8.0)
 	if _dettaglio != "":
-		p.scritta(_dettaglio, m, base + 31.0, 15, Visiera.S_NOME, Visiera.BIANCO, Penna.CENTRO, true)
+		p.scritta(_dettaglio, m, base + 31.0, 15 if _corpo_grande <= PAROLA_CORPO else 20, Visiera.S_NOME, Visiera.BIANCO,
+				Penna.CENTRO, true)

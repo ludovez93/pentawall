@@ -624,11 +624,10 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 	await _gioca_fino_alla_fine(arena, giocatore)
 	var inizio := Time.get_ticks_msec()
 	_conta("finito lo scontro parte la festa, e il podio aspetta",
-			bool(arena.call("in_festa")) and (comandi.get("_podio") == null
-			or not (comandi.get("_podio") as Control).visible), "in festa: %s" % arena.call("in_festa"))
+			bool(arena.call("in_festa")) and not comandi.fine_aperta(), "in festa: %s" % arena.call("in_festa"))
 	var camera := arena.get_viewport().get_camera_3d()
 	_conta("la camera lascia chi gioca", camera != null and camera != giocatore.camera(), "")
-	_conta("in alto la parola: hai vinto tu", comandi.testo_parola() == "HAI VINTO",
+	_conta("in alto la parola: hai vinto tu", comandi.testo_parola() == "HAI VINTO!",
 			comandi.testo_parola())
 	_conta("il pubblico delle tribune salta per tutta la festa",
 			tribune != null and float(tribune.get_meta("tifo", 0.0)) > Arena.FESTA - 0.5,
@@ -665,7 +664,7 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 			dentro == 0 and coperto == 0, "%d fotogrammi dentro un solido, %d coperta" % [dentro, coperto])
 	_conta("chi ha vinto salta (più di trenta centimetri)", salto > 0.3, "%.2f m" % salto)
 	_conta("la festa dura meno di quattro secondi, e poi sale il podio",
-			durata > 3.0 and durata < 4.0 and (comandi.get("_podio") as Control).visible
+			durata > 3.0 and durata < 4.0 and comandi.fine_aperta()
 			and comandi.testo_parola() == "", "%.1f s" % durata)
 	arena.call("rigioca")
 	await process_frame
@@ -686,7 +685,7 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 	_tocca(schermo * Vector2(0.6, 0.8))
 	await process_frame
 	_conta("dopo, un tocco la salta: sale il podio",
-			not bool(arena.call("in_festa")) and (comandi.get("_podio") as Control).visible, "")
+			not bool(arena.call("in_festa")) and comandi.fine_aperta(), "")
 	_conta("e quel tocco non diventa un colpo", not comandi.fuoco_richiesto(), "")
 	arena.call("chiudi_sfida")
 	await process_frame
@@ -698,7 +697,7 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 		await process_frame
 	arena.call("_finisci_la_partita", true)
 	_conta("in gara: niente festa, il podio sale subito",
-			not bool(arena.call("in_festa")) and (comandi.get("_podio") as Control).visible, "")
+			not bool(arena.call("in_festa")) and comandi.fine_aperta(), "")
 	arena.call("chiudi_sfida")
 	arena.call("imposta_modalita", Modalita.SCONTRO)
 	arena.call("imposta_durata", Arena.DURATA_PARTITA)

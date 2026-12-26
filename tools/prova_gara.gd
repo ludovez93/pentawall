@@ -162,8 +162,8 @@ func _la_gara_comincia() -> void:
 			fuori += 1
 	_conta("i bersagli bonus si fanno da parte", fuori == _arena.bersagli_bonus().size(),
 			"%d su %d" % [fuori, _arena.bersagli_bonus().size()])
-	_conta("al posto dei punti, la bandiera da toccare",
-			_arena._bandiera_scritta() == "BANDIERA 1 DI 7", _arena._bandiera_scritta())
+	_conta("al posto dei punti, quante bandiere hai",
+			_arena._bandiera_scritta() == "0 bandiere su 7", _arena._bandiera_scritta())
 
 	await _il_via()
 	# Fermi tutti: da qui le bandiere le tocca solo la prova (LEARNED.md § 19).
@@ -207,6 +207,10 @@ func _i_colpi_fermano() -> void:
 	var colpito := tu.incassa(0, bot)
 	await process_frame
 	await process_frame
+	_conta("chi è colpito esce per un secondo, e lo schermo dice da chi (FUORI!)", _arena.fuori()
+			and tu.comandi.testo_di_fuori() == "Ti ha preso %s" % Esito.nome(bot.personaggio)
+			and not tu.visible and not tu.incassa(0, bot), tu.comandi.testo_di_fuori())
+	await _rientrato()
 	var punti: Array = _arena.punteggi()
 	_conta("in gara un colpo non fa punti", colpito and int(punti[0]) == 0 and int(punti[1]) == 0,
 			str(punti))
@@ -214,8 +218,12 @@ func _i_colpi_fermano() -> void:
 	_conta("chi è colpito riparte dall'ultima bandiera che ha toccato (la seconda)",
 			piano <= Bandiere.RIPARTENZA + 0.6 and absf(tu.global_position.y - b.dove(1).y) < 1.0,
 			"a %.1f m dalla seconda" % piano)
-	_conta("e lo sa", tu.comandi.testo_annunciato() == "COLPITO DA %s" % bot.personaggio,
-			tu.comandi.testo_annunciato())
+	_conta("e rientra al riparo, coi comandi suoi", tu.visible and tu.is_physics_processing() and tu.immune()
+			and not tu.comandi.si_vede_fuori())
+	var suoi := _arena._righe_di(bot)
+	_conta("a chi l'ha preso vanno un'eliminazione e un colpo a segno, a chi è uscito niente",
+			int(suoi["eliminazioni"]) == 1 and int(suoi["a_segno"]) == 1
+			and int(_arena._righe_di(tu)["a_segno"]) == 0, str(suoi))
 
 	# La controprova: un avversario che non ne ha toccata nessuna torna al suo posto in griglia.
 	var altro := _arena.avversari()[1]
@@ -243,7 +251,7 @@ func _i_colpi_fermano() -> void:
 
 func _la_classifica_conta_le_bandiere() -> void:
 	var righe := _arena.classifica()
-	_conta("in testa chi ha più bandiere", bool(righe[0]["tu"]) and righe[0]["testo"] == "2/7",
+	_conta("in testa chi ha più bandiere", bool(righe[0]["tu"]) and righe[0]["testo"] == "2 su 7",
 			str(righe[0]))
 	# A pari bandiere passa chi l'ha toccata prima: BRACE ne fa due adesso, dopo di te.
 	var bot := _arena.avversari()[0]
@@ -345,47 +353,100 @@ func _la_settima_vince() -> void:
 			and _arena.bandiere_di(bot) == 3)
 	bot.global_position = b.griglia()[0] + Vector3(0, 0.4, 0)
 	_arena._concorrenti[r]["bandiere"] = 0
-	# Tu, con sei bandiere, sulla settima.
-	_arena._concorrenti[_arena._riga_di(tu)]["bandiere"] = 6
+	# **Il primo arriva, e gli altri hanno venti secondi** (tappa 20, C1; chiesto da Ludovico il 26/12/2026).
+	var primo := _arena.avversari()[0]
+	_arena._righe_di(primo)["bandiere"] = 6
+	await _porta(primo, b.dove(6))
+	_conta("arrivato il primo la partita non finisce: agli altri restano venti secondi",
+			not bool(_arena.get("_finita")) and _arena.agli_ultimi()
+			and _arena.tempo_rimasto() > 19.0 and _arena.tempo_rimasto() <= Arena.ULTIMI,
+			"finita %s, restano %.1f s" % [_arena.get("_finita"), _arena.tempo_rimasto()])
+	_conta("e te lo dice al centro", tu.comandi.testo_annunciato()
+			== "%s È ARRIVATO: HAI 20 SECONDI" % primo.personaggio, tu.comandi.testo_annunciato())
+	_conta("chi è arrivato non si può più colpire, e nessuno gli tira", not primo.incassa(0, tu)
+			and _arena._chi_attaccare(_arena.avversari()[1]) != primo and _arena._chi_attaccare(primo) == null)
+	_conta("e lascia libera la settima bandiera per chi viene dopo", await _si_scosta(primo, b.dove(6)))
+	# A pari bandiere davanti chi è più vicino alla sua prossima, non chi l'ha toccata prima.
+	var lontano := _arena.avversari()[1]
+	var vicino := _arena.avversari()[2]
+	for chi: Array in [[lontano, 1.0, 20.0], [vicino, 9.0, 8.0]]:
+		_arena._righe_di(chi[0])["bandiere"] = 5
+		_arena._righe_di(chi[0])["quando"] = chi[1]
+		(chi[0] as Node3D).global_position = b.dove(5) + Vector3(chi[2], 0.4, 0)
+	var nomi := _arena.classifica().map(func(r: Dictionary) -> String: return r["nome"])
+	_conta("a pari bandiere, negli ultimi venti secondi, davanti chi è più vicino alla prossima",
+			nomi.find(vicino.personaggio) < nomi.find(lontano.personaggio), str(nomi))
+	# Arrivi tu: secondo, e guardi gli altri. Prima dello scadere un tocco chiude.
+	_arena._righe_di(tu)["bandiere"] = 6
 	await _porta(tu, b.dove(6))
 	var righe := _arena.classifica()
-	_conta("chi tocca la settima vince, e la partita finisce lì", bool(_arena.get("_finita"))
-			and bool(righe[0]["tu"]) and righe[0]["testo"] == "7/7", str(righe[0]))
-	_conta("e sale il podio", tu.comandi._podio != null and tu.comandi._podio.visible)
-	_conta("col tempo, perché hai vinto tu (F2)", tu.comandi._podio_tempo.visible
-			and tu.comandi._podio_tempo.text.begins_with("IN "), tu.comandi._podio_tempo.text)
-	var fermi := 0
-	for uno in _arena.avversari():
-		if not uno.in_gara():
-			fermi += 1
-	_conta("e nessuno corre più", fermi == _arena.avversari().size(), "%d fermi" % fermi)
+	_conta("arrivi dietro a chi è arrivato prima, col tuo tempo", _arena.posizione_mia() == 2
+			and int(righe[0]["arrivo"]) == 1 and int(righe[1]["arrivo"]) == 2 and float(righe[1]["tempo"]) > 0.0,
+			str(righe[1]))
+	_conta("e guardi arrivare gli altri, senza comandi", _arena.guarda_gli_arrivi()
+			and not tu.is_physics_processing() and _arena.get_viewport().get_camera_3d() != tu.camera())
+	_arena.set("_eta_guardo", 0.0)
+	_tocca_lo_schermo()
+	_conta("un tocco appena arrivato non basta: è ancora il pollice che correva", not bool(_arena.get("_finita")))
+	await _attendi(func() -> bool: return float(_arena.get("_eta_guardo")) > Arena.FESTA_SORDA + 0.05, 4000)
+	_tocca_lo_schermo()
+	await process_frame
+	_conta("dopo, un tocco porta alla classifica", bool(_arena.get("_finita")) and tu.comandi.fine_aperta())
+	var dati: Dictionary = tu.comandi.dati_della_fine()
+	_conta("che dice il posto, perché è finita, i tempi di chi è arrivato e le bandiere degli altri",
+			dati["titolo"] == "2° POSTO" and dati["misura"] == "Tempo"
+			and dati["motivo"] == "Ha vinto %s. Gli altri avevano 20 secondi per arrivare." % Esito.nome(primo.personaggio)
+			and String(dati["righe"][1]["valore"]).contains(",") and dati["righe"][2]["valore"] == "5 bandiere",
+			"%s, %s, %s" % [dati["titolo"], dati["motivo"], str(dati["righe"])])
+	_conta("con le eliminazioni e i colpi a segno di tutti e sei", dati["righe"].size() == 6
+			and dati["righe"].all(func(r: Dictionary) -> bool: return r.has("eliminazioni") and r.has("colpi"))
+			and int(dati["righe"][0]["colpi"]) == 1 and int(dati["righe"][0]["eliminazioni"]) == 1, str(dati["righe"]))
+	_conta("e sotto niente si muove più: tu, gli avversari, i tasti", not tu.is_physics_processing()
+			and _arena.avversari().all(func(uno: Avversario) -> bool: return not uno.is_physics_processing())
+			and not tu.comandi.tasti_accesi())
 	_conta("la colonna di luce si spegne", not b._colonna.visible)
 
 
 func _rigioca_e_chiudi() -> void:
 	var b := _arena.bandiere()
+	var tu := _arena.giocatore()
+	var comandi: Comandi = tu.comandi
 	_arena.rigioca()
 	await _entrano_tutti(5)
 	var tutte_zero := true
 	for corpo in _corpi():
 		if _arena.bandiere_di(corpo) != 0:
 			tutte_zero = false
-	_conta("RIGIOCA riparte da zero bandiere, in gara", tutte_zero and _arena.in_gara()
-			and not bool(_arena.get("_finita")))
+	_conta("RIGIOCA riparte da zero bandiere, in gara, coi comandi e la camera tuoi", tutte_zero and _arena.in_gara()
+			and not bool(_arena.get("_finita")) and not _arena.agli_ultimi() and tu.is_physics_processing()
+			and _arena.get_viewport().get_camera_3d() == tu.camera() and not comandi.fine_aperta()
+			and comandi.tasti_accesi())
 	_conta("con la colonna sulla prima", b._colonna.visible and Vector2(b._colonna.position.x,
 			b._colonna.position.z).distance_to(Vector2(b.dove(0).x, b.dove(0).z)) < 0.01)
-	# F2 (tappa 12): stavolta vince un avversario, e il podio non scrive il tempo, che era il
-	# suo. Le bandiere contano dal VIA.
-	var scadenza := Time.get_ticks_msec() + 6000
-	while Time.get_ticks_msec() < scadenza and _arena.conto_alla_rovescia() > 0.0:
-		await process_frame
+	# Nessuno arriva dopo il primo: allo scadere dei venti secondi la gara si chiude da sola.
+	await _il_via()
+	for bot in _arena.avversari():
+		bot.process_mode = Node.PROCESS_MODE_DISABLED
 	var vincitore := _arena.avversari()[3]
-	_arena._concorrenti[_arena._riga_di(vincitore)]["bandiere"] = 6
+	_arena._righe_di(vincitore)["bandiere"] = 6
 	await _porta(vincitore, b.dove(6))
-	var comandi := _arena.giocatore().comandi
-	_conta("vince un avversario: sul podio niente tempo, che era il suo (F2)",
-			bool(_arena.get("_finita")) and comandi._podio.visible and not comandi._podio_tempo.visible,
-			"finita: %s, tempo «%s»" % [_arena.get("_finita"), comandi._podio_tempo.text])
+	_arena.set("_tempo", 0.3)
+	await _attendi(func() -> bool: return bool(_arena.get("_finita")), 4000)
+	var dati: Dictionary = comandi.dati_della_fine()
+	_conta("scaduti i venti secondi si chiude, e il tempo di chi ha vinto resta suo: accanto a te le tue bandiere",
+			comandi.fine_aperta() and String(dati["righe"][0]["valore"]).contains(",")
+			and dati["righe"].filter(func(r: Dictionary) -> bool: return r["tu"])[0]["valore"] == "0 bandiere",
+			str(dati.get("righe")))
+	# Arrivano tutti: si chiude subito, senza aspettare.
+	_arena.rigioca()
+	await _entrano_tutti(5)
+	await _il_via()
+	for corpo in _corpi():
+		_arena._righe_di(corpo)["bandiere"] = 6
+	for corpo in _corpi():
+		_arena._bandiera_toccata(_arena._riga_di(corpo), 6)
+	_conta("arrivati tutti e sei la gara finisce lì, senza aspettare i venti secondi",
+			bool(_arena.get("_finita")) and _arena.tempo_rimasto() > 15.0, "%.1f s" % _arena.tempo_rimasto())
 	_arena.chiudi_sfida()
 	await process_frame
 	var potenziamenti: Potenziamenti = _arena.get_node("potenziamenti")
@@ -397,6 +458,34 @@ func _rigioca_e_chiudi() -> void:
 			not b.visible and potenziamenti.quante_disponibili() == 6
 			and bonus_accesi == _arena.bersagli_bonus().size(),
 			"bandiere %s, sfere %d, bonus %d" % [b.visible, potenziamenti.quante_disponibili(), bonus_accesi])
+
+
+## Un dito sullo schermo, in mezzo al campo.
+func _tocca_lo_schermo() -> void:
+	var tocco := InputEventScreenTouch.new()
+	tocco.pressed = true
+	tocco.position = _arena.get_viewport().get_visible_rect().size * 0.5
+	_arena._input(tocco)
+
+
+## Chi è arrivato si fa da parte entro un secondo e mezzo, fuori dal raggio in cui la bandiera si tocca.
+func _si_scosta(corpo: Node3D, asta: Vector3) -> bool:
+	var via := func() -> bool: return Vector2(corpo.global_position.x - asta.x,
+			corpo.global_position.z - asta.z).length() > Bandiere.RAGGIO_TOCCO + 0.4
+	await _attendi(via, 1500)
+	return via.call()
+
+
+func _attendi(cosa: Callable, per: int) -> void:
+	var scadenza := Time.get_ticks_msec() + per
+	while Time.get_ticks_msec() < scadenza and not bool(cosa.call()):
+		await process_frame
+
+
+## Passato il secondo fuori, si è di nuovo in campo.
+func _rientrato() -> void:
+	await _attendi(func() -> bool: return not _arena.fuori(), 4000)
+	await physics_frame
 
 
 ## La freccia sul bordo: c'è quando la bandiera è alle spalle, non c'è quando la guardi.
@@ -495,7 +584,8 @@ func _dieci_gare() -> void:
 		tu.global_position = Vector3(0, -40, 0)
 		var inizio := Time.get_ticks_msec()
 		var scadenza := inizio + limite
-		while Time.get_ticks_msec() < scadenza and not bool(_arena.get("_finita")):
+		# Basta che uno arrivi: i venti secondi dopo sono provati sopra.
+		while Time.get_ticks_msec() < scadenza and not bool(_arena.get("_finita")) and not _arena.agli_ultimi():
 			await process_frame
 		var primo: Dictionary = _arena.classifica()[0]
 		if int(primo["bandiere"]) >= _arena.bandiere().quante():

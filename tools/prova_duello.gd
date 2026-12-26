@@ -232,7 +232,7 @@ func _il_terzo_colpo() -> void:
 	var detto := ""
 	for voce: Dictionary in comandi.get("_etichette_volanti"):
 		detto += " " + (voce["etichetta"] as Label).text if float(voce["vita"]) > 0.0 else ""
-	_conta("lo dice «+75 · PILLOLA»", detto.contains("+75 · PILLOLA"), detto)
+	_conta("lo dice «+75 BOTTINO»", detto.contains("+75 BOTTINO"), detto)
 
 	# Tu: due colpi e sei ancora lì, il cartello dice quante te ne restano; il terzo ti sposta.
 	_posa(_tu, Vector3(-22.0, 0.1, -8.0))
@@ -242,24 +242,27 @@ func _il_terzo_colpo() -> void:
 	await _colpisci(_tu, lui)
 	_conta("due colpi non ti spostano, e ne resta una", _lontano(_tu, qui) < 6.0
 			and comandi.tacche_mostrate() == 1, "a %.1f m, %d" % [_lontano(_tu, qui), comandi.tacche_mostrate()])
-	_conta("«COLPITO DA …» porta le tacche in coda", comandi.testo_annunciato().begins_with("COLPITO DA")
-			and int(comandi.get("_tacche_avviso")) == 1 and (comandi.get("_coda_avviso") as Control).visible)
-	comandi.modalita_partita("2:59", 1, 0)
-	await process_frame
-	var targa := (comandi.get("_pannello_posizione") as Control).get_global_rect()
-	var tacche := comandi.posto_delle_tacche()
-	_conta("le tue stanno sotto la targa, dentro lo schermo", tacche.has_area()
-			and tacche.position.y >= targa.end.y + 4.0 and tacche.end.x <= root.get_visible_rect().size.x,
-			"tacche %s, targa %s" % [tacche, targa])
+	_conta("«TI HA COLPITO …» dice chi", comandi.testo_annunciato() == "TI HA COLPITO %s" % lui.personaggio,
+			comandi.testo_annunciato())
 	qui = _tu.global_position
 	_tu.schiva()
 	await _colpisci(_tu, lui)
+	_conta("il terzo ti butta fuori per un secondo, e lo schermo dice da chi", arena.fuori() and not _tu.visible
+			and comandi.testo_di_fuori() == "Ti ha preso %s" % Esito.nome(lui.personaggio), comandi.testo_di_fuori())
+	var fuori_da := Time.get_ticks_msec()
+	while arena.fuori() and Time.get_ticks_msec() - fuori_da < 4000:
+		await process_frame
 	for i in 12:
 		await physics_frame
-	_conta("il terzo ti fa uscire, e la sonda lo conta", _lontano(_tu, qui) > 8.0
+	_conta("poi rientri altrove, e la sonda lo conta", _tu.visible and _lontano(_tu, qui) > 8.0
 			and comandi.tacche_mostrate() == 3 and int(arena.numeri_di_gioco()["uscite"]) == 1
 			and int(arena.numeri_di_gioco()["pillole"]) == 1, str(arena.numeri_di_gioco()))
-	_conta("un annuncio qualunque dopo non ha tacche in coda", _senza_coda(comandi))
+	# I conti della classifica finale: tre colpi a testa, e il terzo butta fuori.
+	var tue: Dictionary = arena._righe_di(_tu)
+	var sue: Dictionary = arena._righe_di(lui)
+	_conta("colpi a segno ed eliminazioni si contano per tutti", int(tue["a_segno"]) == 3
+			and int(tue["eliminazioni"]) == 1 and int(sue["a_segno"]) == 3 and int(sue["eliminazioni"]) == 1,
+			"tu %s e %s, lui %s e %s" % [tue["a_segno"], tue["eliminazioni"], sue["a_segno"], sue["eliminazioni"]])
 	# Il respiro del livello facile: il secondo colpo aspetta un secondo e mezzo.
 	_tu.set("_immunita", 0.0)
 	_tu.incassa(0, lui)
@@ -269,7 +272,8 @@ func _il_terzo_colpo() -> void:
 
 	# Dieci secondi a terra e sparisce, da sola.
 	_conta("la tua pillola è a terra", arena.pillole().in_campo().size() == 1)
-	for i in int(Pillole.DURATA * 60.0) - 60:
+	# Il secondo fuori è già passato, con la pillola a terra.
+	for i in int(Pillole.DURATA * 60.0) - 60 - int(Arena.STACCO * 60.0) - 12:
 		await physics_frame
 	var ancora := arena.pillole().in_campo().size()
 	for i in 90:
@@ -338,11 +342,6 @@ func _punti_di(arena: Arena, chi: Node3D, quanti: int) -> void:
 	for riga: Dictionary in arena.get("_concorrenti"):
 		if riga["corpo"] == chi:
 			riga["punti"] = quanti
-
-
-func _senza_coda(comandi: Comandi) -> bool:
-	comandi.annuncia("ULTIMO MINUTO")
-	return not (comandi.get("_coda_avviso") as Control).visible
 
 
 func _lontano(chi: Node3D, da: Vector3) -> float:

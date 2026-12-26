@@ -470,8 +470,7 @@ func _la_partita() -> void:
 	var prima := giocatore.global_position
 	_conta("il colpo di prova conta davvero", giocatore.incassa(0, bot),
 			"il giocatore era ancora immune")
-	await process_frame
-	await process_frame
+	await _rientrato()
 	var spostato := giocatore.global_position.distance_to(prima)
 	_conta("chi viene colpito ricompare da un'altra parte", spostato > 8.0,
 			"si è spostato di %.1f m" % spostato)
@@ -743,8 +742,8 @@ func _i_bersagli_bonus(pianta: Dictionary) -> void:
 		(b as BersaglioBonus).riparti()
 
 
-## **Gli annunci di classifica** (tappa 12, F1). «TI HANNO SUPERATO» solo quando si perde il
-## primo posto, mai da zero punti; e dopo un colpo preso «COLPITO DA …» non lo copre la
+## **Gli annunci di classifica** (tappa 12, F1). «NON SEI PIÙ PRIMO» solo quando si perde il
+## primo posto, mai da zero punti; e dopo un colpo preso «TI HA COLPITO …» non lo copre la
 ## classifica. I punti si scrivono a mano e la classifica si guarda a mano, tutto nello stesso
 ## fotogramma: l'arena non fa in tempo a metterci le sue.
 func _gli_annunci_di_classifica() -> void:
@@ -772,13 +771,13 @@ func _gli_annunci_di_classifica() -> void:
 	_conta("primo solo per l'ordine, a zero punti: superato, non si annuncia", da_zero == "", da_zero)
 	var primo: String = guarda.call([50, 25, 0, 0, 0, 0])
 	var perso: String = guarda.call([50, 75, 0, 0, 0, 0])
-	_conta("perso il primo posto con dei punti: «TI HANNO SUPERATO»",
-			primo == "SEI PRIMO" and perso == "TI HANNO SUPERATO", "%s, poi %s" % [primo, perso])
+	_conta("perso il primo posto con dei punti: «NON SEI PIÙ PRIMO»",
+			primo == "SEI PRIMO!" and perso == "NON SEI PIÙ PRIMO", "%s, poi %s" % [primo, perso])
 	var terzo: String = guarda.call([50, 75, 60, 0, 0, 0])
 	_conta("da secondo a terzo: niente, la posizione è nel riquadro", terzo == "", terzo)
 	# Un colpo preso da primo, poi uno ti passa: per tre secondi il cartello resta il colpo.
 	guarda.call([100, 75, 60, 0, 0, 0])
-	# «SEI PRIMO» ha appena fatto partire l'attesa: si azzera, o la prova passerebbe anche
+	# «SEI PRIMO!» ha appena fatto partire l'attesa: si azzera, o la prova passerebbe anche
 	# senza la regola nuova (LEARNED.md § 19).
 	_arena.set("_attesa_annuncio", 0.0)
 	giocatore.set("_immunita", 0.0)
@@ -786,23 +785,38 @@ func _gli_annunci_di_classifica() -> void:
 	righe[1]["punti"] = 200
 	_arena.call("_guarda_la_classifica", 0.5)
 	var subito := comandi.testo_annunciato()
-	_conta("dopo un colpo preso «COLPITO DA …» non lo copre la classifica",
-			preso and subito == "COLPITO DA %s" % (bot[0] as Avversario).personaggio, subito)
+	_conta("dopo un colpo preso «TI HA COLPITO …» non lo copre la classifica",
+			preso and subito == "TI HA COLPITO %s" % (bot[0] as Avversario).personaggio, subito)
 	# Né lo copre la notizia di un potenziamento preso da un altro (12/11/2026: «TORO HA IL
 	# LADRO» copriva «COLPITO DA NEBBIA» dopo 1,4 s).
 	_arena.call("_su_potenziamento_preso", bot[1], "ladro")
 	var notizia := comandi.testo_annunciato()
 	_conta("né lo copre il potenziamento preso da un altro",
-			notizia == "COLPITO DA %s" % (bot[0] as Avversario).personaggio, notizia)
+			notizia == "TI HA COLPITO %s" % (bot[0] as Avversario).personaggio, notizia)
 	_arena.call("_guarda_la_classifica", Arena.ATTESA_ANNUNCIO)
-	_conta("controprova: passati i tre secondi, «TI HANNO SUPERATO»",
-			comandi.testo_annunciato() == "TI HANNO SUPERATO", comandi.testo_annunciato())
+	_conta("controprova: passati i tre secondi, «NON SEI PIÙ PRIMO»",
+			comandi.testo_annunciato() == "NON SEI PIÙ PRIMO", comandi.testo_annunciato())
 	_arena.call("_su_potenziamento_preso", bot[1], "ladro")
-	_conta("controprova: spento il cartello del colpo, la notizia del potenziamento esce",
-			comandi.testo_annunciato() == "%s HA IL LADRO" % (bot[1] as Avversario).personaggio,
+	# Le cose degli altri stanno di lato, piccole: al centro resta quello che riguarda te (tappa 20, C1).
+	_conta("la notizia di un altro sta di lato, e al centro resta quello che riguarda te",
+			comandi.testo_della_notizia() == "%s ruba i punti" % Esito.nome((bot[1] as Avversario).personaggio)
+			and comandi.testo_annunciato() == "NON SEI PIÙ PRIMO",
+			"di lato «%s», al centro «%s»" % [comandi.testo_della_notizia(), comandi.testo_annunciato()])
+	_arena.call("_su_potenziamento_preso", bot[1], "fulmine")
+	_conta("controprova: il fulmine di un altro rallenta te, e sta al centro",
+			comandi.testo_annunciato() == "%s TI HA RALLENTATO" % (bot[1] as Avversario).personaggio,
 			comandi.testo_annunciato())
 	_arena.call("chiudi_sfida")
 	await process_frame
+
+
+## Chi gioca, quando esce, resta fuori un secondo (`Arena.STACCO`): si aspetta che rientri.
+func _rientrato() -> void:
+	await process_frame
+	await process_frame
+	var scadenza := Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < scadenza and bool(_arena.call("fuori")):
+		await process_frame
 
 
 func _punti_di(corpo: Node3D) -> int:
@@ -842,15 +856,15 @@ func _il_colpo_si_sente() -> void:
 		for nome in Suoni.NOMI:
 			_conta("il suono «%s» si carica" % nome, Suoni.attivo._flussi.get(nome) != null)
 
-	_conta("il testo del colpo diretto", Comandi.testo_del_colpo(25, 0) == "+25 · DIRETTO",
+	_conta("il testo del colpo diretto", Comandi.testo_del_colpo(25, 0) == "+25",
 			Comandi.testo_del_colpo(25, 0))
-	_conta("il testo del colpo a una sponda", Comandi.testo_del_colpo(50, 1) == "+50 · DI SPONDA",
+	_conta("il testo del colpo a una sponda", Comandi.testo_del_colpo(50, 1) == "+50 DI SPONDA",
 			Comandi.testo_del_colpo(50, 1))
-	_conta("il testo del colpo a cinque sponde", Comandi.testo_del_colpo(50, 5) == "+50 · DI SPONDA",
+	_conta("il testo del colpo a cinque sponde", Comandi.testo_del_colpo(50, 5) == "+50 DI SPONDA",
 			Comandi.testo_del_colpo(50, 5))
-	_conta("l'annuncio del colpo diretto", Comandi.annuncio_del_colpo(25, 0) == "DIRETTO · 25",
+	_conta("l'annuncio del colpo diretto", Comandi.annuncio_del_colpo(25, 0) == "+25 PUNTI",
 			Comandi.annuncio_del_colpo(25, 0))
-	_conta("l'annuncio del colpo di sponda", Comandi.annuncio_del_colpo(50, 3) == "DI SPONDA · 50",
+	_conta("l'annuncio del colpo di sponda", Comandi.annuncio_del_colpo(50, 3) == "+50 DI SPONDA",
 			Comandi.annuncio_del_colpo(50, 3))
 
 	_conta("il dardo parte a 24 m/s", is_equal_approx(Proiettile.velocita, 24.0))
@@ -869,7 +883,7 @@ func _il_colpo_si_sente() -> void:
 	var etichetta: Label = comandi._etichette_volanti[0]["etichetta"]
 	var tela: Vector2 = comandi._disegno.size
 	var centro := etichetta.position + etichetta.size * 0.5
-	_conta("l'etichetta dei punti si vede", etichetta.visible and etichetta.text == "+50 · DI SPONDA",
+	_conta("l'etichetta dei punti si vede", etichetta.visible and etichetta.text == "+50 DI SPONDA",
 			etichetta.text)
 	_conta("l'etichetta sta dentro lo schermo, vicino al centro",
 			centro.x > tela.x * 0.3 and centro.x < tela.x * 0.7
@@ -917,9 +931,17 @@ func _il_cronometro_chiude() -> void:
 			fermi += 1
 	_conta("e nessuno gioca più", fermi == (_arena.call("avversari") as Array).size(),
 			"%d ancora in gioco" % ((_arena.call("avversari") as Array).size() - fermi))
-	var podio: Variant = (_arena.call("giocatore") as Giocatore).comandi.get("_podio")
-	_conta("senza tribune il podio sale subito: niente festa",
-			not bool(_arena.call("in_festa")) and podio != null and (podio as Control).visible, "")
+	var comandi: Comandi = (_arena.call("giocatore") as Giocatore).comandi
+	var dati := comandi.dati_della_fine()
+	_conta("senza tribune la classifica finale sale subito: niente festa",
+			not bool(_arena.call("in_festa")) and comandi.fine_aperta(), "")
+	_conta("dice perché è finita, e i punti, le eliminazioni e i colpi di tutti e sei",
+			String(dati.get("motivo", "")).begins_with("Tempo scaduto") and dati["righe"].size() == 6
+			and dati["misura"] == "Punti" and dati["righe"].any(func(r: Dictionary) -> bool: return int(r["colpi"]) > 0),
+			str(dati))
+	_conta("sotto, chi gioca è fermo e i tasti sono spenti",
+			not (_arena.call("giocatore") as Node).is_physics_processing()
+			and not comandi.tasti_accesi())
 
 	# In partita la classifica ne mostra quattro su sei, per non finire in mezzo al
 	# pollice sul telefono. Alla fine si aprono tutte: l'ordine d'arrivo è la cosa
@@ -1113,6 +1135,7 @@ func _la_rinascita_sicura() -> void:
 		await physics_frame
 	_ultima_tacca(giocatore)
 	var colpito := giocatore.incassa(0, bot)
+	await _rientrato()
 	var un_secondo := Time.get_ticks_msec() + 1000
 	while Time.get_ticks_msec() < un_secondo:
 		await physics_frame

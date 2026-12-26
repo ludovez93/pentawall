@@ -95,8 +95,9 @@ var _sensibilita := SENSIBILITA
 ## della palestra non si vedeva (tappa 12, D3, scatti a 3× del 12/11/2026).
 const DURATA_MARCATORE := 0.3
 const DURATA_VIGNETTA := 0.55
-const PUNTI_GRANDI := 56
+const PUNTI_GRANDI := 48
 const PUNTI_CON_PAROLA := 36
+const ARIA_SOPRA := 0.3         ## in parti del corpo, sopra le maiuscole; altrettanta sotto
 const VITA_ETICHETTA := 1.0
 const SALTO_ETICHETTA := 0.55
 const DURATA_SALTO := 0.14
@@ -466,7 +467,8 @@ func _muovi_le_etichette(delta: float) -> void:
 		# stesso con la parola grande e la sua striscia.
 		var ingombro := _ingombro_delle_scritte()
 		if ingombro.has_area() and ingombro.intersects(etichetta.get_global_rect()):
-			etichetta.global_position.y = ingombro.end.y
+			# La riga del carattere ha aria sopra le lettere: la si toglie, o i punti scendono sul mirino.
+			etichetta.global_position.y = ingombro.end.y - ARIA_SOPRA * etichetta.get_theme_font_size("font_size")
 	_zittisci_i_nomi_sotto(camera)
 
 
@@ -746,10 +748,10 @@ func fuori(dati: Dictionary) -> void:
 	if dati.is_empty():
 		if _fuori.visible:
 			_fuori.chiudi()
-			_quadro.spento = false
+			_quadro.visible = true
 			_accendi_i_comandi(true)
 		return
-	_quadro.spento = true
+	_quadro.visible = false
 	_vignetta = 0.0
 	_accendi_i_comandi(false)
 	_fuori.racconta(dati)
@@ -765,16 +767,28 @@ func testo_di_fuori() -> String:
 
 ## **La pausa**: si ferma tutto il gioco, e si riparte da lì. Fuori dalla partita, e a partita finita, non c'è.
 func metti_in_pausa() -> void:
-	if not _in_partita or _pausa.visible or _fine.visible or _in_festa:
+	if not _in_partita or _pausa.visible or _fine.visible or _fuori.visible or _in_festa:
 		return
 	_lascia_tutto()
 	_pausa.ferma(_mappa(), _quadro.tempo, "Sei %d° con %s." % [_quadro.posto, _quadro.sotto.get_slice(" su ", 0)])
+	# Sotto il velo si vede il campo, non i comandi. Fuori e arrivo hanno già spento i loro.
+	_spenti_dalla_pausa.clear()
+	for figlio in get_children():
+		if (figlio is Button or figlio in [_quadro, _disegno, _mirino, _leva, _fischio]) and (figlio as CanvasItem).visible:
+			(figlio as CanvasItem).visible = false
+			_spenti_dalla_pausa.append(figlio)
 	get_tree().paused = true
+
+
+var _spenti_dalla_pausa: Array[CanvasItem] = []
 
 
 func riprendi() -> void:
 	get_tree().paused = false
 	_pausa.chiudi()
+	for nodo in _spenti_dalla_pausa:
+		nodo.visible = true
+	_spenti_dalla_pausa.clear()
 
 
 func in_pausa() -> bool:
@@ -808,6 +822,14 @@ func fine(dati: Dictionary) -> void:
 	_fine.racconta(dati)
 	# Il muro della schermata copre tutto: la scena sotto non si disegna, e il telefono riposa.
 	get_viewport().disable_3d = true
+
+
+## Se c'è qualcosa da premere sul campo: alla fine, fuori e all'arrivo no.
+func tasti_accesi() -> bool:
+	for figlio in get_children():
+		if figlio is Button and (figlio as Button).visible:
+			return true
+	return false
 
 
 func fine_aperta() -> bool:

@@ -47,15 +47,17 @@ func _draw() -> void:
 	var mio := Rect2(Vector2.ZERO, size)
 	var forma := Visiera.sagoma(mio)
 	if not d_oro:
-		p.tela.draw_colored_polygon(forma, Color(Visiera.GOMMA, 0.75 if giu else 0.42))
+		p.pieno(forma, Color(Visiera.GOMMA, 0.75 if giu else 0.42))
 		p.bordo(forma, Visiera.BIANCO if giu else Visiera.CONTORNO, 2.0)
 	else:
 		var grosso := minf(minf(size.x / _u / Visiera.RIQUADRO.x, size.y / _u / Visiera.RIQUADRO.y), 1.0)
-		_allargata(p, forma, 5.5 * grosso, Visiera.ORO)
-		_allargata(p, forma, 3.5 * grosso, Visiera.GOMMA)
+		p.pieno(p.allargata(forma, 5.5 * grosso), Visiera.ORO)
+		p.pieno(p.allargata(forma, 3.5 * grosso), Visiera.GOMMA)
 		if giu:
-			forma = Visiera.sagoma(mio.grow(-3.0 * _u))
-		_sfumato(forma)
+			forma = p.allargata(forma, -3.0)
+		# L'oro sfuma dall'alto al basso, coi due riflessi obliqui.
+		p.pieno(forma, Color("ffcf42"), Color("faaa08"))
+		_riflessi(forma)
 	var vero := p.corpo_vero(corpo)
 	var stile := Visiera.S_TITOLO if d_oro else Visiera.S_NOME
 	var font := Visiera.carattere(stile, vero)
@@ -64,22 +66,7 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, vero, Visiera.SULL_ORO if d_oro else Visiera.BIANCO)
 
 
-func _allargata(p: Penna, forma: PackedVector2Array, di: float, colore: Color) -> void:
-	for pezzo in Geometry2D.offset_polygon(forma, di * _u, Geometry2D.JOIN_ROUND):
-		p.pieno(pezzo, colore)
-
-
-## L'oro che sfuma dall'alto al basso, coi due riflessi obliqui.
-func _sfumato(forma: PackedVector2Array) -> void:
-	var tre := [Color("ffcf4a"), Visiera.ORO, Color("f2a60a")]
-	for meta in 2:
-		var fascia := PackedVector2Array([Vector2(-9, size.y * 0.5 * meta), Vector2(size.x + 9, size.y * 0.5 * meta),
-				Vector2(size.x + 9, size.y * 0.5 * (meta + 1)), Vector2(-9, size.y * 0.5 * (meta + 1))])
-		for pezzo in Geometry2D.intersect_polygons(forma, fascia):
-			var tinte := PackedColorArray()
-			for q in pezzo:
-				tinte.append((tre[meta] as Color).lerp(tre[meta + 1], clampf(q.y / (size.y * 0.5) - meta, 0.0, 1.0)))
-			draw_polygon(pezzo, tinte)
+func _riflessi(forma: PackedVector2Array) -> void:
 	for lampo in [[300.0, 328.0], [338.0, 346.0]]:
 		var k := size / Visiera.RIQUADRO
 		var striscia := PackedVector2Array([Vector2(lampo[0], -4) * k, Vector2(lampo[1], -4) * k,

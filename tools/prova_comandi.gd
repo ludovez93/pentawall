@@ -30,9 +30,9 @@ extends SceneTree
 ## Questo collaudo riproduce il ponte web difetto compreso (`MotoreWeb`), così
 ## la prova gira sul PC senza telefono e senza browser.
 ##
-## In coda (tappa 14, blocco F) **la parola grande**: quali annunci diventano una parola,
-## che il testo annunciato resta quello di prima, e che parola e striscia stanno nel loro
-## posto — sotto il cronometro, sopra il mirino, mai su un tasto.
+## In coda **la parola grande** (tappa 14, blocco F): quali annunci lo diventano, e che sta nel suo posto —
+## sotto l'orologio, sopra il mirino, mai su un tasto. E la Visiera (tappa 20, C1): il fuoco che si riempie, la
+## pausa che ferma tutto e chiede prima di uscire, mano sinistra e bottoni grandi, record e parole della fine.
 ##
 ## Uso:  godot --headless --path . -s tools/prova_comandi.gd
 
@@ -114,6 +114,10 @@ func _lavora() -> void:
 	_destro_che_sconfina(sx, dx, schermo)
 	await _la_parola_grande()
 	await _il_tasto_della_schivata()
+	await _il_fuoco_si_riempie()
+	await _la_pausa()
+	await _le_preferenze()
+	_le_parole_della_fine()
 
 	_chiudi()
 
@@ -282,11 +286,9 @@ func _destro_che_sconfina(sx: Vector2, dx: Vector2, schermo: Vector2) -> void:
 	_chiudi_dita(sx, dx)
 
 
-## **La parola grande e la sua striscia** (tappa 14, blocco F). Il sorpasso e i punti doppi
-## presi da te sono una parola sola, enorme; tutto il resto resta nel cartello. La parola
-## non cambia quello che `testo_annunciato()` dice (lo leggono `prova_arena` e il pilota),
-## sta fra il cronometro e il mirino, non tocca classifica, posizione e tasti, fa tacere le
-## pillole dei potenziamenti finché c'è, e un'etichetta dei punti le passa sotto.
+## **La parola grande** (tappa 14, blocco F; nella Visiera dalla tappa 20). Il sorpasso, i punti doppi presi da
+## te e il traguardo sono una parola sola, enorme; tutto il resto è un annuncio. Sta fra l'orologio e il mirino,
+## non tocca i tre in testa, il tuo posto e i tasti, e un'etichetta dei punti le passa sotto.
 func _la_parola_grande() -> void:
 	# Lo schermo del telefono in orizzontale: 854 × 390 punti, che la tela stira a 1576 × 720.
 	# Senza schermo la finestra di prova è un quadrato, e il mirino starebbe a metà di 1280.
@@ -295,60 +297,52 @@ func _la_parola_grande() -> void:
 	await process_frame
 	var schermo := root.get_visible_rect().size
 	_conta("la tela del telefono è alta 720", is_equal_approx(schermo.y, 720.0), str(schermo))
-	# Come in partita: cronometro, posizione, classifica, e una camera che guarda avanti.
+	# Come in partita: orologio, posto, classifica, e una camera che guarda avanti.
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.make_current()
 	_comandi.modalita_partita("2:59", 1, 0)
 	_comandi.classifica([{"posizione": 1, "nome": "TU", "punti": 25, "tu": true},
-			{"posizione": 2, "nome": "BRACE", "punti": 0}, {"posizione": 3, "nome": "QUARZO", "punti": 0},
-			{"posizione": 4, "nome": "LAMPO", "punti": 0}])
+			{"posizione": 2, "nome": "BRACE", "punti": 0}, {"posizione": 3, "nome": "QUARZO", "punti": 0}])
 	await process_frame
 	await process_frame
-	var cartello := _comandi.get("_pannello_avviso") as Control
 
-	_comandi.annuncia("COLPITO DA BRACE")
-	_conta("un annuncio qualunque resta nel cartello, senza parola grande",
-			_comandi.testo_parola() == "" and cartello.visible, _comandi.testo_parola())
-	_comandi.annuncia("SEI PRIMO")
-	_conta("«SEI PRIMO» è una parola grande, e il cartello tace",
-			_comandi.testo_parola() == "SEI PRIMO!" and not cartello.visible,
-			"parola «%s», cartello %s" % [_comandi.testo_parola(), cartello.visible])
-	_conta("ma il testo annunciato resta «SEI PRIMO»: lo leggono i collaudi e il pilota",
-			_comandi.testo_annunciato() == "SEI PRIMO", _comandi.testo_annunciato())
-	_comandi.annuncia("TI HANNO SUPERATO")
-	_conta("un cartello nuovo spegne la parola: due scritte non si coprono",
-			_comandi.testo_parola() == "" and cartello.visible, _comandi.testo_parola())
-	_comandi.potenziamenti([{"testo": "PUNTI DOPPI · 15", "colore": Color(1.0, 0.80, 0.26)}])
-	_comandi.annuncia("PUNTI DOPPI!")
-	_conta("«PUNTI DOPPI!» presi da te diventano «DOPPIO!»",
-			_comandi.testo_parola() == "DOPPIO!" and _comandi.testo_annunciato() == "PUNTI DOPPI!",
-			"parola «%s», annunciato «%s»" % [_comandi.testo_parola(), _comandi.testo_annunciato()])
-	# La parola è tornata alla sua misura e la striscia c'è: tre decimi dopo.
+	_comandi.annuncia("TI HA COLPITO BRACE")
+	_conta("un annuncio qualunque resta un annuncio, senza parola grande", _comandi.testo_parola() == ""
+			and _comandi.testo_annunciato() == "TI HA COLPITO BRACE", _comandi.testo_parola())
+	_comandi.annuncia("SEI PRIMO!", "75 PUNTI")
+	_conta("«SEI PRIMO!» è una parola grande, e il testo annunciato lo dice: lo leggono i collaudi e il pilota",
+			_comandi.testo_parola() == "SEI PRIMO!" and _comandi.testo_annunciato() == "SEI PRIMO!", _comandi.testo_parola())
+	_comandi.annuncia("NON SEI PIÙ PRIMO")
+	_conta("un annuncio nuovo spegne la parola: due scritte non si coprono",
+			_comandi.testo_parola() == "" and _comandi.testo_annunciato() == "NON SEI PIÙ PRIMO", _comandi.testo_parola())
+	_comandi.potenziamenti([{"testo": "Punti doppi 15", "colore": Color(1.0, 0.80, 0.26)}])
+	_comandi.annuncia("PUNTI DOPPI!", "Ogni colpo vale il doppio")
+	_conta("i punti doppi presi da te sono una parola grande", _comandi.testo_parola() == "PUNTI DOPPI!",
+			_comandi.testo_parola())
+	# La parola è entrata: tre decimi dopo.
 	await create_timer(0.3).timeout
 	await process_frame
 
 	var ingombro := _comandi.ingombro_della_parola()
-	var cronometro := ((_comandi.get("_cronometro") as Control).get_parent() as Control).get_global_rect()
+	# L'orologio con la sua doppia riga finisce a 57 punti su 402, i potenziamenti a 78; il tuo posto comincia a 640,
+	# i tre in testa finiscono a 226 e a 82 (`misure-A.md`).
+	var u := schermo.y / Visiera.ALTO
 	# Il mirino con le tacche del colpo a segno aperte: quarantadue punti dal centro.
 	var mirino := Rect2(schermo * 0.5 - Vector2(42, 42), Vector2(84, 84))
-	_conta("parola e striscia stanno sotto il cronometro e sopra il mirino",
-			ingombro.position.y >= cronometro.end.y and ingombro.end.y <= mirino.position.y
+	_conta("la parola e la sua riga stanno sotto l'orologio e i potenziamenti, e sopra il mirino",
+			ingombro.position.y >= 78.0 * u and ingombro.end.y <= mirino.position.y
 			and ingombro.position.x >= 0.0 and ingombro.end.x <= schermo.x,
-			"ingombro %s, cronometro fino a %.0f, mirino da %.0f" % [ingombro, cronometro.end.y,
-			mirino.position.y])
+			"ingombro %s, potenziamenti fino a %.0f, mirino da %.0f" % [ingombro, 78.0 * u, mirino.position.y])
 	var toccati := ""
-	for nodo in [_comandi.get("_classifica"), _comandi.get("_pannello_posizione")]:
-		if (nodo as Control).visible and (nodo as Control).get_global_rect().intersects(ingombro):
-			toccati += " %s" % (nodo as Control).name
+	if ingombro.intersects(Rect2(62.0 * u, 0, 164.0 * u, 82.0 * u)) \
+			or ingombro.intersects(Rect2(schermo.x - 234.0 * u, 0, 172.0 * u, 50.0 * u)):
+		toccati += " la fascia alta"
 	for figlio in _comandi.get_children():
 		if figlio is Button and (figlio as Button).visible \
 				and (figlio as Button).get_global_rect().intersects(ingombro):
 			toccati += " tasto %s" % String(figlio.get_meta("nome", (figlio as Button).text))
-	_conta("non toccano classifica, posizione e tasti", toccati == "", toccati)
-	var pillole := _comandi.get("_pillole") as Control
-	_conta("finché c'è la parola le pillole dei potenziamenti tacciono",
-			pillole != null and pillole.modulate.a < 0.05, "opacità %.2f" % pillole.modulate.a)
+	_conta("non toccano i tre in testa, il tuo posto e i tasti", toccati == "", toccati)
 
 	# Un colpo a segno nello stesso istante: l'etichetta dei punti nascerebbe dove sta la
 	# parola. Il punto del mondo è scelto perché cada lì, novanta punti sopra il centro.
@@ -359,8 +353,11 @@ func _la_parola_grande() -> void:
 	await create_timer(0.25).timeout
 	await process_frame
 	var etichetta: Label = ((_comandi.get("_etichette_volanti") as Array)[0] as Dictionary)["etichetta"]
-	var sotto := etichetta.get_global_rect()
-	_conta("l'etichetta dei punti passa sotto la striscia, e resta sopra il mirino",
+	# Le lettere, senza l'aria che il carattere ha sopra e sotto.
+	var sotto := etichetta.get_global_rect().grow_individual(0,
+			-Comandi.ARIA_SOPRA * etichetta.get_theme_font_size("font_size"), 0,
+			-Comandi.ARIA_SOPRA * etichetta.get_theme_font_size("font_size"))
+	_conta("l'etichetta dei punti passa sotto la parola, e resta sopra il mirino",
 			etichetta.visible and sotto.position.y >= ingombro.end.y - 0.5
 			and sotto.end.y <= schermo.y * 0.5 - 20.0,
 			"etichetta da %.0f a %.0f, striscia fino a %.0f" % [sotto.position.y, sotto.end.y, ingombro.end.y])
@@ -377,47 +374,22 @@ func _la_parola_grande() -> void:
 	_conta("controprova: senza la parola la stessa etichetta sta nel suo posto, più in alto",
 			etichetta.visible and etichetta.get_global_rect().position.y < ingombro.end.y - 20.0,
 			"etichetta da %.0f" % etichetta.get_global_rect().position.y)
-	_conta("spenta la parola le pillole tornano", pillole.modulate.a > 0.95,
-			"opacità %.2f" % pillole.modulate.a)
 
 	# La parola finisce da sola, e con lei quello che l'annuncio dice.
-	_comandi.annuncia("SEI PRIMO")
+	_comandi.annuncia("SEI PRIMO!")
 	await create_timer(Comandi.DURATA_PAROLA + 0.2).timeout
 	await process_frame
 	_conta("dopo un secondo e mezzo la parola è finita, e l'annuncio con lei",
 			_comandi.testo_parola() == "" and _comandi.testo_annunciato() == "",
 			"parola «%s», annunciato «%s»" % [_comandi.testo_parola(), _comandi.testo_annunciato()])
 
-	# Le facce della striscia: ci sono tutte e sei, e la striscia mostra quella giusta.
-	var mancano := ""
-	for nome: String in Corpo.PERSONAGGI:
-		if Comandi.faccia_di(nome) == null:
-			mancano += " " + nome
-	_conta("le sei facce della striscia ci sono (`assets/ui/faccia_<nome>.png`)", mancano == "", mancano)
-	var riquadro := _comandi.get("_riquadro_faccia") as Control
-	var foto := _comandi.get("_faccia") as TextureRect
-	var scritta := _comandi.get("_nome_striscia") as Label
-	_comandi.annuncia("SEI PRIMO", "75 PUNTI")
-	_conta("al sorpasso la striscia mostra la faccia e il nome di chi gioca, e i suoi punti in oro",
-			riquadro.visible and foto.texture == Comandi.faccia_di("TU") and scritta.text == "TU"
-			and (_comandi.get("_dettaglio_striscia") as Label).text == "75 PUNTI",
-			"riquadro %s, nome «%s»" % [riquadro.visible, scritta.text])
-	_comandi.parola("2° POSTO", 3.6, {"chi": "BRACE", "testo": "VINCE BRACE", "punti": "350 PUNTI"}, true)
-	_conta("al podio quella di chi ha vinto, coi suoi punti",
-			riquadro.visible and foto.texture == Comandi.faccia_di("BRACE") and scritta.text == "VINCE BRACE"
-			and (_comandi.get("_dettaglio_striscia") as Label).text == "350 PUNTI",
-			"riquadro %s, nome «%s»" % [riquadro.visible, scritta.text])
-	_comandi.parola("PROVA", 1.0, {"chi": "NESSUNO"})
-	_conta("controprova: senza la fotografia il riquadro non c'è, e resta il nome",
-			not riquadro.visible and scritta.text == "NESSUNO", "riquadro %s" % riquadro.visible)
-
-	# La parola del podio è più grande, e sta ancora nello schermo e sotto il cronometro.
-	_comandi.parola("HAI VINTO", 3.6, {"chi": "TU", "testo": "TU", "punti": "325 PUNTI"}, true)
+	# La parola del podio è più grande, e sta ancora nello schermo e sotto l'orologio.
+	_comandi.parola("HAI VINTO!", "325 punti", 3.6, true)
 	await process_frame
 	await process_frame
 	var del_podio := _comandi.ingombro_della_parola()
-	_conta("la parola del podio è più grande, sta nello schermo e sotto il cronometro",
-			del_podio.size.y > ingombro.size.y and del_podio.position.y >= cronometro.end.y
+	_conta("la parola del podio è più grande, sta nello schermo e sotto l'orologio",
+			del_podio.size.y > ingombro.size.y and del_podio.position.y >= 57.0 * u
 			and del_podio.position.x >= 0.0 and del_podio.end.x <= schermo.x,
 			"ingombro %s" % del_podio)
 
@@ -432,7 +404,7 @@ func _la_parola_grande() -> void:
 	var disegno := _comandi.get("_disegno") as Control
 	_comandi.festa(true)
 	_conta("alla festa del podio mirino e tasti si spengono, la parola resta",
-			not fuoco.visible and not disegno.visible and _comandi.testo_parola() == "HAI VINTO",
+			not fuoco.visible and not disegno.visible and _comandi.testo_parola() == "HAI VINTO!",
 			"fuoco %s, mirino %s, parola «%s»" % [fuoco.visible, disegno.visible, _comandi.testo_parola()])
 	_comandi.festa(false)
 	_conta("finita, tornano; e un tasto che era spento prima resta spento (controprova)",
@@ -478,8 +450,7 @@ func _la_parola_grande() -> void:
 
 
 ## **Il tasto della schivata** (tappa 15, blocco B), a misura di telefono: tondo come gli
-## altri, non ne tocca nessuno (nemmeno l'anello di ricarica attorno al FUOCO), scatta quando
-## il dito scende, e in ricarica si spegne finché non è pronto.
+## altri, non ne tocca nessuno, scatta quando il dito scende, e quando torna pronto fa un guizzo.
 func _il_tasto_della_schivata() -> void:
 	_comandi.lancia(true, Color.RED)
 	await process_frame
@@ -498,12 +469,11 @@ func _il_tasto_della_schivata() -> void:
 	var stretto := ""
 	for nome: String in ["FUOCO", "SALTA", "LANCIA"]:
 		var altro := (tondi[nome] as Button).get_global_rect()
-		# Attorno al FUOCO gira l'anello della ricarica: ventuno punti e mezzo in più.
-		var raggio := altro.size.x * 0.5 + (21.5 if nome == "FUOCO" else 0.0)
+		var raggio := altro.size.x * 0.5
 		var aria := suo.get_center().distance_to(altro.get_center()) - suo.size.x * 0.5 - raggio
 		if aria < 6.0:
 			stretto += " %s a %.0f" % [nome, aria]
-	_conta("il tasto della schivata non tocca FUOCO col suo anello, SALTA e LANCIA", stretto == "", stretto)
+	_conta("il tasto della schivata non tocca FUOCO, SALTA e LANCIA", stretto == "", stretto)
 	_conta("e sta tutto nella metà destra dello schermo",
 			suo.position.x > schermo.x * 0.5 and Rect2(Vector2.ZERO, schermo).encloses(suo), str(suo))
 
@@ -526,16 +496,151 @@ func _il_tasto_della_schivata() -> void:
 
 	var tasto: Button = tondi["SCHIVATA"]
 	_comandi.ricarica_schivata(0.9)
-	var spento := tasto.self_modulate.a
+	var in_ricarica := float(_comandi.get("_guizzo_schivata"))
 	_comandi.ricarica_schivata(0.0)
 	var guizzo := float(_comandi.get("_guizzo_schivata"))
-	_conta("in ricarica si spegne, pronto si riaccende con un guizzo",
-			spento < 0.7 and tasto.self_modulate.a == 1.0 and guizzo > 0.0,
-			"spento %.2f, acceso %.2f, guizzo %.2f" % [spento, tasto.self_modulate.a, guizzo])
+	_conta("tornato pronto fa un guizzo, in ricarica no", in_ricarica <= 0.0 and guizzo > 0.0,
+			"in ricarica %.2f, pronto %.2f" % [in_ricarica, guizzo])
 	await create_timer(0.3).timeout
 	await process_frame
 	_conta("finito il guizzo torna alla sua misura", tasto.scale.is_equal_approx(Vector2.ONE), str(tasto.scale))
 	_comandi.lancia(false)
+
+
+## **Il fuoco tenuto premuto dà un segnale subito** (tappa 20, C1), e lo sparo resta al rilascio.
+func _il_fuoco_si_riempie() -> void:
+	var fuoco := _comandi.get("_tasto_fuoco") as Button
+	_comandi.fuoco_richiesto()
+	var tocco := InputEventScreenTouch.new()
+	tocco.index = 6
+	tocco.position = fuoco.get_global_rect().get_center() * Vector2(root.size) / root.get_visible_rect().size
+	tocco.pressed = true
+	Input.parse_input_event(tocco)
+	await create_timer(0.12).timeout
+	await process_frame
+	var a_meta := _comandi.carica_del_fuoco()
+	_conta("tenendo premuto il fuoco si riempie subito, e il colpo non è ancora partito",
+			a_meta > 0.0 and not _comandi.fuoco_richiesto(), "pieno a %.2f" % a_meta)
+	var via := tocco.duplicate() as InputEventScreenTouch
+	via.pressed = false
+	Input.parse_input_event(via)
+	await process_frame
+	await process_frame
+	await process_frame
+	_conta("lasciandolo parte il colpo, e il bottone si svuota", _comandi.fuoco_richiesto()
+			and _comandi.carica_del_fuoco() == 0.0, "pieno a %.2f" % _comandi.carica_del_fuoco())
+
+
+## **La pausa** (tappa 20, C1): ferma tutto, e per uscire si chiede. Fino a qui un tocco per sbaglio sull'icona in
+## alto a sinistra buttava via la partita.
+func _la_pausa() -> void:
+	var uscite := [0]
+	_comandi.uscita_richiesta.connect(func() -> void: uscite[0] += 1)
+	_comandi.modalita_partita("2:49", 3, 100)
+	_manda(MotoreWeb.GIU, [[SINISTRO, Vector2(200, 500)]])
+	_manda(MotoreWeb.MUOVE, [[SINISTRO, Vector2(280, 500)]])
+	(_comandi.get("_bottone_pausa") as Button).pressed.emit()
+	await process_frame
+	_conta("la pausa ferma tutto il gioco, e la leva che si teneva torna a zero",
+			paused and _comandi.in_pausa() and _comandi.movimento() == Vector2.ZERO)
+	var pausa := _comandi.get("_pausa") as VisieraPausa
+	await create_timer(SchermataVisiera.SORDA + 0.1).timeout
+	_bottone(pausa, "Esci").pressed.emit()
+	_conta("ESCI non esce: chiede prima", uscite[0] == 0 and pausa.chiede_conferma() and paused)
+	_bottone(pausa, "RESTA").pressed.emit()
+	_bottone(pausa, "RIPRENDI").pressed.emit()
+	_conta("RESTA e RIPRENDI rimettono in gioco, coi tasti di prima", uscite[0] == 0 and not paused
+			and not _comandi.in_pausa() and (_comandi.get("_tasto_fuoco") as Control).visible)
+	_comandi.metti_in_pausa()
+	_bottone(pausa, "Esci").pressed.emit()
+	_bottone(pausa, "Esci dalla partita").pressed.emit()
+	_conta("confermato, si esce, e il gioco non resta fermo", uscite[0] == 1 and not paused)
+
+
+func _bottone(schermata: Node, nome: String) -> Button:
+	for figlio in schermata.get_children():
+		if figlio is Button and String(figlio.get_meta("nome", "")) == nome:
+			return figlio
+	return null
+
+
+## **Le preferenze** (tappa 20, C1): si salvano, si rileggono, e il quadro in partita le rispetta. In un file suo.
+func _le_preferenze() -> void:
+	var di_prima := Preferenze.file
+	Preferenze.usa("user://prova_preferenze.cfg")
+	Preferenze.ricomincia()
+	await process_frame
+	await process_frame
+	var schermo := root.get_visible_rect().size
+	var fuoco := _comandi.get("_tasto_fuoco") as Button
+	var largo_prima := fuoco.size.x
+	_conta("di serie si spara con la destra", fuoco.get_global_rect().get_center().x > schermo.x * 0.5)
+	Preferenze.scrivi("mano", "sinistra")
+	Preferenze.scrivi("bottoni", "grandi")
+	Preferenze.scrivi("mira", 1.5)
+	await process_frame
+	await process_frame
+	var tasti: Array[Control] = [fuoco, _comandi.get("_tasto_salta"), _comandi.get("_tasto_schivata")]
+	var di_la := true
+	for tasto in tasti:
+		if tasto.get_global_rect().end.x > schermo.x * 0.5 or not Rect2(Vector2.ZERO, schermo).encloses(tasto.get_global_rect()):
+			di_la = false
+	_conta("con la sinistra i tasti passano tutti di là, e grandi stanno ancora nello schermo e non si toccano",
+			di_la and not tasti[0].get_global_rect().intersects(tasti[1].get_global_rect().grow(-10.0))
+			and not tasti[1].get_global_rect().intersects(tasti[2].get_global_rect()))
+	_conta("e sono più grandi", fuoco.size.x > largo_prima * 1.15, "%.0f contro %.0f" % [fuoco.size.x, largo_prima])
+	_apri()
+	_manda(MotoreWeb.GIU, [[DESTRO, Vector2(schermo.x * 0.8, 500)]])
+	_manda(MotoreWeb.MUOVE, [[DESTRO, Vector2(schermo.x * 0.8 + 60, 500)]])
+	_conta("e la leva passa a destra", _comandi.movimento().x > 0.4 and _comandi.mira_consumata() == Vector2.ZERO)
+	_manda(MotoreWeb.SU, [[DESTRO, Vector2(schermo.x * 0.8 + 60, 500)]])
+	_manda(MotoreWeb.GIU, [[SINISTRO, Vector2(schermo.x * 0.3, 300)]])
+	_manda(MotoreWeb.MUOVE, [[SINISTRO, Vector2(schermo.x * 0.3 + 40, 300)]])
+	var mirato := _comandi.mira_consumata().x
+	_conta("la velocità della mira è quella scelta", absf(mirato - 40.0 * Comandi.SENSIBILITA * 1.5) < 0.0001, "%.4f" % mirato)
+	_manda(MotoreWeb.SU, [[SINISTRO, Vector2(schermo.x * 0.3 + 40, 300)]])
+	Preferenze.usa(Preferenze.file)
+	_conta("rilette dal telefono sono quelle", Preferenze.mancino() and String(Preferenze.leggi("bottoni")) == "grandi")
+
+	# I record: salvati se migliori, e il tempo migliora scendendo.
+	Preferenze.ricomincia()
+	Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 72.8, "colpi": 9, "eliminazioni": 1})
+	var peggio := Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 80.0, "colpi": 4, "eliminazioni": 1})
+	var senza := Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 0.0, "colpi": 9, "eliminazioni": 0})
+	var meglio := Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 68.1, "colpi": 12, "eliminazioni": 0})
+	Preferenze.usa(Preferenze.file)
+	_conta("i record restano sul telefono, e si battono solo facendo meglio",
+			not bool(peggio["tempo"]["nuovo"]) and not bool(senza["tempo"]["nuovo"]) and bool(meglio["tempo"]["nuovo"])
+			and Preferenze.record(Modalita.GARA, "tempo") == 68.1 and Preferenze.record(Modalita.GARA, "colpi") == 12.0
+			and Preferenze.record(Modalita.SCONTRO, "colpi") == 0.0,
+			"%.1f, %.0f" % [Preferenze.record(Modalita.GARA, "tempo"), Preferenze.record(Modalita.GARA, "colpi")])
+	Preferenze.ricomincia()
+	Preferenze.usa(di_prima)
+	Preferenze.applica()
+
+
+## **Che cosa si dice alla fine**, in tutte e tre le modalità: sempre un motivo, e una riga su chi ha giocato.
+func _le_parole_della_fine() -> void:
+	var tu := {"nome": "TU", "punti": 525}
+	var toro := {"nome": "TORO", "punti": 600}
+	_conta("SCONTRO: perché è finita, e chi ha vinto",
+			Esito.motivo(Modalita.SCONTRO, [tu, toro], 1) == "Tempo scaduto: hai più punti di tutti."
+			and Esito.motivo(Modalita.SCONTRO, [toro, tu], 2) == "Tempo scaduto: Toro ha più punti di tutti.")
+	_conta("PALLA: il gol dorato chiude, e se chi l'ha segnato non è primo si dice anche chi lo è",
+			Esito.motivo(Modalita.PALLA, [toro, tu], 2, "TORO") == "Gol dorato di Toro: partita finita."
+			and Esito.motivo(Modalita.PALLA, [tu, toro], 1, "TORO") == "Gol dorato di Toro: partita finita. Hai più punti di tutti.")
+	_conta("GARA: i venti secondi, o il tempo scaduto senza arrivi",
+			Esito.motivo(Modalita.GARA, [tu, toro], 1, "", 3).begins_with("Sei arrivato per primo.")
+			and Esito.motivo(Modalita.GARA, [toro, tu], 2).begins_with("Tempo scaduto: nessuno è arrivato"))
+	var prima := {"colpi": {"prima": 14.0, "nuovo": true}, "punti": {"prima": 610.0, "nuovo": false}}
+	_conta("la riga su di te: il record battuto, e quello che resta",
+			Esito.su_di_te(Modalita.SCONTRO, {"colpi": 18, "punti": 525}, prima)
+			== (["18 colpi a segno: nuovo record!", "Prima era 14.", "Il record di punti resta 610."] as Array[String]))
+	prima = {"colpi": {"prima": 9.0, "nuovo": false}, "punti": {"prima": 610.0, "nuovo": false}}
+	_conta("e quando non lo batti, quanto ti manca", Esito.su_di_te(Modalita.SCONTRO, {"colpi": 7, "punti": 0}, prima)[0]
+			== "7 colpi a segno: il tuo record è 9.")
+	_conta("un tempo di gara si legge a minuti, secondi e decimi", Esito.tempo(65.24) == "1:05,2" and Esito.tempo(48.0) == "0:48,0",
+			"%s, %s" % [Esito.tempo(65.24), Esito.tempo(48.0)])
 
 
 func _apri() -> void:

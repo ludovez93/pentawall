@@ -1164,8 +1164,8 @@ func _su_potenziamento_preso(chi: Node3D, tipo: String) -> void:
 			if bot.bersaglio == chi:
 				bot.punta_a(_chi_attaccare(bot))
 	if chi == _giocatore:
-		# I punti doppi presi da te sono una parola grande: sotto, la striscia dice cosa.
-		_comandi.annuncia(String(dati["nome"]) + "!", String(dati["nome"]))
+		# I punti doppi presi da te sono una parola grande: sotto si dice che cosa fanno.
+		_comandi.annuncia(String(dati["nome"]) + "!", "Ogni colpo vale il doppio")
 		Suoni.potenziamento(true)
 	else:
 		Suoni.potenziamento(false)

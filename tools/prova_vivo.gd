@@ -614,7 +614,7 @@ func _i_potenziamenti_nuovi(arena: Node, giocatore: Giocatore, bots: Array,
 	var annuncio: String = giocatore.comandi.testo_annunciato()
 	_conta("un avversario col ladro ti toglie i punti", int(righe[mia]["punti"]) == 15,
 			"%d" % int(righe[mia]["punti"]))
-	_conta("e l'annuncio lo dice", annuncio == "%s TI HA RUBATO 25" % vittima.personaggio, annuncio)
+	_conta("e l'annuncio lo dice", annuncio == "%s TI RUBA 25 PUNTI" % vittima.personaggio, annuncio)
 	effetti.erase(vittima.get_instance_id())
 	arena.set("_prossima_riscelta", Arena.RISCELTA)
 

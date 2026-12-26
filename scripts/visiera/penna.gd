@@ -99,19 +99,86 @@ func righe(x0: float, x1: float, y: float, colore := Visiera.ORO, spessa := 2.0)
 	tela.draw_rect(riquadro(x0, y + spessa * 2.0, x1 - x0, spessa), _tinta(colore))
 
 
-## Una forma piena coi bordi lisci.
-func pieno(forma: PackedVector2Array, colore: Color) -> void:
-	tela.draw_colored_polygon(forma, _tinta(colore))
-	if colore.a >= 0.99:
-		bordo(forma, colore, 1.0)
+## Una forma piena coi bordi lisci. `fino`: se c'è, il colore sfuma dall'alto (`colore`) al basso (`fino`).
+## Il motore non liscia i poligoni con questo modo di disegnare: attorno alla forma si mette un pelo largo un
+## punto vero dello schermo, che sfuma nel niente.
+func pieno(forma: PackedVector2Array, colore: Color, fino := Color.TRANSPARENT) -> void:
+	var n := forma.size()
+	var normali := _normali(forma)
+	var pelo := _pelo()
+	var alto := INF
+	var basso := -INF
+	for q in forma:
+		alto = minf(alto, q.y)
+		basso = maxf(basso, q.y)
+	var punti := PackedVector2Array()
+	var tinte := PackedColorArray()
+	for giro in 2:
+		for i in n:
+			punti.append(forma[i] + normali[i] * pelo * (float(giro) * 2.0 - 1.0))
+			var t := colore if fino.a <= 0.0 else colore.lerp(fino, (forma[i].y - alto) / maxf(basso - alto, 0.001))
+			tinte.append(Color(t, t.a * alfa * (1.0 - giro)))
+	var facce := Geometry2D.triangulate_polygon(forma)
+	facce.append_array(_fascia(n, 0, n))
+	RenderingServer.canvas_item_add_triangle_array(tela.get_canvas_item(), facce, punti, tinte)
 
 
-## Il contorno di una forma chiusa, spesso quanto si dice.
+## Il contorno di una forma chiusa, spesso quanto si dice, a cavallo del suo bordo.
 func bordo(forma: PackedVector2Array, colore: Color, spesso: float) -> void:
-	var giro := forma.duplicate()
-	giro.append(forma[0])
-	giro.append(forma[1])
-	tela.draw_polyline(giro, _tinta(colore), spesso * u, true)
+	var n := forma.size()
+	var normali := _normali(forma)
+	var pelo := _pelo()
+	var mezzo := maxf(spesso * u * 0.5, pelo)
+	var punti := PackedVector2Array()
+	var tinte := PackedColorArray()
+	for giro: Array in [[-mezzo - pelo, 0.0], [-mezzo + pelo, 1.0], [mezzo - pelo, 1.0], [mezzo + pelo, 0.0]]:
+		for i in n:
+			punti.append(forma[i] + normali[i] * float(giro[0]))
+			tinte.append(Color(colore, colore.a * alfa * float(giro[1])))
+	var facce := PackedInt32Array()
+	for k in 3:
+		facce.append_array(_fascia(n, n * k, n * (k + 1)))
+	RenderingServer.canvas_item_add_triangle_array(tela.get_canvas_item(), facce, punti, tinte)
+
+
+## La stessa forma, più larga di `quanto` punti da ogni parte.
+func allargata(forma: PackedVector2Array, quanto: float) -> PackedVector2Array:
+	var normali := _normali(forma)
+	var fuori := PackedVector2Array()
+	for i in forma.size():
+		fuori.append(forma[i] + normali[i] * quanto * u)
+	return fuori
+
+
+## Mezzo punto vero dello schermo, nelle misure della tela.
+func _pelo() -> float:
+	var scala := 1.0
+	if tela.is_inside_tree():
+		scala = tela.get_viewport().get_final_transform().get_scale().y
+	return 0.55 / maxf(scala, 0.1)
+
+
+## I triangoli fra due giri di `n` punti.
+static func _fascia(n: int, da: int, a: int) -> PackedInt32Array:
+	var facce := PackedInt32Array()
+	for i in n:
+		var j := (i + 1) % n
+		facce.append_array([da + i, da + j, a + i, da + j, a + j, a + i])
+	return facce
+
+
+## Da che parte è fuori, punto per punto.
+static func _normali(forma: PackedVector2Array) -> PackedVector2Array:
+	var n := forma.size()
+	var area := 0.0
+	for i in n:
+		area += forma[i].cross(forma[(i + 1) % n])
+	var segno := 1.0 if area > 0.0 else -1.0
+	var fuori := PackedVector2Array()
+	for i in n:
+		var lungo := (forma[(i + 1) % n] - forma[(i + n - 1) % n]).normalized()
+		fuori.append(Vector2(lungo.y, -lungo.x) * segno)
+	return fuori
 
 
 func tondo(x: float, y: float, r: float, colore: Color) -> void:
@@ -125,5 +192,5 @@ func anello(x: float, y: float, r: float, colore: Color, spesso: float, da := 0.
 ## La visiera piccola: una tacca di energia, piena o vuota.
 func tacca(x: float, y: float, w: float, h: float, piena: bool, colore := Visiera.ORO) -> void:
 	var forma := Visiera.sagoma(riquadro(x, y, w, h))
-	tela.draw_colored_polygon(forma, _tinta(colore if piena else Color(Visiera.GOMMA, 0.55)))
+	pieno(forma, colore if piena else Color(Visiera.GOMMA, 0.55))
 	bordo(forma, Visiera.GOMMA if piena else Color("d8d6d0"), 1.5)
