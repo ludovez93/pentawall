@@ -597,7 +597,8 @@ func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 		_mira_col_dito(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenDrag).position)
 	elif evento is InputEventScreenTouch and evento.pressed:
 		_comincia_a_mirare(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenTouch).position)
-		if tasto.has_meta("fuoco") and _dito_fuoco == -1:
+		if tasto.has_meta("fuoco"):
+			# L'ultimo arrivato: se il telefono si è perso l'alzata di uno di prima, il fuoco non resta muto.
 			_dito_fuoco = evento.index
 	elif evento is InputEventScreenTouch:
 		if evento.index == _dito_destro:

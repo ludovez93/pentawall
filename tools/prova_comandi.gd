@@ -710,6 +710,13 @@ func _si_mira_dai_bottoni() -> void:
 		_leggi_il_chiesto()
 	_conta("col mouse vero, sul PC, il fuoco spara ancora, una volta", _chiesto["colpi"] == 1, str(_chiesto))
 
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, 91, fuoco)
+	await _dal_motore(MotoreWeb.GIU, 92, fuoco)
+	await _dal_motore(MotoreWeb.SU, 92, fuoco)
+	_conta("se il telefono si perde l'alzata di un dito, il fuoco spara ancora col prossimo", _chiesto["colpi"] == 1, str(_chiesto))
+	await _dal_motore(MotoreWeb.SU, 91, fuoco)
+
 	await _il_colpo_in_canna_si_perde(fuoco, passo)
 	await _dai_bottoni_in_ogni_mano(passo)
 	_le_parole_del_gesto()
@@ -742,7 +749,8 @@ func _il_colpo_in_canna_si_perde(fuoco: Vector2, passo: Vector2) -> void:
 				await _dal_motore(MotoreWeb.SU, DESTRO, fuoco + passo * 2)
 			_conta("%s col dito giù sul fuoco, alzato %s: niente colpo e niente mira in coda" % [nome,
 					"intanto" if alzato_prima else "al ritorno"], girava and _ha_girato(passo) and _chiesto["colpi"] == 0
-					and _comandi.carica_del_fuoco() == 0.0, "%s, atteso %s" % [_chiesto, passo * float(_comandi.get("_sensibilita"))])
+					and _comandi.carica_del_fuoco() == 0.0 and _comandi.get("_dito_destro") == -1,
+					"%s, atteso %s, dito %d" % [_chiesto, passo * float(_comandi.get("_sensibilita")), _comandi.get("_dito_destro")])
 	# Al rientro il pollice rimasto giù riprende a girare da dov'è: senza salto, e senza sparare.
 	_azzera_il_chiesto()
 	await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
