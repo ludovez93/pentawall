@@ -4,7 +4,7 @@ extends SceneTree
 ## allontana e si riavvicina di due centimetri per volta; a ogni cambio di triangoli salva il fotogramma prima e quello dopo,
 ## nella stessa posa.
 ##
-##   godot --path . --rendering-method mobile --rendering-driver vulkan --gpu-index 1 --resolution 1748x804 -s tools/scambio_umano.gd -- <cartella>
+##   godot --path . --rendering-method mobile --rendering-driver vulkan --gpu-index 1 --resolution 1748x804 -s tools/scambio_umano.gd -- <cartella> [CHI]
 
 
 func _initialize() -> void:
@@ -18,7 +18,8 @@ func _lavora() -> void:
 	var palco := Node3D.new()
 	root.add_child(palco)
 	palco.add_child(banco.call("_luci"))
-	var corpo := Corpo.crea("TU")
+	var chi := OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else "TU"
+	var corpo := Corpo.crea(chi)
 	palco.add_child(corpo)
 	corpo.rotation.y = 0.5
 	var camera := Camera3D.new()
@@ -40,9 +41,9 @@ func _lavora() -> void:
 			var quanti := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 			if prima >= 0 and quanti != prima:
 				var dopo := root.get_texture().get_image()
-				print("SCAMBIO %s a %.2f m: da %d a %d triangoli (ombra compresa)" % [verso, d, prima, quanti])
-				foto.save_png("%s/%s-%05.2f-a.png" % [dove, verso, d])
-				dopo.save_png("%s/%s-%05.2f-b.png" % [dove, verso, d])
+				print("SCAMBIO %s %s a %.2f m: da %d a %d triangoli (ombra compresa)" % [chi, verso, d, prima, quanti])
+				foto.save_png("%s/%s-%s-%05.2f-a.png" % [dove, chi, verso, d])
+				dopo.save_png("%s/%s-%s-%05.2f-b.png" % [dove, chi, verso, d])
 			prima = quanti
 			foto = root.get_texture().get_image()
 			d += (0.03 if d < 12.0 else 0.10) * (1.0 if verso == "via" else -1.0)

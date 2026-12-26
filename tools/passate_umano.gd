@@ -47,9 +47,8 @@ func _lavora() -> void:
 			corpo.aggiorna(Vector3.ZERO, true, 0.0, 1.0 / 60.0)
 		await process_frame
 	corpi[4].dirada(1.0)
-	for rado: BaseMaterial3D in (corpi[4].get("_radi") as Dictionary).values():
-		rado.distance_fade_min_distance = 7.6
-		rado.distance_fade_max_distance = 9.2
+	for rado: ShaderMaterial in (corpi[4].get("_radi") as Dictionary).values():
+		rado.set_shader_parameter(&"sparisce", 7.9)
 	for i in 3:
 		await process_frame
 	root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0], 0.93)

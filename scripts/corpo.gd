@@ -248,8 +248,8 @@ static func _cerca_la_punta(blaster: Node3D) -> Vector3:
 func contorni(scuro: Color, acceso: Color, quota_filo: float) -> Array:
 	var fuori := []
 	for pezzo in _pezzi_di_pelle():
-		var filo := pelle_contorno(scuro)
-		var esterno := pelle_contorno(acceso)
+		var filo := _solo_fuori(pelle_contorno(scuro))
+		var esterno := _solo_fuori(pelle_contorno(acceso))
 		filo.next_pass = esterno
 		# Il filo sopra il contorno acceso, sempre: a pari distanza l'ordine lo decideva il caso.
 		filo.render_priority = 1
@@ -498,6 +498,16 @@ static func pelle_contorno(colore: Color) -> StandardMaterial3D:
 	materiale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	materiale.disable_receive_shadows = true
 	return materiale
+
+
+## Il contorno gira **attorno** al corpo, non dentro. Un umano ha tante protezioni staccate, e attorno a ognuna usciva un
+## filo lime: dove il corpo si è già disegnato (il suo segno nello stencil, `umano.gdshader`) il contorno non passa.
+static func _solo_fuori(pelle: StandardMaterial3D) -> StandardMaterial3D:
+	pelle.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+	pelle.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ
+	pelle.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
+	pelle.stencil_reference = 1
+	return pelle
 
 
 ## La pelle della sagoma del radar: senza luci, quasi piena, gonfiabile, e disegnata

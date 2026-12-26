@@ -6,11 +6,13 @@ Il 25/12/2026 (tappa 17, blocco 0) se ne sono andati con le varianti dell'aspett
 Quaternius, le maschere della divisa e quattro superfici di ambientCG: si ritrovano nella storia, commit `f96dbca`. Lo stesso giorno,
 col vestito cotto della mappa di oggi (tappa 18, passo 3), il pubblico di Quaternius, la lamiera di ambientCG e le grafiche dei muri: commit `c4fccd2`.
 
+Il 26/12/2026 (tappa 19, passo S3) sono usciti i pupazzi: corpi e animazioni di Kenney «Mini Characters», coi nostri caschi e il
+nostro blaster di allora: commit `4956d01`.
+
 | Cartella | Cosa | Autore | Licenza | Origine |
 |---|---|---|---|---|
-| `models/caschi/casco-*.glb` | i sei concorrenti: corpo, scheletro e animazioni di Kenney; casco, divisa, zaino e texture nostri | Kenney «Mini Characters», ritoccati da noi | CC0 1.0 | kenney.nl/assets/mini-characters · 25/12/2026 |
-| `models/caschi/blaster.glb`, `models/caschi/divise.tres`, `models/caschi/Textures/divise.png` | il blaster, il materiale e la texture comune | nostri | — | 25/12/2026 |
-| `models/umani/umano-*.glb`, `umano-*.png` | i concorrenti umani (oggi TU): corpo di base, pesi delle ossa e scheletro di MakeHuman/MPFB; la forma del passo viene dalle corse di Quaternius, eliminazione ed esultanza da Mesh2Motion; tuta, casco, protezioni, lanciadardi, colori, salti, balzi e tutte le direzioni di corsa sono nostri | MakeHuman Community; Quaternius («Universal Animation Library», Standard, presa sotto CC0); Mesh2Motion (Scott Petrovic) | CC0 1.0 | makehumancommunity.org · quaternius.com · github.com/Mesh2Motion/mesh2motion-app · licenze lette nei file, copie in `materiali-cc0/` · 26/12/2026 |
+| `models/umani/umano-*.glb`, `umano-*.png`, `lanciadardi.glb` | i sei concorrenti umani: corpo di base, pesi delle ossa e scheletro di MakeHuman/MPFB; la forma del passo viene dalle corse di Quaternius, eliminazione ed esultanza da Mesh2Motion; tuta, casco, protezioni, lanciadardi, colori, salti, balzi e tutte le direzioni di corsa sono nostri | MakeHuman Community; Quaternius («Universal Animation Library», Standard, presa sotto CC0); Mesh2Motion (Scott Petrovic) | CC0 1.0 | makehumancommunity.org · quaternius.com · github.com/Mesh2Motion/mesh2motion-app · licenze lette nei file, copie in `materiali-cc0/` · 26/12/2026 |
+| `models/umani/riflesso.png`, `umano*.gdshader` | il cielo e i tetti che si specchiano in visiere e caschi: una fotografia piccola della nostra piazza (le superfici sono le stesse del PAESE) | nostri | — | 26/12/2026 |
 | `font/RussoOne-Regular.ttf` | carattere dei titoli e delle insegne | Jovanny Lemonad | SIL OFL 1.1 | fonts.google.com/specimen/Russo+One |
 | `font/Exo2.ttf` | carattere dei testi (variabile in peso) | Natanael Gama | SIL OFL 1.1 | fonts.google.com/specimen/Exo+2 |
 | `font/BebasNeue-Regular.ttf` | carattere delle cifre e dei titoli dell'interfaccia (dal 25/10/2026) | Ryoichi Tsunekawa, Dharma Type | SIL OFL 1.1 | fonts.google.com/specimen/Bebas+Neue |

@@ -277,7 +277,7 @@ func _chi_copre_si_dirada() -> void:
 	var davanti := [bot.diradato(), _col_contorno(bot), _a_puntini(bot)]
 	_conta("lo stesso, un passo davanti a chi gioca, è pieno e col suo contorno", davanti == [false, true, false], str(davanti))
 	_conta("e il radar acceso mentre era diradato sta sulla sua pelle vera", (bot.corpo().get("_passate") as Dictionary).keys().all(
-			func(m: Material) -> bool: return (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED))
+			func(m: Material) -> bool: return (m as ShaderMaterial).shader == Umano.pelle_di("TU").shader))
 	bot.corpo().radar(false, Color.GREEN)
 	# Spalle al muro: il braccio è corto, e uno davanti può stare a due metri dalla camera.
 	_tu.set_physics_process(false)
@@ -327,7 +327,7 @@ func _col_contorno(bot: Avversario) -> bool:
 
 func _a_puntini(bot: Avversario) -> bool:
 	return _pelli(bot).all(func(m: Material) -> bool:
-		return (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER)
+		return (m as ShaderMaterial).shader == Umano.pelle_di("TU", true).shader)
 
 
 ## I materiali che si vedono addosso, blaster a parte: il contorno non ce l'ha.

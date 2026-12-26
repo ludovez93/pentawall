@@ -126,9 +126,9 @@ func _l_arena_pronta(ingresso: Node) -> void:
 
 
 func _e_il_corpo_a_puntini(m: MeshInstance3D) -> bool:
-	var pelle := m.material_override as BaseMaterial3D
+	var pelle := m.material_override as ShaderMaterial
 	return m.is_visible_in_tree() and m.get_parent() is Corpo and pelle != null \
-			and pelle.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+			and pelle.shader == Umano.pelle_di("TU", true).shader
 
 
 ## Premuto GIOCA **prima** che l'arena sia pronta: si aspetta, e si entra appena lo è.
