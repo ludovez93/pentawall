@@ -22,7 +22,7 @@ extends RefCounted
 ##
 ## Forme della pianta: `zone` (piani a poligono qualunque, pieni da `base` a `quota`), `rampe` e
 ## `scivoli` (con `piena` e `base`, sotto è pieno; `aspetto: gradoni` disegna i gradini),
-## `muri` (`tipo` pilone e paletto sono tondi; `giro` li mette in diagonale), `rocce` e
+## `muri` (`tipo` pilone e paletto sono tondi, aria non si vede; `giro` li mette in diagonale), `rocce` e
 ## `soffitti` (prismi a poligono: un muro curvo si fa così), archi delle `aperture`, `ripari` e
 ## `segni` coi loro `solidi` (scatola, cilindro, sfera), `cadute` (una striscia). Scivoli e cadute
 ## sono anche passaggi a senso unico per gli avversari: la rete di cammino li salta.
@@ -692,6 +692,9 @@ static func _muri(arena: Arena, c: Cantiere) -> void:
 		fatti += 1
 		if fatti % VOCI_PER_FOTOGRAMMA == 0:
 			await arena._respiro()
+		# Un muro d'aria ferma chi vola oltre il bordo e non si vede.
+		if m["tipo"] == "aria":
+			continue
 		var misura := misura_del_muro(m)
 		var posto := posto_del_muro(m)
 		var dove := Vector2(posto.origin.x, posto.origin.z)

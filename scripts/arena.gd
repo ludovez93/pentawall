@@ -1478,7 +1478,8 @@ func avvia_sfida() -> void:
 	Avversario.posti_di_ronda.clear()
 	if not Avversario.giro.is_empty():
 		for dove in ronda:
-			Avversario.posti_di_ronda.append({"dove": dove, "zona": _zona_della_pianta(dove)})
+			Avversario.posti_di_ronda.append({"dove": dove, "zona": Posti.posto_di(_pianta, dove)
+					if Avversario.giro.has("pesi") else _zona_della_pianta(dove)})
 	for bersaglio in _bersagli:
 		bersaglio.metti_in_pausa(true)
 

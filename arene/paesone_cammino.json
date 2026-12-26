@@ -1,0 +1,14 @@
+{
+  "cotta_il": "2026-12-26",
+  "cotta_per": {
+    "altezza": 1.8,
+    "cella": 0.25,
+    "pendenza_massima": 47.0,
+    "raggio": 0.5,
+    "scalino": 0.4
+  },
+  "impronta": "f688a3aa99c582852a8f56481cb660dd57541a3453b6c16d5026909b57f9672a",
+  "pianta": "res://arene/paesone.json",
+  "poligoni": 2040,
+  "vertici": 2926
+}

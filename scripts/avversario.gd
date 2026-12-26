@@ -163,6 +163,8 @@ const PASSO_PRESO_STRETTO := 0.7
 ## avversari stavano in piazza quattro minuti su cinque. Qui ogni punto di ronda sa in che zona sta (`{"dove", "zona"}`); si
 ## va nella zona dove non si va da più tempo e dove non sta andando un altro, e ci si resta per qualche punto. `giro` sono i
 ## numeri della mappa al posto dei tre qui sopra (`Mappe`, "giro"). Vuoti nelle altre: lì resta com'era.
+## Una mappa grande gira per posti interi e non per pavimenti: `pesi` dice, posto per posto, quanti secondi in più o in meno
+## vale l'attesa (la CANTINA e i TETTI non stanno sulla strada di nessuno, la PIAZZA sì).
 ## Difficoltà, mira e danni non c'entrano: è solo dove si va quando non si sta combattendo.
 static var posti_di_ronda: Array[Dictionary] = []
 static var giro := {}
@@ -894,6 +896,7 @@ func _scegli_la_zona() -> void:
 			# In piazza ci si passa comunque: è in mezzo a tutto.
 			if z == String(giro.get("in_mezzo", "")):
 				voto -= 60.0
+			voto += float((giro.get("pesi", {}) as Dictionary).get(z, 0.0))
 			for altro in get_tree().get_nodes_in_group(GRUPPO):
 				if altro != self and (altro as Avversario)._zona == z:
 					voto -= QUANTO_PESA_UN_ALTRO

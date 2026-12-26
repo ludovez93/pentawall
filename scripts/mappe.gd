@@ -47,6 +47,14 @@ static var elenco: Array[Dictionary] = [
 const FINTA := {"chiave": "finta", "nome": "FINTA", "cartella": "res://tools/finta",
 		"apertura": false, "modi": [0]}
 
+## **IL PAESE GRANDE, in prova** (tappa 19, S1 bis): 102 × 88 metri attorno alla stessa piazza, sette posti. Fuori
+## dall'elenco come la finta: si apre solo per nome (`mappa=paesone`), finché non è vestito e approvato. La pianta la scrive
+## uno script, e non si corregge a mano.
+const PAESONE := {"chiave": "paesone", "nome": "Il paese grande", "riga": "Sette posti, dalla cantina ai tetti.",
+		"cartella": "res://arene", "apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE, "case_vuote": true,
+		"campioni": Viewport.MSAA_2X, "giro": {"addosso": 20.0, "duello": 6.0, "tregua": 6.0, "memoria": 5.0, "sfere": 6.0,
+				"pesi": {"TETTI": 60.0, "CANTINA": 45.0, "PIAZZA": -60.0, "FIUME": -20.0}}}
+
 ## Il file della scelta. I collaudi ne usano uno loro: girano insieme, e quello del telefono non si
 ## tocca.
 static var file := "user://mappa.cfg"
@@ -59,7 +67,10 @@ static func dati(chiave: String) -> Dictionary:
 	for m in elenco:
 		if m["chiave"] == chiave:
 			return m
-	return FINTA if chiave == FINTA["chiave"] else {}
+	for m in [FINTA, PAESONE]:
+		if m["chiave"] == chiave:
+			return m
+	return {}
 
 
 static func pianta(chiave: String) -> String:
