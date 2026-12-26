@@ -50,6 +50,8 @@ var _dito_sinistro := -1
 var _dito_destro := -1
 ## Il dito che tiene giù il fuoco: può essere lo stesso che mira, o un altro.
 var _dito_fuoco := -1
+## E quello che tiene giù LANCIA: anche la palla parte alzando il dito, dovunque sia arrivato.
+var _dito_lancia := -1
 var _centro_leva := Vector2.ZERO
 var _punta_leva := Vector2.ZERO
 ## Dove stava il pollice destro l'ultima volta che l'abbiamo visto. Lo teniamo
@@ -171,6 +173,7 @@ func _lascia_tutto() -> void:
 	_dito_sinistro = -1
 	_dito_destro = -1
 	_dito_fuoco = -1
+	_dito_lancia = -1
 	_movimento = Vector2.ZERO
 	_mira = Vector2.ZERO
 	_fuoco = false
@@ -600,6 +603,8 @@ func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 		if tasto.has_meta("fuoco"):
 			# L'ultimo arrivato: se il telefono si è perso l'alzata di uno di prima, il fuoco non resta muto.
 			_dito_fuoco = evento.index
+		elif tasto.has_meta("lancia"):
+			_dito_lancia = evento.index
 	elif evento is InputEventScreenTouch:
 		if evento.index == _dito_destro:
 			_dito_destro = -1
@@ -607,6 +612,10 @@ func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 			# **Il colpo parte qui, dovunque sia arrivato il dito.** Un tocco che il telefono si riprende (una notifica) no.
 			_dito_fuoco = -1
 			_fuoco = _fuoco or not evento.canceled
+		if evento.index == _dito_lancia:
+			_dito_lancia = -1
+			if not evento.canceled:
+				lancio_richiesto.emit()
 
 
 ## Il bottone del fuoco ha detto «premuto». Col dito il colpo l'ha già deciso `_dito_su_un_tasto`, e il finto mouse del
@@ -614,6 +623,11 @@ func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 func _fuoco_dal_bottone() -> void:
 	if _dito_fuoco == -1:
 		_fuoco = true
+
+
+func _lancio_dal_bottone() -> void:
+	if _dito_lancia == -1:
+		lancio_richiesto.emit()
 
 
 ## Lo scarto della leva, da −1 a 1. La y è positiva verso il basso, come lo schermo.
@@ -668,7 +682,7 @@ func lancia(visibile: bool, colore := Color.WHITE) -> void:
 	if _lancia == null:
 		if not visibile:
 			return
-		_lancia = _si_mira_da(_tasto("LANCIA", func() -> void: lancio_richiesto.emit()))
+		_lancia = _si_mira_da(_tasto("LANCIA", _lancio_dal_bottone))
 		_lancia.set_meta("lancia", true)
 		_lancia.draw.connect(func() -> void:
 			TastiVisiera.lancia(_lancia, _u, _lancia.button_pressed, _colore_lancia))
@@ -828,6 +842,7 @@ func _accendi_i_comandi(accesi: bool, lascia := true) -> void:
 func fuori(dati: Dictionary) -> void:
 	# Le dita già giù continuano a comandare leva e mira, ma quello che stavano per fare è finito lì: niente colpo in coda.
 	_dito_fuoco = -1
+	_dito_lancia = -1
 	_tempo_destro = TEMPO_COLPO
 	_mira = Vector2.ZERO
 	_fuoco = false
@@ -1428,6 +1443,8 @@ func _accendi_la_partita() -> void:
 			quando.connect(pulsante.queue_redraw)
 	_tasto_fuoco.draw.connect(func() -> void:
 		TastiVisiera.fuoco(_tasto_fuoco, _u, _carica, _quota_ricarica))
+	# Si salta appena si tocca, come la schivata: al rilascio, il dito uscito dal bottone per girarsi si perdeva il salto.
+	_tasto_salta.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_tasto_salta.draw.connect(func() -> void:
 		TastiVisiera.quieto(_tasto_salta, _u, "SALTA", _tasto_salta.button_pressed))
 	_tasto_schivata = _si_mira_da(_tasto("SCHIVATA", func() -> void: _schivata = true))

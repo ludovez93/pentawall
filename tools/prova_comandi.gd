@@ -662,8 +662,20 @@ func _si_mira_dai_bottoni() -> void:
 			await _dal_motore(MotoreWeb.MUOVE, DESTRO, da + passo * (i + 1))
 		await _dal_motore(MotoreWeb.SU, DESTRO, da + passo * 4)
 		_chiesto["lanci"] = lanci[0]
-		_conta("%s: toccato fa la sua cosa una volta, trascinando la visuale gira, e non è mai un colpo" % prova[0], toccato == 1
-				and _ha_girato(passo * 4) and _chiesto["colpi"] == 0 and int(_chiesto[prova[1]]) <= 2, str(_chiesto))
+		_conta("%s: toccato fa la sua cosa una volta, trascinando la rifà una volta e la visuale gira, e non è mai un colpo" % prova[0],
+				toccato == 1 and _ha_girato(passo * 4) and _chiesto["colpi"] == 0 and int(_chiesto[prova[1]]) == 2, str(_chiesto))
+
+	# La palla si lancia alzando il dito, dopo aver mirato: non prima, e non se il telefono si riprende il tocco o si è fuori.
+	lanci[0] = 0
+	await _dal_motore(MotoreWeb.GIU, DESTRO, centro["LANCIA"])
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, centro["LANCIA"] + passo * 3)
+	var mentre: int = lanci[0]
+	await _dal_motore(MotoreWeb.SU, DESTRO, centro["LANCIA"] + passo * 3)
+	var alzato: int = lanci[0]
+	await _dal_motore(MotoreWeb.GIU, DESTRO, centro["LANCIA"])
+	await _dal_motore(MotoreWeb.SU, DESTRO, centro["LANCIA"], true)
+	_conta("LANCIA: la palla parte alzando il dito, una volta sola, e un tocco annullato non la lancia", mentre == 0 and alzato == 1
+			and lanci[0] == 1, "%d, %d, %d" % [mentre, alzato, lanci[0]])
 
 	# Un dito alla volta comanda la mira.
 	_azzera_il_chiesto()
