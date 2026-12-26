@@ -70,10 +70,12 @@ func _lavora() -> void:
 				for i in [1, 4]:
 					_in_fila(Vector3(0, -30, 0), 2.0, PI)
 					_metti(chi[i], Vector3(1.2, 0.02, 11.2), PI + 0.5)
-					for quanto: float in [4.0, 0.2]:
-						for pezzo in chi[i].corpo()._pezzi_di_pelle():
-							pezzo.lod_bias = quanto
-						await _scatta("versioni_%s_%.2f" % [chi[i].personaggio, quanto], Vector3(1.2, 1.5, 16.4), Vector3(1.2, 1.15, 11.2), 60.0)
+					for lontano: float in [5.2, 15.0]:
+						for quanto: float in [4.0, Umano.VERSIONE_LEGGERA]:
+							for pezzo in chi[i].corpo()._pezzi_di_pelle():
+								pezzo.lod_bias = quanto
+							await _scatta("versioni_%s_%.0f_%.1f" % [chi[i].personaggio, lontano, quanto], Vector3(1.2, 1.5, 11.2 + lontano),
+									Vector3(1.2, 1.15, 11.2), 60.0)
 			"podio":        # vuole mappa=palestra, dove ci sono le tribune
 				var chi_c_e: Array = _arena.get("_concorrenti")
 				for i in chi_c_e.size():
