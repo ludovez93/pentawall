@@ -35,7 +35,6 @@ const PAESE := "res://assets/paese/paese.gdshader"
 const PAESE_RADO := "res://assets/paese/paese_rado.gdshader"
 const PAESE_FRONDE := "res://assets/paese/paese_fronde.gdshader"
 const FOTOGRAFIE := "res://assets/paese/superfici.res"
-const LUCE_PAESE := "res://arene/vestiti/paese_piazza_luce.png"
 
 ## L'impronta della pianta da cui è nato.
 @export var impronta := ""
@@ -75,9 +74,11 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 	await VestitoStampi.metti(arena, c)
 	var vestiti := della_mappa(arena.mappa_aperta(), c.pianta["posti"])
 	var interi := vestiti.map(func(v: Vestito) -> String: return v.posto)
+	var luce := ""
 	if vestiti.any(func(v: Vestito) -> bool: return v.pezzi.any(func(d: Dictionary) -> bool: return d["strato"] == "paese")):
 		await Superfici.prepara(FOTOGRAFIE, arena._respiro)
-		var _tenuta := load(LUCE_PAESE)  # resta in memoria finché la prende la pelle
+		luce = percorso(arena.mappa_aperta(), interi[0]).replace(".res", "_luce.png")
+		var _tenuta := load(luce)  # resta in memoria finché la prende la pelle
 		await arena._respiro()
 	for v in vestiti:
 		for i in v.pezzi.size():
@@ -101,9 +102,9 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 			if dati["strato"] == "pavimento":
 				pezzo.material_override = _pavimento(arena.mappa_aperta(), v.posto)
 			elif dati["strato"] == "fronde":
-				pezzo.material_override = _materiale(PAESE_FRONDE)
+				pezzo.material_override = _materiale(PAESE_FRONDE, luce)
 			else:
-				pezzo.material_override = _materiale(PAESE if dati["strato"] == "paese" else FORME)
+				pezzo.material_override = _materiale(PAESE, luce) if dati["strato"] == "paese" else _materiale(FORME)
 				if (dati["tratti"] as PackedInt32Array).size() > 0:
 					pezzo.set_meta(COTTO, dati)
 			arena.add_child(pezzo)
@@ -252,8 +253,8 @@ static func pelle(shader: String, luce: String) -> ShaderMaterial:
 	return _materiale(shader, luce)
 
 
-static func _materiale(shader: String, luce := LUCE_PAESE) -> ShaderMaterial:
-	var chiave := shader if luce == LUCE_PAESE else shader + luce
+static func _materiale(shader: String, luce := "") -> ShaderMaterial:
+	var chiave := shader + luce
 	if not _materiali.has(chiave):
 		var m := ShaderMaterial.new()
 		m.shader = load(shader)

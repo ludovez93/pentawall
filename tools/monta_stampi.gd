@@ -3,7 +3,7 @@ extends SceneTree
 ## **L'ultimo passo del vestito a stampi** (`VestitoStampi`, tappa 19): da quello che ha scritto `impacca_grande.py` al file che
 ## apre il gioco, con accanto le immagini della luce.
 ##
-##   godot --headless --path . -s tools/monta_stampi.gd -- mappa=paesone da=<cartella>
+##   godot --headless --path . -s tools/monta_stampi.gd -- mappa=paese da=<cartella>
 ##   godot --headless --path . --import        (le immagini della luce)
 
 

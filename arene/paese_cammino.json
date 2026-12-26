@@ -7,8 +7,8 @@
     "raggio": 0.5,
     "scalino": 0.4
   },
-  "impronta": "03b1f6c634445f894dbdda1f185718a4beb4fd6bdf6f012ce6912806d20cbec4",
+  "impronta": "458a75286cb797ec88acbf353f4d4166dad207f0a1683b209b48dfeea0b0f2f7",
   "pianta": "res://arene/paese.json",
-  "poligoni": 299,
-  "vertici": 502
+  "poligoni": 2046,
+  "vertici": 2940
 }

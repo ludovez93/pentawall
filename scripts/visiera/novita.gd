@@ -6,7 +6,7 @@ extends VisieraSotto
 
 signal vai(mappa: String)
 
-const CARTE := [["paese", "Il paese", "La piazza, i vicoli e i tetti. Ci giochi lo Scontro.", "Si gioca già"],
+const CARTE := [["paese", "Il paese", "Sette posti, dalla cantina ai tetti. Ci giochi lo Scontro.", "Si gioca già"],
 		["", "Il bosco", "Sette bandiere fra gli alberi giganti, per la Gara.", "In arrivo"],
 		["", "Il castello", "Il cortile e le sue porte, per la Palla.", "In arrivo"]]
 

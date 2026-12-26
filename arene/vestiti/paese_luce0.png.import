@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cafy6ctk4sir1"
-path="res://.godot/imported/paese_piazza_luce.png-899cb0ccbbe93b09988a07216ad5538f.ctex"
+uid="uid://jf50p6uoubfv"
+path="res://.godot/imported/paese_luce0.png-9a887c857351dd84eb82cc8fbc4abd1f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://arene/vestiti/paese_piazza_luce.png"
-dest_files=["res://.godot/imported/paese_piazza_luce.png-899cb0ccbbe93b09988a07216ad5538f.ctex"]
+source_file="res://arene/vestiti/paese_luce0.png"
+dest_files=["res://.godot/imported/paese_luce0.png-9a887c857351dd84eb82cc8fbc4abd1f.ctex"]
 
 [params]
 

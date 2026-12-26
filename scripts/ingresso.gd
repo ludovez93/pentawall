@@ -93,8 +93,6 @@ func _leggi_l_indirizzo() -> void:
 	var quale := _dall_indirizzo("mappa")
 	if Mappe.pronte().has(quale):
 		Mappe.scegli(quale)
-	elif quale == Mappe.PAESONE["chiave"] and Mappe.pronta(quale):
-		Mappe.in_prova = quale
 
 
 ## Nel browser, sopra al gioco che si accende c'è la schermata di caricamento della pagina (`web/pagina.html`): se ne va

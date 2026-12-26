@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jf50p6uoubfv"
-path="res://.godot/imported/paesone_luce0.png-ccd77f90f29a2129de0d9a27c6890857.ctex"
+uid="uid://dytq1j0w6ca1x"
+path="res://.godot/imported/paese_luce1.png-9de366d6903efc00b848bb98ae46dd0e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://arene/vestiti/paesone_luce0.png"
-dest_files=["res://.godot/imported/paesone_luce0.png-ccd77f90f29a2129de0d9a27c6890857.ctex"]
+source_file="res://arene/vestiti/paese_luce1.png"
+dest_files=["res://.godot/imported/paese_luce1.png-9de366d6903efc00b848bb98ae46dd0e.ctex"]
 
 [params]
 

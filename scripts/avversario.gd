@@ -893,9 +893,6 @@ func _scegli_la_zona() -> void:
 		for posto in posti_di_ronda:
 			var z: String = posto["zona"]
 			var voto := _vissuto - float(_stato_in.get(z, -60.0)) + randf() * 12.0
-			# In piazza ci si passa comunque: è in mezzo a tutto.
-			if z == String(giro.get("in_mezzo", "")):
-				voto -= 60.0
 			voto += float((giro.get("pesi", {}) as Dictionary).get(z, 0.0))
 			for altro in get_tree().get_nodes_in_group(GRUPPO):
 				if altro != self and (altro as Avversario)._zona == z:

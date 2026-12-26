@@ -2,7 +2,7 @@ extends SceneTree
 
 ## **La tabella di vista di una mappa a stampi, controllata a immagini** (tappa 19): da camere a caso, messe come le mette il
 ## gioco, la stessa scena con la tabella e senza. Se sono uguali, la tabella non spegne niente di quello che si vede. Vuole la
-## finestra:  godot --path . --rendering-method mobile -s tools/prova_vista_stampi.gd -- mappa=paesone [camere=300] [cartella=<dove>]
+## finestra:  godot --path . --rendering-method mobile -s tools/prova_vista_stampi.gd -- mappa=paese [camere=300] [cartella=<dove>]
 
 const Cuoco := preload("res://tools/cuoci_vista.gd")
 ## Quanti punti diversi si perdonano, su trecentocinquantamila: una finestra in fondo a una via.
