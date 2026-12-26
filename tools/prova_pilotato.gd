@@ -195,8 +195,10 @@ func _lavora() -> void:
 	var modalita_di_prima := Modalita.scelta()
 	var quale: int = {"gara": Modalita.GARA, "palla": Modalita.PALLA, "scontro": Modalita.SCONTRO}[_modo]
 	Input.emulate_mouse_from_touch = false
-	# Senza finestra il gioco è lo stesso e la vista è un quadrato: le si dà la forma dell'iPhone 17 Pro.
+	# Senza finestra il gioco è lo stesso e la vista è un quadrato: le si dà la forma dell'iPhone 17 Pro. Dopo un fotogramma:
+	# prima, il motore la rimette com'era, e i tasti finiscono in un angolo che sul telefono non c'è (26/12/2026).
 	if DisplayServer.get_name() == "headless":
+		await process_frame
 		root.size = Vector2i(874, 402)
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75
@@ -256,7 +258,7 @@ func _lavora() -> void:
 		for chi: Avversario in _arena.avversari():
 			chi.process_mode = Node.PROCESS_MODE_DISABLED
 			chi.global_position = Vector3(0, -80, 0)
-	_diario("VIA")
+	_diario("VIA, sullo schermo %d × %d" % [root.size.x, root.size.y])
 	if Posti.e_a_posti(_arena.pianta()):
 		_posti = DiarioPosti.new(_arena)
 
