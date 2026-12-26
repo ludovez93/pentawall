@@ -167,10 +167,10 @@ const PASSO_PRESO_STRETTO := 0.7
 static var posti_di_ronda: Array[Dictionary] = []
 static var giro := {}
 const RONDA_ARRIVATO_STRETTO := 1.6
-const RESTA := 3                 ## punti di fila nella stessa zona
+const RESTA := 13.0              ## secondi nella stessa zona, da quando ci si arriva
 const QUANTO_PESA_UN_ALTRO := 25.0  ## secondi
 var _zona := ""
-var _resta := 0
+var _arrivato_il := -1.0
 var _stato_in := {}
 var _vissuto := 0.0
 
@@ -788,7 +788,9 @@ func _sfera_vicina() -> Vector3:
 	if _vede and bersaglio != null and is_instance_valid(bersaglio) 			and bersaglio.global_position.distance_to(global_position) < 9.0:
 		return Vector3.INF
 	var migliore := Vector3.INF
-	var vicina := RAGGIO_SFERE
+	# Nelle mappe a turni le sfere sono punti di ronda: la deviazione vale solo per quella che si ha accanto. A tredici metri in
+	# linea d'aria, di là da una casa, si andava avanti e indietro senza prenderla mai (un terzo del tempo in piazza).
+	var vicina: float = giro.get("sfere", RAGGIO_SFERE)
 	for punto in Potenziamenti.disponibili:
 		if absf(punto.y - global_position.y) > 2.5:
 			continue
@@ -809,7 +811,7 @@ func _sfera_vicina() -> Vector3:
 ## Se sa ancora dove cercare. Pubblica: è la cosa che il collaudo deve poter
 ## guardare da fuori senza aprire il codice.
 func ha_notizia() -> bool:
-	return _eta_notizia >= 0.0 and _eta_notizia < MEMORIA
+	return _eta_notizia >= 0.0 and _eta_notizia < float(giro.get("memoria", MEMORIA))
 
 
 ## Dove sta cercando adesso. Vale la notizia, e in mancanza il punto di ronda.
@@ -890,8 +892,10 @@ func _scegli_la_ronda() -> void:
 
 ## La ronda a turni: ancora un punto della zona in cui si è, o la zona dove si manca da più tempo.
 func _scegli_la_zona() -> void:
-	_resta -= 1
-	if _resta <= 0 or _zona == "":
+	if _arrivato_il < 0.0 and global_position.distance_to(_ronda) < RONDA_ARRIVATO_STRETTO:
+		_arrivato_il = _vissuto
+	# Dopo una zona, un'altra: anche quando alla prima non ci si arriva in tempo.
+	if _zona == "" or (_arrivato_il >= 0.0 and _vissuto - _arrivato_il > RESTA) or _ronda_da > RONDA_PAZIENZA_LUNGA:
 		if _zona != "":
 			_stato_in[_zona] = _vissuto
 		var meglio := -INF
@@ -899,6 +903,9 @@ func _scegli_la_zona() -> void:
 		for posto in posti_di_ronda:
 			var z: String = posto["zona"]
 			var voto := _vissuto - float(_stato_in.get(z, -60.0)) + randf() * 12.0
+			# In piazza ci si passa comunque: è in mezzo a tutto.
+			if z == String(giro.get("in_mezzo", "")):
+				voto -= 60.0
 			for altro in get_tree().get_nodes_in_group(GRUPPO):
 				if altro != self and (altro as Avversario)._zona == z:
 					voto -= QUANTO_PESA_UN_ALTRO
@@ -906,7 +913,7 @@ func _scegli_la_zona() -> void:
 				meglio = voto
 				nuova = z
 		_zona = nuova
-		_resta = RESTA
+		_arrivato_il = -1.0
 	var suoi := posti_di_ronda.filter(func(p: Dictionary) -> bool: return p["zona"] == _zona and p["dove"] != _ronda)
 	if not suoi.is_empty():
 		_ronda = suoi[randi() % suoi.size()]["dove"]
@@ -1042,6 +1049,49 @@ func ricomincia_il_cammino() -> void:
 	_prossimo_percorso = 0.0
 
 
+## Fra una sponda e il fianco dello scalone c'è una sacca stretta, che la rete di cammino non copre: da lì la strada comincia dal
+## punto più vicino, che sta dall'altra parte della sponda, e ci si restava a spingere anche venti secondi. Allora si cerca
+## intorno un punto della rete a cui si arriva davvero, col corpo: dritto, o girando una volta.
+var _uscita := PackedVector3Array()
+
+
+func _una_via_d_uscita() -> PackedVector3Array:
+	var corpo := SphereShape3D.new()
+	corpo.radius = RAGGIO_CORPO * 0.8
+	var prova := PhysicsShapeQueryParameters3D.new()
+	prova.shape = corpo
+	prova.collision_mask = Strati.SOLIDO
+	prova.exclude = [get_rid()]
+	var dritto := _punto_della_rete_da(global_position, prova)
+	if dritto != Vector3.INF:
+		return [dritto]
+	for lontano: float in [1.2, 2.0, 3.0]:
+		for k in 8:
+			var svolta := global_position + Vector3(lontano, 0, 0).rotated(Vector3.UP, TAU * k / 8.0)
+			if _ci_passo(global_position, svolta, prova):
+				var poi := _punto_della_rete_da(svolta, prova)
+				if poi != Vector3.INF:
+					return [svolta, poi]
+	return []
+
+
+func _punto_della_rete_da(da: Vector3, prova: PhysicsShapeQueryParameters3D) -> Vector3:
+	var mappa := get_world_3d().navigation_map
+	for lontano: float in [1.2, 2.2]:
+		for k in 8:
+			var dove := da + Vector3(lontano, 0, 0).rotated(Vector3.UP, TAU * k / 8.0)
+			var punto := NavigationServer3D.map_get_closest_point(mappa, dove)
+			if Vector2(punto.x - dove.x, punto.z - dove.z).length() < 0.25 and absf(punto.y - da.y) < 0.9 and _ci_passo(da, punto, prova):
+				return punto
+	return Vector3.INF
+
+
+func _ci_passo(da: Vector3, a: Vector3, prova: PhysicsShapeQueryParameters3D) -> bool:
+	prova.transform.origin = da + Vector3(0, 0.9, 0)
+	prova.motion = Vector3(a.x - da.x, 0, a.z - da.z)
+	return get_world_3d().direct_space_state.cast_motion(prova)[0] >= 1.0
+
+
 ## Sta seguendo una strada in questo momento. Serve al collaudo, che deve poter
 ## distinguere «cammina» da «gli gira intorno» senza aprire il codice.
 func in_cammino() -> bool:
@@ -1066,7 +1116,8 @@ func _controlla_se_sono_incastrato(delta: float) -> void:
 	if a_posti and _preciso <= 0.0:
 		# Contro lo spigolo di un riparo più alto di un salto, saltare non serve: si rifà la strada da qui e
 		# si passa proprio sui suoi punti, senza tagliare l'angolo. Se non basta, il salto di sempre.
-		_preciso = 2.0
+		_preciso = 2.0 if giro.is_empty() else 3.0
+		_uscita = PackedVector3Array() if giro.is_empty() else _una_via_d_uscita()
 		ricomincia_il_cammino()
 		return
 	_passo += 1
@@ -1106,6 +1157,16 @@ func _direzione_del_cammino(distanza: float, lo_vede: bool) -> Vector3:
 	# vorrebbe dire camminargli addosso in linea retta, che è il modo più semplice
 	# di farsi anticipare.
 	if distanza <= DISTANZA_MASSIMA and lo_vede:
+		return Vector3.ZERO
+	if not _uscita.is_empty():
+		var fuori := Vector3(_uscita[0].x - global_position.x, 0.0, _uscita[0].z - global_position.z)
+		if fuori.length() > 0.35 and _preciso > 0.0:
+			_stava_camminando = true
+			return fuori.normalized()
+		_uscita.remove_at(0)
+		if _uscita.is_empty() or _preciso <= 0.0:
+			_uscita.clear()
+			ricomincia_il_cammino()
 		return Vector3.ZERO
 	var passo := _prossimo_passo()
 	if passo.length_squared() < 0.04:
