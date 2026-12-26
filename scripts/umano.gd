@@ -41,6 +41,7 @@ var _assetto: Assetto
 var _giro := 0.0                 ## a che punto è il giro dei passi, 0-1
 var _muove := 0.0                ## 0 fermo, 1 in marcia
 var _indietro := false
+var _posto_marcia := Vector2(0, 2)   ## la marcia che si vede: quella vera, lisciata
 var _verso_marcia := 0.0         ## 0 avanti, 1 all'indietro, lisciato
 var _ritardo := 0.0              ## di quanto le gambe sono girate rispetto alla mira (radianti, + a sinistra)
 var _mira_di_prima := INF
@@ -102,7 +103,7 @@ func _costruisci() -> void:
 	_assetto.name = "Assetto"
 	_scheletro.add_child(_assetto)
 	_torsione = _assetto
-	_assetto.prepara(_dati_della_presa())
+	_assetto.prepara(_scheletro, _dati_della_presa())
 	# Albero e scheletro vanno avanti solo quando lo dice il ritmo (`_process`).
 	_scheletro.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	_in_mira = 0.0 if tiene_la_canna_in_su() else 1.0
@@ -241,7 +242,8 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	a.calcio = _rinculo * _rinculo
 	a.ondeggia = 0.12 * _muove * clampf(quanto / VELOCI[2], 0.0, 1.0) * cos(TAU * (_giro - 0.04)) \
 			* (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
-	a.piedi = clampf(1.0 - maxf(maxf(_in_aria, _in_balzo), _in_gesto) * 1.6, 0.0, 1.0)
+	a.piedi = maxf(maxf(_in_aria, _in_balzo), _in_gesto) < 0.55
+	a.fermo = _muove <= 0.0 and quanto < 0.1
 	a.braccia = 1.0 - _in_gesto
 	a.passo_giro = _passo_giro
 	a.resta_da_girare = -_ritardo
@@ -298,8 +300,14 @@ func _marcia_avanti(marcia: Vector2, quanto: float, a_terra: bool, delta: float)
 		var posto := verso * va * corda
 		if posto.length() < float(VELOCI[0]) * corda:
 			posto = verso * float(VELOCI[0]) * corda
-		_albero.set("parameters/avanti/blend_position", posto)
-		_albero.set("parameters/indietro/blend_position", posto)
+		if _muove <= 0.05 and a_terra:
+			# Si riparte: il sinistro è già davanti, è lui che regge mentre l'altro parte.
+			_posto_marcia = posto
+			_giro = 0.06 if not _indietro else 0.56
+		# Chi inverte la corsa non cambia gamba in un fotogramma.
+		_posto_marcia = _posto_marcia.lerp(posto, 1.0 - exp(-delta * 15.0))
+		_albero.set("parameters/avanti/blend_position", _posto_marcia)
+		_albero.set("parameters/indietro/blend_position", _posto_marcia)
 		var strada := lerpf(_strada_del_giro(GIRO_AVANTI, va), _strada_del_giro(GIRO_INDIETRO, va), _verso_marcia) * corda
 		if a_terra:
 			_giro = fposmod(_giro + quanto * delta / strada, 1.0)

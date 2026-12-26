@@ -22,7 +22,10 @@ const OSSA := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head",
 const APPOGGIA := 0.022
 const STACCA := 0.040
 ## Se il posto dove è inchiodato si allontana più di così da dove lo vuole l'animazione, il piede si lascia andare.
-const TIRA_FINO_A := 0.38
+const TIRA_FINO_A := 0.34
+## Allora fa un passetto: si alza, torna dove lo vuole l'animazione e si riappoggia (secondi; il secondo da fermo).
+const PASSETTO := 0.13
+const PASSETTO_FERMO := 0.22
 const TALLONE := 0.088
 const SUOLA := 0.027
 
@@ -35,7 +38,8 @@ const POSTO_MIRA := Vector3(-0.140, 0.040, 0.305)
 var mira_su := 0.0          ## la pendenza della mira, radianti, positiva in su
 var mira := 1.0             ## 0 in guardia, 1 in mira
 var braccia := 1.0          ## quanto le braccia le comanda il lanciadardi (0 nei gesti: esultanza, eliminazione)
-var piedi := 1.0            ## quanto valgono gli appoggi (0 in volo e nei gesti)
+var piedi := true           ## se gli appoggi valgono (no in volo, nel balzo e nei gesti)
+var fermo := false          ## chi sta fermo rimette i piedi in guardia, uno alla volta
 var spinta := Vector3.ZERO  ## l'accelerazione lisciata, m/s², nello spazio dello scheletro
 var calcio := 0.0           ## il contraccolpo dello sparo, 0-1
 var botta := 0.0            ## la piega del colpo incassato, con segno (molleggia)
@@ -56,17 +60,18 @@ var _impugna := []
 var _polso := []
 var _inchiodato := [false, false]
 var _posto := [Vector3.ZERO, Vector3.ZERO]   ## dove, nel mondo
-var _verso := [0.0, 0.0]                     ## verso dove guardava lo scheletro quando il piede ha toccato
+var _verso := [0.0, 0.0]                     ## verso dove guardava il piede quando ha toccato, nel mondo
 var _scarto := [Vector3.ZERO, Vector3.ZERO]
 var _giro_piede := [0.0, 0.0]
+var _passetto := [-1.0, -1.0]                ## a che punto è il passetto di recupero (0-1), o -1
+var _passetto_dura := [PASSETTO, PASSETTO]
 var _da_dove := [Vector3.ZERO, Vector3.ZERO]
 var _da_giro := [0.0, 0.0]
 var _spalle_calme := Vector3.INF
 
 
 ## I dati della presa, scritti nel file del corpo da chi lo ha cotto.
-func prepara(dati: Dictionary) -> void:
-	var s := get_skeleton()
+func prepara(s: Skeleton3D, dati: Dictionary) -> void:
 	for nome in OSSA:
 		var k := s.find_bone(nome)
 		_i.append(k)
@@ -141,10 +146,15 @@ func _componi(delta: float) -> void:
 		var avampiede := caviglia + df * _o[k + 3]
 		var tallone := caviglia + df * Vector3(0.0, -_alta_caviglia, -TALLONE)
 		var basso := minf(avampiede.y - SUOLA, tallone.y)
-		_appoggia(lato, basso, avampiede, mondo, in_casa, giro_mondo, delta)
+		# Dove guarda il piede, nel mondo: è fermo anche quello, o il tallone spazza il pavimento attorno alla punta.
+		var guarda_li := df * Vector3.BACK
+		_appoggia(lato, basso, avampiede, mondo, in_casa, giro_mondo + atan2(guarda_li.x, guarda_li.z), delta)
 		var gira := Quaternion(Vector3.UP, _giro_piede[lato])
 		# Il piede gira attorno all'avampiede, che è quello che resta fermo.
 		caviglia = avampiede + gira * (caviglia - avampiede) + _scarto[lato]
+		# Mescolando due pose la gamba può finire sotto il pavimento: il piede ci si appoggia sopra.
+		if piedi and basso < 0.0:
+			caviglia.y -= basso
 		caviglie[lato] = caviglia
 		gambe.append([dt, dc, gira * df, ginocchio - anca, anca])
 
@@ -287,22 +297,27 @@ func _braccio(s: Skeleton3D, lato: int, k: int, _petto: Basis, clavicola: Quater
 
 
 ## Decide se il piede è a terra e di quanto va spostato perché resti dov'era.
-func _appoggia(lato: int, basso: float, avampiede: Vector3, mondo: Transform3D, in_casa: Transform3D, giro_mondo: float,
+func _appoggia(lato: int, basso: float, avampiede: Vector3, mondo: Transform3D, in_casa: Transform3D, giro_piede: float,
 		delta: float) -> void:
-	if piedi <= 0.0:
+	if not piedi:
 		_inchiodato[lato] = false
-		_scarto[lato] = Vector3.ZERO
-		_giro_piede[lato] = 0.0
+		_passetto[lato] = -1.0
+		_scarto[lato] *= exp(-delta * 20.0)
+		_giro_piede[lato] *= exp(-delta * 20.0)
 		return
 	if passo_giro >= 0.0:
-		_passo_sul_posto(lato, avampiede, mondo, in_casa, giro_mondo)
+		_passetto[lato] = -1.0
+		_passo_sul_posto(lato, avampiede, mondo, in_casa, giro_piede)
+		return
+	if float(_passetto[lato]) >= 0.0:
+		_fai_il_passetto(lato, delta)
 		return
 	if not _inchiodato[lato]:
 		if basso < APPOGGIA:
 			_inchiodato[lato] = true
 			# Si parte da dove il piede si vede adesso, scarto compreso: niente salti.
 			_posto[lato] = mondo * (avampiede + _scarto[lato])
-			_verso[lato] = giro_mondo + _giro_piede[lato]
+			_verso[lato] = giro_piede + _giro_piede[lato]
 		else:
 			var cala := exp(-delta * 13.0)
 			_scarto[lato] *= cala
@@ -311,26 +326,45 @@ func _appoggia(lato: int, basso: float, avampiede: Vector3, mondo: Transform3D, 
 	elif basso > STACCA:
 		_inchiodato[lato] = false
 		return
-	var qui := in_casa * (_posto[lato] as Vector3)
-	var di_quanto := qui - avampiede
+	var di_quanto := in_casa * (_posto[lato] as Vector3) - avampiede
 	di_quanto.y = 0.0
-	var gira := wrapf(float(_verso[lato]) - giro_mondo, -PI, PI)
-	if di_quanto.length() > TIRA_FINO_A or absf(gira) > 1.2:
-		_inchiodato[lato] = false
-		return
-	_scarto[lato] = di_quanto * piedi
-	_giro_piede[lato] = gira * piedi
-	correzione[lato] = di_quanto.length()
+	var gira := wrapf(float(_verso[lato]) - giro_piede, -PI, PI)
+	var lontano := di_quanto.length()
+	_scarto[lato] = di_quanto
+	_giro_piede[lato] = gira
+	correzione[lato] = lontano
+	var altro_a_posto: bool = float(_passetto[1 - lato]) < 0.0 and _inchiodato[1 - lato]
+	if lontano > TIRA_FINO_A or absf(gira) > 1.0:
+		_parti_col_passetto(lato, PASSETTO)
+	elif fermo and altro_a_posto and (lontano > 0.05 or absf(gira) > 0.16):
+		_parti_col_passetto(lato, PASSETTO_FERMO)
+
+
+func _parti_col_passetto(lato: int, dura: float) -> void:
+	_inchiodato[lato] = false
+	_passetto[lato] = 0.0
+	_passetto_dura[lato] = dura
+	_da_dove[lato] = _scarto[lato]
+	_da_giro[lato] = _giro_piede[lato]
+
+
+func _fai_il_passetto(lato: int, delta: float) -> void:
+	var u := float(_passetto[lato]) + delta / float(_passetto_dura[lato])
+	var da: Vector3 = _da_dove[lato]
+	var resta := 1.0 - smoothstep(0.0, 1.0, u)
+	_scarto[lato] = Vector3(da.x * resta, clampf(da.length() * 0.35, 0.03, 0.08) * sin(PI * minf(u, 1.0)), da.z * resta)
+	_giro_piede[lato] = float(_da_giro[lato]) * resta
+	_passetto[lato] = u if u < 1.0 else -1.0
 
 
 ## Girandosi sul posto i piedi si muovono uno alla volta: ognuno si alza, va dove starà a giro finito, e si riappoggia.
-func _passo_sul_posto(lato: int, avampiede: Vector3, mondo: Transform3D, in_casa: Transform3D, giro_mondo: float) -> void:
+func _passo_sul_posto(lato: int, avampiede: Vector3, mondo: Transform3D, in_casa: Transform3D, giro_piede: float) -> void:
 	var primo := 0 if resta_da_girare > 0.0 else 1
 	var u := clampf(passo_giro / 0.55 if lato == primo else (passo_giro - 0.42) / 0.55, 0.0, 1.0)
 	if passo_giro < 0.02 or not _inchiodato[lato]:
 		if not _inchiodato[lato]:
 			_posto[lato] = mondo * (avampiede + _scarto[lato])
-			_verso[lato] = giro_mondo + _giro_piede[lato]
+			_verso[lato] = giro_piede + _giro_piede[lato]
 			_inchiodato[lato] = true
 		_da_dove[lato] = _posto[lato]
 		_da_giro[lato] = _verso[lato]
@@ -338,8 +372,8 @@ func _passo_sul_posto(lato: int, avampiede: Vector3, mondo: Transform3D, in_casa
 	var arrivo := mondo * (gira * avampiede)
 	var t := smoothstep(0.0, 1.0, u)
 	_posto[lato] = (_da_dove[lato] as Vector3).lerp(arrivo, t)
-	_verso[lato] = lerp_angle(_da_giro[lato], giro_mondo + resta_da_girare, t)
+	_verso[lato] = lerp_angle(_da_giro[lato], giro_piede + resta_da_girare, t)
 	var di_quanto := in_casa * (_posto[lato] as Vector3) - avampiede
 	di_quanto.y = 0.075 * sin(PI * u)
 	_scarto[lato] = di_quanto
-	_giro_piede[lato] = wrapf(float(_verso[lato]) - giro_mondo, -PI, PI)
+	_giro_piede[lato] = wrapf(float(_verso[lato]) - giro_piede, -PI, PI)

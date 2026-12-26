@@ -54,6 +54,8 @@ var _camera: Camera3D
 var _vista := "lato"
 var _foto := ""
 var _ogni := 1
+var _sta_misurando := ""
+var _diario := false      ## stampa ogni piede che scivola piu' di 4 millimetri in un fotogramma
 var _passi := {}          ## {nome: [scivolate dei passi, in metri]}
 var _piede := [{}, {}]
 var _coperti := 0
@@ -67,6 +69,14 @@ class Finti extends Node:
 		return Vector2(leva.x, -leva.y)
 
 
+## Misura per ultimo, quando corpo e scheletro hanno finito il loro giro: è quello che si disegna.
+class Ultimo extends Node:
+	var chiama: Callable
+	func _process(_delta: float) -> void:
+		# In coda: `Skeleton3D.advance` applica i modificatori in differita, e la posa disegnata è quella.
+		chiama.call_deferred()
+
+
 func _initialize() -> void:
 	_lavora()
 
@@ -78,12 +88,20 @@ func _lavora() -> void:
 		if q.begins_with("vista="): _vista = q.trim_prefix("vista=")
 		if q.begins_with("foto="): _foto = q.trim_prefix("foto=")
 		if q.begins_with("ogni="): _ogni = int(q.trim_prefix("ogni="))
+		if q == "diario": _diario = true
+	await process_frame
 	var palco := Node3D.new()
 	root.add_child(palco)
 	palco.add_child(_luci())
 	palco.add_child(_pavimento())
 	_chi = Giocatore.new()
 	palco.add_child(_chi)
+	var ultimo := Ultimo.new()
+	ultimo.process_priority = 1000
+	ultimo.chiama = func() -> void:
+		if _sta_misurando != "":
+			_misura(_sta_misurando)
+	palco.add_child(ultimo)
 	_finti = Finti.new()
 	palco.add_child(_finti)
 	_chi.comandi = _finti
@@ -145,7 +163,7 @@ func _gira(scena: Dictionary) -> void:
 
 
 func _passo(nome: String, misura: bool) -> void:
-	await physics_frame
+	_sta_misurando = nome if misura else ""
 	await process_frame
 	_fotogrammi += 1
 	if _vista != "gioco":
@@ -154,8 +172,6 @@ func _passo(nome: String, misura: bool) -> void:
 		var mira := _chi.global_position + Vector3(0, 0.95, 0)
 		_camera.fov = 30.0
 		_camera.look_at_from_position(mira + verso * 4.6, mira)
-	if misura:
-		_misura(nome)
 	if _foto != "" and _fotogrammi % _ogni == 0 and nome != "prologo":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%s-%s-%04d.jpg" % [_foto, nome, _vista, _fotogrammi], 0.92)
@@ -182,7 +198,14 @@ func _misura(nome: String) -> void:
 				a_terra = true
 				if p.has("ultimo%d" % k):
 					var prima: Vector3 = p["ultimo%d" % k]
-					p["scivola%d" % k] = float(p.get("scivola%d" % k, 0.0)) + Vector2(qui.x - prima.x, qui.z - prima.z).length()
+					var fatto := Vector2(qui.x - prima.x, qui.z - prima.z).length()
+					p["scivola%d" % k] = float(p.get("scivola%d" % k, 0.0)) + fatto
+					if _diario and fatto > 0.004:
+						var a = _chi.corpo().get("_assetto")
+						print("  %s f%d %s %s: %.1f cm, alto %.1f cm, inchiodato %s, scarto %.1f cm, passetto %.2f, muove %.2f, aria %.2f, balzo %.2f, giro %.2f" % [
+								nome, _fotogrammi, v, ["punta", "tallone"][k], fatto * 100.0, (qui.y - _chi.global_position.y) * 100.0,
+								a.get("_inchiodato")[lato], (a.get("_scarto")[lato] as Vector3).length() * 100.0, a.get("_passetto")[lato],
+								_chi.corpo().get("_muove"), _chi.corpo().get("_in_aria"), _chi.corpo().get("_in_balzo"), _chi.corpo().get("_giro")])
 				p["ultimo%d" % k] = qui
 			else:
 				p.erase("ultimo%d" % k)
