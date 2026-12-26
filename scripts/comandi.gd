@@ -1464,6 +1464,8 @@ func _scalda_le_schermate() -> void:
 	var mappa := _mappa()
 	var angolo := Control.new()
 	angolo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Le tacche del colpo a segno sono righe, e le righe hanno un loro programma: era l'unico che si compilava in partita, al primo colpo.
+	angolo.draw.connect(func() -> void: angolo.draw_line(Vector2.ZERO, Vector2.ONE, Color(Visiera.GOMMA, 0.02), 1.0))
 	add_child(angolo)
 	move_child(angolo, 0)
 	var casco := CascoVisiera.new()

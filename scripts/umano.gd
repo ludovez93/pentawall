@@ -38,8 +38,9 @@ const GIRA_COI_PIEDI := deg_to_rad(40.0)
 const GIRO_SUL_POSTO := 0.34     ## secondi
 const BALZO := 0.34              ## secondi
 ## Un avversario si disegna tre volte (corpo, filo, contorno): cinque interi a sei metri sono duecentomila triangoli. Passano
-## alla versione da settemila verso i cinque metri a schermo pieno del telefono, invece che a quattordici: guardato, non si vede.
-const VERSIONE_LEGGERA := 0.3
+## subito a quella da settemila e fra i cinque e i sei metri a quella da quattromila, che prima arrivava a dieci (misurato a 1748
+## punti di larghezza; a schermo pieno del telefono succede una volta e mezza più in là): nella stessa posa lo scambio non si vede.
+const VERSIONE_LEGGERA := 0.15
 ## L'altezza della canna di chi gioca: in guardia quando non tira (`TIENE_LA_MIRA`), in mira al colpo.
 const VA_IN_MIRA := 22.0         ## 1/s: tre fotogrammi
 const TORNA_IN_GUARDIA := 4.5
