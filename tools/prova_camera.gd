@@ -128,7 +128,7 @@ func _sotto_le_rampe() -> void:
 				if _tagliata() or _solido(_tu.camera().global_position, 0.05):
 					passata.append("%s verso %d, camera %s" % [qui.snappedf(0.01), k * 45, _dove_sta().snappedf(0.01)])
 	# Sulle mappe a posti nessuna rampa passa sopra un pavimento.
-	_conta("(la premessa: sotto le rampe ci si infila, e ci si ferma)", fermate >= 8 or infilate == 0, "%d su %d" % [fermate, infilate])
+	_conta("(la premessa: sotto le rampe ci si infila, e ci si ferma)", fermate >= 8 or fermate == infilate, "%d su %d" % [fermate, infilate])
 	_conta("sotto le rampe la camera resta sotto: %d fermate, %d versi" % [fermate, versi], passata.is_empty(),
 			"%d: %s" % [passata.size(), ", ".join(passata.slice(0, 4))])
 

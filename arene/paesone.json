@@ -2789,6 +2789,24 @@
    "base": 3.3000000000000003
   },
   {
+   "nome": "la scala dei fiori",
+   "posto": "MERCATO",
+   "da": [
+    31.6,
+    19.8
+   ],
+   "a": [
+    31.6,
+    13.2
+   ],
+   "larghezza": 2.8,
+   "quota_da": 0,
+   "quota_a": 3.6,
+   "tinta": "mercato",
+   "piena": false,
+   "base": -0.3
+  },
+  {
    "nome": "la scala del soppalco",
    "posto": "MERCATO",
    "da": [
@@ -6677,10 +6695,10 @@
    "tipo": "parapetto",
    "centro": [
     27.42,
-    22.3
+    22.55
    ],
    "misura": [
-    5.0,
+    5.5,
     0.36
    ],
    "quota": 7.2,
@@ -6694,10 +6712,10 @@
    "tipo": "parapetto",
    "centro": [
     27.42,
-    27.9
+    28.05
    ],
    "misura": [
-    0.6,
+    0.3,
     0.36
    ],
    "quota": 7.2,
@@ -6744,11 +6762,11 @@
    "posto": "MERCATO",
    "tipo": "parapetto",
    "centro": [
-    29.9,
+    28.9,
     13.1
    ],
    "misura": [
-    4.6,
+    2.6,
     0.24
    ],
    "quota": 3.6,
@@ -6761,11 +6779,11 @@
    "posto": "MERCATO",
    "tipo": "parapetto",
    "centro": [
-    34.7,
+    33.9,
     13.1
    ],
    "misura": [
-    0.2,
+    1.8,
     0.24
    ],
    "quota": 3.6,
@@ -11568,6 +11586,346 @@
    "tinta": "mercato"
   },
   {
+   "nome": "la scala dei fiori, ringhiera della scala",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    19.47
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": -0.17,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 2",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    18.81
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 0.19,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 3",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    18.15
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 0.55,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 4",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    17.49
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 0.91,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 5",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    16.83
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 1.27,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 6",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    16.17
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 1.63,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 7",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    15.51
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 1.99,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 8",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    14.85
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 2.35,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 9",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    14.19
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 2.71,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 10",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    30.28,
+    13.53
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 3.07,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 11",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    19.47
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": -0.17,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 12",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    18.81
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 0.19,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 13",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    18.15
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 0.55,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 14",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    17.49
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 0.91,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 15",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    16.83
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 1.27,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 16",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    16.17
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 1.63,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 17",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    15.51
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 1.99,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 18",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    14.85
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 2.35,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 19",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    14.19
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 2.71,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
+   "nome": "la scala dei fiori, ringhiera della scala 20",
+   "posto": "MERCATO",
+   "tipo": "parapetto",
+   "centro": [
+    32.92,
+    13.53
+   ],
+   "misura": [
+    0.66,
+    0.26
+   ],
+   "quota": 3.07,
+   "alto": 1.47,
+   "giro": 90.0,
+   "tinta": "mercato"
+  },
+  {
    "nome": "la scala del pontile, ringhiera della scala",
    "posto": "FIUME",
    "tipo": "parapetto",
@@ -13476,11 +13834,11 @@
    "nome": "il terrazzo della gronda, orlo 1",
    "da": [
     27.6,
-    25.1
+    25.6
    ],
    "a": [
     27.6,
-    27.35
+    27.85
    ],
    "quota": 7.2,
    "atterra_a": 0.0
@@ -18175,11 +18533,11 @@
    "posto": "MERCATO",
    "tipo": "bancarella",
    "dove": [
-    31.0,
-    17.4
+    45.0,
+    25.6
    ],
    "quota": 0.0,
-   "giro": 26,
+   "giro": 90,
    "scala": 1.0,
    "tinta": "mercato",
    "solidi": [
@@ -18283,11 +18641,11 @@
    "posto": "MERCATO",
    "tipo": "carro",
    "dove": [
-    30.4,
-    23.6
+    35.6,
+    17.4
    ],
    "quota": 0.0,
-   "giro": -24,
+   "giro": 84,
    "scala": 1.0,
    "tinta": "mercato",
    "solidi": [
@@ -20950,10 +21308,10 @@
   {
    "nome": "TORRE 3",
    "dove": [
-    45.6,
-    -33.6
+    49.4,
+    -30.4
    ],
-   "quota": 7.2,
+   "quota": 10.8,
    "giro": 90.0,
    "posto": "TORRE"
   },
