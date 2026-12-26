@@ -226,6 +226,7 @@ func _la_freccia_porta_alla_palla_e_poi_alla_porta() -> void:
 	_conta("e non manda mai dentro a un muro", nel_muro == 0, "%d volte" % nel_muro)
 	# La palla indicata la prende un altro: la freccia passa subito a una libera, non gli corre dietro.
 	await _porta(tu, Vector3(0, 0, -24))
+	await _a_mani_vuote(tu)
 	_arena.guida().spegni()
 	_arena.guida().aggiorna(_arena, 1.0)
 	var indicata := _arena.guida().palla
@@ -421,6 +422,7 @@ func _colpito_le_perde() -> void:
 	var viola := palle.palle()[5]
 	await _attendi(func() -> bool: return rossa.libera(), 3000)
 	await _porta(tu, Vector3(0, 0, -24))
+	await _a_mani_vuote(tu)
 	await _ferma(rossa, tu.global_position + Vector3(0, 0.4, 0))
 	await _ferma(viola, tu.global_position + Vector3(0, 0.4, 0))
 	await _attendi(func() -> bool: return palle.portate_da(tu).size() >= 2, 2000)
@@ -711,6 +713,8 @@ func _a_facile_solo_chi_porta() -> void:
 	palle.lascia_tutte(tu)
 	await _porta(tu, Vector3(0, 0, -24))
 	await _porta(bot, Vector3(6, 0, -24))
+	await _a_mani_vuote(tu)
+	await _a_mani_vuote(bot)
 	_conta("a facile, nella palla, chi non porta palle non lo sceglie nessuno",
 			_arena.call("_chi_attaccare", bot) == null, str(_arena.call("_chi_attaccare", bot)))
 	var blu := palle.palle()[0]
@@ -733,6 +737,20 @@ func _a_facile_solo_chi_porta() -> void:
 func _ferma(palla: Palla, dove: Vector3) -> void:
 	palla.in_campo_da(dove, Vector3.ZERO, null, -10.0)
 	await physics_frame
+
+
+## Chi arriva in un posto può trovarci una palla per terra e raccoglierla senza volere: da lì in poi la prova parlava
+## di un'altra situazione (i suoi rossi rari, uno su dodici, trovati il 26/12/2026). Quelle che ha e quelle vicine
+## vanno ai cannoni, da dove tornano sempre in campo.
+func _a_mani_vuote(chi: Node3D) -> void:
+	var palle := _arena.palle()
+	var lontano := palle.cannoni()[0]
+	for c in palle.cannoni():
+		if c.distance_to(chi.global_position) > lontano.distance_to(chi.global_position):
+			lontano = c
+	for palla in palle.palle():
+		if palla.portata_da == chi or (palla.libera() and palla.global_position.distance_to(chi.global_position) < 6.0):
+			await _ferma(palla, lontano + Vector3(0, 0.6, 0))
 
 
 func _porta(corpo: Node3D, piedi: Vector3) -> void:
