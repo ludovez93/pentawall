@@ -1134,10 +1134,10 @@ func _costruisci() -> void:
 	# Il blaster della prima persona: lo stesso giocattolo che il corpo tiene in
 	# mano, davanti agli occhi. Sta nell'anima del gioco del 1999 e resta.
 	_arma = Node3D.new()
-	var blaster: Node3D = (load(Corpo.BLASTER) as PackedScene).instantiate()
+	var blaster := Umano.lanciadardi()
 	# Nel file guarda verso +Z: girato, la bocca va avanti.
 	blaster.rotation_degrees = Vector3(0, 180, 0)
-	blaster.scale = Vector3.ONE * 0.62
+	blaster.scale = Vector3.ONE * 0.74
 	_arma.add_child(blaster)
 
 	_testa = Node3D.new()

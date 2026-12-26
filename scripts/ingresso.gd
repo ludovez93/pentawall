@@ -545,8 +545,6 @@ static func _la_comparsa() -> Corpo:
 	# E la sagoma del RADAR (tappa 11, blocco B), l'unico shader nuovo dei potenziamenti:
 	# il velo del FANTASMA è lo shader del contorno, già qui sopra.
 	comparsa.radar(true, Potenziamenti.TIPI["radar"]["colore"])
-	# La copia a puntini: finché tutti erano pupazzi la scaldava il corpo di chi gioca, che adesso è un'altra pelle.
-	comparsa.prepara_a_diradarsi(true)
 	return comparsa
 
 

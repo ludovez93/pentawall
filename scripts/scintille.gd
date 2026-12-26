@@ -10,7 +10,7 @@ extends Node3D
 ##   e torna (l'impronta). Nella vasca saltano le palline;
 ## - **il colpo su un concorrente**: lo schizzo ha i colori di chi l'ha preso, lo scoppio quelli di
 ##   chi l'ha tirato. Così anche da lontano si legge chi ha preso chi;
-## - **l'uscita**: il concorrente si gonfia, e scoppia in palline e pezzi di gomma dei suoi colori;
+## - **l'uscita**: il concorrente cade (`Caduto`), e scoppia in palline e pezzi di gomma dei suoi colori;
 ## - la ricomparsa e la presa di un potenziamento, come prima.
 ##
 ## Tutto **in riserva**, costruito all'apertura della scena e prestato a giro: niente nasce durante la
@@ -80,7 +80,7 @@ func _ready() -> void:
 	_riserva("ricomparsa", _fai_ricomparsa)
 	_riserva("presa", _fai_presa)
 	_prepara_le_impronte()
-	_prepara_i_gonfi()
+	_prepara_i_caduti()
 
 
 func _exit_tree() -> void:
@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 		particelle.restart()
 	_da_accendere.clear()
 	_muovi_le_impronte(delta)
-	_muovi_i_gonfi(delta)
+	_spegni_chi_si_scalda()
 
 
 # ------------------------------------------------------------------ chi le chiama
@@ -148,11 +148,10 @@ static func spento(dove: Vector3, normale: Vector3) -> void:
 		attivo._accendi("spento", dove, normale, ARIA)
 
 
-## **L'uscita**: dov'era il corpo resta un gonfiabile coi suoi colori, che si gonfia e scoppia. Il
-## corpo vero intanto è già altrove.
+## **L'uscita**: dov'era il corpo ne resta uno uguale che cade e poi scoppia. Quello vero intanto è già altrove.
 static func uscita(corpo: Corpo) -> void:
 	if attivo != null and corpo != null:
-		attivo._gonfia(corpo)
+		(attivo._caduti[corpo.chi] as Caduto).cadi(corpo as Umano)
 
 
 ## Qualcuno tocca terra dopo un volo: nella vasca saltano le palline, altrove niente.
@@ -174,14 +173,14 @@ static func presa(dove: Vector3, colore: Color) -> void:
 ## **Scalda tutto** all'apertura della scena: la prima volta che una cosa si disegna il motore
 ## prepara il suo shader e la sua forma, ed è un fotogramma lento proprio sul primo colpo
 ## (`LEARNED.md` § 26 e 27). Se ne accende uno per tipo davanti alla camera, **trasparente**; le
-## impronte e i corpi gonfi grandi meno di un pixel.
+## impronte grandi meno di un pixel.
 func scalda(camera: Camera3D) -> void:
 	if camera == null:
 		return
 	var dove := camera.global_position - camera.global_transform.basis.z * 0.6
 	for nome in _riserve:
 		_accendi(String(nome), dove, Vector3.UP, Color(1, 1, 1, 0))
-	for pezzo: MeshInstance3D in _impronte + _gonfi.values():
+	for pezzo: MeshInstance3D in _impronte:
 		pezzo.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.0005), dove)
 		pezzo.visible = true
 	_da_spegnere = 4
@@ -444,69 +443,29 @@ func _muovi_le_impronte(delta: float) -> void:
 
 # ------------------------------------------------------------------ l'uscita
 
-## Quanto ci mette a gonfiarsi prima di scoppiare: otto fotogrammi, quanto basta a vederlo.
-const SI_GONFIA := 0.13
-## Uno per concorrente: la sua mesh, senza ossa, sta a braccia larghe come un pupazzo gonfiabile.
-var _gonfi := {}
-var _vita_gonfi := {}
-var _posto_gonfi := {}
-## Chi è umano non si gonfia: cade (`Caduto`).
+## Chi è fuori cade dov'era (`Caduto`), e poi scoppia in aria: uno per concorrente, preparato all'apertura.
 var _caduti := {}
 ## Fotogrammi che mancano a spegnere quello che si è acceso solo per scaldarlo.
 var _da_spegnere := 0
 
 
-func _prepara_i_gonfi() -> void:
-	for nome: String in Corpo.FACCE:
-		if Umano.CHI.has(nome):
-			var caduto := Caduto.crea(nome)
-			add_child(caduto)
-			caduto.finito.connect(func(dove: Vector3) -> void: _scoppia_il_gonfio(nome, dove))
-			_caduti[nome] = caduto
-			continue
-		_gonfi[nome] = _pezzo(Corpo.mesh_di(nome), null)
-		_vita_gonfi[nome] = 0.0
+func _prepara_i_caduti() -> void:
+	for nome: String in Corpo.PERSONAGGI:
+		var caduto := Caduto.crea(nome)
+		add_child(caduto)
+		caduto.finito.connect(func(dove: Vector3) -> void: _scoppia_chi_e_fuori(nome, dove))
+		_caduti[nome] = caduto
 
 
-func _gonfia(corpo: Corpo) -> void:
-	if _caduti.has(corpo.chi):
-		(_caduti[corpo.chi] as Caduto).cadi(corpo as Umano)
-		return
-	_vita_gonfi[corpo.chi] = SI_GONFIA
-	_posto_gonfi[corpo.chi] = Transform3D(corpo.global_transform.basis.orthonormalized()
-			* Basis(Vector3.UP, PI), corpo.global_position)
-	(_gonfi[corpo.chi] as MeshInstance3D).visible = true
-	_gonfialo(corpo.chi, 0.0)
-
-
-func _muovi_i_gonfi(delta: float) -> void:
+func _spegni_chi_si_scalda() -> void:
 	if _da_spegnere > 0:
 		_da_spegnere -= 1
 		if _da_spegnere == 0:
-			for pezzo: MeshInstance3D in _impronte + _gonfi.values():
+			for pezzo: MeshInstance3D in _impronte:
 				pezzo.visible = false
-	for nome: String in _gonfi:
-		if _vita_gonfi[nome] <= 0.0:
-			continue
-		_vita_gonfi[nome] -= delta
-		if _vita_gonfi[nome] > 0.0:
-			_gonfialo(nome, 1.0 - _vita_gonfi[nome] / SI_GONFIA)
-			continue
-		(_gonfi[nome] as MeshInstance3D).visible = false
-		_scoppia_il_gonfio(nome, (_posto_gonfi[nome] as Transform3D).origin + Vector3(0, 1.05, 0))
 
 
-## Si allarga più di quanto si alza, e si stacca da terra: è pieno d'aria.
-func _gonfialo(nome: String, t: float) -> void:
-	var quanto := 1.0 - (1.0 - t) * (1.0 - t)
-	var posto: Transform3D = _posto_gonfi[nome]
-	var largo := lerpf(0.95, 1.62, quanto)
-	var scala := Vector3(largo, lerpf(0.90, 1.22, quanto), largo) * Corpo.SCALA
-	(_gonfi[nome] as MeshInstance3D).global_transform = Transform3D(posto.basis * Basis.from_scale(scala),
-			posto.origin + Vector3(0, 0.16 * quanto, 0))
-
-
-func _scoppia_il_gonfio(nome: String, dove: Vector3) -> void:
+func _scoppia_chi_e_fuori(nome: String, dove: Vector3) -> void:
 	_di_faccia(_accendi("botto", dove, Vector3.UP, Color.WHITE, _colori_della_divisa(nome)))
 	_accendi("aria", dove, Vector3.UP, ARIA)
 	_scoppia(dove, SCOPPI[nome], SCOPPIO_USCITA, QUOTA_USCITA)

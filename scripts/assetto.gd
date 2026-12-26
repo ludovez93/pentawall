@@ -1,5 +1,5 @@
 class_name Assetto
-extends Torsione
+extends SkeletonModifier3D
 
 ## **L'assetto di un corpo umano** (tappa 19, passo S2): quello che un'animazione già scritta non può sapere.
 ##
@@ -35,6 +35,7 @@ const POSTO_MIRA := Vector3(-0.172, 0.034, 0.300)
 
 # --------------------------------------------- quello che dice il corpo, a ogni fotogramma
 
+var angolo := 0.0           ## di quanto il petto è girato rispetto alle gambe (positivo a sinistra, come attorno a +Y)
 var mira_su := 0.0          ## la pendenza della mira, radianti, positiva in su
 var mira := 1.0             ## 0 in guardia, 1 in mira
 var braccia := 1.0          ## quanto le braccia le comanda il lanciadardi (0 nei gesti: esultanza, eliminazione)
@@ -162,6 +163,7 @@ func _componi(delta: float) -> void:
 	# ------------------------------------------------ dove devono andare le caviglie
 	var mondo := s.global_transform
 	var in_casa := mondo.affine_inverse()
+	var alto := mondo.basis.y.length()          # la statura: le quote del mondo, viste da dentro il corpo
 	var giro_mondo := mondo.basis.get_euler().y
 	var caviglie := [Vector3.ZERO, Vector3.ZERO]
 	var gambe := []
@@ -190,16 +192,16 @@ func _componi(delta: float) -> void:
 		var voluta := 0.0
 		var verso_pendio := Quaternion.IDENTITY
 		if piedi and float(suolo[lato]) != INF:
-			voluta = clampf(float(suolo[lato]) - mondo.origin.y, -0.60, 0.45)
+			voluta = clampf((float(suolo[lato]) - mondo.origin.y) / alto, -0.60, 0.45)
 			verso_pendio = Quaternion(Vector3.UP, (in_casa.basis * (pendio[lato] as Vector3)).normalized())
 		var presto := 1.0 - exp(-delta * (60.0 if _inchiodato[lato] else 16.0))
 		if _inchiodato[lato] and float(suolo[lato]) != INF:
 			# Piantato: la sua quota è nel mondo, non nel corpo che intanto sale. Appena tocca finisce di arrivarci.
 			_alto[lato] = lerpf(_alto[lato], float(suolo[lato]), presto)
-			_quota[lato] = clampf(float(_alto[lato]) - mondo.origin.y, -0.75, 0.60)
+			_quota[lato] = clampf((float(_alto[lato]) - mondo.origin.y) / alto, -0.75, 0.60)
 		else:
 			_quota[lato] = lerpf(_quota[lato], voluta, presto)
-			_alto[lato] = mondo.origin.y + float(_quota[lato])
+			_alto[lato] = mondo.origin.y + float(_quota[lato]) * alto
 		_pende[lato] = (_pende[lato] as Quaternion).slerp(verso_pendio, presto)
 		caviglia = avampiede + _scarto[lato] + (_pende[lato] as Quaternion) * (caviglia - avampiede - _scarto[lato])
 		caviglia.y += _quota[lato]

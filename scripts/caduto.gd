@@ -2,7 +2,7 @@ class_name Caduto
 extends Node3D
 
 ## **Chi è eliminato cade** (tappa 19, passo S2, fermata 2; deciso il 26/12/2026): dov'era resta per un secondo il suo
-## corpo che cede e finisce a terra, e poi scoppia in aria come i pupazzi. È **solo da guardare**: niente urti, niente
+## corpo che cede e finisce a terra, e poi scoppia in aria. È **solo da guardare**: niente urti, niente
 ## colpi, e chi è uscito è già altrove da quando il colpo l'ha preso — regole e rientro non cambiano di un fotogramma.
 ##
 ## È un secondo `Umano`, uno per personaggio, preparato all'apertura e spento finché non serve.

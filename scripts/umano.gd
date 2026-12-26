@@ -1,11 +1,12 @@
 class_name Umano
 extends Corpo
 
-## **Un concorrente umano** (tappa 19, passo S2): un atleta con casco e tuta al posto del pupazzo, dietro la stessa
-## porta di `Corpo` — chi lo usa non si accorge di niente.
+## **Un concorrente umano** (tappa 19): un atleta con casco e tuta, dietro la porta di `Corpo`.
 ##
-## Il corpo, lo scheletro (22 ossa che si muovono) e le animazioni stanno in un file per personaggio
-## (`assets/models/umani/umano-<chi>.glb`, fatto da `ricerca-grezza/stato-2026-12-25/tappa19/attrezzi-s2`).
+## I sei corpi stanno **sullo stesso scheletro**: 22 ossa che si muovono, le stesse giunture (cambia solo la larghezza
+## delle spalle) e una scala sola a testa, `STATURA`. Perciò i movimenti sono un file per tutti (`umano-movimenti.glb`),
+## il lanciadardi pure (`lanciadardi.glb`), e ogni corpo è una mesh con la sua fotografia. Li fanno gli attrezzi di
+## `ricerca-grezza/stato-2026-12-25/tappa19/attrezzi-s3`.
 ##
 ## **Il passo va con la strada fatta, non col tempo.** Ogni andatura è lunga un giro di passi, e il gioco porta avanti il
 ## giro di quanti metri il corpo ha fatto davvero (`_strada_del_giro`): il piede a terra scorre indietro esattamente
@@ -13,8 +14,11 @@ extends Corpo
 ## che tiene fermo il piede dove ha toccato.
 
 const UMANI := "res://assets/models/umani/"
-## Chi è già umano. Gli altri restano pupazzi finché non tocca a loro.
-const CHI := {"TU": "umano-tu"}
+## Chi è chi: il file del corpo e della sua fotografia.
+const CHI := {"TU": "umano-tu", "BRACE": "umano-brace", "QUARZO": "umano-quarzo", "LAMPO": "umano-lampo",
+	"NEBBIA": "umano-nebbia", "TORO": "umano-toro"}
+## Quanto è alto ognuno rispetto a TU (1,79 m senza casco), come nella tavola: `pose_sei.py`.
+const STATURA := {"TU": 1.0, "BRACE": 0.95, "QUARZO": 0.985, "LAMPO": 1.05, "NEBBIA": 0.92, "TORO": 1.04}
 
 ## Le tre andature cotte: a che velocità sono state disegnate (m/s) e quanti metri fa un giro di passi, in avanti
 ## e all'indietro (`passi.py`: se cambiano là, cambiano qui).
@@ -64,29 +68,63 @@ var _in_mira := 1.0
 
 
 ## La pelle di un umano: una sola fotografia, coi colori e, nell'alfa, quanto è opaco ogni punto (casco e visiera
-## lucidi, stoffa no). Una per personaggio, per tutto il gioco.
+## lucidi, stoffa no). Una per personaggio, per tutto il gioco; `rada` è la stessa a puntini.
 static var _pelli := {}
 
-static func pelle_di(nome: String) -> StandardMaterial3D:
-	if not _pelli.has(nome):
-		var m := StandardMaterial3D.new()
-		var foto: Texture2D = _leggi(UMANI + String(CHI[nome]) + ".png")
-		m.albedo_texture = foto
-		m.roughness_texture = foto
-		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
-		m.roughness = 1.0
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_pelli[nome] = m
-	return _pelli[nome]
+static func pelle_di(nome: String, rada := false) -> ShaderMaterial:
+	var chiave := nome + ("_rada" if rada else "")
+	if not _pelli.has(chiave):
+		var m := ShaderMaterial.new()
+		m.shader = _leggi(UMANI + ("umano_rado.gdshader" if rada else "umano.gdshader"))
+		m.set_shader_parameter(&"pelle", _leggi(UMANI + String(CHI[nome]) + ".png"))
+		m.set_shader_parameter(&"cielo", _leggi(UMANI + "riflesso.png"))
+		_pelli[chiave] = m
+	return _pelli[chiave]
+
+
+## I movimenti di tutti, coi dati della presa scritti da chi li ha cotti (`corpi_nudi.py`).
+static var _movimenti: AnimationLibrary = null
+static var _presa := {}
+
+static func _leggi_i_movimenti() -> void:
+	if _movimenti != null:
+		return
+	var file := (_leggi(UMANI + "umano-movimenti.glb") as PackedScene).instantiate()
+	for nodo in _tutti(file):
+		if nodo.has_meta(&"extras") and (nodo.get_meta(&"extras") as Dictionary).has("impugna_l"):
+			_presa = nodo.get_meta(&"extras")
+	_movimenti = (file.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation_library(&"")
+	for nome in _movimenti.get_animation_list():
+		# Girano in tondo il fermo e le andature; salti, balzi e gesti si fanno una volta.
+		if nome == &"fermo" or String(nome).get_slice("_", 0) in NOMI:
+			_movimenti.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+	if _presa.is_empty():
+		push_error("umano-movimenti: mancano i dati della presa")
+	file.free()
+
+
+## Il lanciadardi, uno per tutti: la forma del suo file con la fotografia di TU, che in campo c'è sempre.
+static func lanciadardi() -> MeshInstance3D:
+	var file := (_leggi(UMANI + "lanciadardi.glb") as PackedScene).instantiate()
+	var pezzo := MeshInstance3D.new()
+	pezzo.name = "Lanciadardi"
+	for nodo in _tutti(file):
+		if nodo is MeshInstance3D:
+			pezzo.mesh = (nodo as MeshInstance3D).mesh
+	pezzo.set_surface_override_material(0, pelle_di("TU"))
+	file.free()
+	return pezzo
 
 
 # ------------------------------------------------------------------ costruzione
 
 func _costruisci() -> void:
+	_leggi_i_movimenti()
 	_modello = (_leggi(UMANI + String(CHI[chi]) + ".glb") as PackedScene).instantiate()
 	# Nel file guarda verso +Z; da noi avanti è −Z.
 	_modello.rotation.y = PI
-	_scala = 1.0
+	_scala = STATURA[chi]
+	_modello.scale = Vector3.ONE * _scala
 	_perno = Node3D.new()
 	_perno.name = "Perno"
 	add_child(_perno)
@@ -94,31 +132,26 @@ func _costruisci() -> void:
 	_scheletro = _modello.find_children("*", "Skeleton3D", true, false)[0]
 	for nodo in _modello.find_children("*", "MeshInstance3D", true, false):
 		(nodo as MeshInstance3D).set_surface_override_material(0, pelle_di(chi))
-	_blaster = _modello.find_child("Lanciadardi", true, false) as Node3D
-
-	var lettore := _modello.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-	_albero_degli_umani(lettore.get_animation_library(&""))
-	lettore.queue_free()
+	var mano := BoneAttachment3D.new()
+	mano.name = "Mano"
+	mano.bone_name = "hand_r"
+	_scheletro.add_child(mano)
+	var q: Array = _presa["arma_giro"]
+	var p: Array = _presa["arma_posto"]
+	_blaster = lanciadardi()
+	_blaster.transform = Transform3D(Basis(Quaternion(q[0], q[1], q[2], q[3]).normalized()), Vector3(p[0], p[1], p[2]))
+	mano.add_child(_blaster)
+	_albero_degli_umani(_movimenti)
 
 	_assetto = Assetto.new()
 	_assetto.name = "Assetto"
 	_scheletro.add_child(_assetto)
 	_torsione = _assetto
-	var dati := _dati_della_presa()
-	_assetto.prepara(_scheletro, dati)
-	_esulta_da = float(dati.get("esulta_da", 0.0))
+	_assetto.prepara(_scheletro, _presa)
+	_esulta_da = float(_presa.get("esulta_da", 0.0))
 	# Albero e scheletro vanno avanti solo quando lo dice il ritmo (`_process`).
 	_scheletro.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	_in_mira = 0.0 if tiene_la_canna_in_su() else 1.0
-
-
-## Come le mani tengono il lanciadardi: lo ha scritto nel file chi ha cotto il corpo.
-func _dati_della_presa() -> Dictionary:
-	for nodo in [_modello] + _tutti(_modello):
-		if nodo.has_meta(&"extras") and (nodo.get_meta(&"extras") as Dictionary).has("impugna_l"):
-			return nodo.get_meta(&"extras")
-	push_error("umano %s: nel file mancano i dati della presa" % chi)
-	return {}
 
 
 ## L'albero delle animazioni:
@@ -130,10 +163,6 @@ func _dati_della_presa() -> Dictionary:
 ##     balzo (quattro versi) ─────────────────────────────────────────┴ schivata ┐
 ##     gesto (esultanza, eliminazione) ───────────────────────────────────────────┴ gesto
 func _albero_degli_umani(libreria: AnimationLibrary) -> void:
-	for nome in libreria.get_animation_list():
-		# Girano in tondo il fermo e le andature; salti, balzi e gesti si fanno una volta.
-		if nome == &"fermo" or String(nome).get_slice("_", 0) in NOMI:
-			libreria.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
 	_albero = AnimationTree.new()
 	_albero.name = "Animazioni"
 	_albero.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -244,7 +273,7 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	a.mira = smoothstep(0.0, 1.0, _in_mira)
 	a.calcio = _rinculo * _rinculo
 	a.fase = _giro
-	a.corre = _muove * clampf(quanto / float(VELOCI[2]), 0.0, 1.0) * (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
+	a.corre = _muove * clampf(quanto / _scala / float(VELOCI[2]), 0.0, 1.0) * (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
 	# Finito il balzo o il gesto i piedi si piantano subito dove si vedono, e tornano in guardia a passetti.
 	# E chi tocca terra si pianta nello stesso fotogramma: a undici metri al secondo, un fotogramma sono venti centimetri.
 	a.piedi = a_terra and (_balzo < 0.0 or _in_balzo < 0.3) and _gesto == &""
@@ -289,8 +318,10 @@ func _gira_le_gambe(base: Basis, piano: Vector3, quanto: float, a_terra: bool, d
 		_passo_giro = -1.0
 
 
-## Il giro dei passi avanza dei metri fatti.
-func _marcia_avanti(marcia: Vector2, quanto: float, a_terra: bool, delta: float) -> void:
+## Il giro dei passi avanza dei metri fatti, misurati sulle gambe di chi corre: chi è più piccolo ne fa di più.
+func _marcia_avanti(marcia_vera: Vector2, quanto_vero: float, a_terra: bool, delta: float) -> void:
+	var marcia := marcia_vera / _scala
+	var quanto := quanto_vero / _scala
 	var vuole := clampf(quanto / float(VELOCI[0]), 0.0, 1.0) if a_terra else _muove
 	# Il passo parte e si ferma in fretta, ma mai di colpo: il resto lo tengono i piedi fermi.
 	_muove = move_toward(_muove, vuole, delta * 9.0)
@@ -396,7 +427,7 @@ func _cerca_il_suolo(a: Assetto, a_terra: bool) -> void:
 ## Di quanto i piedi stanno sotto al piano su cui si cammina: sulle scale il gradino che si vede è più in basso, e l'anello
 ## a terra deve starci sopra anche lui.
 func sotto_il_piano() -> float:
-	return _assetto.abbassato()
+	return _assetto.abbassato() * _scala
 
 
 ## Vicino a chi guarda, deciso dal ritmo dell'animazione (`_ogni`).
@@ -522,6 +553,7 @@ func _gesticola(delta: float) -> void:
 
 # ------------------------------------------------------------------ la bocca del lanciadardi
 
+## La punta, nello spazio del lanciadardi: è uno per tutti, si cerca una volta sola.
 static var _punta_umana := Vector3.INF
 
 func bocca() -> Vector3:
@@ -533,12 +565,3 @@ func bocca() -> Vector3:
 	if _da_quando_non_tira < TIENE_LA_MIRA and _in_mira < 0.95 and _in_gesto <= 0.0 and is_inside_tree():
 		return _assetto.bocca_in_mira(_punta_umana)[0]
 	return _blaster.global_transform * _punta_umana
-
-
-func _e_blaster(pezzo: Node) -> bool:
-	return _blaster != null and (pezzo == _blaster or _blaster.is_ancestor_of(pezzo))
-
-
-## Non serve più girare il lanciadardi nella mano: lo portano le braccia.
-func _punta_il_blaster(quanto: float) -> void:
-	_canna_su = quanto
