@@ -905,8 +905,9 @@ func _il_colpo_si_sente() -> void:
 ## che a zero il campo si ferma, la classifica si apre tutta e RIGIOCA riazzera.
 func _il_cronometro_chiude() -> void:
 	# Senza le tribune: la festa del podio (tappa 14) si fa davanti a loro, e un'arena che non
-	# le ha chiude subito sul podio. È la controprova di `prova_aspetto`, che con le tribune
-	# la festa la vuole. Si tolgono dalla scena e si rimettono alla fine.
+	# le ha finisce come GARA e PALLA, con due secondi di campo e la parola grande (26/12/2026).
+	# È la controprova di `prova_aspetto`, che con le tribune la festa la vuole. Si tolgono dalla
+	# scena e si rimettono alla fine.
 	var tribune := _arena.get_node_or_null("tribune")
 	if _di_oggi:
 		_conta("l'arena ha le tribune (la premessa della controprova qui sotto)", tribune != null)
@@ -938,9 +939,13 @@ func _il_cronometro_chiude() -> void:
 	_conta("e nessuno gioca più", fermi == (_arena.call("avversari") as Array).size(),
 			"%d ancora in gioco" % ((_arena.call("avversari") as Array).size() - fermi))
 	var comandi: Comandi = (_arena.call("giocatore") as Giocatore).comandi
+	_conta("senza tribune niente festa: il campo, con «TEMPO SCADUTO»", not bool(_arena.call("in_festa"))
+			and comandi.testo_parola() == "TEMPO SCADUTO" and not comandi.fine_aperta(), comandi.testo_parola())
+	scadenza = Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < scadenza and not comandi.fine_aperta():
+		await process_frame
+	_conta("poi la classifica finale", comandi.fine_aperta() and comandi.testo_parola() == "", "")
 	var dati := comandi.dati_della_fine()
-	_conta("senza tribune la classifica finale sale subito: niente festa",
-			not bool(_arena.call("in_festa")) and comandi.fine_aperta(), "")
 	_conta("dice perché è finita, e i punti, le eliminazioni e i colpi di tutti e sei",
 			# In una partita di pochi secondi capita di finire in due in testa: allora si legge la regola dei pari punti.
 			(String(dati.get("motivo", "")).begins_with("Tempo scaduto") or String(dati.get("motivo", "")).to_lower().contains("a pari punti"))
