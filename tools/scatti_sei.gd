@@ -76,6 +76,11 @@ func _lavora() -> void:
 								pezzo.lod_bias = quanto
 							await _scatta("versioni_%s_%.0f_%.1f" % [chi[i].personaggio, lontano, quanto], Vector3(1.2, 1.5, 11.2 + lontano),
 									Vector3(1.2, 1.15, 11.2), 60.0)
+			"folla":        # la vista più pesante del PAESE (`misura_vista`), con tutti e cinque davanti fra i sei e i nove metri
+				_metti(_arena.giocatore(), Vector3(-16.6, 0.1, 0.8), 0.0)
+				for i in chi.size():
+					_metti(chi[i], Vector3(-13.0 + 0.75 * i, 0.02, 0.9 + (i - 2) * 1.5), PI * 0.5)
+				await _scatta(nome, Vector3(-19.3, 2.0, 1.6), Vector3(-8.0, 1.3, 0.8), 60.0)
 			"podio":        # vuole mappa=palestra, dove ci sono le tribune
 				var chi_c_e: Array = _arena.get("_concorrenti")
 				for i in chi_c_e.size():
