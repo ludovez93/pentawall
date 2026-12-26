@@ -654,6 +654,9 @@ func annuncia(testo: String, dettaglio := "", quante := -1, durata := QuadroVisi
 	_tempo_avviso = durata if testo != "" else 0.0
 	if quante >= 0:
 		tacche(quante)
+	# Uno alla volta: il VIA! lascia il posto a quello che succede dopo.
+	if testo != "" and _tempo_fischio > 0.0:
+		_tempo_fischio = minf(_tempo_fischio, 0.1)
 	if PAROLE.has(testo):
 		_quadro.annuncia("")
 		_quadro.parola(testo, dettaglio, DURATA_PAROLA)
@@ -723,14 +726,17 @@ func guarda_gli_arrivi(accesi: bool) -> void:
 var _guarda := false
 
 
-func _accendi_i_comandi(accesi: bool) -> void:
+## `lascia`: le dita appoggiate si dimenticano. Fuori per un secondo no: il pollice sulla leva è ancora lì, e al
+## rientro si corre già (il pilota ci era rimasto fermo due secondi, 26/12/2026).
+func _accendi_i_comandi(accesi: bool, lascia := true) -> void:
 	if accesi:
 		for nodo in _spenti_dalla_festa:
 			if is_instance_valid(nodo):
 				nodo.visible = true
 		_spenti_dalla_festa.clear()
 		return
-	_lascia_tutto()
+	if lascia:
+		_lascia_tutto()
 	var da_spegnere: Array = [_disegno, _leva, _mirino]
 	for figlio in get_children():
 		if figlio is Button:
@@ -753,7 +759,8 @@ func fuori(dati: Dictionary) -> void:
 		return
 	_quadro.visible = false
 	_vignetta = 0.0
-	_accendi_i_comandi(false)
+	_spegni_i_punti()
+	_accendi_i_comandi(false, false)
 	_fuori.racconta(dati)
 
 
@@ -770,6 +777,7 @@ func metti_in_pausa() -> void:
 	if not _in_partita or _pausa.visible or _fine.visible or _fuori.visible or _in_festa:
 		return
 	_lascia_tutto()
+	_spegni_i_punti()
 	_pausa.ferma(_mappa(), _quadro.tempo, "Sei %d° con %s." % [_quadro.posto, _quadro.sotto.get_slice(" su ", 0)])
 	# Sotto il velo si vede il campo, non i comandi. Fuori e arrivo hanno già spento i loro.
 	_spenti_dalla_pausa.clear()
@@ -789,6 +797,13 @@ func riprendi() -> void:
 	for nodo in _spenti_dalla_pausa:
 		nodo.visible = true
 	_spenti_dalla_pausa.clear()
+
+
+## I punti che stavano salendo: sotto un velo resterebbero lì, fermi, dietro alle scritte.
+func _spegni_i_punti() -> void:
+	for voce in _etichette_volanti:
+		voce["vita"] = 0.0
+		(voce["etichetta"] as Label).visible = false
 
 
 func in_pausa() -> bool:

@@ -115,6 +115,7 @@ func _lavora() -> void:
 	await _la_parola_grande()
 	await _il_tasto_della_schivata()
 	await _il_fuoco_si_riempie()
+	await _fuori_per_un_secondo()
 	await _la_pausa()
 	await _le_preferenze()
 	_le_parole_della_fine()
@@ -529,6 +530,26 @@ func _il_fuoco_si_riempie() -> void:
 	await process_frame
 	_conta("lasciandolo parte il colpo, e il bottone si svuota", _comandi.fuoco_richiesto()
 			and _comandi.carica_del_fuoco() == 0.0, "pieno a %.2f" % _comandi.carica_del_fuoco())
+
+
+## **FUORI!** (tappa 20, C1): i tasti spariscono per un secondo, ma il pollice che spingeva la leva è ancora lì, e al
+## rientro spinge ancora; se si alza mentre si è fuori, la leva torna a zero.
+func _fuori_per_un_secondo() -> void:
+	var dati := {"chi": "TORO", "come": "Rientri con tre tacche piene.", "tacche": true, "per": 1.0}
+	_apri()
+	_manda(MotoreWeb.GIU, [[SINISTRO, Vector2(200, 500)]])
+	_manda(MotoreWeb.MUOVE, [[SINISTRO, Vector2(280, 500)]])
+	_comandi.fuori(dati)
+	await process_frame
+	_conta("fuori: si legge chi ti ha preso, e di tasti non ce n'è", _comandi.testo_di_fuori() == "Ti ha preso Toro"
+			and not _comandi.tasti_accesi(), _comandi.testo_di_fuori())
+	_comandi.fuori({})
+	_conta("al rientro il pollice che teneva la leva la tiene ancora", _comandi.movimento().x > 0.5
+			and _comandi.tasti_accesi(), str(_comandi.movimento()))
+	_comandi.fuori(dati)
+	_manda(MotoreWeb.SU, [[SINISTRO, Vector2(280, 500)]])
+	_comandi.fuori({})
+	_conta("controprova: alzato mentre si è fuori, al rientro la leva è a zero", _comandi.movimento() == Vector2.ZERO)
 
 
 ## **La pausa** (tappa 20, C1): ferma tutto, e per uscire si chiede. Fino a qui un tocco per sbaglio sull'icona in

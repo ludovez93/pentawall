@@ -22,7 +22,7 @@ extends SceneTree
 ## Uso (vuole la finestra):
 ##   godot --path . --resolution 1280x585 --fixed-fps 30
 ##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [senza_leva] [video] [avversari]
-##       [mappa=piana] [secondi=180]
+##       [mappa=piana] [secondi=180] [fino_in_fondo]
 ## Le mappe nuove si giocano solo nello SCONTRO. Su di loro il pilota dice anche **in che posti è
 ## passato**, e per quanto; e, su tutte, **il tempo più lungo senza un avversario in vista o a
 ## portata** (entro 15 m). `secondi` allunga la partita, che di suo è di un minuto.
@@ -39,13 +39,15 @@ extends SceneTree
 ##   due. In fondo, in GARA: quando si tocca la prima bandiera, quanti colpi si sono presi
 ##   prima, e la serie più fitta dallo stesso avversario in sei secondi;
 ## - **ogni bersaglio bonus preso**: chi, quanto, a che secondo; in fondo i punti dai dischi;
-## - **ogni cartello al centro** (l'annuncio grande), e in fondo quanti «COLPITO DA …» sono
-##   stati coperti da un altro prima dei loro 1,6 s e quanti «TI HANNO SUPERATO» sono
+## - **ogni cartello al centro** (l'annuncio grande), e in fondo quanti «TI HA COLPITO …» sono
+##   stati coperti da un altro prima dei loro 1,6 s e quanti «NON SEI PIÙ PRIMO» sono
 ##   usciti nel primo mezzo minuto: i due numeri del blocco F;
 ## - nello SCONTRO, **i secondi con almeno un avversario sullo schermo** (dentro
 ##   l'inquadratura e senza muri in mezzo) entro 15 m — dove si spegne il contorno — ed
 ##   entro 40 m, dove si spegne il nome nell'arena aperta. La distanza è quella della
 ##   camera dal mezzo del corpo, la stessa con cui l'avversario spegne contorno e nome.
+## `fino_in_fondo` non si ferma quando il pilota ha finito il suo: aspetta la schermata finale (in GARA i venti
+## secondi degli altri) e la guarda per qualche secondo.
 ## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da
 ## montare con ffmpeg a 30 al secondo. Il registratore di Godot (`--write-movie`) non va:
 ## scrive alla misura base del progetto, 1280 × 720, e taglia i lati dello schermo del
@@ -270,6 +272,13 @@ func _lavora() -> void:
 		_rosso = "il personaggio nascosto per %.1f s su %.0f (al massimo %.1f)" % [_senza_corpo, _tempo,
 				NASCOSTO_AL_MASSIMO * _tempo / 60.0]
 	_alza_tutto()
+	if argomenti.has("fino_in_fondo"):
+		var attesa := 0.0
+		while attesa < 30.0 and not _comandi.fine_aperta():
+			attesa += root.get_process_delta_time()
+			await process_frame
+		_diario("schermata finale: %s" % str(_comandi.dati_della_fine().get("motivo", "non c'è")))
+		await _riposa(75)
 	await _riposa(20)
 	_fine("", modalita_di_prima)
 
@@ -897,21 +906,21 @@ func _guarda_il_cartello() -> void:
 	_resta_annuncio = resta
 
 
-## I due numeri del blocco F: i «COLPITO DA …» coperti da un altro cartello prima della
-## loro fine, e i «TI HANNO SUPERATO» del primo mezzo minuto.
+## I due numeri del blocco F: i «TI HA COLPITO …» coperti da un altro cartello prima della
+## loro fine, e i «NON SEI PIÙ PRIMO» del primo mezzo minuto.
 func _conto_dei_cartelli() -> String:
 	var colpito := 0
 	var coperti := 0
 	var superato := 0
 	for i in _annunci.size():
 		var testo := String(_annunci[i]["testo"])
-		if testo.begins_with("TI HANNO SUPERATO") and float(_annunci[i]["t"]) <= 30.0:
+		if testo.begins_with("NON SEI PIÙ PRIMO") and float(_annunci[i]["t"]) <= 30.0:
 			superato += 1
-		if testo.begins_with("COLPITO"):
+		if testo.begins_with("TI HA COLPITO"):
 			colpito += 1
 			if i + 1 < _annunci.size() and float(_annunci[i + 1]["t"]) - float(_annunci[i]["t"]) < 1.6:
 				coperti += 1
-	return "cartelli %d · «COLPITO…» coperti prima della fine: %d su %d · «TI HANNO SUPERATO» nei primi 30 s: %d" \
+	return "cartelli %d · «TI HA COLPITO…» coperti prima della fine: %d su %d · «NON SEI PIÙ PRIMO» nei primi 30 s: %d" \
 			% [_annunci.size(), coperti, colpito, superato]
 
 
