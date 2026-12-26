@@ -567,6 +567,10 @@ static func veste(arena: Arena) -> void:
 		elementi.clear()
 	if not grezzo:
 		await Vestito.metti_i_cotti(arena, c)
+		# Una mappa vestita tutta a stampi non ha più niente di grezzo: a passare lo stesso le sue seicento voci si perdeva mezzo
+		# secondo di attesa nella Home.
+		if (pianta["posti"] as Array).all(func(p: Dictionary) -> bool: return c.cotti.get(p["nome"]) is VestitoStampi.Tutti):
+			return
 	_pavimenti(arena, c)
 	_rampe(c)
 	await arena._respiro()

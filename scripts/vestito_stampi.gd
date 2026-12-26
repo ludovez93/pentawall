@@ -9,16 +9,20 @@ extends Resource
 ## - **Un isolato** è un quadrato di nove metri: una mesh sola, un pezzo solo per la scheda. Si mette insieme all'apertura con
 ##   operazioni già pronte del motore (una posa per un elenco di punti, un elenco in coda all'altro): nessun giro in GDScript
 ##   sui vertici. Disegnare gli stampi a istanze costava un pezzo per tipo e per isolato, e il tetto dei pezzi è duecento.
-## - **Le versioni leggere** sono altri triangoli sugli stessi vertici: da undici, ventisei e cinquantadue metri. Le sceglie
-##   Godot, da quanto è grande un punto dello schermo.
+## - **Le versioni leggere** sono altri triangoli sugli stessi vertici: da dieci, ventitré e quarantacinque metri. Le sceglie
+##   Godot; la distanza però è fissa, qualunque sia lo schermo (`Distanze`), perché da vicino hanno dei buchi: ci sta solo
+##   quello che da lì in poi si vede davvero.
 ## - Le cose a ridosso della camera si diradano come sempre (`Posti.Tratti`): stanno in testa alla loro mesh.
 ##
 ## I numeri stanno a piani — tutti i primi byte, poi tutti i secondi —, che compressi pesano la metà; `_piani` li rimette in fila.
 
 const CARTELLA := "res://arene/vestiti"
-## Quanto sbaglia ogni versione leggera, in metri: un punto e mezzo dello schermo a 11, 26 e 52 metri. A 2622 punti di larghezza
-## (l'iPhone) la scelta di Godot cade lì; con meno punti, più vicino, che è giusto.
-const LIVELLI: Array[float] = [0.0105, 0.025, 0.05]
+## L'errore di ogni versione leggera come lo vuole Godot, in metri, perché a `LARGO` punti di schermo (l'iPhone) la scelta cada
+## a 9 metri e mezzo, 23 e 45. Sono cotte per 11, 26 e 52, con dentro quello che si vede da un settimo più vicino: di più non si
+## può anticipare, o si aprono i buchi.
+const LIVELLI: Array[float] = [0.0091, 0.022, 0.0431]
+const LARGO := 2622.0
+const ISOLATO := &"isolato"
 
 @export var impronta := ""
 ## I posti già vestiti: gli altri restano grezzi.
@@ -47,7 +51,7 @@ static func della_mappa(mappa: String) -> VestitoStampi:
 	return v
 
 
-## Mette in campo gli isolati, uno per fotogramma dietro l'ingresso, e segna al cantiere quello che non deve più disegnare.
+## Mette in campo gli isolati e segna al cantiere quello che non deve più disegnare.
 static func metti(arena: Arena, c: Posti.Cantiere) -> void:
 	var v := della_mappa(arena.mappa_aperta())
 	if v == null:
@@ -62,13 +66,48 @@ static func metti(arena: Arena, c: Posti.Cantiere) -> void:
 	await arena._respiro()
 	for i in v.isolati.size():
 		_un_isolato(arena, v, v.isolati[i], forme)
-		if i % 3 == 2:
-			await arena._respiro()
+		await respira(arena)
+	arena.add_child(Distanze.new())
 	for posto in v.posti:
 		c.cotti[posto] = Tutti.new()
 	if v.posti.size() == c.pianta["posti"].size():
 		c.cotti[Vestito.FUORI] = {}
 	Vestito._tabelloni(arena, c.pianta, Array(v.posti))
+
+
+## Dietro l'ingresso si lascia passare un fotogramma ogni tanto lavoro, non ogni tanti pezzi: duecento isolati a uno per
+## fotogramma erano tre secondi di attesa in più, quasi tutti fermi (misurato nel browser).
+const LAVORO := 9
+static var _da_quando := 0
+
+
+static func respira(arena: Arena) -> void:
+	if Time.get_ticks_msec() - _da_quando < LAVORO:
+		return
+	await arena._respiro()
+	_da_quando = Time.get_ticks_msec()
+
+
+## Godot sceglie la versione leggera a punti dello schermo: su uno schermo stretto la prenderebbe tre volte più vicino, dove le
+## mancano le facce che da lontano non si vedono. Questo nodo gli corregge la misura, e la distanza resta quella.
+class Distanze:
+	extends Node
+
+	func _enter_tree() -> void:
+		if not get_viewport().size_changed.is_connected(_misura):
+			get_viewport().size_changed.connect(_misura)
+		_misura.call_deferred()
+
+	func _exit_tree() -> void:
+		get_viewport().size_changed.disconnect(_misura)
+
+	func _misura() -> void:
+		if not is_inside_tree():
+			return
+		var quanto := LARGO / maxf(get_viewport().get_visible_rect().size.x if get_viewport() is SubViewport else float(get_window().size.x), 1.0)
+		for pezzo in get_parent().get_children():
+			if pezzo is MeshInstance3D and pezzo.has_meta(ISOLATO):
+				(pezzo as MeshInstance3D).lod_bias = quanto
 
 
 ## Al cantiere: di un posto vestito a stampi è già cotto tutto, senza l'elenco dei nomi.
@@ -140,6 +179,7 @@ static func _un_isolato(arena: Arena, v: VestitoStampi, isolato: Dictionary, for
 	pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pezzo.add_to_group(Giocattolo.GRUPPO)
 	pezzo.set_meta(Posti.GRUPPO, isolato["gruppo"])
+	pezzo.set_meta(ISOLATO, true)
 	var sua: String = v.luci[isolato["luce"]]
 	pezzo.material_override = Vestito.pelle(Vestito.PAESE_FRONDE if isolato["strato"] == "fronde" else Vestito.PAESE, sua)
 	if int(isolato["radi"]) > 0:

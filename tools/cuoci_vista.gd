@@ -81,6 +81,10 @@ func _lavora() -> void:
 	if Arena.mappa == "":
 		quit(1)
 		return
+	if VestitoStampi.della_mappa(Arena.mappa) != null:
+		printerr("questa mappa è vestita a stampi: i suoi gruppi sono gli isolati, duecento, e la tabella la scrive vista_grande.py")
+		quit(1)
+		return
 	Posti.registra = true
 	var arena: Arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)

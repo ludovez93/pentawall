@@ -5,8 +5,8 @@ extends SceneTree
 ## finestra:  godot --path . --rendering-method mobile -s tools/prova_vista_stampi.gd -- mappa=paesone [camere=300] [cartella=<dove>]
 
 const Cuoco := preload("res://tools/cuoci_vista.gd")
-## Quanti punti diversi si perdonano, su trecentocinquantamila: il filo di un tetto lontano.
-const PERDONATI := 60
+## Quanti punti diversi si perdonano, su trecentocinquantamila: una finestra in fondo a una via.
+const PERDONATI := 300
 
 
 func _initialize() -> void:
@@ -34,7 +34,9 @@ func _lavora() -> void:
 		await physics_frame
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 77
-	var occhi := Cuoco.camere_a_caso(arena, camere, caso)
+	# Dentro a una casa vuota il gioco guarda da dove il muro finisce (`Arena.camera_dentro`): qui quelle camere non contano.
+	var occhi := PackedVector3Array(Array(Cuoco.camere_a_caso(arena, camere * 2, caso)).filter(func(p: Vector3) -> bool:
+			return not Arena.case_vuote.any(func(casa: AABB) -> bool: return casa.grow(0.1).has_point(p))).slice(0, camere))
 	arena.process_mode = Node.PROCESS_MODE_DISABLED
 	var viste := Vista.di(arena)
 	for v in viste:

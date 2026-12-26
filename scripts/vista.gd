@@ -132,7 +132,7 @@ func _leggi(arena: Node, tabella: Dictionary) -> void:
 		_piano = _piani.size() / ((tabella["gruppi"] as Array).size() + 1)
 	# Strette (26/12/2026): le celle di una mappa grande erano 130 mila lettere nel pacchetto, e ne restano quindicimila.
 	_celle = Marshalls.base64_to_raw(tabella.get("celle", ""))
-	if tabella.has("larghe"):
+	if tabella.has("celle") and tabella.has("larghe"):
 		_celle = _celle.decompress(int(tabella["larghe"]), FileAccess.COMPRESSION_DEFLATE)
 	var gruppi: Array = tabella["gruppi"]
 	_tutti = (1 << gruppi.size()) - 1
