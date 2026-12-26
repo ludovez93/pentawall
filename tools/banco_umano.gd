@@ -45,6 +45,9 @@ const COPIONE := [
 	{"nome": "mira_su_giu", "dura": 3.0, "su": [0.0, 45.0, -40.0, 0.0], "spara": [0.1, 0.55, 1.0, 1.45, 1.9, 2.35, 2.75]},
 	{"nome": "spara_fermo", "dura": 1.6, "spara": [0.2, 0.65, 1.1]},
 	{"nome": "spara_di_corsa", "dura": 1.8, "leva": Vector2(-1, 0), "spara": [0.4, 0.85, 1.3]},
+	{"nome": "turbo_avanti", "dura": 1.4, "leva": Vector2(0, 1), "turbo": 1.6},
+	{"nome": "turbo_di_lato", "dura": 1.4, "leva": Vector2(1, 0), "turbo": 1.6},
+	{"nome": "turbo_indietro", "dura": 1.4, "leva": Vector2(0, -1), "turbo": 1.6},
 	{"nome": "si_ferma_4", "dura": 1.1},
 	{"nome": "colpo_davanti", "dura": 1.2, "colpo": 0.15, "da": Vector3(0, 0, -6)},
 	{"nome": "colpo_dietro", "dura": 1.2, "colpo": 0.15, "da": Vector3(0, 0, 6)},
@@ -153,6 +156,7 @@ func _gira(scena: Dictionary) -> void:
 	_qui_alta = float(scena.get("alta", _alta))
 	var su: Array = scena.get("su", [0.0])
 	var spari: Array = (scena.get("spara", []) as Array).duplicate()
+	_chi.spinta = float(scena.get("turbo", 1.0))
 	var fatto := {}
 	print("SCENA %s da %d a %d" % [nome, _fotogrammi, _fotogrammi + roundi(dura / PASSO)])
 	if _titolo != null:

@@ -406,6 +406,12 @@ static func _la_domanda() -> PhysicsRayQueryParameters3D:
 func _ogni() -> int:
 	var quanti := super._ogni()
 	_da_vicino = quanti == 1
+	# L'assetto (piedi, busto, braccia) vale mezzo costo di un umano: chi non è inquadrato ne fa a meno. Quando rientra i
+	# piedi si ripiantano da dove li mette l'animazione.
+	var serve := quanti < OGNI_FUORI
+	if serve != _assetto.active:
+		_assetto.active = serve
+		_assetto.azzera_i_piedi()
 	return quanti
 
 
