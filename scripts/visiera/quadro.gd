@@ -5,7 +5,7 @@ extends Control
 ## notizie degli altri di lato, l'annuncio al centro e la parola grande. Niente piastre: un velo scuro solo in alto.
 ## Si ridisegna quando cambia qualcosa, non a ogni fotogramma. Lo riempie `Comandi`.
 
-const VELO := 128.0
+const VELO := 84.0
 ## Le righe piccole: una misura sola, che è un disegno in meno per ogni stile in più.
 const S_RIGA := {"peso": 600, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const VITA_NOTIZIA := 3.2
@@ -248,8 +248,10 @@ func _draw() -> void:
 	p.posa()
 
 
+## Leggero e corto (26/12/2026): a 0,82 e alto un terzo dello schermo il cielo di mezzogiorno sembrava sera. A far
+## leggere le scritte ci pensa il loro alone nero.
 func _velo(p: Penna, w: float) -> void:
-	var tinte: Array[Color] = [Color(0.024, 0.027, 0.039, 0.82), Color(0.024, 0.027, 0.039, 0.66), Color(0.024, 0.027, 0.039, 0.0)]
+	var tinte: Array[Color] = [Color(0.024, 0.027, 0.039, 0.36), Color(0.024, 0.027, 0.039, 0.24), Color(0.024, 0.027, 0.039, 0.0)]
 	var quote: Array[float] = [0.0, VELO * 0.52, VELO]
 	for i in 2:
 		p.rettangolo(0, quote[i], w, quote[i + 1] - quote[i], tinte[i], tinte[i + 1])
