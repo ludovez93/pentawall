@@ -107,6 +107,8 @@ func _process(delta: float) -> void:
 		_quanto = 0.0
 	_fretta -= delta
 	if _scritte.is_empty() and _da_raccogliere.is_empty() and _poi.is_empty():
+		# Da subito: chi chiede altre lettere in questo stesso fotogramma non le dà a chi se ne sta andando.
+		_al_lavoro = null
 		queue_free()
 	else:
 		queue_redraw()
@@ -140,10 +142,6 @@ static func raccogli(come: Callable) -> Array:
 
 
 # ------------------------------------------------------------------ che cosa si scrive in partita
-
-func tutte(modo: int, da_capo := true) -> Array[Callable]:
-	return della_partita(modo, da_capo) + della_fine(modo, da_capo) + del_podio()
-
 
 ## Dalla più urgente: quello che c'è entrando in campo, i colpi, «FUORI!», gli annunci, le sfere, i punti. `da_capo`: anche
 ## quello che è uguale in tutte le modalità.
