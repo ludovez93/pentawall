@@ -55,6 +55,7 @@ func impostazioni_in_arrivo() -> void:
 func _chiedi(uscire: bool) -> void:
 	_uscire = uscire
 	eta = 0.0
+	_sordi(true)
 	for b in _primi:
 		b.visible = not uscire
 	for b in _secondi:

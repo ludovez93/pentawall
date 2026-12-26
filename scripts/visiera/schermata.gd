@@ -62,6 +62,7 @@ func posa(bottone: BottoneVisiera, x: float, y: float, w: float, h: float) -> Bo
 func apri() -> void:
 	eta = 0.0
 	visible = true
+	_sordi(true)
 	_disponi()
 	ridisegna()
 
@@ -104,10 +105,15 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	eta += delta
+	_sordi(eta < SORDA)
+	_a_ogni_fotogramma(delta)
+
+
+## Subito, non al prossimo fotogramma: sul telefono lo stesso tocco arriva due volte, come dito e come mouse.
+func _sordi(si: bool) -> void:
 	for figlio in get_children():
 		if figlio is BottoneVisiera:
-			(figlio as BottoneVisiera).disabled = eta < SORDA
-	_a_ogni_fotogramma(delta)
+			(figlio as BottoneVisiera).disabled = si
 
 
 func _disegna_dietro() -> void:

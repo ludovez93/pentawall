@@ -119,6 +119,7 @@ func _lavora() -> void:
 	await _la_pausa()
 	await _le_preferenze()
 	_le_parole_della_fine()
+	await _la_schermata_della_fine()
 
 	_chiudi()
 
@@ -668,6 +669,29 @@ func _le_parole_della_fine() -> void:
 			== "7 colpi a segno: il tuo record è 9.")
 	_conta("un tempo di gara si legge a minuti, secondi e decimi", Esito.tempo(65.24) == "1:05,2" and Esito.tempo(48.0) == "0:48,0",
 			"%s, %s" % [Esito.tempo(65.24), Esito.tempo(48.0)])
+
+
+## La schermata finale copre tutto: la scena sotto non si disegna, e torna appena si riparte o si va alla Home. Il
+## dito che stava giocando non preme RIGIOCA, che gli compare sotto.
+func _la_schermata_della_fine() -> void:
+	var righe := []
+	for i in 6:
+		righe.append({"posizione": i + 1, "nome": "Toro", "tu": i == 2, "valore": "100", "gol": 0, "eliminazioni": 1, "colpi": 4})
+	var dati := {"titolo": "3° POSTO", "posto": 3, "motivo": "Tempo scaduto: Toro ha più punti di tutti.", "misura": "Punti",
+			"coi_gol": false, "righe": righe, "su_di_te": ["4 colpi a segno: il tuo record."], "mappa": "palestra"}
+	_comandi.fine(dati)
+	var rigioca := _bottone(_comandi.get("_fine"), "RIGIOCA")
+	_conta("sotto la schermata finale la scena non si disegna, e RIGIOCA nei primi istanti è sordo",
+			_comandi.fine_aperta() and root.disable_3d and rigioca.disabled and not _comandi.tasti_accesi())
+	await create_timer(SchermataVisiera.SORDA + 0.1).timeout
+	await process_frame
+	_conta("poi si preme", not rigioca.disabled)
+	_comandi.chiudi_la_fine()
+	_conta("ripartendo la scena torna, coi suoi tasti", not root.disable_3d and _comandi.tasti_accesi())
+	_comandi.fine(dati)
+	root.remove_child(_comandi)
+	_conta("e andando alla Home torna anche lei", not root.disable_3d)
+	root.add_child(_comandi)
 
 
 func _apri() -> void:
