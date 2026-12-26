@@ -65,7 +65,7 @@ func _riletta(voce: String) -> Variant:
 
 func _la_mira() -> void:
 	var c := _s.bottone("Mira") as CursoreVisiera
-	_conta("di serie la mira è quella di sempre, a metà del cursore", is_equal_approx(Preferenze.mira(), 1.0)
+	_conta("di serie la mira è quella di partenza, a metà del cursore", is_equal_approx(Preferenze.mira(), Preferenze.MIRA_DI_SERIE)
 			and is_equal_approx(c.valore, 0.5), "%.2f, %.2f" % [Preferenze.mira(), c.valore])
 	var salvata := [NAN]
 	# Mentre si trascina vale già, e si salva solo quando si lascia: su un telefono ogni salvataggio è un file scritto.
@@ -74,11 +74,11 @@ func _la_mira() -> void:
 		file.load(Preferenze.file)
 		salvata[0] = float(file.get_value("impostazioni", "mira", -1.0)))
 	_conta("trascinata, la mira è più veloce già col dito giù", is_equal_approx(c.valore, 0.8)
-			and is_equal_approx(Preferenze.mira(), 1.6), "%.2f, %.2f" % [c.valore, Preferenze.mira()])
-	_conta("e si salva quando si lascia, non a ogni passo", salvata[0] == -1.0 and is_equal_approx(float(_riletta("mira")), 1.6),
+			and is_equal_approx(Preferenze.mira(), 2.22), "%.2f, %.2f" % [c.valore, Preferenze.mira()])
+	_conta("e si salva quando si lascia, non a ogni passo", salvata[0] == -1.0 and is_equal_approx(float(_riletta("mira")), 2.22),
 			"%s, %s" % [salvata[0], _riletta("mira")])
 	await _tocca_sul_cursore(c, 0.1)
-	_conta("toccando la riga la manopola va lì", is_equal_approx(c.valore, 0.1) and is_equal_approx(float(_riletta("mira")), 0.52),
+	_conta("toccando la riga la manopola va lì", is_equal_approx(c.valore, 0.1) and is_equal_approx(float(_riletta("mira")), 0.59),
 			"%.2f, %.2f" % [c.valore, Preferenze.mira()])
 	for i in 3:
 		await _segno(c, true)
@@ -88,8 +88,15 @@ func _la_mira() -> void:
 	_conta("il meno torna indietro e si ferma in fondo, alla più lenta", c.valore == 0.0
 			and is_equal_approx(float(_riletta("mira")), Preferenze.MIRA_MINIMA), "%.2f, %s" % [c.valore, _riletta("mira")])
 	await _tocca_sul_cursore(c, 0.51)
-	_conta("vicino alla metà la manopola ci si attacca: la velocità di sempre si ritrova", c.valore == 0.5
-			and is_equal_approx(Preferenze.mira(), 1.0), "%.2f" % c.valore)
+	_conta("vicino alla metà la manopola ci si attacca: la velocità di partenza si ritrova", c.valore == 0.5
+			and is_equal_approx(Preferenze.mira(), Preferenze.MIRA_DI_SERIE), "%.2f" % c.valore)
+	_conta("in fondo al cursore si va almeno al doppio di quella di partenza",
+			Preferenze.mira_dal_cursore(1.0) >= Preferenze.MIRA_DI_SERIE * 2.0, "%.2f" % Preferenze.mira_dal_cursore(1.0))
+	# Chi se l'era scelta quando di serie c'era 1,0 ha quel numero nel telefono: la velocità resta la sua.
+	Preferenze.scrivi("mira", 1.0)
+	_conta("chi aveva già scelto la sua velocità la ritrova", is_equal_approx(float(_riletta("mira")), 1.0)
+			and is_equal_approx(Preferenze.mira_dal_cursore(Preferenze.cursore_dalla_mira(1.0)), 1.0))
+	Preferenze.scrivi("mira", Preferenze.MIRA_DI_SERIE)
 	_in_fondo += 1
 
 

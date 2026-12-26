@@ -9,7 +9,7 @@ extends RefCounted
 const TESTI := {
 	Modalita.SCONTRO: [
 		["Corri e guardati intorno", "Pollice %s per correre, %s per girarti."],
-		["Tieni premuto il bottone d’oro e lascia", "Il dardo parte quando alzi il dito."],
+		["Tieni premuto, trascina per mirare, lascia", "È il bottone d’oro: il dardo parte quando alzi il dito."],
 		["Colpisci gli altri: 25 punti a colpo", "Al terzo escono e lasciano un bottino: prendilo."]],
 	Modalita.GARA: [
 		["Segui la freccia fino alla bandiera 1", "Sono sette, e si toccano in ordine."],

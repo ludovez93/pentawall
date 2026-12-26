@@ -19,7 +19,7 @@ extends SceneTree
 ## sparerebbero e girerebbero la visuale. I pulsanti prendono il tocco anche col secondo
 ## dito (provato il 24/10/2026).
 ##
-## Uso (vuole la finestra):
+## Uso (con `video` vuole la finestra; senza, va anche con `--headless`):
 ##   godot --path . --resolution 1280x585 --fixed-fps 30
 ##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [senza_leva] [video] [avversari]
 ##       [mappa=piana] [secondi=180] [fino_in_fondo] [pausa] [solo_freccia] [prima_volta]
@@ -48,6 +48,9 @@ extends SceneTree
 ##   camera dal mezzo del corpo, la stessa con cui l'avversario spegne contorno e nome.
 ## `fino_in_fondo` non si ferma quando il pilota ha finito il suo: aspetta la schermata finale (in GARA i venti
 ## secondi degli altri) e la guarda per qualche secondo.
+## `dal_fuoco` (SCONTRO, tappa 20): il pollice destro sta **solo sul bottone del fuoco**: lo tiene giù, trascina per girare e
+## mirare, e alzarlo è sparare. Se il dito finisce lo schermo si alza e si riappoggia sul bottone, e quello è un colpo
+## buttato, come per chi gioca.
 ## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA.
 ## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da
 ## montare con ffmpeg a 30 al secondo. Il registratore di Godot (`--write-movie`) non va:
@@ -99,6 +102,12 @@ var _leva_giu := false
 var _mira_giu := false
 var _mira_punto := Vector2.ZERO
 var _mira_percorso := 0.0
+## Il pollice destro solo sul fuoco: fra quanti fotogrammi ci si riappoggia, e quante volte ha finito lo schermo.
+var _dal_fuoco := false
+var _riappoggia_fra := 0
+var _finito_lo_schermo := 0
+## I dardi partiti davvero, e quelli andati a segno: contano anche i colpi buttati.
+var _dardi := 0
 var _tasto_su_fra := 0
 var _tasto_punto := Vector2.ZERO
 
@@ -179,12 +188,18 @@ func _lavora() -> void:
 	if argomenti.has("prima_volta"):
 		Preferenze.usa("user://pilota_prima_volta.cfg")
 		Preferenze.ricomincia()
+	_dal_fuoco = argomenti.has("dal_fuoco")
 	_non_spara = argomenti.has("non_spara")
 	_non_schiva = argomenti.has("non_schiva")
 	_con_avversari = _modo == "gara" and argomenti.has("avversari")
 	var modalita_di_prima := Modalita.scelta()
 	var quale: int = {"gara": Modalita.GARA, "palla": Modalita.PALLA, "scontro": Modalita.SCONTRO}[_modo]
 	Input.emulate_mouse_from_touch = false
+	# Senza finestra il gioco è lo stesso e la vista è un quadrato: le si dà la forma dell'iPhone 17 Pro. Dopo un fotogramma:
+	# prima, il motore la rimette com'era, e i tasti finiscono in un angolo che sul telefono non c'è (26/12/2026).
+	if DisplayServer.get_name() == "headless":
+		await process_frame
+		root.size = Vector2i(874, 402)
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75
 	print("pilotato: %s sulla mappa %s%s" % [_modo, Mappe.dati(mappa)["nome"], " (senza leva)" if _senza_leva else ""])
@@ -204,13 +219,13 @@ func _lavora() -> void:
 		while ingresso.benvenuto().eta < SchermataVisiera.SORDA:
 			await process_frame
 		_vista = root.get_visible_rect().size
-		_fattore = Vector2(DisplayServer.window_get_size()) / _vista
+		_fattore = Vector2(root.size) / _vista
 		await _tocca(ingresso.benvenuto().bottone("Vai al menù"))
 		await _riposa(20)
 	while ingresso.home().eta < SchermataVisiera.SORDA:
 		await process_frame
 	_vista = root.get_visible_rect().size
-	_fattore = Vector2(DisplayServer.window_get_size()) / _vista
+	_fattore = Vector2(root.size) / _vista
 	await _tocca(ingresso.home().bottone(Modalita.parole()[quale]))
 	var scadenza := Time.get_ticks_msec() + 120000
 	while Time.get_ticks_msec() < scadenza and ingresso.get("_arena_pronta") == null:
@@ -227,6 +242,7 @@ func _lavora() -> void:
 	_tu = _arena.giocatore()
 	_comandi = _arena.get("_comandi")
 	_tu.preso_da.connect(_su_colpo_preso)
+	_tu.sparato.connect(func(_muri: int) -> void: _dardi += 1)
 	for bonus in _arena.bersagli_bonus():
 		bonus.preso.connect(_su_disco.bind(bonus))
 	if _modo == "palla":
@@ -242,7 +258,7 @@ func _lavora() -> void:
 		for chi: Avversario in _arena.avversari():
 			chi.process_mode = Node.PROCESS_MODE_DISABLED
 			chi.global_position = Vector3(0, -80, 0)
-	_diario("VIA")
+	_diario("VIA, sullo schermo %d × %d" % [root.size.x, root.size.y])
 	if Posti.e_a_posti(_arena.pianta()):
 		_posti = DiarioPosti.new(_arena)
 
@@ -338,6 +354,10 @@ func _fai_la_pausa() -> void:
 
 func _un_fotogramma(passo: float) -> void:
 	_lascia_il_tasto()
+	if _riappoggia_fra > 0:
+		_riappoggia_fra -= 1
+		if _riappoggia_fra == 0:
+			_appoggia_la_mira()
 	if _tu.global_position.y < SOTTO_L_ARENA:
 		_rosso = "caduto sotto l'arena in %s" % _dove(_tu.global_position)
 		return
@@ -467,7 +487,7 @@ func _segue_la_freccia(passo: float) -> void:
 	var focale := mezzo.y / tan(deg_to_rad(_tu.camera().fov) * 0.5)
 	var storto := (dove.x - mezzo.x) / focale
 	var pendenza := rad_to_deg(float(_tu.get("_pendenza")))
-	_trascina_la_mira(Vector2(storto * 0.5 / (Comandi.SENSIBILITA * _scala()), clampf((pendenza - PENDENZA_IN_CORSA) * 1.5, -8.0, 8.0)))
+	_trascina_la_mira(Vector2(storto * 0.5 / (_sensibilita() * _scala()), clampf((pendenza - PENDENZA_IN_CORSA) * 1.5, -8.0, 8.0)))
 	var spinta := 1.0 if absf(storto) < 0.35 else 0.55
 	# Contro uno spigolo ci si scansa dalla parte libera, come fa chiunque lo abbia davanti agli occhi.
 	if _fermo > 0.25:
@@ -625,7 +645,10 @@ func _tira_a(bersaglio: Avversario) -> void:
 	if adesso and _ricarica <= 0.0 and _tasto_su_fra == 0:
 		_colpi += 1
 		_ricarica = 0.45
-		_premi(_pulsante("FUOCO"))
+		if _dal_fuoco:
+			_alza_dal_fuoco()
+		else:
+			_premi(_pulsante("FUOCO"))
 
 
 ## Nello SCONTRO, dal 22/12/2026, chi è colpito resta lì e il duello dura: il pollice
@@ -1166,11 +1189,11 @@ func _gira_verso(verso: Vector2) -> float:
 	var voluto := atan2(-verso.x, -verso.y)
 	var sbaglio := wrapf(voluto - _tu.global_rotation.y, -PI, PI)
 	var scala := _scala()
-	var dx := -sbaglio / (Comandi.SENSIBILITA * scala)
+	var dx := -sbaglio / (_sensibilita() * scala)
 	var pendenza := rad_to_deg(float(_tu.get("_pendenza")))
 	var dy := 0.0
 	if absf(pendenza - PENDENZA_IN_CORSA) > 2.0:
-		dy = -deg_to_rad(PENDENZA_IN_CORSA - pendenza) / (Comandi.SENSIBILITA * scala)
+		dy = -deg_to_rad(PENDENZA_IN_CORSA - pendenza) / (_sensibilita() * scala)
 	_trascina_la_mira(Vector2(dx, dy))
 	return sbaglio
 
@@ -1185,7 +1208,7 @@ func _metti_nel_mirino(punto: Vector3, anche_in_alto: bool) -> Vector2:
 		return Vector2.INF
 	var scarto := camera.unproject_position(punto) - _vista * 0.5
 	var focale := _vista.y * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
-	var guadagno := 0.8 / (focale * Comandi.SENSIBILITA * _scala())
+	var guadagno := 0.8 / (focale * _sensibilita() * _scala())
 	_trascina_la_mira(Vector2(scarto.x * guadagno, scarto.y * guadagno if anche_in_alto else 0.0))
 	return scarto
 
@@ -1223,10 +1246,26 @@ func _leva(spinta: float) -> void:
 
 
 func _appoggia_la_mira() -> void:
-	_mira_punto = _punto(MIRA)
+	if _dal_fuoco:
+		var fuoco := _pulsante("FUOCO")
+		if fuoco == null or not fuoco.visible:
+			_riappoggia_fra = 2
+			return
+		_mira_punto = fuoco.get_global_rect().get_center()
+	else:
+		_mira_punto = _punto(MIRA)
 	_mira_percorso = 0.0
 	_tocco(DITO_MIRA, _mira_punto, true)
 	_mira_giu = true
+
+
+## Il dito si alza dal fuoco: è un colpo. Fra due fotogrammi è di nuovo sul bottone.
+func _alza_dal_fuoco() -> void:
+	if not _mira_giu:
+		return
+	_tocco(DITO_MIRA, _mira_punto, false)
+	_mira_giu = false
+	_riappoggia_fra = 2
 
 
 ## Il pollice destro trascina di `quanto`, al massimo `PASSO_MASSIMO` per fotogramma.
@@ -1239,6 +1278,13 @@ func _trascina_la_mira(quanto: Vector2) -> void:
 		return
 	var dove := _mira_punto + quanto
 	var riquadro := Rect2(RIQUADRO_MIRA.position * _vista, RIQUADRO_MIRA.size * _vista)
+	if _dal_fuoco:
+		# Fin dove arriva un pollice partito dall'angolo: a destra e in basso c'è il bordo.
+		riquadro = Rect2(Vector2(0.55, 0.30) * _vista, Vector2(0.45, 0.70) * _vista).grow(-6.0)
+		if not riquadro.has_point(dove):
+			_finito_lo_schermo += 1
+			_alza_dal_fuoco()
+			return
 	if not riquadro.has_point(dove) and _mira_percorso > Comandi.SOGLIA_TRASCINAMENTO * 2.0:
 		_tocco(DITO_MIRA, _mira_punto, false)
 		_appoggia_la_mira()
@@ -1317,6 +1363,11 @@ func _scala() -> float:
 	return _tu.camera().fov / Giocatore.CAMPO_TERZA
 
 
+## Quanto gira un punto della tela adesso: lo decide il cursore delle impostazioni.
+func _sensibilita() -> float:
+	return float(_comandi.get("_sensibilita"))
+
+
 func _punto(frazione: Vector2) -> Vector2:
 	return frazione * _vista
 
@@ -1380,7 +1431,8 @@ func _fine(errore: String, modalita_di_prima: int) -> void:
 				righe.append("%s %d su %d" % [nome, int(_gol_di.get(nome, 0)), int(_lanci_di[nome])])
 			print("gol su lanci: %s" % " · ".join(righe))
 		"scontro":
-			print("colpi %d, a segno %d" % [_colpi, _a_segno])
+			print("colpi %d, a segno %d · dardi partiti %d%s" % [_colpi, _a_segno, _dardi,
+					" · solo dal bottone del fuoco, schermo finito %d volte" % _finito_lo_schermo if _dal_fuoco else ""])
 			print("schivate %d · uscite di TU %d · pillole prese %d" % [_schivate,
 					int(_arena.numeri_di_gioco()["uscite"]), int(_arena.numeri_di_gioco()["pillole"])])
 			print("il tempo più lungo senza un avversario in vista o entro 15 m: %.1f s, %s" % [_da_solo_massimo, _da_solo_dove])
