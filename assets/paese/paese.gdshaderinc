@@ -11,7 +11,8 @@
 const float FORTE = 1.8948;
 const vec3 ARIA = vec3(0.50, 0.62, 0.80);
 
-uniform sampler2DArray superfici : source_color, filter_linear_mipmap, repeat_enable;
+// Anisotropo: il selciato e i muri del vicolo si guardano quasi sempre di striscio.
+uniform sampler2DArray superfici : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D luce : filter_linear, repeat_disable;
 varying vec3 prima;
 varying vec3 seconda;
