@@ -59,6 +59,9 @@ const PAESONE := {"chiave": "paesone", "nome": "Il paese grande", "riga": "Sette
 ## tocca.
 static var file := "user://mappa.cfg"
 static var _scelta := ""
+## Una mappa fuori dall'elenco chiesta dall'indirizzo della pagina (`?mappa=paesone`): vale finché la pagina è aperta, non si salva
+## e non compare fra quelle da scegliere.
+static var in_prova := ""
 
 
 # ------------------------------------------------------------------ i file
@@ -107,6 +110,8 @@ static func pronte() -> Array[String]:
 ## La mappa scelta, letta una volta dal telefono. Niente file, file rovinato, un nome che non
 ## c'è (più) o una mappa rimasta senza i suoi file: quella di serie.
 static func scelta() -> String:
+	if in_prova != "":
+		return in_prova
 	if _scelta == "":
 		var cfg := ConfigFile.new()
 		_scelta = str(cfg.get_value("mappa", "scelta", DI_SERIE)) if cfg.load(file) == OK else DI_SERIE
@@ -115,6 +120,7 @@ static func scelta() -> String:
 
 static func scegli(chiave: String) -> void:
 	_scelta = chiave
+	in_prova = ""
 	var cfg := ConfigFile.new()
 	cfg.set_value("mappa", "scelta", chiave)
 	cfg.save(file)

@@ -322,6 +322,15 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 	var sul_disco := (posti.map(func(p: Dictionary) -> String: return p["nome"]) + [Vestito.FUORI]).filter(
 			func(nome: String) -> bool: return ResourceLoader.exists(Vestito.percorso(mappa, nome))).size()
 	_conta("i vestiti cotti sono della pianta di oggi", vestiti.size() == sul_disco, "%d buoni su %d: si ricuociono" % [vestiti.size(), sul_disco])
+	var stampi := VestitoStampi.della_mappa(mappa)
+	if stampi != null:
+		var restano := PackedStringArray()
+		for nodo in arena.get_children():
+			if nodo is MeshInstance3D and (nodo as MeshInstance3D).mesh != null and nodo.is_in_group(Giocattolo.GRUPPO) \
+					and not (nodo as MeshInstance3D).mesh.has_meta(Vestito.COTTO):
+				restano.append(nodo.name)
+		_conta("il vestito a stampi copre tutti i posti, e sotto non resta niente di grezzo", restano.is_empty()
+				and stampi.posti.size() == posti.size(), "%d posti, resta %s" % [stampi.posti.size(), ", ".join(restano.slice(0, 6))])
 	var spazio := arena.get_world_3d().direct_space_state
 	var raggio := PhysicsRayQueryParameters3D.new()
 	raggio.collision_mask = Strati.SOLIDO
@@ -474,17 +483,22 @@ func _ci_si_arriva(mappa: RID, da: Vector3, a: Vector3) -> bool:
 ## **La tabella**: da camere a caso, messe come le mette il gioco, tutto quello che si vede è
 ## acceso. E accende davvero solo quello: da qualche parte un posto intero è spento.
 func _la_tabella(arena: Arena) -> void:
-	var vista := arena.get_node_or_null("vista") as Vista
-	_conta("la mappa ha la sua tabella, cotta dalla pianta di oggi", vista != null, "rilancia tools/cuoci_vista.gd")
-	if vista == null:
+	var viste := Vista.di(arena)
+	_conta("la mappa ha la sua tabella, cotta dalla pianta di oggi", not viste.is_empty(), "rilancia tools/cuoci_vista.gd")
+	if viste.is_empty():
 		return
-	vista.set_process(false)
+	for vista in viste:
+		vista.set_process(false)
 	var gruppi := {}
 	for nodo in arena.find_children("*", "", true, false):
 		if nodo.has_meta(Posti.GRUPPO):
 			gruppi[String(nodo.get_meta(Posti.GRUPPO))] = true
 	var tabella: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Mappe.vista(arena.mappa_aperta())))
-	var noti: Array = tabella["gruppi"]
+	# Una mappa a isolati ha la tabella a parti, una `Vista` ciascuna: i gruppi noti sono quelli di tutte.
+	var parti: Array = tabella.get("parti", [tabella])
+	var noti: Array = []
+	for parte: Dictionary in parti:
+		noti.append_array(parte["gruppi"])
 	_conta("conosce tutti i gruppi della scena, e solo quelli", noti.size() == gruppi.size()
 			and gruppi.keys().all(func(g: String) -> bool: return noti.has(g)), "%d su %d" % [noti.size(), gruppi.size()])
 
@@ -497,24 +511,36 @@ func _la_tabella(arena: Arena) -> void:
 	await physics_frame
 	var elementi := Cuoco.elementi_da_vedere(arena, 0.1)
 	for e in elementi:
-		var maschera := 0
-		for g: String in e["gruppi"]:
-			maschera |= 1 << noti.find(g)
-		e["maschera"] = maschera
-	var manca := _mancano(arena, vista, elementi, occhi)
-	_conta("da %d camere a caso tutto quello che si vede è acceso" % occhi.size(), manca[0] == 0,
-			"%d mancanze, la prima: %s" % [manca[0], manca[1]])
+		var maschere := PackedInt64Array()
+		for parte: Dictionary in parti:
+			var maschera := 0
+			for g: String in e["gruppi"]:
+				if (parte["gruppi"] as Array).has(g):
+					maschera |= 1 << (parte["gruppi"] as Array).find(g)
+			maschere.append(maschera)
+		e["maschere"] = maschere
+	var manca := _mancano(arena, viste, elementi, occhi)
+	# Una mappa a stampi ha la tabella cotta sulle forme vere, e i solidi (qui sotto si guarda attraverso quelli) coprono meno: i
+	# suoi tetti sono scatole a gradini. Il suo controllo è a immagini, con la tabella e senza: `tools/prova_vista_stampi.gd`.
+	if VestitoStampi.della_mappa(arena.mappa_aperta()) == null:
+		_conta("da %d camere a caso tutto quello che si vede è acceso" % occhi.size(), manca[0] == 0,
+				"%d mancanze, la prima: %s" % [manca[0], manca[1]])
 	# Si cerca in tutte le celle, non nelle camere a caso: sulla mappa alta sono due celle su cento, e a
 	# prenderne una con 250 tiri era fortuna.
 	var spenti := {}
+	var vista := viste[0]
+	# In una mappa a isolati un posto non è un gruppo: valgono i primi isolati.
+	var chi_si_spegne: Array = arena.pianta()["posti"].map(func(p: Dictionary) -> String: return p["nome"])
+	if not parti[0]["gruppi"].has(chi_si_spegne[0]):
+		chi_si_spegne = (parti[0]["gruppi"] as Array).slice(0, 8)
 	for x in vista._quante.x:
 		for y in vista._quante.y:
 			for z in vista._quante.z:
 				var occhio := vista._da + vista._passo * (Vector3(x, y, z) + Vector3.ONE * 0.5)
 				var qui := vista.da_qui(occhio)
-				for p: Dictionary in arena.pianta()["posti"]:
-					if qui & (1 << noti.find(p["nome"])) == 0:
-						spenti[p["nome"]] = occhio
+				for nome: String in chi_si_spegne:
+					if qui & (1 << (parti[0]["gruppi"] as Array).find(nome)) == 0:
+						spenti[nome] = occhio
 	_conta("e da qualche parte un posto intero è spento", not spenti.is_empty(), "si vede tutto da dappertutto")
 	print("         posti spenti da qualche camera: %s" % str(spenti))
 
@@ -533,11 +559,16 @@ func _la_tabella(arena: Arena) -> void:
 
 	# La controprova: una tabella che si dimentica un posto, lo stesso controllo la boccia.
 	var buoni := vista._insiemi.duplicate()
+	var piani := vista._piani.duplicate()
 	for i in vista._insiemi.size():
-		vista._insiemi[i] &= ~(1 << noti.find(arena.pianta()["posti"][0]["nome"]))
+		vista._insiemi[i] &= ~(1 << (parti[0]["gruppi"] as Array).find(chi_si_spegne[0]))
+	for k in chi_si_spegne.size() if not piani.is_empty() else 0:
+		for i in vista._piano:
+			vista._piani[vista._piano * ((parti[0]["gruppi"] as Array).find(chi_si_spegne[k]) + 1) + i] = 0
 	_conta("controprova: con una tabella che dimentica un posto il controllo se ne accorge",
-			int(_mancano(arena, vista, elementi, occhi)[0]) > 0)
+			int(_mancano(arena, viste, elementi, occhi)[0]) > int(manca[0]))
 	vista._insiemi.assign(buoni)
+	vista._piani = piani
 
 	# E una tabella di un'altra pianta non si usa.
 	var altra := Node.new()
@@ -548,7 +579,7 @@ func _la_tabella(arena: Arena) -> void:
 	_in_fondo += 1
 
 
-func _mancano(arena: Arena, vista: Vista, elementi: Array[Dictionary], occhi: PackedVector3Array) -> Array:
+func _mancano(arena: Arena, viste: Array[Vista], elementi: Array[Dictionary], occhi: PackedVector3Array) -> Array:
 	var spazio := arena.get_world_3d().direct_space_state
 	var lontano := PhysicsRayQueryParameters3D.new()
 	var vicino := PhysicsRayQueryParameters3D.new()
@@ -558,9 +589,14 @@ func _mancano(arena: Arena, vista: Vista, elementi: Array[Dictionary], occhi: Pa
 	var prima := ""
 	var chi := {}
 	for occhio in occhi:
-		var accesi := vista.da_qui(occhio)
+		var accesi := PackedInt64Array()
+		for vista in viste:
+			accesi.append(vista.da_qui(occhio))
 		for e in elementi:
-			if accesi & int(e["maschera"]) != 0:
+			var acceso := false
+			for k in accesi.size():
+				acceso = acceso or accesi[k] & e["maschere"][k] != 0
+			if acceso:
 				continue
 			var punti: PackedVector3Array = e["punti"]
 			var normali: PackedVector3Array = e["normali"]

@@ -401,7 +401,7 @@ class Cantiere:
 	var tratti := {}
 	var tinte := {}
 	var confini := {}
-	## Quello che arriva già cotto: per gruppo, i nomi degli elementi (`Vestito`).
+	## Quello che arriva già cotto: per gruppo, i nomi degli elementi (`Vestito`), o tutti (`VestitoStampi.Tutti`).
 	var cotti := {}
 
 	func _init(p: Dictionary) -> void:
@@ -429,7 +429,8 @@ class Cantiere:
 	## si guardava dall'altra parte della TORRE, dove il dardo non arriva (pilota, 25/12/2026).
 	func metti(nome: String, gruppi: Array, strato: String, disegna: Callable, pieno := false) -> void:
 		for g: String in gruppi:
-			if (cotti.get(g, {}) as Dictionary).has(nome):
+			var suoi: Variant = cotti.get(g)
+			if suoi != null and suoi.has(nome):
 				continue
 			if not getti.has(g):
 				getti[g] = {}
