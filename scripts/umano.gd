@@ -1,0 +1,426 @@
+class_name Umano
+extends Corpo
+
+## **Un concorrente umano** (tappa 19, passo S2): un atleta con casco e tuta al posto del pupazzo, dietro la stessa
+## porta di `Corpo` — chi lo usa non si accorge di niente.
+##
+## Il corpo, lo scheletro (22 ossa che si muovono) e le animazioni stanno in un file per personaggio
+## (`assets/models/umani/umano-<chi>.glb`, fatto da `ricerca-grezza/stato-2026-12-25/tappa19/attrezzi-s2`).
+##
+## **Il passo va con la strada fatta, non col tempo.** Ogni andatura è lunga un giro di passi, e il gioco porta avanti il
+## giro di quanti metri il corpo ha fatto davvero (`_strada_del_giro`): il piede a terra scorre indietro esattamente
+## quanto il corpo va avanti. Quello che resta — partenze, frenate, curve, giri sul posto — lo aggiusta `Assetto`,
+## che tiene fermo il piede dove ha toccato.
+
+const UMANI := "res://assets/models/umani/"
+## Chi è già umano. Gli altri restano pupazzi finché non tocca a loro.
+const CHI := {"TU": "umano-tu"}
+
+## Le tre andature cotte: a che velocità sono state disegnate (m/s) e quanti metri fa un giro di passi, in avanti
+## e all'indietro (`passi.py`: se cambiano là, cambiano qui).
+const VELOCI := [2.0, 4.4, 7.62]
+const GIRO_AVANTI := [1.8, 2.728, 3.9624]
+const GIRO_INDIETRO := [1.6, 2.376, 3.3528]
+const NOMI := ["passo", "corsetta", "corsa"]
+## Dove sta ogni direzione nel piano della marcia (x a sinistra, y avanti).
+const DIREZIONI_AVANTI := {"a0": 0.0, "asx45": 45.0, "asx90": 90.0, "adx45": -45.0, "adx90": -90.0}
+const DIREZIONI_INDIETRO := {"i180": 180.0, "isx135": 135.0, "isx90": 90.0, "idx135": -135.0, "idx90": -90.0}
+
+## Oltre questo angolo dalla mira si corre all'indietro; sotto il secondo si torna a correre in avanti.
+const SI_VOLTA := deg_to_rad(118.0)
+const TORNA := deg_to_rad(98.0)
+## Fermo, il busto gira da solo fin qui; poi si spostano anche i piedi.
+const GIRA_COI_PIEDI := deg_to_rad(48.0)
+const GIRO_SUL_POSTO := 0.34     ## secondi
+const BALZO := 0.34              ## secondi
+## L'altezza della canna di chi gioca: in guardia quando non tira (`TIENE_LA_MIRA`), in mira al colpo.
+const VA_IN_MIRA := 11.0         ## 1/s
+const TORNA_IN_GUARDIA := 4.5
+
+var _assetto: Assetto
+var _giro := 0.0                 ## a che punto è il giro dei passi, 0-1
+var _muove := 0.0                ## 0 fermo, 1 in marcia
+var _indietro := false
+var _verso_marcia := 0.0         ## 0 avanti, 1 all'indietro, lisciato
+var _ritardo := 0.0              ## di quanto le gambe sono girate rispetto alla mira (radianti, + a sinistra)
+var _mira_di_prima := INF
+var _passo_giro := -1.0
+var _ritardo_iniziale := 0.0
+var _vel_di_prima := Vector3.ZERO
+var _spinta := Vector3.ZERO
+var _balzo := -1.0
+var _verso_balzo := Vector2.ZERO
+var _in_balzo := 0.0
+var _caduta := 0.0
+var _tonfo := 0.0                ## quanto forte si è atterrati, 0-1
+var _da_terra := 10.0            ## secondi dall'atterraggio
+var _gesto := &""
+var _eta_gesto := 0.0
+var _in_gesto := 0.0
+var _nodo_gesto: AnimationNodeAnimation
+var _in_mira := 1.0
+
+
+## La pelle di un umano: una sola fotografia, coi colori e, nell'alfa, quanto è opaco ogni punto (casco e visiera
+## lucidi, stoffa no). Una per personaggio, per tutto il gioco.
+static var _pelli := {}
+
+static func pelle_di(nome: String) -> StandardMaterial3D:
+	if not _pelli.has(nome):
+		var m := StandardMaterial3D.new()
+		var foto: Texture2D = _leggi(UMANI + String(CHI[nome]) + ".png")
+		m.albedo_texture = foto
+		m.roughness_texture = foto
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+		m.roughness = 1.0
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_pelli[nome] = m
+	return _pelli[nome]
+
+
+# ------------------------------------------------------------------ costruzione
+
+func _costruisci() -> void:
+	_modello = (_leggi(UMANI + String(CHI[chi]) + ".glb") as PackedScene).instantiate()
+	# Nel file guarda verso +Z; da noi avanti è −Z.
+	_modello.rotation.y = PI
+	_scala = 1.0
+	_perno = Node3D.new()
+	_perno.name = "Perno"
+	add_child(_perno)
+	_perno.add_child(_modello)
+	_scheletro = _modello.find_children("*", "Skeleton3D", true, false)[0]
+	for nodo in _modello.find_children("*", "MeshInstance3D", true, false):
+		(nodo as MeshInstance3D).set_surface_override_material(0, pelle_di(chi))
+	_blaster = _modello.find_child("Lanciadardi", true, false) as Node3D
+
+	var lettore := _modello.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	_albero_degli_umani(lettore.get_animation_library(&""))
+	lettore.queue_free()
+
+	_assetto = Assetto.new()
+	_assetto.name = "Assetto"
+	_scheletro.add_child(_assetto)
+	_torsione = _assetto
+	_assetto.prepara(_dati_della_presa())
+	# Albero e scheletro vanno avanti solo quando lo dice il ritmo (`_process`).
+	_scheletro.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	_in_mira = 0.0 if tiene_la_canna_in_su() else 1.0
+
+
+## Come le mani tengono il lanciadardi: lo ha scritto nel file chi ha cotto il corpo.
+func _dati_della_presa() -> Dictionary:
+	for nodo in [_modello] + _tutti(_modello):
+		if nodo.has_meta(&"extras") and (nodo.get_meta(&"extras") as Dictionary).has("impugna_l"):
+			return nodo.get_meta(&"extras")
+	push_error("umano %s: nel file mancano i dati della presa" % chi)
+	return {}
+
+
+## L'albero delle animazioni:
+##
+##     marcia avanti ┐
+##     marcia indietro ┴ verso ─ giro (la strada fatta) ┐
+##     fermo ──────────────────────────────────────────┴ muove ┐
+##     volo (su · apice · giù, da fermo o in corsa) ────────────┴ aria ┐
+##     balzo (quattro versi) ─────────────────────────────────────────┴ schivata ┐
+##     gesto (esultanza, eliminazione) ───────────────────────────────────────────┴ gesto
+func _albero_degli_umani(libreria: AnimationLibrary) -> void:
+	for nome in libreria.get_animation_list():
+		var gira: bool = nome == &"fermo" or nome == &"esulta" or String(nome).contains("_a") or String(nome).contains("_i")
+		if gira and not String(nome).begins_with("aria") and not String(nome).begins_with("schivata"):
+			libreria.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+	_albero = AnimationTree.new()
+	_albero.name = "Animazioni"
+	_albero.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_albero.add_animation_library(&"", libreria)
+	_modello.add_child(_albero)
+	var r := AnimationNodeBlendTree.new()
+	r.add_node(&"avanti", _marcia(DIREZIONI_AVANTI))
+	r.add_node(&"indietro", _marcia(DIREZIONI_INDIETRO))
+	r.add_node(&"verso", AnimationNodeBlend2.new())
+	r.connect_node(&"verso", 0, &"avanti")
+	r.connect_node(&"verso", 1, &"indietro")
+	r.add_node(&"giro", AnimationNodeTimeSeek.new())
+	r.connect_node(&"giro", 0, &"verso")
+	r.add_node(&"fermo", _animazione("fermo"))
+	r.add_node(&"muove", AnimationNodeBlend2.new())
+	r.connect_node(&"muove", 0, &"fermo")
+	r.connect_node(&"muove", 1, &"giro")
+
+	var volo := AnimationNodeBlendSpace2D.new()
+	volo.min_space = Vector2(-1, 0)
+	volo.max_space = Vector2(1, 1)
+	for k in 2:
+		for q in [["su", 1.0], ["apice", 0.0], ["giu", -1.0]]:
+			volo.add_blend_point(_animazione("aria_%s_%s" % [["fermo", "corsa"][k], q[0]]), Vector2(q[1], k), -1,
+					StringName("%s%d" % [q[0], k]))
+	r.add_node(&"volo", volo)
+	r.add_node(&"aria", AnimationNodeBlend2.new())
+	r.connect_node(&"aria", 0, &"muove")
+	r.connect_node(&"aria", 1, &"volo")
+
+	var balzo := AnimationNodeBlendSpace2D.new()
+	for q in [["avanti", Vector2(0, 1)], ["sx", Vector2(1, 0)], ["dx", Vector2(-1, 0)], ["indietro", Vector2(0, -1)]]:
+		balzo.add_blend_point(_animazione("schivata_" + q[0]), q[1], -1, StringName(q[0]))
+	r.add_node(&"balzo", balzo)
+	r.add_node(&"tempo_balzo", AnimationNodeTimeSeek.new())
+	r.connect_node(&"tempo_balzo", 0, &"balzo")
+	r.add_node(&"schivata", AnimationNodeBlend2.new())
+	r.connect_node(&"schivata", 0, &"aria")
+	r.connect_node(&"schivata", 1, &"tempo_balzo")
+
+	_nodo_gesto = _animazione("esulta")
+	r.add_node(&"quale_gesto", _nodo_gesto)
+	r.add_node(&"tempo_gesto", AnimationNodeTimeSeek.new())
+	r.connect_node(&"tempo_gesto", 0, &"quale_gesto")
+	r.add_node(&"gesto", AnimationNodeBlend2.new())
+	r.connect_node(&"gesto", 0, &"schivata")
+	r.connect_node(&"gesto", 1, &"tempo_gesto")
+	r.connect_node(&"output", 0, &"gesto")
+	_albero.tree_root = r
+	_albero.active = true
+
+
+func _marcia(direzioni: Dictionary) -> AnimationNodeBlendSpace2D:
+	var spazio := AnimationNodeBlendSpace2D.new()
+	spazio.min_space = Vector2(-8, -8)
+	spazio.max_space = Vector2(8, 8)
+	for k in 3:
+		for d: String in direzioni:
+			var a := deg_to_rad(float(direzioni[d]))
+			spazio.add_blend_point(_animazione("%s_%s" % [NOMI[k], d]), Vector2(sin(a), cos(a)) * float(VELOCI[k]), -1,
+					StringName("%s_%s" % [NOMI[k], d]))
+	return spazio
+
+
+# ------------------------------------------------------------------ comandi
+
+func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	if a_terra and _in_volo_da > VOLO_DA_TONFO:
+		Scintille.tonfo(global_position)
+	if a_terra and _in_volo_da > 0.12:
+		_tonfo = clampf(_caduta / 6.5, 0.25, 1.0)
+		_da_terra = 0.0
+	_in_volo_da = 0.0 if a_terra else _in_volo_da + delta
+	_caduta = 0.0 if a_terra else maxf(_caduta, -velocita.y)
+	_da_terra += delta
+	_da_quando_non_tira += delta
+	var base := global_transform.basis.orthonormalized()
+	var piano := Vector3(velocita.x, 0.0, velocita.z)
+	var quanto := piano.length()
+
+	_gira_le_gambe(base, piano, quanto, a_terra, delta)
+	_modello.rotation.y = PI + _ritardo
+	# Dallo spazio delle gambe: x a sinistra, y avanti.
+	var gambe := base * Basis(Vector3.UP, _ritardo)
+	var qui := gambe.inverse() * piano
+	var marcia := Vector2(-qui.x, -qui.z)
+	_marcia_avanti(marcia, quanto, a_terra, delta)
+	_volo(velocita, marcia, quanto, a_terra, delta)
+	_salta_di_lato(delta)
+	_gesticola(delta)
+
+	# L'accelerazione, lisciata: è lei che fa inclinare il corpo in partenza, in frenata e in curva.
+	var acc := (piano - _vel_di_prima) / delta
+	_vel_di_prima = piano
+	if not a_terra or acc.length() > 90.0:
+		acc = Vector3.ZERO
+	_spinta = _spinta.lerp(acc, 1.0 - exp(-delta * 11.0))
+
+	var a := _assetto
+	var nel_corpo := gambe.inverse() * _spinta
+	a.spinta = Vector3(-nel_corpo.x, 0.0, -nel_corpo.z)
+	a.angolo = -_ritardo
+	a.mira_su = pendenza
+	var vuole := 1.0 if not tiene_la_canna_in_su() or _da_quando_non_tira < TIENE_LA_MIRA else 0.0
+	_in_mira = move_toward(_in_mira, vuole, delta * (VA_IN_MIRA if vuole > _in_mira else TORNA_IN_GUARDIA))
+	a.mira = smoothstep(0.0, 1.0, _in_mira)
+	a.calcio = _rinculo * _rinculo
+	a.ondeggia = 0.12 * _muove * clampf(quanto / VELOCI[2], 0.0, 1.0) * cos(TAU * (_giro - 0.04)) \
+			* (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
+	a.piedi = clampf(1.0 - maxf(maxf(_in_aria, _in_balzo), _in_gesto) * 1.6, 0.0, 1.0)
+	a.braccia = 1.0 - _in_gesto
+	a.passo_giro = _passo_giro
+	a.resta_da_girare = -_ritardo
+	_accusa(a, base)
+
+
+## Dove guardano le gambe. In marcia guardano la mira (le direzioni le fanno le animazioni); da fermo restano dove sono
+## finché il busto ci arriva, poi girano con due passi. **Prima il busto, poi i piedi.**
+func _gira_le_gambe(base: Basis, piano: Vector3, quanto: float, a_terra: bool, delta: float) -> void:
+	var mira := base.get_euler().y
+	if _mira_di_prima == INF:
+		_mira_di_prima = mira
+	var girato := wrapf(mira - _mira_di_prima, -PI, PI)
+	_mira_di_prima = mira
+	_ritardo = wrapf(_ritardo - girato, -PI, PI)
+	if quanto > 0.6 or not a_terra or _in_gesto > 0.0:
+		_passo_giro = -1.0
+		# Fra il lato e l'indietro le gambe girano oltre, invece di mescolare una corsa avanti con una all'indietro.
+		var qui := base.inverse() * piano
+		var dove := atan2(-qui.x, -qui.z) if quanto > 0.6 else 0.0
+		if a_terra:
+			_indietro = absf(dove) > (TORNA if _indietro else SI_VOLTA)
+		var oltre := 0.0
+		if not _indietro and absf(dove) > PI * 0.5:
+			oltre = dove - signf(dove) * PI * 0.5
+		_ritardo = lerp_angle(_ritardo, oltre, 1.0 - exp(-delta * 13.0))
+		return
+	if _passo_giro < 0.0:
+		if absf(_ritardo) > GIRA_COI_PIEDI or (absf(_ritardo) > 0.20 and absf(girato) < 0.002 and _muove < 0.05):
+			_passo_giro = 0.0
+			_ritardo_iniziale = _ritardo
+		return
+	_passo_giro += delta / GIRO_SUL_POSTO
+	# Il bacino arriva a due terzi del passo; se intanto la mira continua a girare, le va dietro.
+	_ritardo = lerp_angle(_ritardo, 0.0, 1.0 - exp(-delta * lerpf(4.0, 16.0, clampf(_passo_giro, 0.0, 1.0))))
+	if _passo_giro >= 1.0:
+		_passo_giro = -1.0
+
+
+## Il giro dei passi avanza dei metri fatti.
+func _marcia_avanti(marcia: Vector2, quanto: float, a_terra: bool, delta: float) -> void:
+	var vuole := clampf(quanto / float(VELOCI[0]), 0.0, 1.0) if a_terra else _muove
+	# Il passo parte e si ferma in fretta, ma mai di colpo: il resto lo tengono i piedi fermi.
+	_muove = move_toward(_muove, vuole, delta * 9.0)
+	_verso_marcia = move_toward(_verso_marcia, 1.0 if _indietro else 0.0, delta * 8.0)
+	_albero.set("parameters/verso/blend_amount", smoothstep(0.0, 1.0, _verso_marcia))
+	_albero.set("parameters/muove/blend_amount", smoothstep(0.0, 1.0, _muove))
+	if quanto > 0.05:
+		var verso := marcia / quanto
+		# Fra due direzioni a 45 gradi la mescolanza va un po' più piano di tutte e due: la corda sta dentro l'arco.
+		var spicchio := fposmod(verso.angle(), PI / 4.0) - PI / 8.0
+		var corda := cos(PI / 8.0) / cos(spicchio)
+		var va := clampf(quanto, float(VELOCI[0]), float(VELOCI[2]))
+		var posto := verso * va * corda
+		if posto.length() < float(VELOCI[0]) * corda:
+			posto = verso * float(VELOCI[0]) * corda
+		_albero.set("parameters/avanti/blend_position", posto)
+		_albero.set("parameters/indietro/blend_position", posto)
+		var strada := lerpf(_strada_del_giro(GIRO_AVANTI, va), _strada_del_giro(GIRO_INDIETRO, va), _verso_marcia) * corda
+		if a_terra:
+			_giro = fposmod(_giro + quanto * delta / strada, 1.0)
+	_albero.set("parameters/giro/seek_request", _giro)
+
+
+## Quanti metri fa un giro di passi a questa velocità.
+static func _strada_del_giro(strade: Array, va: float) -> float:
+	if va < float(VELOCI[1]):
+		return lerpf(strade[0], strade[1], (va - VELOCI[0]) / (VELOCI[1] - VELOCI[0]))
+	return lerpf(strade[1], strade[2], (va - VELOCI[1]) / (VELOCI[2] - VELOCI[1]))
+
+
+func _volo(velocita: Vector3, marcia: Vector2, quanto: float, a_terra: bool, delta: float) -> void:
+	_in_aria = move_toward(_in_aria, 0.0 if a_terra else 1.0, delta * (11.0 if a_terra else 9.0))
+	_albero.set("parameters/aria/blend_amount", smoothstep(0.0, 1.0, _in_aria))
+	if _in_aria > 0.0:
+		var corre := clampf(marcia.y / 5.0, 0.0, 1.0) if quanto > 0.5 else 0.0
+		_albero.set("parameters/volo/blend_position", Vector2(clampf(velocita.y / 5.0, -1.0, 1.0), corre))
+
+
+## Il balzo della schivata: quattro versi mescolati, e i tempi sono i suoi (`Giocatore.DURATA_SCHIVATA`).
+func schiva(verso: Vector3) -> void:
+	_balzo = 0.0
+	var qui := (global_transform.basis.orthonormalized() * Basis(Vector3.UP, _ritardo)).inverse() * verso
+	_verso_balzo = Vector2(-qui.x, -qui.z).normalized()
+
+
+func _salta_di_lato(delta: float) -> void:
+	if _balzo >= 0.0:
+		_balzo += delta
+		_in_balzo = move_toward(_in_balzo, 1.0, delta * 14.0)
+		if _balzo >= BALZO:
+			_balzo = -1.0
+			_tonfo = 0.45
+			_da_terra = 0.0
+	else:
+		_in_balzo = move_toward(_in_balzo, 0.0, delta * 8.0)
+	_albero.set("parameters/schivata/blend_amount", smoothstep(0.0, 1.0, _in_balzo))
+	if _in_balzo > 0.0:
+		_albero.set("parameters/balzo/blend_position", _verso_balzo)
+		_albero.set("parameters/tempo_balzo/seek_request", _balzo if _balzo >= 0.0 else BALZO)
+
+
+## Le molle: l'atterraggio che piega le ginocchia e il colpo che piega il busto.
+func _accusa(a: Assetto, base: Basis) -> void:
+	var t := _da_terra / 0.085
+	var giu := 0.17 * _tonfo * t * exp(1.0 - t) if _da_terra < 0.8 else 0.0
+	var k := 0.0
+	if _scossa > 0.0:
+		var e := SCOSSA_UMANA - _scossa
+		k = (1.0 - exp(-e / 0.020)) * exp(-e / 0.13) * cos(TAU * e / 0.62) / 0.60
+		giu += 0.06 * maxf(k, 0.0)
+	a.botta = k
+	a.molla = giu
+	var via := Basis(Vector3.UP, -_ritardo) * _verso_scossa
+	a.verso_botta = Vector3(-via.x, 0.0, -via.z).normalized()
+
+
+const SCOSSA_UMANA := 0.60
+
+
+func spara() -> void:
+	_da_quando_non_tira = 0.0
+	Scintille.sparo(bocca(), _blaster.global_transform.basis.z.normalized())
+	_rinculo = 1.0
+
+
+func colpito(da: Object = null) -> void:
+	super.colpito(da)
+	_scossa = SCOSSA_UMANA
+
+
+## Non si schiaccia e non si allunga: è una persona. Le molle le fa `Assetto`; qui scorre solo il tempo.
+func _molleggia(delta: float) -> void:
+	_scossa = maxf(_scossa - delta, 0.0)
+	_rinculo = maxf(_rinculo - delta / RINCULO, 0.0)
+
+
+## Un gesto a corpo intero: `esulta_salto`, `esulta`, `eliminazione`. Vuoto per tornare a giocare.
+func gesto(nome: StringName) -> void:
+	if nome != &"" and _gesto != nome:
+		_nodo_gesto.animation = nome
+		_eta_gesto = 0.0
+	_gesto = nome
+
+
+func _gesticola(delta: float) -> void:
+	_in_gesto = move_toward(_in_gesto, 0.0 if _gesto == &"" else 1.0, delta * (10.0 if _gesto == &"eliminazione" else 6.0))
+	_albero.set("parameters/gesto/blend_amount", smoothstep(0.0, 1.0, _in_gesto))
+	if _in_gesto <= 0.0:
+		return
+	_eta_gesto += delta
+	var libreria := _albero.get_animation_library(&"")
+	var lunga := libreria.get_animation(_nodo_gesto.animation).length
+	var t := _eta_gesto
+	if _nodo_gesto.animation == &"esulta":
+		t = fposmod(t, lunga)
+	elif _gesto == &"esulta_salto" and t >= lunga - 0.10:
+		gesto(&"esulta")
+		return
+	_albero.set("parameters/tempo_gesto/seek_request", minf(t, lunga))
+
+
+# ------------------------------------------------------------------ la bocca del lanciadardi
+
+static var _punta_umana := Vector3.INF
+
+func bocca() -> Vector3:
+	if _blaster == null:
+		return global_position + Vector3(0, 1.4, 0)
+	if _punta_umana == Vector3.INF:
+		_punta_umana = _cerca_la_punta(_blaster.get_parent())
+		_punta_umana = _blaster.transform.affine_inverse() * _punta_umana if _blaster is MeshInstance3D else _punta_umana
+	return _blaster.global_transform * _punta_umana
+
+
+func _e_blaster(pezzo: Node) -> bool:
+	return _blaster != null and (pezzo == _blaster or _blaster.is_ancestor_of(pezzo))
+
+
+## Non serve più girare il lanciadardi nella mano: lo portano le braccia.
+func _punta_il_blaster(quanto: float) -> void:
+	_canna_su = quanto

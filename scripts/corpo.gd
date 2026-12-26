@@ -187,7 +187,8 @@ var _scala := 1.0
 
 
 static func crea(nome: String) -> Corpo:
-	var corpo := Corpo.new()
+	# Chi è già umano (tappa 19) entra dalla stessa porta.
+	var corpo: Corpo = Umano.new() if Umano.CHI.has(nome) else Corpo.new()
 	corpo.chi = nome if PERSONAGGI.has(nome) else "BRACE"
 	corpo.name = "Corpo"
 	corpo._costruisci()
@@ -290,6 +291,12 @@ func spara() -> void:
 	_albero.set("parameters/sparo/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	Scintille.sparo(bocca(), _blaster.global_transform.basis.z.normalized())
 	_rinculo = 1.0
+
+
+## Parte un balzo da quella parte (nel mondo). Il pupazzo si piega e basta, e lo piega chi lo porta; l'umano (`Umano`)
+## ha le sue mosse.
+func schiva(_verso: Vector3) -> void:
+	pass
 
 
 ## Il colpo incassato: il corpo si schiaccia, si piega dalla parte opposta a chi ha tirato e torna

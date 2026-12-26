@@ -370,6 +370,8 @@ func schiva() -> bool:
 	if is_on_floor():
 		velocity.y = SPINTA_SCHIVATA
 		Scintille.spento(global_position + Vector3(0, 0.2, 0), Vector3.UP)
+	if _corpo != null:
+		_corpo.schiva(_verso_schivata)
 	Suoni.schivata()
 	schivato.emit()
 	return true

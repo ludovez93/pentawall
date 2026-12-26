@@ -678,6 +678,8 @@ func _schiva(dardo: Proiettile) -> void:
 
 	_verso_schivata = scelto
 	_schivata = DURATA_SCHIVATA
+	if _corpo != null:
+		_corpo.schiva(scelto)
 
 
 func _spazio_libero(verso: Vector3) -> float:
