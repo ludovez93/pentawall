@@ -11,7 +11,7 @@ extends Resource
 ##   sui vertici. Disegnare gli stampi a istanze costava un pezzo per tipo e per isolato, e il tetto dei pezzi è duecento.
 ## - **Le versioni leggere** sono altri triangoli sugli stessi vertici: da dieci, ventitré e quarantacinque metri. Le sceglie
 ##   Godot; la distanza però è fissa, qualunque sia lo schermo (`Distanze`), perché da vicino hanno dei buchi: ci sta solo
-##   quello che da lì in poi si vede davvero.
+##   quello che da lì in poi si vede davvero. Delle foglie, a ventitré metri tre carte su quattro e a quarantacinque la metà.
 ## - Le cose a ridosso della camera si diradano come sempre (`Posti.Tratti`): stanno in testa alla loro mesh.
 ##
 ## I numeri stanno a due byte l'uno, contati da `da`: il motore li apre come un'immagine a sedici bit, tutti insieme. A quattro
@@ -179,7 +179,7 @@ static func _un_isolato(arena: Arena, v: VestitoStampi, isolato: Dictionary, for
 	var leggere := {}
 	for k in LIVELLI.size():
 		var suoi := indici[k + 1] if indici[k + 1].size() > 0 else PackedInt32Array([0, 0, 0])
-		if isolato["strato"] != "fronde" and suoi.size() < indici[0].size():
+		if suoi.size() < indici[0].size():
 			leggere[LIVELLI[k]] = suoi
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dati, [], leggere)
