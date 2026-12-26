@@ -267,7 +267,7 @@ func _pausa(p: Penna) -> void:
 func _riga(p: Penna, r: Dictionary, base: float) -> void:
 	var tu := bool(r.get("tu", false))
 	var stile := Visiera.S_FORTE if tu else S_RIGA
-	p.scritta("%d" % int(r["posizione"]), 120, base, 13.5, stile, Visiera.ORO if tu else Visiera.SPENTA,
+	p.scritta("%d" % int(r["posizione"]), 120, base, 13.5, stile, Visiera.ORO if tu else Visiera.TESTO,
 			Penna.SINISTRA, true)
 	p.scritta(Esito.nome(String(r["nome"])), 134, base, 13.5, stile, Visiera.BIANCO, Penna.SINISTRA, true)
 	p.scritta(Comandi.valore_di(r), 226, base, 13.5, stile, Visiera.BIANCO, Penna.DESTRA, true)
