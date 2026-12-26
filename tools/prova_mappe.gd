@@ -343,6 +343,7 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 	var scale := {}
 	for r: Dictionary in arena.pianta()["rampe"]:
 		scale[r["nome"]] = r
+	var pavimenti := (arena.pianta()["zone"] as Array).map(func(z: Dictionary) -> String: return z["nome"])
 	for v in vestiti:
 		if v.posto == Vestito.FUORI:
 			continue
@@ -363,7 +364,8 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 			mesh.set("_surfaces", [dati["superficie"]])
 			var arrays := mesh.surface_get_arrays(0)
 			var punti: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var normali: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			# Il paese simil-reale non porta le normali: la faccia dice da sola da che parte guarda.
+			var normali := PackedVector3Array() if arrays[Mesh.ARRAY_NORMAL] == null else arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
 			var indici: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 			for e in (dati["nomi"] as PackedStringArray).size():
 				var nome: String = dati["nomi"][e]
@@ -372,13 +374,16 @@ func _i_vestiti_cotti(arena: Arena) -> void:
 					continue
 				# In un paese vero (tappa 19) si sta in piedi sui pavimenti e sulle scale: tegole, davanzali, merce sui banchi
 				# e cappelli dei muretti stanno un dito sopra il loro solido, e non sono piani.
-				if dati["strato"] == "paese" and not scale.has(nome):
+				if dati["strato"] == "paese" and not scale.has(nome) and not pavimenti.has(nome) \
+						and not nome.begins_with("selciato ") and not nome.begins_with("erba "):
 					continue
 				for i in range(dati["da"][e], dati["a"][e], 7):
 					# Un dito verso il mezzo del suo triangolo: sul filo di un bordo il raggio passa di fianco al solido.
 					var tre := i - (i - int(dati["da"][e])) % 3
 					var p := punti[indici[i]].move_toward((punti[indici[tre]] + punti[indici[tre + 1]] + punti[indici[tre + 2]]) / 3.0, 0.03)
-					if normali[indici[i]].y < 0.9:
+					var su := normali[indici[i]].y if not normali.is_empty() else (punti[indici[tre + 2]] - punti[indici[tre]]).cross(
+							punti[indici[tre + 1]] - punti[indici[tre]]).normalized().y
+					if su < 0.9:
 						continue
 					# I cosciali di una scala salgono sopra i gradini: lì non si mette un piede.
 					if paese and scale.has(nome) and _di_fianco(scale[nome], p):
