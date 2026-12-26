@@ -7,8 +7,10 @@
 //
 // Uso:  node tools/prova_apertura_web.js <cartella della pagina> <dove mettere i fotogrammi> [megabit]
 //       [aperture=prima,seconda,senza_rete,...] [pubblica=<cartella nuova>]
-// `aperture`: prima (memoria vuota) · seconda (stesso telefono) · pubblica (la stessa app, con una pubblicazione nuova sul
-// server) · senza_rete (il server non risponde) · mai_visto (senza rete su un telefono con l'operaio e niente gioco).
+// `aperture`, nell'ordine in cui si fanno, tutte sullo stesso telefono: prima (memoria vuota) · seconda · pubblica (sul server
+// c'è una pubblicazione nuova) · senza_rete (il server non risponde) · mai_visto (senza rete, con l'operaio e niente gioco) ·
+// vecchia (una pagina di prima del 26/12/2026, che non dice quando è pronta: si aspetta mezzo minuto) · in_piedi (telefono in
+// verticale, poi girato).
 const { chromium } = require('C:/Users/Utente/Desktop/claude/nextbot/node_modules/playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 
@@ -73,22 +75,29 @@ const server = http.createServer((chiesta, risposta) => {
   if (/nvidia/i.test(scheda)) { console.log("e' la NVIDIA: non misuro"); await contesto.close(); process.exit(2); }
 
   for (const apertura of APERTURE) {
+    acceso = true;
+    if (apertura === 'mai_visto') {
+      const chi = await contesto.newPage();
+      await chi.goto(URL + 'misure.html');
+      await chi.evaluate(async () => { const c = await caches.open('pentawall'); for (const r of await c.keys()) if (!r.url.endsWith('offline.html')) await c.delete(r); });
+      await chi.close();
+    }
     acceso = !/senza_rete|mai_visto/.test(apertura);
     if (apertura === 'pubblica') cartella = path.resolve(voce('pubblica', cartella));
     const dove = path.join(FUORI, apertura); fs.mkdirSync(dove, { recursive: true });
     mandati = 0; richieste = [];
     const pagina = await contesto.newPage();
-    if (apertura === 'mai_visto') await (await contesto.newPage()).evaluate(() => 0);
+    if (apertura === 'in_piedi') await pagina.setViewportSize({ width: 402, height: 874 });
     const errori = [];
     pagina.on('console', (m) => { if (/error/i.test(m.type()) || /SCRIPT ERROR/.test(m.text())) errori.push(m.text().slice(0, 160)); });
     const cdp = await contesto.newCDPSession(pagina);
     const film = [];
     cdp.on('Page.screencastFrame', (f) => { film.push({ a: Date.now(), dati: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 874, maxHeight: 402, everyNthFrame: 3 });
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 874, maxHeight: 874, everyNthFrame: 3 });
     const inizio = Date.now();
     await pagina.goto(URL, { waitUntil: 'commit' }).catch((e) => console.log('  goto: ' + String(e).split('\n')[0]));
     let pronto = 0;
-    const limite = acceso ? 240000 : 40000;
+    const limite = apertura === 'vecchia' ? 30000 : acceso ? 240000 : 40000;
     while (Date.now() - inizio < limite && !pronto) {
       await new Promise((r) => setTimeout(r, 250));
       pronto = await Promise.race([pagina.evaluate(() => (window.pwPronto && window.pwPronto.a) || 0).catch(() => 0), new Promise((r) => setTimeout(() => r(0), 20000))]);
@@ -99,6 +108,11 @@ const server = http.createServer((chiesta, risposta) => {
     await new Promise((r) => setTimeout(r, apertura === 'prima' ? 14000 : 3000));
     await cdp.send('Page.stopScreencast').catch(() => {});
     film.forEach((f, i) => { f.nome = String(i).padStart(4, '0') + '-' + String(f.a - inizio).padStart(6, '0') + '.jpg'; fs.writeFileSync(path.join(dove, f.nome), Buffer.from(f.dati, 'base64')); });
+    if (apertura === 'in_piedi') {
+      await pagina.screenshot({ path: path.join(FUORI, 'in_piedi-prima.png') });
+      await pagina.setViewportSize({ width: 874, height: 402 });
+      await new Promise((r) => setTimeout(r, 1500));
+    }
     const versione = await pagina.evaluate(() => fetch('versione.txt').then((r) => r.text())).catch(() => '');
     console.log(`[${apertura}] ${pronto ? 'la Home dopo ' + (pronto / 1000).toFixed(1) + ' s' : 'niente Home in ' + (allaHome / 1000).toFixed(0) + ' s'}; fotogrammi filmati ${film.length}, il primo a ${film.length ? film[0].a - inizio : '-'} ms; dalla rete ${(mandati / 1048576).toFixed(1)} MB in ${richieste.length} richieste; versione ${versione.slice(0, 7)}`);
     console.log('  ' + richieste.slice(0, 40).join(' · '));
