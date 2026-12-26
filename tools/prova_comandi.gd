@@ -556,6 +556,9 @@ func _fuori_per_un_secondo() -> void:
 ## alto a sinistra buttava via la partita.
 func _la_pausa() -> void:
 	var uscite := [0]
+	var sonda := Sonda.new()
+	root.add_child(sonda)
+	sonda.parti()
 	_comandi.uscita_richiesta.connect(func() -> void: uscite[0] += 1)
 	_comandi.modalita_partita("2:49", 3, 100)
 	_manda(MotoreWeb.GIU, [[SINISTRO, Vector2(200, 500)]])
@@ -570,6 +573,9 @@ func _la_pausa() -> void:
 	_conta("ESCI non esce: chiede prima", uscite[0] == 0 and pausa.chiede_conferma() and paused)
 	_bottone(pausa, "RESTA").pressed.emit()
 	_bottone(pausa, "RIPRENDI").pressed.emit()
+	_conta("e il tempo passato fermi non è un fotogramma lento per la sonda",
+			Time.get_ticks_usec() - int(sonda.get("_ultimo_usec")) < 100000)
+	sonda.queue_free()
 	_conta("RESTA e RIPRENDI rimettono in gioco, coi tasti di prima", uscite[0] == 0 and not paused
 			and not _comandi.in_pausa() and (_comandi.get("_tasto_fuoco") as Control).visible)
 	_comandi.metti_in_pausa()

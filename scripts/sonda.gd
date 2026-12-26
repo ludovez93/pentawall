@@ -205,6 +205,12 @@ func fermati(motivo: String) -> void:
 		_spedisci(motivo)
 
 
+## Finita la pausa (tappa 20) si riparte da adesso: il tempo passato fermi non è un fotogramma lento.
+func _notification(cosa: int) -> void:
+	if cosa == NOTIFICATION_UNPAUSED:
+		_ultimo_usec = Time.get_ticks_usec()
+
+
 func _exit_tree() -> void:
 	if RenderingServer.frame_post_draw.is_connected(_fine_del_giro):
 		RenderingServer.frame_post_draw.disconnect(_fine_del_giro)
