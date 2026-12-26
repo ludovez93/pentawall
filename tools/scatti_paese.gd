@@ -3,6 +3,8 @@ extends SceneTree
 ## Attrezzo di lavorazione: **IL PAESE dal gioco vero**, coi comandi, il punteggio e gli avversari (tappa 19): gli stessi
 ## punti del bozzetto, più le direzioni che il bozzetto non guardava. Vuole la finestra, alla misura del telefono:
 ##   godot --path . --resolution 874x402 -s tools/scatti_paese.gd -- cartella=<dove> [solo=partenza,vicolo]
+## Con `conta` non fotografa: gira su sé stesso in ogni posto di rinascita, coi cinque avversari davanti, e dice la vista
+## che costa di più in triangoli e quella che costa di più in pezzi.
 
 ## Nome, dove sta chi gioca, da che parte guarda e quanto in alto; poi gli avversari: chi, dove, da che parte.
 const PUNTI := [
@@ -33,6 +35,8 @@ func _lavora() -> void:
 			dove = a.trim_prefix("cartella=")
 		elif a.begins_with("solo="):
 			solo = a.trim_prefix("solo=").split(",")
+		elif a == "conta":
+			solo = ["conta"]
 	Arena.mappa = "paese"
 	Arena.modo_partita = true
 	Modalita._scelta = Modalita.SCONTRO
@@ -48,6 +52,10 @@ func _lavora() -> void:
 		bot.bersaglio = null
 		bot.set_physics_process(false)
 	await _riposa(260)
+	if solo == PackedStringArray(["conta"]):
+		await _conta(arena, tu, altri)
+		quit()
+		return
 	for punto: Array in PUNTI:
 		if not solo.is_empty() and not solo.has(punto[0]):
 			continue
@@ -68,6 +76,27 @@ func _lavora() -> void:
 		print("%s: %d pezzi, %d triangoli" % [punto[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	quit()
+
+
+func _conta(arena: Arena, tu: Giocatore, altri: Array) -> void:
+	var peggio := {"triangoli": [0, ""], "pezzi": [0, ""]}
+	for r: Dictionary in arena.get("_rinascite"):
+		for k in 12:
+			var verso := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(k * 30.0))
+			tu.global_position = r["dove"]
+			tu.velocity = Vector3.ZERO
+			tu.punta(k * 30.0, 0.0)
+			for i in altri.size():
+				(altri[i] as Avversario).global_position = r["dove"] + verso * 6.0 + verso.cross(Vector3.UP) * (i - 2) * 1.4
+			await _riposa(5)
+			await RenderingServer.frame_post_draw
+			var qui := {"triangoli": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+					"pezzi": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}
+			for che: String in peggio:
+				if qui[che] > peggio[che][0]:
+					peggio[che] = [qui[che], "%d triangoli e %d pezzi in %s, girati di %d" % [qui["triangoli"], qui["pezzi"], (r["dove"] as Vector3).snappedf(0.1), k * 30]]
+	for che: String in peggio:
+		print("la vista peggiore per %s: %s" % [che, peggio[che][1]])
 
 
 func _riposa(fotogrammi: int) -> void:
