@@ -185,6 +185,13 @@ jobs:
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_freccia.gd
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_freccia.gd -- mappa=paese
 
+      - name: Collauda le lettere preparate
+        run: |
+          set -euo pipefail
+          # La tappa 19: dopo il VIA non nasce quasi nessuna lettera, o il telefono si ferma la prima
+          # volta che una scritta compare. Una scritta nuova che nessuno ha preparato la dice per nome.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_lettere.gd
+
       - name: Collauda il duello
         run: |
           set -euo pipefail
