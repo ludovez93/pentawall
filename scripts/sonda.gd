@@ -440,9 +440,10 @@ func _scrivi_a_schermo() -> void:
 		foglio.layer = 90
 		add_child(foglio)
 		_cartello = Label.new()
-		_cartello.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 6)
+		# Sotto al tempo: in basso ci sono i consigli e i bottoni, ai lati la classifica e i punti.
+		_cartello.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_cartello.offset_top = 112.0
 		_cartello.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_cartello.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		_cartello.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_cartello.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_cartello.add_theme_font_size_override("font_size", 17)

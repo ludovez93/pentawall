@@ -942,7 +942,8 @@ func _ambiente() -> void:
 	_mondo = WorldEnvironment.new()
 	var ambiente := Environment.new()
 	ambiente.glow_enabled = true
-	ambiente.glow_intensity = 1.1
+	# Nell'app il bagliore si somma alla luce e non al colore: alla stessa forza l'alone sui fondi scuri è il doppio.
+	ambiente.glow_intensity = 0.55 if Disegno.lineare() else 1.1
 	# Sopra questa soglia ci va **solo il dardo**: è la regola che tiene insieme
 	# «arena satura» e «dardo sempre leggibile».
 	ambiente.glow_hdr_threshold = 1.0
