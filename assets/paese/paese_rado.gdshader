@@ -20,7 +20,7 @@ void fragment() {
 	float quanto = smoothstep(sfuma_da, sfuma_a, length(VERTEX));
 	float grana = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float soglia = grana;
-	float copre = 1.0;
+	float copre = 2.0;
 	if (foglia) {
 		copre = (altra.g - 0.45) / max(fwidth(altra.g) * 1.5, 0.02) + 0.5;
 		copre *= smoothstep(0.10, 0.28, abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX))));

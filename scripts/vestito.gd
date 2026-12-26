@@ -73,6 +73,10 @@ static func della_mappa(mappa: String, posti: Array) -> Array[Vestito]:
 static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 	var vestiti := della_mappa(arena.mappa_aperta(), c.pianta["posti"])
 	var interi := vestiti.map(func(v: Vestito) -> String: return v.posto)
+	if vestiti.any(func(v: Vestito) -> bool: return v.pezzi.any(func(d: Dictionary) -> bool: return d["strato"] == "paese")):
+		await Superfici.prepara(FOTOGRAFIE, arena._respiro)
+		var _tenuta := load(LUCE_PAESE)  # resta in memoria finché la prende la pelle
+		await arena._respiro()
 	for v in vestiti:
 		for i in v.pezzi.size():
 			var dati := v.pezzi[i]

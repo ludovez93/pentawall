@@ -368,6 +368,7 @@ func _ready() -> void:
 	_rete_di_cammino()
 	_luci()
 	Giocattolo.illumina(self, _mondo.environment, Mappe.dati(_mappa).get("luce", {}))
+	_segna_le_case_vuote()
 	_prepara_gli_anelli()
 	add_child(Scintille.new())
 	_potenziamenti = Potenziamenti.new()
@@ -445,6 +446,14 @@ func _luce_per_vertice() -> void:
 const SFUMA_DA := 1.8
 const SFUMA_A := 2.5
 static var _sfumabili: Array[MeshInstance3D] = []
+## **Le case in cui la camera può entrare** (tappa 19, IL PAESE): scatoloni pieni per chi cammina, ma disegnati solo da fuori.
+## Da dentro il muro non si vede, quindi con le spalle al muro la camera resta indietro invece di schiacciarsi sulla nuca
+## (`Giocatore._dentro_una_casa`). Vuoto nelle altre mappe.
+static var case_vuote: Array[AABB] = []
+## I solidi sottili che la camera scavalca nelle stesse mappe: le sponde e i muri di cinta.
+static var camera_passa: Array[RID] = []
+## Di quanti metri ci è entrata adesso: chi guarda dalla camera parte da qui in avanti (`Vista`).
+static var camera_dentro := 0.0
 ## Nelle mappe a posti un pezzo è un posto intero: si diradano i suoi elementi (`Posti.Tratti`).
 static var _a_tratti: Array[Posti.Tratti] = []
 static var _pieni: Array[Material] = []
@@ -543,6 +552,27 @@ static func avvicina(occhio: Vector3) -> void:
 ## un'arena (gli attrezzi con l'angolo di prova) non c'è niente di diradato.
 static func sfumato_fino() -> float:
 	return SFUMA_DA * _quanto_sfuma if not _sfumati.is_empty() else 0.0
+
+
+## Solo i muri grossi e dritti: dentro a una siepe o a un muretto la camera ci starebbe a metà.
+func _segna_le_case_vuote() -> void:
+	case_vuote.clear()
+	camera_passa.clear()
+	camera_dentro = 0.0
+	if not bool(Mappe.dati(_mappa).get("case_vuote", false)):
+		return
+	for m: Dictionary in _pianta["muri"]:
+		var misura := Vector3(float(m["misura"][0]), float(m["alto"]), float(m["misura"][1]))
+		if m["tipo"] == "parete" and float(m["giro"]) == 0.0 and minf(misura.x, misura.z) >= 2.4:
+			case_vuote.append(AABB(Vector3(float(m["centro"][0]) - misura.x * 0.5, float(m["quota"]),
+					float(m["centro"][1]) - misura.z * 0.5), misura))
+	# E i muri di cinta, che da fuori nessuno ha disegnato.
+	for corpo in get_tree().get_nodes_in_group(GRUPPO_PARETI):
+		if is_ancestor_of(corpo) and String(_pianta["muri"][int(corpo.get_meta("muro"))]["nome"]).begins_with("muro di "):
+			camera_passa.append((corpo as CollisionObject3D).get_rid())
+	for sponda in get_tree().get_nodes_in_group(Muratura.GRUPPO_SPONDE):
+		if is_ancestor_of(sponda) and sponda is CollisionObject3D:
+			camera_passa.append((sponda as CollisionObject3D).get_rid())
 
 
 ## Alla fine dell'arena, non quando esce dall'albero: quella preparata dietro l'ingresso ne
@@ -1349,6 +1379,11 @@ func avvia_sfida() -> void:
 		for s: Dictionary in sfere_della_pianta():
 			ronda.append((s["dove"] as Vector3) + Vector3(0, 0.4, 0))
 	Avversario.punti_di_ronda = ronda
+	Avversario.giro = Mappe.dati(_mappa).get("giro", {})
+	Avversario.posti_di_ronda.clear()
+	if not Avversario.giro.is_empty():
+		for dove in ronda:
+			Avversario.posti_di_ronda.append({"dove": dove, "zona": _zona_della_pianta(dove)})
 	for bersaglio in _bersagli:
 		bersaglio.metti_in_pausa(true)
 
@@ -1652,6 +1687,15 @@ const VICINO := 15.0
 const IN_VISTA := 25.0
 const FRA_QUANTO := 3.0
 var _solo_da := 0.0
+
+
+## In che zona sta un punto: il posto, e il pavimento su cui poggia («PIAZZA, il ballatoio»).
+func _zona_della_pianta(dove: Vector3) -> String:
+	var fuori := Posti.posto_di(_pianta, dove)
+	for z: Dictionary in _pianta["zone"]:
+		if absf(float(z["quota"]) - dove.y) < 0.9 and Geometry2D.is_point_in_polygon(Vector2(dove.x, dove.z), Posti.contorno(z["poligono"])):
+			return "%s, %s" % [fuori, z["nome"]]
+	return fuori
 
 
 func _non_lasciarlo_solo(delta: float) -> void:

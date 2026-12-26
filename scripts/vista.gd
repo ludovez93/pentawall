@@ -54,7 +54,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
-		aggiorna(camera.global_position)
+		# Una camera entrata in una casa guarda da dove il muro finisce.
+		aggiorna(camera.global_position - camera.global_basis.z * Arena.camera_dentro)
 
 
 ## Accende quello che si vede da qui e spegne il resto: si tocca solo quello che cambia.
