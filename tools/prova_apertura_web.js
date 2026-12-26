@@ -69,7 +69,10 @@ const server = http.createServer((chiesta, risposta) => {
   const contesto = await chromium.launchPersistentContext(casa, { headless: false, viewport: { width: 874, height: 402 },
     // La sonda non deve arrivare al Server 2. Non con `route`: Playwright, se intercetta, spegne la memoria del browser.
     args: ['--host-resolver-rules=MAP *.sslip.io 127.0.0.1:9', '--ignore-gpu-blocklist', '--force_low_power_gpu', '--window-position=-3200,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
-  let primaPagina = contesto.pages()[0];
+  // I fotogrammi saltati, dalla parte della pagina: dopo la Home il filmato non basta, perché lì quasi niente si muove.
+  await contesto.addInitScript(() => { window.__buchi = []; let prima = performance.now();
+    const giro = () => { const ora = performance.now(); if (ora - prima > 120) window.__buchi.push([Math.round(prima), Math.round(ora - prima)]); prima = ora; requestAnimationFrame(giro); }; requestAnimationFrame(giro); });
+  const primaPagina = contesto.pages()[0];
   const scheda = await primaPagina.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'ignota'; });
   console.log('scheda: ' + scheda);
   if (/nvidia/i.test(scheda)) { console.log("e' la NVIDIA: non misuro"); await contesto.close(); process.exit(2); }
@@ -115,6 +118,8 @@ const server = http.createServer((chiesta, risposta) => {
     }
     const versione = await pagina.evaluate(() => fetch('versione.txt').then((r) => r.text())).catch(() => '');
     console.log(`[${apertura}] ${pronto ? 'la Home dopo ' + (pronto / 1000).toFixed(1) + ' s' : 'niente Home in ' + (allaHome / 1000).toFixed(0) + ' s'}; fotogrammi filmati ${film.length}, il primo a ${film.length ? film[0].a - inizio : '-'} ms; dalla rete ${(mandati / 1048576).toFixed(1)} MB in ${richieste.length} richieste; versione ${versione.slice(0, 7)}`);
+    const buchi = await pagina.evaluate(() => window.__buchi).catch(() => []);
+    if (pronto) console.log('  fermi dopo la Home (a quanti ms da lei: quanto): ' + (buchi.filter((b) => b[0] > pronto).map((b) => `${Math.round(b[0] - pronto)}: ${b[1]}`).join(' · ') || 'nessuno'));
     console.log('  ' + richieste.slice(0, 40).join(' · '));
     for (const e of errori.slice(0, 6)) console.log('  errore: ' + e);
     await pagina.screenshot({ path: path.join(FUORI, apertura + '-fine.png') }).catch(() => {});
