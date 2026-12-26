@@ -18,7 +18,7 @@ nostro blaster di allora: commit `4956d01`.
 | `font/BebasNeue-Regular.ttf` | carattere delle cifre e dei titoli dell'interfaccia (dal 25/10/2026) | Ryoichi Tsunekawa, Dharma Type | SIL OFL 1.1 | fonts.google.com/specimen/Bebas+Neue |
 | `font/BarlowCondensed-SemiBold.ttf` | carattere dei testi dell'interfaccia (dal 25/10/2026) | Jeremy Tribby | SIL OFL 1.1 | fonts.google.com/specimen/Barlow+Condensed |
 | `ui/*.svg` | le icone dei pulsanti (fuoco, salto, uscita) | nostre | — | disegnate il 03/10/2026 |
-| `ui/faccia_*.png` | le sei facce della striscia sotto la parola grande: i caschi dei sei umani, resi in Blender | nostre | — | `tappa19/attrezzi-s3/menu`, 26/12/2026 |
+| `ui/faccia_*.png` | le sei facce della striscia sotto la parola grande: fotografie dei nostri personaggi (i corpi di Kenney, CC0) | nostre | — | `tools/scatti_facce.gd`, 15/11/2026 |
 | `audio/sparo.ogg` | scatto di un blaster giocattolo vero + scoppio + tonfo, sommati | qubodup (OpenGameArt «Toy Double Barrel Shotgun Sounds»), «Pop Effect Sounds» (OpenGameArt), Kenney «Impact Sounds» | CC0 1.0 | opengameart.org/content/toy-double-barrel-shotgun-sounds · opengameart.org/content/pop-effect-sounds · kenney.nl/assets/impact-sounds |
 | `audio/rimbalzo.ogg`, `incassato.ogg`, `passo_0…4.ogg` | «tock» di legno, tonfo sordo, passi su parquet | Kenney «Impact Sounds» | CC0 1.0 | kenney.nl/assets/impact-sounds |
 | `audio/colpo.ogg` | pugno pieno + «ding» di vetro | Kenney «Impact Sounds» e «Interface Sounds» | CC0 1.0 | kenney.nl/assets/impact-sounds · kenney.nl/assets/interface-sounds |
