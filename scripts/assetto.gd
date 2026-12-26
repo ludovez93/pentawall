@@ -68,6 +68,7 @@ var _passetto_dura := [PASSETTO, PASSETTO]
 var _da_dove := [Vector3.ZERO, Vector3.ZERO]
 var _da_giro := [0.0, 0.0]
 var _spalle_calme := Vector3.INF
+var _mezzo_spalle := Vector3(0.0, 1.40, 0.0)
 
 
 ## I dati della presa, scritti nel file del corpo da chi lo ha cotto.
@@ -97,6 +98,16 @@ func azzera_i_piedi() -> void:
 	_scarto = [Vector3.ZERO, Vector3.ZERO]
 	_giro_piede = [0.0, 0.0]
 	_spalle_calme = Vector3.INF
+
+
+## Dove sta la bocca, e dove guarda, **con la canna già in mira**: chi spara dalla guardia ci mette tre fotogrammi ad
+## abbassarla, e il dardo non può partire da sopra la spalla. `punta` è la bocca nello spazio del lanciadardi.
+func bocca_in_mira(punta: Vector3) -> Array:
+	var gira := Quaternion(Vector3.UP, angolo)
+	var canna := gira * Quaternion(Vector3.RIGHT, -mira_su)
+	var dove := _mezzo_spalle + gira * Quaternion(Vector3.RIGHT, -mira_su * 0.75) * POSTO_MIRA + canna * punta
+	var mondo := get_skeleton().global_transform
+	return [mondo * dove, (mondo.basis * (canna * Vector3.BACK)).normalized()]
 
 
 func piede_fermo(lato: int) -> bool:
@@ -243,6 +254,7 @@ func _componi(delta: float) -> void:
 		_spalle_calme = mezzo
 	_spalle_calme = _spalle_calme.lerp(mezzo, 1.0 - exp(-delta * 7.0))
 	mezzo = mezzo.lerp(_spalle_calme, lerpf(0.30, 0.55, mira))
+	_mezzo_spalle = mezzo
 	var canna := gira_mira * Quaternion(Vector3.RIGHT, -mira_su)
 	var pende := gira_mira * Quaternion(Vector3.RIGHT, -mira_su * 0.75)
 	var arma := (canna * _guardia()).slerp(canna, mira)

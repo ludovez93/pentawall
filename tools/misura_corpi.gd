@@ -26,19 +26,24 @@ func _lavora() -> void:
 	OS.low_processor_usage_mode_sleep_usec = 1
 	Corpo.ritmo_pieno = true
 	await process_frame
-	var gruppi := {"vuoto": [], "pupazzi": [], "umani": []}
+	var gruppi := {"vuoto": [], "pupazzi": [], "umani": [], "umani_senza_assetto": []}
 	for i in QUANTI:
 		for chi in ["BRACE", "TU"]:
 			var corpo := Corpo.crea(chi)
 			root.add_child(corpo)
 			corpo.position = Vector3(i * 2.0, 0.0, 0.0)
 			(gruppi["umani" if chi == "TU" else "pupazzi"] as Array).append(corpo)
-	var misure := {"vuoto": [], "pupazzi": [], "umani": []}
+	# Gli stessi sei, con l'assetto (piedi fermi, busto, braccia) spento: dice dove limare.
+	gruppi["umani_senza_assetto"] = gruppi["umani"]
+	var misure := {"vuoto": [], "pupazzi": [], "umani": [], "umani_senza_assetto": []}
 	for giro in GIRI:
 		for nome: String in gruppi:
 			for altro: String in gruppi:
 				for corpo: Corpo in gruppi[altro]:
-					corpo.process_mode = Node.PROCESS_MODE_INHERIT if altro == nome else Node.PROCESS_MODE_DISABLED
+					corpo.process_mode = Node.PROCESS_MODE_DISABLED
+			for corpo: Corpo in gruppi[nome]:
+				corpo.process_mode = Node.PROCESS_MODE_INHERIT
+				(corpo.get("_torsione") as SkeletonModifier3D).active = nome != "umani_senza_assetto"
 			for i in 30:
 				await _passo(gruppi[nome])
 			var da := Time.get_ticks_usec()
@@ -48,7 +53,7 @@ func _lavora() -> void:
 	var niente := _mediana(misure["vuoto"])
 	for nome: String in misure:
 		var m := _mediana(misure[nome])
-		print("CALCOLO %-8s %.3f ms a fotogramma, netto %.3f, per corpo %.3f  (giri: %s)" % [nome, m, m - niente,
+		print("CALCOLO %-20s %.3f ms a fotogramma, netto %.3f, per corpo %.3f  (giri: %s)" % [nome, m, m - niente,
 				(m - niente) / QUANTI, ", ".join((misure[nome] as Array).map(func(q: float) -> String: return "%.3f" % q))])
 	for corpo: Corpo in [gruppi["pupazzi"][0], gruppi["umani"][0]]:
 		var triangoli := 0

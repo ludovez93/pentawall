@@ -34,7 +34,7 @@ const GIRA_COI_PIEDI := deg_to_rad(48.0)
 const GIRO_SUL_POSTO := 0.34     ## secondi
 const BALZO := 0.34              ## secondi
 ## L'altezza della canna di chi gioca: in guardia quando non tira (`TIENE_LA_MIRA`), in mira al colpo.
-const VA_IN_MIRA := 11.0         ## 1/s
+const VA_IN_MIRA := 22.0         ## 1/s: tre fotogrammi
 const TORNA_IN_GUARDIA := 4.5
 
 var _assetto: Assetto
@@ -376,8 +376,8 @@ const SCOSSA_UMANA := 0.60
 
 func spara() -> void:
 	_da_quando_non_tira = 0.0
-	Scintille.sparo(bocca(), _blaster.global_transform.basis.z.normalized())
 	_rinculo = 1.0
+	Scintille.sparo(bocca(), _assetto.bocca_in_mira(Vector3.ZERO)[1])
 
 
 func colpito(da: Object = null) -> void:
@@ -405,6 +405,10 @@ func _gesticola(delta: float) -> void:
 	_albero.set("parameters/gesto/blend_amount", smoothstep(0.0, 1.0, _in_gesto))
 	if _in_gesto <= 0.0:
 		return
+	if _gesto == &"esulta" and _eta_gesto < _esulta_da and _eta_gesto + delta >= _esulta_da:
+		# Ricade dal salto della festa: le ginocchia cedono anche qui.
+		_tonfo = 0.6
+		_da_terra = 0.0
 	_eta_gesto += delta
 	var lunga := _albero.get_animation_library(&"").get_animation(_nodo_gesto.animation).length
 	if _nodo_gesto.animation == &"esulta" and _eta_gesto >= lunga:
@@ -421,8 +425,10 @@ func bocca() -> Vector3:
 	if _blaster == null:
 		return global_position + Vector3(0, 1.4, 0)
 	if _punta_umana == Vector3.INF:
-		_punta_umana = _cerca_la_punta(_blaster.get_parent())
-		_punta_umana = _blaster.transform.affine_inverse() * _punta_umana if _blaster is MeshInstance3D else _punta_umana
+		_punta_umana = _blaster.transform.affine_inverse() * _cerca_la_punta(_blaster.get_parent())
+	# Appena sparato dalla guardia la canna sta ancora scendendo: si risponde da dove sarà.
+	if _da_quando_non_tira < TIENE_LA_MIRA and _in_mira < 0.95 and _in_gesto <= 0.0 and is_inside_tree():
+		return _assetto.bocca_in_mira(_punta_umana)[0]
 	return _blaster.global_transform * _punta_umana
 
 

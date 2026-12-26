@@ -60,6 +60,7 @@ var _camera: Camera3D
 var _vista := "lato"
 var _foto := ""
 var _ogni := 1
+var _titolo: Label = null  ## il nome della scena scritto nel video
 var _dista := 4.6
 var _alta := 0.95
 var _sta_misurando := ""
@@ -97,6 +98,7 @@ func _lavora() -> void:
 		if q.begins_with("foto="): _foto = q.trim_prefix("foto=")
 		if q.begins_with("ogni="): _ogni = int(q.trim_prefix("ogni="))
 		if q == "diario": _diario = true
+		if q == "titoli": _titolo = Label.new()
 		if q.begins_with("dista="): _dista = float(q.trim_prefix("dista="))
 		if q.begins_with("alta="): _alta = float(q.trim_prefix("alta="))
 	await process_frame
@@ -120,6 +122,13 @@ func _lavora() -> void:
 	(_chi.get("_anello_a_terra") as Node3D).scale = Vector3.ONE * 0.001
 	_camera = Camera3D.new()
 	palco.add_child(_camera)
+	if _titolo != null:
+		_titolo.position = Vector2(344, 18)
+		_titolo.add_theme_font_size_override("font_size", 38)
+		_titolo.add_theme_color_override("font_color", Color.WHITE)
+		_titolo.add_theme_color_override("font_outline_color", Color(0.06, 0.10, 0.24))
+		_titolo.add_theme_constant_override("outline_size", 12)
+		palco.add_child(_titolo)
 	if _vista != "gioco":
 		_camera.current = true
 	for i in 20:
@@ -139,7 +148,9 @@ func _gira(scena: Dictionary) -> void:
 	var su: Array = scena.get("su", [0.0])
 	var spari: Array = (scena.get("spara", []) as Array).duplicate()
 	var fatto := {}
-	print("SCENA %s da %.2f s" % [nome, _fotogrammi * PASSO])
+	print("SCENA %s da %d a %d" % [nome, _fotogrammi, _fotogrammi + roundi(dura / PASSO)])
+	if _titolo != null:
+		_titolo.text = nome.replace("_", " ").to_upper()
 	if corpo.has_method("gesto"):
 		corpo.call("gesto", scena.get("gesto", &""))
 	var t := 0.0
