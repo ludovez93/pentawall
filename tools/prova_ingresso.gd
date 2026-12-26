@@ -257,7 +257,9 @@ func _la_scelta_della_mappa() -> void:
 ## sotto altre chiavi: `./palestra` per i file è la stessa, per l'elenco no.
 func _fino_a_sei_mappe() -> void:
 	var vere := Mappe.elenco.duplicate()
-	var finte := [["IL PAESE", "CASE, VICOLI E UNA PIAZZA"], ["IL BOSCO", "TRONCHI, PONTI E CASE SUGLI ALBERI"],
+	# Si parte dalle prime tre, e le altre entrano una alla volta: quelle che ci sono già e quelle che verranno.
+	Mappe.elenco.assign(vere.slice(0, 3))
+	var finte := [["IL PAESE", "CASE, VICOLI E UNA FONTANA"], ["IL BOSCO", "TRONCHI, PONTI E CASE SUGLI ALBERI"],
 			["IL CASTELLO", "MURA, TORRI E UN CORTILE IN SALITA"]]
 	root.size = SCHERMO
 	var tela := Control.new()
