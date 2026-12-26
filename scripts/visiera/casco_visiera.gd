@@ -10,6 +10,8 @@ const CASCO := Vector2(384, 402)
 const RIFLESSO := Rect2(57, 123, 312, 191)
 const VA_E_VIENE := 3.0
 const GIRO := 9.0
+## Quanto dura il cambio di mappa: il riflesso nuovo entra da destra, il casco sfuma.
+const CAMBIO := 0.35
 
 var spostato := 0.0:
 	set(v):
@@ -18,12 +20,17 @@ var spostato := 0.0:
 var _u := 1.0
 var _casco: TextureRect
 var _riflesso: TextureRect
-var _tempo := 0.0
+## Il casco della mappa nuova, che sfuma sopra a quello di prima mentre si cambia.
+var _nuovo: TextureRect
+var _mappa := ""
+var _cambio: Tween = null
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_casco = _strato()
+	_nuovo = _strato()
+	_nuovo.visible = false
 	_riflesso = _strato()
 	var pelle := ShaderMaterial.new()
 	pelle.shader = load("res://scripts/visiera/riflesso.gdshader")
@@ -40,8 +47,36 @@ func _strato() -> TextureRect:
 
 
 func mostra(mappa: String) -> void:
+	if _cambio != null:
+		_cambio.kill()
+		_cambio = null
+	_mappa = mappa
+	_nuovo.visible = false
+	materiale().set_shader_parameter("passaggio", 0.0)
 	_casco.texture = Visiera.della_mappa("casco", mappa)
 	_riflesso.texture = Visiera.della_mappa("riflesso", mappa)
+
+
+## Come `mostra`, ma si vede cambiare.
+func passa_a(mappa: String) -> void:
+	if mappa == _mappa:
+		return
+	mostra(_mappa)
+	_mappa = mappa
+	materiale().set_shader_parameter("seconda", Visiera.della_mappa("riflesso", mappa))
+	_nuovo.texture = Visiera.della_mappa("casco", mappa)
+	_nuovo.modulate.a = 0.0
+	_nuovo.visible = true
+	_cambio = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_cambio.tween_method(func(t: float) -> void:
+		materiale().set_shader_parameter("passaggio", t)
+		_nuovo.modulate.a = t, 0.0, 1.0, CAMBIO)
+	_cambio.tween_callback(func() -> void: mostra(mappa))
+
+
+## La mappa che c'è nella visiera, o quella che ci sta arrivando.
+func mappa_mostrata() -> String:
+	return _mappa
 
 
 func materiale() -> ShaderMaterial:
@@ -57,10 +92,14 @@ func disponi() -> void:
 	var via := Vector2(-spostato * _u, 0.0)
 	_casco.position = via
 	_casco.size = CASCO * _u
+	_nuovo.position = via
+	_nuovo.size = CASCO * _u
 	_riflesso.position = via + RIFLESSO.position * _u
 	_riflesso.size = RIFLESSO.size * _u
 
 
-func _process(delta: float) -> void:
-	_tempo += delta
-	materiale().set_shader_parameter("scorre", VA_E_VIENE / RIFLESSO.size.x * sin(_tempo * TAU / GIRO))
+## Il va e vieni si conta dall'orologio, non da quando è nato: passando da una schermata all'altra, che hanno un
+## casco ciascuna, il riflesso non salta.
+func _process(_delta: float) -> void:
+	if is_visible_in_tree():
+		materiale().set_shader_parameter("scorre", VA_E_VIENE / RIFLESSO.size.x * sin(Time.get_ticks_msec() * 0.001 * TAU / GIRO))

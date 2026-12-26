@@ -12,6 +12,8 @@ extends RefCounted
 
 const FILE := "user://modalita.cfg"
 const NOMI: Array[String] = ["SCONTRO", "GARA", "PALLA"]
+## Che cosa si fa, in una riga: sta sulla Home, sotto alla parola.
+const RIGHE: Array[String] = ["Tre minuti: vince chi fa più punti.", "Sette bandiere, in ordine.", "Prendi le palle e fai gol."]
 const SCONTRO := 0
 const GARA := 1
 const PALLA := 2
@@ -37,3 +39,11 @@ static func scegli(quale: int) -> void:
 
 static func nome() -> String:
 	return NOMI[scelta()]
+
+
+## I nomi com'è scritta una parola: «Scontro».
+static func parole() -> Array[String]:
+	var fuori: Array[String] = []
+	for n in NOMI:
+		fuori.append(Esito.nome(n))
+	return fuori

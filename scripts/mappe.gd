@@ -11,7 +11,7 @@ extends RefCounted
 ## **Una mappa senza pianta o senza rete non esiste**: non si sceglie, non compare, non rompe
 ## niente. Si aggiungono i file e c'è.
 ##
-## La scelta sta sulla Home, accanto a GIOCA (`CartaMappa`, `SceltaMappa`), e resta salvata sul telefono
+## La scelta sta sulla Home (`VisieraHome`, `VisieraMappa`), e resta salvata sul telefono
 ## come la modalità, ma **per nome, non per numero**: il giorno che una delle due mappe nuove se ne va,
 ## chi l'aveva scelta torna a quella di serie e non finisce nell'altra.
 
@@ -21,13 +21,13 @@ const DI_SERIE := "palestra"
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
 ## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei).
 static var elenco: Array[Dictionary] = [
-	{"chiave": "palestra", "nome": "L'ARENA", "riga": "Gli spalti e la vasca in mezzo.", "cartella": "res://arene",
+	{"chiave": "palestra", "nome": "L’arena", "riga": "Gli spalti e la vasca in mezzo.", "cartella": "res://arene",
 			"apertura": true, "modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
-	{"chiave": "piana", "nome": "LA FIERA", "riga": "Sei zone, quasi tutte a terra.", "cartella": "res://arene",
+	{"chiave": "piana", "nome": "La fiera", "riga": "Sei zone, quasi tutte a terra.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
-	{"chiave": "alta", "nome": "LE TERRAZZE", "riga": "Sei zone su cinque piani.", "cartella": "res://arene",
+	{"chiave": "alta", "nome": "Le terrazze", "riga": "Sei zone su cinque piani.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
-	{"chiave": "paese", "nome": "IL PAESE", "riga": "La piazza, i vicoli e i tetti.", "cartella": "res://arene",
+	{"chiave": "paese", "nome": "Il paese", "riga": "La piazza, i vicoli e i tetti.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
 ]
 
@@ -104,13 +104,16 @@ static func per(modo: int) -> String:
 	return scelta() if (dati(scelta())["modi"] as Array).has(modo) else DI_SERIE
 
 
-## I nomi delle mappe in cui in `modo` non si gioca: la Home li dice, invece di cambiare mappa in silenzio.
-static func senza(modo: int) -> Array[String]:
-	var fuori: Array[String] = []
-	for chiave in pronte():
-		if not (dati(chiave)["modi"] as Array).has(modo):
-			fuori.append(dati(chiave)["nome"])
-	return fuori
+static func ci_si_gioca(chiave: String, modo: int) -> bool:
+	return (dati(chiave)["modi"] as Array).has(modo)
+
+
+## Perché una mappa è spenta: «Per ora qui si gioca solo lo Scontro.»
+static func perche_no(chiave: String) -> String:
+	var quali := PackedStringArray()
+	for modo: int in dati(chiave)["modi"]:
+		quali.append(["lo Scontro", "la Gara", "la Palla"][modo])
+	return "Per ora qui si gioca solo %s." % " e ".join(quali)
 
 
 # ------------------------------------------------------------------ gli attrezzi

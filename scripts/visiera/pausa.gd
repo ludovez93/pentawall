@@ -11,8 +11,6 @@ signal impostazioni
 var _tempo := ""
 var _conto := ""
 var _uscire := false
-## «In arrivo» sotto Impostazioni, se la schermata non c'è ancora.
-var _in_arrivo := 0.0
 var _primi: Array[BottoneVisiera] = []
 var _secondi: Array[BottoneVisiera] = []
 
@@ -37,7 +35,6 @@ func _init() -> void:
 func ferma(mappa: String, tempo: String, conto: String) -> void:
 	_tempo = tempo
 	_conto = conto
-	_in_arrivo = 0.0
 	col_casco(mappa)
 	_chiedi(false)
 	apri()
@@ -45,11 +42,6 @@ func ferma(mappa: String, tempo: String, conto: String) -> void:
 
 func chiede_conferma() -> bool:
 	return visible and _uscire
-
-
-func impostazioni_in_arrivo() -> void:
-	_in_arrivo = 1.6
-	ridisegna()
 
 
 func _chiedi(uscire: bool) -> void:
@@ -77,12 +69,3 @@ func _disegna(p: Penna) -> void:
 			440, 138, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
 	p.scritta("Mancano %s: puoi ancora vincerla." % _tempo if _uscire else _conto,
 			440, 158, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
-	if _in_arrivo > 0.0:
-		p.scritta("In arrivo", 546, 276, 13.5, Visiera.S_FORTE, Visiera.ORO, Penna.CENTRO)
-
-
-func _a_ogni_fotogramma(delta: float) -> void:
-	if _in_arrivo > 0.0:
-		_in_arrivo -= delta
-		if _in_arrivo <= 0.0:
-			ridisegna()

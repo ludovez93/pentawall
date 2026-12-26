@@ -25,6 +25,8 @@ const DI_SERIE := {
 }
 const MIRA_MINIMA := 0.4
 const MIRA_MASSIMA := 2.0
+## Il cursore della mira, da 0 a 1: a metà c'è la velocità di sempre, e di qua e di là si arriva alle due estreme.
+const MIRA_A_META := 0.5
 ## Quanto crescono i bottoni in partita.
 const MISURE := {"piccoli": 0.86, "normali": 1.0, "grandi": 1.2}
 
@@ -48,8 +50,13 @@ static func leggi(voce: String) -> Variant:
 
 
 static func scrivi(voce: String, valore: Variant) -> void:
-	_dati().set_value("impostazioni", voce, valore)
+	prova(voce, valore)
 	_dati().save(file)
+
+
+## Vale subito ma non si salva: è il dito che sta ancora trascinando un cursore.
+static func prova(voce: String, valore: Variant) -> void:
+	_dati().set_value("impostazioni", voce, valore)
 	applica()
 
 
@@ -79,6 +86,16 @@ static func mira() -> float:
 	return clampf(float(leggi("mira")), MIRA_MINIMA, MIRA_MASSIMA)
 
 
+static func mira_dal_cursore(dove: float) -> float:
+	return lerpf(MIRA_MINIMA, 1.0, dove / MIRA_A_META) if dove < MIRA_A_META \
+			else lerpf(1.0, MIRA_MASSIMA, (dove - MIRA_A_META) / (1.0 - MIRA_A_META))
+
+
+static func cursore_dalla_mira(quanta: float) -> float:
+	return inverse_lerp(MIRA_MINIMA, 1.0, quanta) * MIRA_A_META if quanta < 1.0 \
+			else MIRA_A_META + inverse_lerp(1.0, MIRA_MASSIMA, quanta) * (1.0 - MIRA_A_META)
+
+
 static func mancino() -> bool:
 	return String(leggi("mano")) == "sinistra"
 
@@ -87,10 +104,12 @@ static func misura_dei_bottoni() -> float:
 	return float(MISURE.get(String(leggi("bottoni")), 1.0))
 
 
-## Un tocco in mano, se la vibrazione è accesa.
-static func vibra(millisecondi: int) -> void:
-	if bool(leggi("vibrazione")):
-		Input.vibrate_handheld(millisecondi)
+## Un tocco in mano, se la vibrazione è accesa. Dice se l'ha chiesto al telefono.
+static func vibra(millisecondi: int) -> bool:
+	if not bool(leggi("vibrazione")):
+		return false
+	Input.vibrate_handheld(millisecondi)
+	return true
 
 
 # ------------------------------------------------------------------ i record

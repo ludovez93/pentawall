@@ -21,12 +21,9 @@ signal rigioca_richiesta
 signal uscita_richiesta
 ## Il pulsante LANCIA della PALLA (tappa 11, blocco D2).
 signal lancio_richiesto
-## Impostazioni, dalla pausa: la schermata la apre chi la sa fare. Finché nessuno ascolta, la pausa dice
-## «In arrivo».
-signal impostazioni_richieste
 
 ## **Il vestito del misto 1** (tappa 11, blocco C3a): lamelle navy inclinate, cifre in oro. In partita non
-## c'è più (tappa 20: «La visiera», `scripts/visiera/`); lo usano ancora la Home e i tabelloni.
+## c'è più (tappa 20: «La visiera», `scripts/visiera/`); lo usano ancora i tabelloni e i banchi di prova.
 const NAVY := Color("0f1b3d")
 const NAVY_CHIARO := Color("2a3a66")
 const ORO := Color("ffc42e")
@@ -78,6 +75,7 @@ var _pulsanti_di_scena := 0
 var _quadro: QuadroVisiera
 var _fuori: VisieraFuori
 var _pausa: VisieraPausa
+var _impostazioni: VisieraImpostazioni
 var _fine: VisieraFine
 ## Il mirino e la leva hanno un foglio loro: si ridisegnano solo quando cambiano.
 var _mirino: Control
@@ -778,7 +776,7 @@ func testo_di_fuori() -> String:
 
 ## **La pausa**: si ferma tutto il gioco, e si riparte da lì. Fuori dalla partita, e a partita finita, non c'è.
 func metti_in_pausa() -> void:
-	if not _in_partita or _pausa.visible or _fine.visible or _fuori.visible or _in_festa:
+	if not _in_partita or in_pausa() or _fine.visible or _fuori.visible or _in_festa:
 		return
 	_lascia_tutto()
 	_spegni_i_punti()
@@ -811,7 +809,7 @@ func _spegni_i_punti() -> void:
 
 
 func in_pausa() -> bool:
-	return _pausa.visible
+	return _pausa.visible or (_impostazioni != null and _impostazioni.visible)
 
 
 ## Un tocco lì è per la pausa, non per il campo.
@@ -819,11 +817,14 @@ func sul_tasto_di_pausa(dove: Vector2) -> bool:
 	return _bottone_pausa != null and _bottone_pausa.visible and _bottone_pausa.get_global_rect().has_point(dove)
 
 
+## Le impostazioni si aprono sopra al gioco fermo: chiuse, si torna alla pausa, e quello che si è cambiato vale già.
 func _impostazioni_dalla_pausa() -> void:
-	if impostazioni_richieste.get_connections().is_empty():
-		_pausa.impostazioni_in_arrivo()
-	else:
-		impostazioni_richieste.emit()
+	if _impostazioni == null:
+		_impostazioni = VisieraImpostazioni.new()
+		add_child(_impostazioni)
+		_impostazioni.chiusa.connect(func() -> void: _impostazioni.vai_a(_pausa, true))
+	_impostazioni.prepara(_mappa())
+	_pausa.vai_a(_impostazioni)
 
 
 ## La mappa che si gioca, per il riflesso nella visiera.

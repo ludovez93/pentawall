@@ -88,6 +88,12 @@ jobs:
           # giocare e il difetto si scoprirebbe solo col telefono in mano.
           "$GODOT" --headless --path . -s tools/prova_ingresso.gd
 
+      - name: Collauda le impostazioni
+        run: |
+          set -euo pipefail
+          # Ogni voce ha effetto e si ritrova alla riapertura, dalla Home e dalla pausa.
+          "$GODOT" --headless --path . -s tools/prova_impostazioni.gd
+
       - name: Collauda l'angolo di arena
         run: |
           set -euo pipefail

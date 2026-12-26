@@ -8,6 +8,10 @@ extends Button
 var scritta := ""
 var corpo := 17.0
 var d_oro := false
+## Un'area e basta: il segno o la parola li disegna la schermata, che per il colore chiede a `tinta`.
+var nudo := false
+## Sta sul casco e non sulla colonna: su uno schermo stretto si sposta con lui.
+var sul_casco := false
 ## Il posto in punti del disegno, e se segue il bordo destro: li usa `SchermataVisiera`.
 var posto := Rect2()
 var _u := 1.0
@@ -19,6 +23,18 @@ static func oro(testo: String, corpo_ := 41.0) -> BottoneVisiera:
 
 static func contorno(testo: String, corpo_ := 17.0) -> BottoneVisiera:
 	return _nuovo(testo, corpo_, false)
+
+
+## Un'area da toccare senza niente dentro. Il nome serve ai collaudi e al pilota.
+static func area(nome: String) -> BottoneVisiera:
+	var b := _nuovo(nome, 0.0, false)
+	b.nudo = true
+	return b
+
+
+## Il colore di quello che ci sta sopra: oro finché il dito è giù.
+func tinta(di_solito := Visiera.BIANCO) -> Color:
+	return Visiera.ORO if is_pressed() else di_solito
 
 
 static func _nuovo(testo: String, corpo_: float, oro_: bool) -> BottoneVisiera:
@@ -42,6 +58,8 @@ func metti(dove: Rect2, unita: float) -> void:
 
 
 func _draw() -> void:
+	if nudo:
+		return
 	var p := Penna.new(self, _u)
 	var giu := button_pressed or get_draw_mode() == DRAW_PRESSED
 	var mio := Rect2(Vector2.ZERO, size)

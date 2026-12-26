@@ -14,6 +14,11 @@ const SINISTRA := -1
 const CENTRO := 0
 const DESTRA := 1
 
+## Per i collaudi, che devono sapere che cosa si legge e dove: con `registra` acceso ogni scritta lascia qui il suo
+## testo, il corpo in punti e il riquadro sullo schermo.
+static var registra := false
+static var registro: Array[Dictionary] = []
+
 var tela: CanvasItem
 var u := 1.0
 var dx := 0.0
@@ -50,7 +55,11 @@ func posa() -> void:
 		for chiave: String in _scritte:
 			var voce: Dictionary = _scritte[chiave]
 			for s: Array in voce["scritte"]:
-				if not ombra:
+				if s.size() > 4:
+					tela.draw_set_transform(s[0], 0.0, Vector2.ONE * float(s[4]))
+					tela.draw_string(voce["font"], Vector2.ZERO, s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, voce["corpo"], s[2])
+					tela.draw_set_transform(Vector2.ZERO)
+				elif not ombra:
 					tela.draw_string(voce["font"], s[0], s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, voce["corpo"], s[2])
 				elif s[3]:
 					tela.draw_string_outline(voce["font"], s[0], s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, voce["corpo"],
@@ -110,11 +119,24 @@ func cifre(testo: String, x: float, base: float, corpo: float, stile: Dictionary
 	return tutto / u
 
 
+## Una scritta a mezza strada fra due misure, mentre cresce o cala: si disegna col corpo `corpo`, ridotta di `scala`.
+## Con un corpo diverso a ogni fotogramma il motore dovrebbe rifare le lettere ogni volta.
+func scritta_in_moto(testo: String, x: float, base: float, corpo: float, scala: float, stile: Dictionary, colore: Color) -> void:
+	var vero := corpo_vero(corpo)
+	var font := Visiera.carattere(stile, vero)
+	_scrivi(font, punto(x, base), testo, vero, colore, false)
+	((_scritte["%d %d" % [font.get_instance_id(), vero]]["scritte"] as Array)[-1] as Array).append(scala)
+
+
 func _scrivi(font: Font, dove: Vector2, testo: String, vero: int, colore: Color, ombra: bool) -> void:
 	var chiave := "%d %d" % [font.get_instance_id(), vero]
 	if not _scritte.has(chiave):
 		_scritte[chiave] = {"font": font, "corpo": vero, "scritte": []}
 	_scritte[chiave]["scritte"].append([dove, testo, Color(colore, colore.a * alfa), ombra])
+	if registra:
+		var misura := font.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, vero)
+		registro.append({"testo": testo, "corpo": vero / u, "colore": colore, "riquadro": tela.get_global_transform()
+				* Rect2(dove - Vector2(0.0, vero * 0.75), Vector2(misura.x, vero * 0.95))})
 
 
 # ------------------------------------------------------------------ forme
@@ -161,20 +183,45 @@ func bordo(forma: PackedVector2Array, colore: Color, spesso: float) -> void:
 	_striscia(forma, _normali(forma), colore, spesso, true)
 
 
-## Una linea spezzata coi capi tondi.
+## Una linea spezzata, coi capi e gli angoli tondi.
 func linea(punti: PackedVector2Array, colore: Color, spessa: float) -> void:
 	var n := punti.size()
 	var normali := PackedVector2Array()
 	for i in n:
-		var lungo := (punti[mini(i + 1, n - 1)] - punti[maxi(i - 1, 0)]).normalized()
-		normali.append(Vector2(lungo.y, -lungo.x))
-	# Al gomito la striscia si stringerebbe: si allarga di quanto serve.
-	for i in range(1, n - 1):
-		var prima := (punti[i] - punti[i - 1]).normalized()
-		normali[i] /= maxf(absf(normali[i].dot(Vector2(prima.y, -prima.x))), 0.4)
+		var prima := (punti[i] - punti[i - 1]).normalized() if i > 0 else (punti[1] - punti[0]).normalized()
+		var dopo := (punti[i + 1] - punti[i]).normalized() if i < n - 1 else prima
+		if prima.dot(dopo) < 0.2:
+			# Un angolo vero: la striscia finisce qui e ne comincia un'altra, col tondo del capo in mezzo.
+			linea(punti.slice(0, i + 1), colore, spessa)
+			linea(punti.slice(i), colore, spessa)
+			return
+		var mezzo := (prima + dopo).normalized()
+		# Dove piega, la striscia si stringerebbe: si allarga di quanto serve.
+		normali.append(Vector2(mezzo.y, -mezzo.x) / mezzo.dot(prima))
 	_striscia(punti, normali, colore, spessa, false)
 	for capo in [punti[0], punti[n - 1]]:
 		_disco(capo, spessa * u * 0.5, colore)
+
+
+## Un rettangolo coi quattro angoli tondi, da riempire con `pieno` o da contornare con `bordo`.
+func scatola(x: float, y: float, w: float, h: float, r: float) -> PackedVector2Array:
+	var forma := PackedVector2Array()
+	for a in 4:
+		var centro := Vector2(x + (w - r if a in [0, 3] else r), y + (h - r if a < 2 else r))
+		for k in 7:
+			var q := centro + Vector2.from_angle(PI * 0.5 * (a + k / 6.0)) * r
+			forma.append(punto(q.x, q.y))
+	return forma
+
+
+## Una linea che si chiude su sé stessa, con gli angoli pieni: si comincia a metà di un lato, dove non si vede.
+func giro(punti: PackedVector2Array, colore: Color, spessa: float) -> void:
+	if punti[0].is_equal_approx(punti[-1]):
+		punti = punti.slice(0, -1)
+	var tutti := PackedVector2Array([(punti[0] + punti[-1]) * 0.5])
+	tutti.append_array(punti)
+	tutti.append(tutti[0])
+	linea(tutti, colore, spessa)
 
 
 func tondo(x: float, y: float, r: float, colore: Color) -> void:

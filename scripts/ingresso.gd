@@ -1,53 +1,26 @@
 class_name Ingresso
 extends Control
 
-## La schermata d'ingresso.
+## **La porta del gioco**: la Home e le schermate che si aprono da lei, e la partita che intanto si prepara dietro.
 ##
-## Fino al 17/09/2026 il gioco si apriva nel **poligono**, che è un banco di prova;
-## dal 17/09 su una schermata scura col nome e GIOCA. **Dal 03/10/2026 (tappa 8,
-## blocco I) c'è il tuo personaggio**: in piedi su una pedana al neon, col blaster in
-## mano, che respira mentre la camera gli gira attorno piano, con la musica
-## d'ingresso. È il primo secondo del gioco, quello che decide se sembra vero. **Dal 25/12/2026 (tappa 18,
-## passo 6) sta dentro la mappa in cui si va a giocare** (`Fondale`), e la mappa si legge e si cambia
-## accanto a GIOCA (`CartaMappa`, `SceltaMappa`): «Non trovo piazza», ha detto Ludovico davanti a una Home
-## uguale per tutte.
+## Fino al 17/09/2026 il gioco si apriva nel poligono, che è un banco di prova; poi su una schermata col nome e GIOCA;
+## dal 03/10/2026 col personaggio in piedi su un palco. **Dal 26/12/2026 (tappa 20, passo C2) è «La visiera»**: le
+## schermate stanno in `scripts/visiera/` e disegnano soltanto; che cosa succede quando le si tocca sta qui.
 ##
-## I banchi di prova non spariscono — servono a noi — ma stanno **dietro un
-## gesto**: cinque tocchi sulla riga della versione, in basso a destra. È la
-## stessa riga che dice quale pubblicazione sta servendo la pagina, e che si
-## guarda quando un difetto «non si è chiuso» (`LEARNED.md` § 32).
-##
-## Il pulsante del dardo (19 o 24) se n'è andato da qui: dal 03/10/2026 si parte a
-## 24, e la manopola resta nei banchi di prova.
-
-const TOCCHI_PER_APRIRE := 5
-
-## Quanto gira la camera attorno al personaggio: avanti e indietro, non un giro
-## intero — il personaggio deve restare di tre quarti, armato verso chi guarda. Poco: il fondo è una
-## foto (`Fondale`), e oltre si vedrebbe che le cose alte non hanno un dietro.
-const GIRO_CAMERA := 0.10
-const PERIODO_CAMERA := 14.0
-
-## La fascia sicura dell'iPhone ai due lati, in punti della tela: 62 dello schermo. Lì sotto stanno
-## l'isola nera e gli angoli tondi, e niente che si legga o si tocchi.
-const FASCIA := 112.0
-## Dove comincia la colonna di sinistra: le lamelle pendono, e in basso sporgono di altri dodici.
-const COLONNA := FASCIA + 12.0
+## I banchi di prova stanno dietro cinque tocchi sulla versione, dentro Impostazioni, Informazioni
+## (`VisieraImpostazioni`).
 
 ## La vetrina dove l'arena si prepara: una finestra invisibile, piccola, col suo
 ## mondo. Ci si disegna l'arena un pezzo alla volta solo per compilarne gli shader.
 const MISURA_VETRINA := Vector2i(128, 72)
+## Cambiando mappa, la preparazione comincia quando il riflesso ha finito di cambiare: i suoi primi fotogrammi sono
+## pesanti, e lo farebbero saltare.
+const DOPO_IL_CAMBIO := CascoVisiera.CAMBIO + 0.05
 
-var _versione := "locale"
-var _riga_versione: Button
-var _tocchi := 0
-var _banco: HBoxContainer
-var _palco: Node3D
-var _camera: Camera3D
-var _corpo: Corpo
-var _tempo := 0.0
-var _gioca: Button
-var _attesa: Label
+var _home: VisieraHome
+var _scelta: VisieraMappa
+var _impostazioni: VisieraImpostazioni
+var _caricamento: VisieraCaricamento
 var _vetrina: SubViewport
 var _arena_pronta: Node = null
 var _gioca_chiesto := false
@@ -55,392 +28,126 @@ var _quota := 0.0
 ## Quale preparazione è in corso: cambiando mappa se ne comincia un'altra, e quella di prima, al suo
 ## passo seguente, vede che il numero è cambiato e si ferma.
 var _giro := 0
-var _fondale: MeshInstance3D
-## Tutto quello che si legge e si tocca sulla Home: si fa da parte quando si apre la scelta della mappa.
-var _comandi: Control
-## La mappa su cui si va, accanto a GIOCA.
-var _carta: CartaMappa
-var _scelta: SceltaMappa
-## I pulsanti della riga delle modalità, nello stesso ordine di `Modalita.NOMI`.
-var _modalita: Array[Button] = []
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scena()
-	_velo()
-	_comandi = Control.new()
-	_comandi.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_comandi.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_comandi)
-	_titolo()
-	_pulsanti()
-	_leggi_la_versione()
 	# Chi torna qui dal podio non deve ritrovarsi in partita al tocco seguente.
 	Arena.modo_partita = false
+	_leggi_l_indirizzo()
+	_home = VisieraHome.new()
+	add_child(_home)
+	_home.gioca.connect(_comincia)
+	_home.mappa.connect(_scegli_la_mappa)
+	_home.impostazioni.connect(_apri_le_impostazioni)
+	_home.modo_scelto.connect(_cambia_modalita)
+	Arena.mappa = Mappe.per(Modalita.scelta())
+	_home.mostra(Arena.mappa)
+	_home.apri()
+	_gioca_chiesto = Arena.banco_scheda
+	# Prima la Home, intera, sullo schermo; poi i suoni e la partita, che costano.
+	await _un_fotogramma()
+	add_child(Suoni.new())
+	Suoni.musica("musica_ingresso")
+	_prepara_l_arena()
+
+
+## Quello che si chiede scrivendo l'indirizzo della pagina: serve a chi misura dal browser.
+func _leggi_l_indirizzo() -> void:
 	# Il banco della scheda video (`BancoScheda`): con `?scheda` nell'indirizzo si
 	# entra da soli, appena l'arena è pronta, e si misura.
 	Arena.banco_scheda = false
 	Arena.voci_banco = []
-	if OS.has_feature("web"):
-		var cerca: Variant = JavaScriptBridge.eval("String(window.location.search || '')", true)
-		Arena.banco_scheda = cerca is String and (cerca as String).contains("scheda")
-		var scelte: Variant = JavaScriptBridge.eval(
-				"String(new URLSearchParams(window.location.search).get('scheda') || '')", true)
-		if scelte is String and (scelte as String) != "":
-			for voce in (scelte as String).split(",", false):
-				if BancoScheda.VOCI.has(voce):
-					Arena.voci_banco.append(voce)
-		# La scala della scena dall'indirizzo (`?scala=0.8`, tappa 14): la prova della
-		# risoluzione sul telefono. Senza, non cambia niente.
-		var scala: Variant = JavaScriptBridge.eval(
-				"String(new URLSearchParams(window.location.search).get('scala') || '')", true)
-		Resa.scala_chiesta = 0.0
-		if scala is String and (scala as String).is_valid_float():
-			Resa.scala_chiesta = float(scala)
-		# La modalità dall'indirizzo (`?modo=gara`), per chi misura dal browser.
-		var modo: Variant = JavaScriptBridge.eval(
-				"String(new URLSearchParams(window.location.search).get('modo') || '')", true)
-		if modo is String and Modalita.NOMI.has((modo as String).to_upper()):
-			Modalita.scegli(Modalita.NOMI.find((modo as String).to_upper()))
-			_scrivi_le_modalita()
-		# E la mappa (`?mappa=piana`), per lo stesso motivo.
-		var quale: Variant = JavaScriptBridge.eval(
-				"String(new URLSearchParams(window.location.search).get('mappa') || '')", true)
-		if quale is String and Mappe.pronte().has(quale as String):
-			Mappe.scegli(quale as String)
-	_gioca_chiesto = Arena.banco_scheda
-	add_child(Suoni.new())
-	Suoni.musica("musica_ingresso")
+	if not OS.has_feature("web"):
+		return
+	var cerca: Variant = JavaScriptBridge.eval("String(window.location.search || '')", true)
+	Arena.banco_scheda = cerca is String and (cerca as String).contains("scheda")
+	for voce in _dall_indirizzo("scheda").split(",", false):
+		if BancoScheda.VOCI.has(voce):
+			Arena.voci_banco.append(voce)
+	# La scala della scena (`?scala=0.8`, tappa 14): la prova della risoluzione sul telefono. Senza, non cambia niente.
+	var scala := _dall_indirizzo("scala")
+	Resa.scala_chiesta = float(scala) if scala.is_valid_float() else 0.0
+	# La modalità (`?modo=gara`) e la mappa (`?mappa=piana`).
+	var modo := _dall_indirizzo("modo").to_upper()
+	if Modalita.NOMI.has(modo):
+		Modalita.scegli(Modalita.NOMI.find(modo))
+	var quale := _dall_indirizzo("mappa")
+	if Mappe.pronte().has(quale):
+		Mappe.scegli(quale)
+
+
+func _dall_indirizzo(voce: String) -> String:
+	var letta: Variant = JavaScriptBridge.eval(
+			"String(new URLSearchParams(window.location.search).get('%s') || '')" % voce, true)
+	return letta if letta is String else ""
+
+
+# ------------------------------------------------------------------ le schermate
+
+func home() -> VisieraHome:
+	return _home
+
+
+func _cambia_modalita(quale: int) -> void:
+	if quale == Modalita.scelta():
+		return
+	Modalita.scegli(quale)
+	# Una mappa può non valere per tutte le modalità: cambiando modalità può cambiare lei.
 	_apri_la_mappa()
 
 
-func _process(delta: float) -> void:
-	_tempo += delta
-	if _camera != null:
-		var giro := Basis(Vector3.UP, sin(_tempo * TAU / PERIODO_CAMERA) * GIRO_CAMERA)
-		_camera.look_at_from_position(giro * Fondale.OCCHIO, giro * Fondale.GUARDA)
-	if _corpo != null:
-		_corpo.aggiorna(Vector3.ZERO, true, 0.0, delta)
-
-
-# ------------------------------------------------------------------ il palco
-
-## Il palco: il personaggio in piedi sulla pedana, **dentro la mappa scelta** (`Fondale`). Sta dietro
-## all'interfaccia, nella stessa finestra: è un mondo 3D come l'arena, solo più piccolo, con lo stesso
-## sole (`Giocattolo.illumina`). Il cielo che si vede sta già nella foto.
-func _scena() -> void:
-	_palco = Node3D.new()
-	_palco.name = "palco"
-	add_child(_palco)
-
-	var mondo := WorldEnvironment.new()
-	var ambiente := Environment.new()
-	ambiente.glow_enabled = true
-	ambiente.glow_intensity = 0.9
-	ambiente.glow_hdr_threshold = 1.0
-	mondo.environment = ambiente
-	_palco.add_child(mondo)
-	_palco.add_child(DirectionalLight3D.new())
-	Giocattolo.illumina(_palco, ambiente)
-	# Il cielo non si disegna, ma resta nell'ambiente: senza, i materiali della Home vorrebbero due
-	# varianti di shader che l'arena non ha.
-	ambiente.background_mode = Environment.BG_COLOR
-
-	_fondale = Fondale.crea()
-	_palco.add_child(_fondale)
-	Giocattolo._posa(_palco, Fondale.pedana(), Giocattolo._materiale_dei_moduli(), "pedana")
-	# L'ombra della pedana sul pavimento della foto, e quella dei piedi sulla pedana.
-	var terra := Node3D.new()
-	terra.scale = Vector3(2.7, 1.0, 2.7)
-	_palco.add_child(terra)
-	Aspetto.ombra(terra)
-
-	_corpo = Corpo.crea("TU")
-	_palco.add_child(_corpo)
-	Aspetto.ombra(_corpo)
-	# Girato di tre quarti verso chi guarda: il blaster punta fuori dallo schermo.
-	_corpo.position.y = Fondale.ALTA_PEDANA
-	_corpo.rotation.y = PI - 0.30
-
-	_camera = Camera3D.new()
-	_camera.fov = Fondale.CAMPO
-	_camera.current = true
-	_palco.add_child(_camera)
-	_camera.look_at_from_position(Fondale.OCCHIO, Fondale.GUARDA)
-
-
-## Un velo navy a sinistra, dove stanno il nome e GIOCA: il personaggio resta a
-## destra, pulito, e le scritte si leggono anche sopra la foto.
-func _velo() -> void:
-	var velo := GradientTexture2D.new()
-	velo.width = 256
-	velo.height = 4
-	velo.fill_from = Vector2(0.0, 0.5)
-	velo.fill_to = Vector2(1.0, 0.5)
-	var sfumatura := Gradient.new()
-	sfumatura.set_color(0, Color(Comandi.NAVY, 0.80))
-	sfumatura.set_color(1, Color(Comandi.NAVY, 0.0))
-	sfumatura.add_point(0.45, Color(Comandi.NAVY, 0.55))
-	velo.gradient = sfumatura
-	var quadro := TextureRect.new()
-	quadro.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	quadro.offset_right = 900
-	quadro.texture = velo
-	quadro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	quadro.stretch_mode = TextureRect.STRETCH_SCALE
-	quadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(quadro)
-
-
-# ------------------------------------------------------------------ l'interfaccia
-
-func _titolo() -> void:
-	var nome := Label.new()
-	nome.text = "PENTAWALL"
-	nome.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	nome.position = Vector2(COLONNA - 6, 72)
-	nome.add_theme_font_override("font", _titolo_spaziato())
-	nome.add_theme_font_size_override("font_size", 104)
-	nome.add_theme_color_override("font_color", Color(1, 1, 1, 0.98))
-	nome.add_theme_color_override("font_outline_color", Color(Comandi.NAVY, 0.75))
-	nome.add_theme_constant_override("outline_size", 12)
-	nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_comandi.add_child(nome)
-
-	var filo := ColorRect.new()
-	filo.color = Comandi.ORO
-	filo.position = Vector2(COLONNA, 200)
-	filo.size = Vector2(120, 4)
-	filo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_comandi.add_child(filo)
-
-	var sotto := Label.new()
-	# Il rimbalzo non è il soggetto del gioco (DECISIONI § 20, 05/10/2026): la riga dice la
-	# regola che il gioco ha dal 1999, ed è quella che lo distingue dagli sparatutto accanto.
-	sotto.text = "QUI NON SI MUORE: SI FANNO PUNTI"
-	sotto.position = Vector2(COLONNA, 212)
-	sotto.add_theme_font_override("font", Comandi.carattere_testo())
-	sotto.add_theme_font_size_override("font_size", 24)
-	_sulla_foto(sotto)
-	_comandi.add_child(sotto)
-
-
-## Una scritta che sta sulla foto, senza una lamella sotto: bianca col contorno navy, si legge sul cielo e
-## sul pavimento giallo.
-static func _sulla_foto(scritta: Control) -> void:
-	scritta.add_theme_color_override("font_color", Color.WHITE)
-	scritta.add_theme_color_override("font_outline_color", Color(Comandi.NAVY, 0.85))
-	scritta.add_theme_constant_override("outline_size", 7)
-	if scritta is Label:
-		scritta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-
-## Il carattere del titolo con le lettere staccate: a cento punti, attaccate,
-## PENTAWALL è un blocco.
-func _titolo_spaziato() -> Font:
-	var variante := FontVariation.new()
-	variante.base_font = Comandi.carattere_titolo()
-	variante.spacing_glyph = 10
-	return variante
-
-
-func _pulsanti() -> void:
-	_riga_delle_modalita()
-	var gioca := Button.new()
-	gioca.text = "GIOCA"
-	gioca.position = Vector2(COLONNA, 376)
-	gioca.custom_minimum_size = Vector2(340, 120)
-	gioca.add_theme_font_override("font", Comandi.carattere_titolo())
-	gioca.add_theme_font_size_override("font_size", 68)
-	gioca.add_theme_color_override("font_color", Comandi.NAVY)
-	gioca.add_theme_color_override("font_pressed_color", Comandi.NAVY)
-	gioca.add_theme_color_override("font_hover_color", Comandi.NAVY)
-	# Oro e navy come in partita (tappa 11, C3a): il ciano veniva dalla Home al neon.
-	for stato in ["normal", "hover", "focus"]:
-		gioca.add_theme_stylebox_override(stato, Comandi.lamella(Comandi.ORO, 1.0))
-	gioca.add_theme_stylebox_override("pressed", Comandi.lamella(Color(0.85, 0.63, 0.12), 1.0))
-	gioca.pressed.connect(_comincia)
-	_comandi.add_child(gioca)
-	_gioca = gioca
-
-	# Sotto GIOCA, finché l'arena si prepara: quanto manca. Sparisce quando è pronta.
-	_attesa = Label.new()
-	_attesa.position = Vector2(COLONNA, 508)
-	_attesa.add_theme_font_override("font", Comandi.carattere_testo())
-	_attesa.add_theme_font_size_override("font_size", 24)
-	_sulla_foto(_attesa)
-	_comandi.add_child(_attesa)
-	_scrivi_l_attesa()
-	_carta_della_mappa()
-
-	# Il banco di prova: c'è, ma spento, finché non lo si chiama col gesto.
-	_banco = HBoxContainer.new()
-	_banco.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_banco.offset_left = COLONNA
-	_banco.offset_top = -150
-	_banco.offset_bottom = -82
-	_banco.add_theme_constant_override("separation", 14)
-	_banco.visible = false
-	_comandi.add_child(_banco)
-	_banco.add_child(_pulsante("ARENA LIBERA", Vector2(210, 68), Color(0.35, 0.45, 0.7),
-			func() -> void: _vai("res://scenes/arena.tscn")))
-	_banco.add_child(_pulsante("POLIGONO", Vector2(180, 68), Color(0.35, 0.4, 0.55),
-			func() -> void: _vai("res://scenes/poligono.tscn")))
-	_banco.add_child(_pulsante("ANGOLO", Vector2(170, 68), Color(0.35, 0.4, 0.55),
-			func() -> void: _vai("res://scenes/angolo.tscn")))
-
-	_riga_versione = _pulsante("", Vector2(300, 52), Color(0, 0, 0), _tocco)
-	_riga_versione.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_riga_versione.offset_left = -FASCIA - 300
-	_riga_versione.offset_right = -FASCIA
-	_riga_versione.offset_top = -88
-	_riga_versione.offset_bottom = -36
-	_riga_versione.add_theme_font_size_override("font_size", 22)
-	_riga_versione.add_theme_font_override("font", Comandi.carattere_testo())
-	_riga_versione.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_sulla_foto(_riga_versione)
-	for stato in ["normal", "hover", "focus", "pressed"]:
-		_riga_versione.add_theme_stylebox_override(stato, StyleBoxEmpty.new())
-	_comandi.add_child(_riga_versione)
-	_scrivi_la_versione()
-
-
-## **La riga delle modalità** (tappa 11, blocco D): SCONTRO · GARA · PALLA, sopra GIOCA e larga
-## quanto lui. Quella scelta è piena e chiara, l'altra un vetro scuro; la scelta resta
-## salvata (`Modalita`), e GIOCA entra in quella.
-func _riga_delle_modalita() -> void:
-	var riga := HBoxContainer.new()
-	riga.position = Vector2(COLONNA, 304)
-	riga.add_theme_constant_override("separation", 8)
-	_comandi.add_child(riga)
-	var larga := (340.0 - 8.0 * float(Modalita.NOMI.size() - 1)) / float(Modalita.NOMI.size())
-	for i in Modalita.NOMI.size():
-		var pulsante := Button.new()
-		pulsante.text = Modalita.NOMI[i]
-		pulsante.custom_minimum_size = Vector2(larga, 62)
-		pulsante.add_theme_font_override("font", Comandi.carattere_titolo())
-		pulsante.add_theme_font_size_override("font_size", 30)
-		var quale := i
-		pulsante.pressed.connect(func() -> void:
-			Suoni.tocco()
-			Modalita.scegli(quale)
-			_scrivi_le_modalita()
-			# Le mappe nuove sono solo dello SCONTRO: cambiando modalità può cambiare la mappa.
-			_apri_la_mappa())
-		riga.add_child(pulsante)
-		_modalita.append(pulsante)
-	_scrivi_le_modalita()
-
-
-func _scrivi_le_modalita() -> void:
-	for i in _modalita.size():
-		var pulsante := _modalita[i]
-		var scelta := i == Modalita.scelta()
-		# Margini stretti: SCONTRO, in un terzo di GIOCA, ci sta solo così.
-		var fondo := Comandi.lamella(Comandi.ORO, 1.0, 6, 6) if scelta \
-				else Comandi.lamella(Comandi.NAVY, 0.88, 6, 6)
-		for stato in ["normal", "hover", "focus", "pressed"]:
-			pulsante.add_theme_stylebox_override(stato, fondo)
-		var testo := Comandi.NAVY if scelta else Color.WHITE
-		for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			pulsante.add_theme_color_override(colore, testo)
-
-
-# ------------------------------------------------------------------ la mappa
-
-## **La carta della mappa** (tappa 18, passo 6), accanto a GIOCA e alta quanto lui e le modalità: foto, nome
-## e una riga. Si tocca e si aprono tutte (`SceltaMappa`).
-func _carta_della_mappa() -> void:
-	_carta = CartaMappa.new(Vector2(314, 264))
-	_carta.position = Vector2(COLONNA + 376, 232)
-	_carta.pressed.connect(_scegli_la_mappa)
-	_comandi.add_child(_carta)
-
-
-## **La mappa su cui si va adesso**: quella scelta, o quella di serie se nella modalità non ci si gioca. La
-## Home resta dov'è: cambiano la carta e il fondo, e l'arena si riprepara solo se è un'altra. Un tocco su
-## GIOCA dato prima non si perde.
+## **La mappa su cui si va adesso**: quella scelta, o quella di serie se nella modalità non ci si gioca. La Home
+## resta dov'è e cambia il riflesso; l'arena si riprepara solo se è un'altra. Un tocco su GIOCA dato prima non si perde.
 func _apri_la_mappa() -> void:
 	var quale := Mappe.per(Modalita.scelta())
-	var altre := Mappe.senza(Modalita.scelta())
-	var si_sceglie := altre.is_empty() and Mappe.pronte().size() > 1
-	_carta.mostra(quale, "CAMBIA" if si_sceglie else "", si_sceglie,
-			"" if altre.is_empty() else "La %s si gioca solo qui." % Modalita.nome())
+	_home.mostra(quale)
 	if quale == Arena.mappa and _giro > 0:
 		return
 	Arena.mappa = quale
-	Fondale.mostra(_fondale, quale)
-	_prepara_l_arena()
+	_prepara_l_arena(DOPO_IL_CAMBIO)
 
 
-## Un tocco sulla carta: tutte le mappe. Chi aveva già toccato GIOCA ci ha ripensato: non si entra mentre
-## sceglie.
 func _scegli_la_mappa() -> void:
-	if is_instance_valid(_scelta) or not Mappe.senza(Modalita.scelta()).is_empty() or Mappe.pronte().size() < 2:
-		return
-	Suoni.tocco()
-	_gioca_chiesto = false
-	_scrivi_l_attesa()
-	_scelta = SceltaMappa.new()
-	add_child(_scelta)
-	_scelta.apri(FASCIA)
-	create_tween().tween_property(_comandi, "modulate:a", 0.0, SceltaMappa.DURATA)
-	_scelta.chiusa.connect(func() -> void:
-		create_tween().tween_property(_comandi, "modulate:a", 1.0, SceltaMappa.DURATA))
-	_scelta.scelta.connect(func(chiave: String) -> void:
-		Mappe.scegli(chiave)
-		_apri_la_mappa())
+	if _scelta == null:
+		_scelta = VisieraMappa.new()
+		add_child(_scelta)
+		_scelta.scelta.connect(func(chiave: String) -> void: Mappe.scegli(chiave))
+		_scelta.chiusa.connect(_chiudi_la_mappa)
+	_scelta.prepara(Arena.mappa, Modalita.scelta())
+	_home.vai_a(_scelta)
 
 
-## La modalità scelta sulla Home: serve al collaudo.
-func modalita_scelta() -> int:
-	return Modalita.scelta()
+## Indietro conferma: la partita si riprepara adesso, non a ogni mappa guardata.
+func _chiudi_la_mappa() -> void:
+	_home.chiudi()
+	_home.mostra(Mappe.per(Modalita.scelta()))
+	_scelta.vai_a(_home, true)
+	_apri_la_mappa()
 
 
-## Il fondo di GIOCA: pieno, acceso, con un'ombra morbida sotto invece del bordo a
-## caramella — il pulsante del 2026 è un oggetto illuminato, non un rilievo.
-func _pieno(colore: Color, schiacciato: float) -> StyleBoxFlat:
-	var stile := StyleBoxFlat.new()
-	stile.bg_color = colore
-	stile.set_corner_radius_all(28)
-	stile.shadow_color = Color(colore.r, colore.g, colore.b, 0.35)
-	stile.shadow_size = int(18 - schiacciato * 4)
-	stile.shadow_offset = Vector2(0, 6 - schiacciato)
-	stile.content_margin_top = schiacciato
-	return stile
-
-
-func _pulsante(testo: String, misura: Vector2, colore: Color, azione: Callable) -> Button:
-	var pulsante := Button.new()
-	pulsante.text = testo
-	pulsante.custom_minimum_size = misura
-	pulsante.add_theme_font_size_override("font_size", 24)
-	pulsante.add_theme_font_override("font", Comandi.carattere_titolo())
-	pulsante.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
-	for stato in ["normal", "hover", "focus"]:
-		pulsante.add_theme_stylebox_override(stato, _sfondo(colore, 0.55))
-	pulsante.add_theme_stylebox_override("pressed", _sfondo(colore, 0.85))
-	pulsante.pressed.connect(azione)
-	return pulsante
-
-
-func _sfondo(colore: Color, opacita: float) -> StyleBoxFlat:
-	var stile := StyleBoxFlat.new()
-	stile.bg_color = Color(colore.r, colore.g, colore.b, opacita)
-	stile.set_corner_radius_all(22)
-	return stile
+func _apri_le_impostazioni() -> void:
+	if _impostazioni == null:
+		_impostazioni = VisieraImpostazioni.new()
+		add_child(_impostazioni)
+		_impostazioni.chiusa.connect(func() -> void: _impostazioni.vai_a(_home, true))
+		_impostazioni.attrezzo.connect(func(scena: String) -> void: get_tree().change_scene_to_file(scena))
+	_impostazioni.prepara(Arena.mappa)
+	_home.vai_a(_impostazioni)
 
 
 func _comincia() -> void:
-	Suoni.tocco()
-	if _arena_pronta == null:
-		# L'arena si sta ancora preparando: si entra appena è pronta.
-		_gioca_chiesto = true
-		_scrivi_l_attesa()
+	if _arena_pronta != null:
+		_entra()
 		return
-	_entra()
+	# L'arena si sta ancora preparando: si vede a che punto è, e si entra appena è pronta.
+	_gioca_chiesto = true
+	if _caricamento == null:
+		_caricamento = VisieraCaricamento.new()
+		add_child(_caricamento)
+	_caricamento.racconta(Arena.mappa, _quota)
+	_home.vai_a(_caricamento)
 
 
 ## **Si entra nell'arena già pronta**: la si porta dalla vetrina allo schermo, la
@@ -449,6 +156,7 @@ func _comincia() -> void:
 func _entra() -> void:
 	var arena := _arena_pronta
 	_arena_pronta = null
+	Visiera.tieni_solo(Arena.mappa)
 	Arena.modo_partita = true
 	arena.get_parent().remove_child(arena)
 	get_tree().root.add_child(arena)
@@ -458,6 +166,12 @@ func _entra() -> void:
 	queue_free()
 
 
+func _avanti(quota: float) -> void:
+	_quota = quota
+	if _caricamento != null and _caricamento.visible:
+		_caricamento.avanti(quota)
+
+
 # ------------------------------------------------------------------ la vetrina
 
 ## **L'arena si prepara dietro l'ingresso** (tappa 9, 03/10/2026).
@@ -465,21 +179,22 @@ func _entra() -> void:
 ## Dal telefono, premuto GIOCA, un fotogramma durava 15,5 secondi: l'arena nasceva
 ## tutta in quel momento, e il browser ci compilava dentro i suoi shader — 99
 ## programmi nel browser del PC, cinque per ogni materiale diverso. Adesso nasce qui,
-## in una vetrina invisibile, mentre si guarda il palco: un passo di costruzione per
-## fotogramma, poi un gruppo di materiali per fotogramma, e sotto GIOCA si legge
-## quanto manca. Premuto GIOCA, l'arena pronta passa sullo schermo.
+## in una vetrina invisibile, mentre si guarda la Home: un passo di costruzione per
+## fotogramma, poi un gruppo di materiali per fotogramma. Premuto GIOCA, l'arena pronta passa sullo
+## schermo; se non lo è ancora, si vede a che punto è (`VisieraCaricamento`).
 ##
 ## Cambiando mappa si ricomincia da qui, con la Home che resta aperta: l'arena di prima si butta.
-func _prepara_l_arena() -> void:
+## `dopo`: quanti secondi si lasciano alla Home per finire di muoversi.
+func _prepara_l_arena(dopo := 0.0) -> void:
 	_giro += 1
 	var giro := _giro
 	_arena_pronta = null
-	_quota = 0.0
-	_scrivi_l_attesa()
+	_avanti(0.0)
 	_butta_la_vetrina()
-	# Prima il palco: che il primo disegno dell'ingresso arrivi intero.
+	var da := Time.get_ticks_msec()
 	await _un_fotogramma()
-	await _un_fotogramma()
+	while giro == _giro and Time.get_ticks_msec() - da < dopo * 1000.0:
+		await _un_fotogramma()
 	if giro != _giro:
 		return
 	_vetrina = SubViewport.new()
@@ -494,16 +209,14 @@ func _prepara_l_arena() -> void:
 	_vetrina.add_child(arena)
 	Arena.in_preparazione = false
 	await arena.preparata
-	_quota = 0.15
-	_scrivi_l_attesa()
+	_avanti(0.15)
 	await _scalda_l_arena(arena, giro)
 	if giro != _giro:
 		return
 	# Pronta: la vetrina smette di disegnare, e l'arena aspetta GIOCA.
 	_vetrina.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_arena_pronta = arena
-	_quota = 1.0
-	_scrivi_l_attesa()
+	_avanti(1.0)
 	if _gioca_chiesto:
 		_entra()
 
@@ -530,7 +243,7 @@ func _un_fotogramma() -> void:
 ## **Il riscaldamento**: ogni pezzo dell'arena si disegna una volta nella vetrina,
 ## un gruppo di materiali per fotogramma. Il browser compila uno shader quando lo
 ## disegna la prima volta, e in partita quel momento era tutto insieme; qui è a
-## pezzi, mentre il palco continua a girare. Dentro ci vanno anche le cose che in
+## pezzi, mentre la Home resta viva. Dentro ci vanno anche le cose che in
 ## partita nascono dopo: un avversario col suo contorno e la targhetta, il dardo, le
 ## scintille. Tutto si disegna con la luce e l'ambiente
 ## dell'arena, così gli shader escono già nella variante che userà la partita.
@@ -615,18 +328,16 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 		for nodo in accesi:
 			nodo.visible = false
 		fatti += 1
-		_quota = 0.15 + 0.85 * float(fatti) / float(gruppi.size())
-		_scrivi_l_attesa()
+		_avanti(0.15 + 0.85 * float(fatti) / float(gruppi.size()))
 
 	for nodo in visibili:
 		if is_instance_valid(nodo):
 			(nodo as Node3D).visible = visibili[nodo]
 	if scintille != null:
 		scintille.process_mode = Node.PROCESS_MODE_INHERIT
-	# La scorta tiene in vita gli shader appena compilati: dell'arena, della
-	# comparsa e del palco. Uscendo dalla partita e rientrando, non si rifanno.
+	# La scorta tiene in vita gli shader appena compilati, dell'arena e della comparsa. Uscendo dalla partita e
+	# rientrando, non si rifanno.
 	Scorta.tieni(arena)
-	Scorta.tieni(_palco)
 	comparsa.queue_free()
 	occhio.queue_free()
 
@@ -653,68 +364,3 @@ func _chiave_del_pezzo(pezzo: GeometryInstance3D) -> String:
 	if mesh != null and mesh.get_surface_count() > 0 and mesh.surface_get_material(0) != null:
 		return Scorta.chiave_di(mesh.surface_get_material(0)) + " (ripetuto)"
 	return pezzo.get_class()
-
-
-## La riga sotto GIOCA: quanto manca, o niente quando l'arena è pronta.
-func _scrivi_l_attesa() -> void:
-	if _attesa == null:
-		return
-	if _arena_pronta != null or _quota >= 1.0:
-		_attesa.text = ""
-		return
-	var percento := int(round(_quota * 100.0))
-	if _gioca_chiesto:
-		_attesa.text = "SI ENTRA FRA POCO: %d%%" % percento
-	else:
-		_attesa.text = "PREPARO LA MAPPA: %d%%" % percento
-
-
-func _vai(scena: String) -> void:
-	get_tree().change_scene_to_file(scena)
-
-
-## Il gesto nascosto: cinque tocchi sulla riga della versione.
-func _tocco() -> void:
-	_tocchi += 1
-	if _tocchi < TOCCHI_PER_APRIRE:
-		return
-	_banco.visible = true
-	_riga_versione.add_theme_color_override("font_color", Color(0.35, 0.95, 0.92, 0.7))
-
-
-## Se il banco di prova è aperto. Serve al collaudo, che deve poter dire se il
-## gesto funziona senza guardare lo schermo.
-func banco_aperto() -> bool:
-	return _banco != null and _banco.visible
-
-
-## Il personaggio sul palco: serve al collaudo.
-func personaggio() -> Corpo:
-	return _corpo
-
-
-## La versione la conosce solo la pagina: `versione.txt` lo scrive la lavorazione
-## accanto al gioco. Sul PC non c'è, e la riga dice «locale».
-func _leggi_la_versione() -> void:
-	if not OS.has_feature("web"):
-		return
-	JavaScriptBridge.eval("""
-		window.__pw_v = window.__pw_v || '?';
-		fetch('versione.txt', {cache: 'no-cache'})
-			.then(function (r) { return r.text(); })
-			.then(function (t) { window.__pw_v = t.trim().slice(0, 7); })
-			.catch(function () {});
-	""")
-	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		if not is_inside_tree():
-			return
-		var letta: Variant = JavaScriptBridge.eval("String(window.__pw_v || '?')", true)
-		if letta is String:
-			_versione = String(letta)
-		_scrivi_la_versione())
-
-
-func _scrivi_la_versione() -> void:
-	if _riga_versione != null:
-		_riga_versione.text = "versione %s" % _versione
-		_riga_versione.text += " · %s" % Aspetto.NOME.to_lower()

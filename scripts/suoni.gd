@@ -51,6 +51,8 @@ const MUSICA_DB := -13.0
 const MUSICA_INGRESSO_DB := -9.0
 const FOLLA_DB := -21.0
 const DISSOLVENZA_MUSICA := 0.9
+## Quanto dura un assaggio di musica, in secondi.
+const ASSAGGIO := 2.0
 
 static var attivo: Suoni = null
 
@@ -70,6 +72,8 @@ var _musica: Array[AudioStreamPlayer] = []
 var _musica_accesa := 0
 var _brano := ""
 var _folla: AudioStreamPlayer
+var _assaggio: AudioStreamPlayer
+var _giro_assaggio := 0
 
 
 func _ready() -> void:
@@ -141,6 +145,9 @@ static func _leggi(nome: String) -> AudioStream:
 ## prepara il suo decodificatore, e farla durante il primo rimbalzo vorrebbe dire
 ## pagarla in un fotogramma di gioco (`LEARNED.md` § 26).
 func _scalda() -> void:
+	if not is_inside_tree():
+		# La scena è cambiata nello stesso fotogramma in cui si è aperta.
+		return
 	for nome in NEL_MONDO:
 		var voce := _voci[_prossima_voce]
 		_prossima_voce = (_prossima_voce + 1) % _voci.size()
@@ -333,6 +340,32 @@ static func tocco() -> void:
 	if attivo == null:
 		return
 	attivo._mia("tocco", -8.0, 1.0)
+
+
+## **Un assaggio del volume scelto nelle impostazioni**, sul suo canale: un colpo, un numero dell'annunciatore. La
+## musica nel menù suona già; in pausa è ferma con tutto il gioco, e se ne sentono due secondi.
+static func assaggio(canale: String) -> void:
+	if attivo == null:
+		return
+	var nome: String = {"effetti": "colpo", "voce": "conto_3", "musica": attivo._brano}.get(canale, "")
+	if nome == "" or (canale == "musica" and not attivo.get_tree().paused):
+		return
+	if attivo._assaggio == null:
+		attivo._assaggio = AudioStreamPlayer.new()
+		attivo._assaggio.process_mode = Node.PROCESS_MODE_ALWAYS
+		attivo._assaggio.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		attivo.add_child(attivo._assaggio)
+	var voce := attivo._assaggio
+	voce.stream = attivo._flussi.get(nome)
+	voce.bus = Preferenze.CANALI[canale]
+	voce.volume_db = MUSICA_DB if canale == "musica" else -2.0
+	voce.play()
+	if canale == "musica":
+		attivo._giro_assaggio += 1
+		var giro := attivo._giro_assaggio
+		attivo.get_tree().create_timer(ASSAGGIO).timeout.connect(func() -> void:
+			if is_instance_valid(voce) and attivo != null and attivo._giro_assaggio == giro and voce.bus == Preferenze.CANALI["musica"]:
+				voce.stop())
 
 
 # ------------------------------------------------------------------ musica e folla

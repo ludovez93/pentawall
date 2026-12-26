@@ -48,10 +48,19 @@ const VIA := [Vector2(5, 47),
 	[Vector2(361, 72), Vector2(355, 76.5), Vector2(343, 77)], [Vector2(262, 79.5), Vector2(128, 79.5), Vector2(58, 75.5)],
 	[Vector2(22, 73), Vector2(6, 66), Vector2(5, 47)]]
 
+## Dove il nome del gioco si divide in due, attorno alle sbarre (`SegniVisiera.marchio`).
+const STACCO_DEL_NOME := 5
+
 static var _base: Font = null
 static var _caratteri := {}
 static var _immagini := {}
 static var _sagoma := PackedVector2Array()
+
+
+## **Il nome del gioco sta scritto in un posto solo**, `project.godot`: qui si legge. È provvisorio, e il giorno che
+## cambia si cambia là (e `STACCO_DEL_NOME`).
+static func nome() -> String:
+	return String(ProjectSettings.get_setting("application/config/name"))
 
 
 # ------------------------------------------------------------------ misure
@@ -110,6 +119,14 @@ static func immagine(nome: String) -> Texture2D:
 		var percorso := IMMAGINI % nome
 		_immagini[nome] = load(percorso) if ResourceLoader.exists(percorso) else null
 	return _immagini[nome]
+
+
+## Entrando in partita le immagini delle altre mappe non servono più, e il telefono ne tiene la memoria.
+static func tieni_solo(mappa: String) -> void:
+	for nome_ in _immagini.keys():
+		for m in Mappe.elenco:
+			if String(m["chiave"]) != mappa and String(nome_).ends_with("_" + String(m["chiave"])):
+				_immagini.erase(nome_)
 
 
 ## Quella della mappa, o quella della mappa di serie se per questa non è stata ancora fatta.

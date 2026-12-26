@@ -1,24 +1,29 @@
 // Il riflesso della mappa dentro la visiera (tappa 20): si somma al casco, che lì è nero, solo dove dice la
 // maschera. È il solo shader della Visiera. `scorre`: di quanto è spostato, in parti della larghezza.
-// `seconda` e `passaggio` (da 0 a 1): la mappa nuova che entra da destra. `scoperto` (da 0 a 1): il
-// caricamento, che lo scopre da sinistra con un taglio inclinato.
+// `seconda` e `passaggio` (da 0 a 1): la mappa nuova che entra da destra, dietro a un filo di luce; le due immagini
+// scorrono solo un poco, perché attorno al posto hanno il bordo del casco. `scoperto` (da 0 a 1): il caricamento, che
+// lo scopre da sinistra. I due tagli pendono allo stesso modo.
 shader_type canvas_item;
 render_mode blend_add, unshaded;
 
 uniform sampler2D maschera : filter_linear;
-uniform sampler2D seconda : filter_linear;
+uniform sampler2D seconda : filter_linear, repeat_disable;
 uniform float scorre = 0.0;
 uniform float passaggio = 0.0;
 uniform float scoperto = 1.0;
 
+const float SCORRE_NEL_PASSAGGIO = 0.07;
+
 void fragment() {
 	float x = UV.x + scorre;
-	vec3 luce = texture(TEXTURE, vec2(clamp(x + passaggio, 0.0, 1.0), UV.y)).rgb;
-	if (passaggio > 0.0 && x + passaggio > 1.0) {
-		luce = texture(seconda, vec2(clamp(x + passaggio - 1.0, 0.0, 1.0), UV.y)).rgb;
-	}
 	// Il taglio pende di 26 punti su 402: il riquadro del riflesso è alto 191 e comincia a 123.
-	float taglio = scoperto * 1.2 - 0.1 + (0.5 - UV.y) * 0.08;
-	luce *= scoperto >= 1.0 ? 1.0 : smoothstep(0.004, -0.004, UV.x - taglio);
+	float pende = (0.5 - UV.y) * 0.08;
+	vec3 luce = texture(TEXTURE, vec2(x + passaggio * SCORRE_NEL_PASSAGGIO, UV.y)).rgb;
+	if (passaggio > 0.0) {
+		float dal_taglio = UV.x - (1.1 - passaggio * 1.2 + pende);
+		vec3 nuova = texture(seconda, vec2(x - (1.0 - passaggio) * SCORRE_NEL_PASSAGGIO, UV.y)).rgb;
+		luce = mix(luce, nuova, smoothstep(-0.004, 0.004, dal_taglio)) + smoothstep(0.02, 0.0, abs(dal_taglio)) * 0.5;
+	}
+	luce *= scoperto >= 1.0 ? 1.0 : smoothstep(0.004, -0.004, UV.x - (scoperto * 1.2 - 0.1 + pende));
 	COLOR = vec4(luce * texture(maschera, UV).r, COLOR.a);
 }
