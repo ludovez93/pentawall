@@ -9,7 +9,7 @@
 //
 // Uso, dalla cartella dove servi `build/web` (python -m http.server 8765):
 //   node tools/misura_web.js <porta|indirizzo> <etichetta> [secondi_di_regime]
-// Con PW_X e PW_Y si cambia dove si tocca GIOCA (di serie 140, 225 a 854 × 390).
+// Con PW_X e PW_Y si cambia dove si tocca GIOCA (di serie 607, 330 a 854 × 390: la Home «La visiera»; per una versione di prima del 26/12/2026, 140, 225).
 //
 // Playwright non sta in questo repository: lo prende dalla cartella di NOXBOX.
 const { chromium } = require('C:/Users/Utente/Desktop/claude/nextbot/node_modules/playwright');
@@ -118,7 +118,7 @@ const SONDA_INIT = `(() => {
   const pronta = (Date.now() - t0) / 1000;
   const segno = await pagina.evaluate(() => ({ f: window.__pw.fotogrammi.length, p: window.__pw.programmi.length }));
   await pagina.screenshot({ path: `${ETICHETTA}-ingresso.png` });
-  await pagina.mouse.click(Number(process.env.PW_X || 140), Number(process.env.PW_Y || 225));
+  await pagina.mouse.click(Number(process.env.PW_X || 607), Number(process.env.PW_Y || 330));
   const tClic = Date.now();
   await fermo(8, 400);
   const assestata = (Date.now() - tClic) / 1000;

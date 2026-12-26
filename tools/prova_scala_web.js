@@ -78,7 +78,7 @@ const DENTRO = `(() => {
       const disegni = await pagina.evaluate(() => window.__pw.ultimi);
       if (disegni < 10) da = 0; else if (da === 0) da = Date.now(); else if (Date.now() - da > 3000) break;
     }
-    await pagina.touchscreen.tap(Number(process.env.PW_X || 140), Number(process.env.PW_Y || 225));
+    await pagina.touchscreen.tap(Number(process.env.PW_X || 607), Number(process.env.PW_Y || 330));
     const tGioca = Date.now();
     // GIOCA entra appena l'arena è pronta dietro l'ingresso, e nel browser del PC ci vuole
     // (compila gli shader a due fotogrammi al secondo): la partita è cominciata quando arriva

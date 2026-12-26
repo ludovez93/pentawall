@@ -11,7 +11,6 @@ col vestito cotto della mappa di oggi (tappa 18, passo 3), il pubblico di Quater
 | `models/caschi/casco-*.glb` | i sei concorrenti: corpo, scheletro e animazioni di Kenney; casco, divisa, zaino e texture nostri | Kenney «Mini Characters», ritoccati da noi | CC0 1.0 | kenney.nl/assets/mini-characters · 25/12/2026 |
 | `models/caschi/blaster.glb`, `models/caschi/divise.tres`, `models/caschi/Textures/divise.png` | il blaster, il materiale e la texture comune | nostri | — | 25/12/2026 |
 | `font/RussoOne-Regular.ttf` | carattere dei titoli e delle insegne | Jovanny Lemonad | SIL OFL 1.1 | fonts.google.com/specimen/Russo+One |
-| `font/Exo2.ttf` | carattere dei testi (variabile in peso) | Natanael Gama | SIL OFL 1.1 | fonts.google.com/specimen/Exo+2 |
 | `font/BebasNeue-Regular.ttf` | carattere delle cifre e dei titoli dell'interfaccia (dal 25/10/2026) | Ryoichi Tsunekawa, Dharma Type | SIL OFL 1.1 | fonts.google.com/specimen/Bebas+Neue |
 | `font/BarlowCondensed-SemiBold.ttf` | carattere dei testi dell'interfaccia (dal 25/10/2026) | Jeremy Tribby | SIL OFL 1.1 | fonts.google.com/specimen/Barlow+Condensed |
 | `visiera/VisieraSans.ttf` | carattere dell'interfaccia (dal 26/12/2026): **Mona Sans** variabile, ridotto ai caratteri e agli assi che servono e rinominato, come chiede la licenza (nome riservato «Mona»); il testo della licenza è accanto, in `OFL-VisieraSans.txt` | The Mona Sans Project Authors (GitHub, Degarism Studio) | SIL OFL 1.1 | github.com/github/mona-sans · `tappa20/partita-chiara/attrezzi/fai_carattere.py` |
@@ -33,7 +32,7 @@ col vestito cotto della mappa di oggi (tappa 18, passo 3), il pubblico di Quater
 | `arene/vestiti/*`, `giocattolo/cotto*.gdshader*` | le forme gonfie dei posti con la luce cotta dentro, l'immagine della luce dei pavimenti e gli shader che le disegnano | nostri | — | `tools/esporta_vestito.gd` e `tools/esporta_arena.gd`, `cuoci_posto.py` e `cuoci_arena.py` (Blender), `tools/monta_vestito.gd`, 25/12/2026. La luce del cielo viene da `cielo/cielo_giorno.jpg`, qui sopra |
 | `paese/*`, `arene/vestiti/paese_*` | IL PAESE: case, tetti, scale, finestre, alberi, cespugli, carretto, casse, tavoli e le loro superfici | Quaternius («Medieval Village MegaKit», «Fantasy Props MegaKit», «Stylized Nature MegaKit», versioni gratuite), alleggeriti e ricolorati da noi; selciato, erba, ardesia, muretti, fontana, bancarelle, torre, festoni e pannelli sono nostri | CC0 1.0 | quaternius.com · `fai_paese.py`, `superfici.py`, `cuoci_paese.py`, 25/12/2026 |
 | `effetti/colpi.png` | scoppi, pezzi di gomma e palline dei colpi | nostri | — | `tools/prepara_colpi.py`, 25/12/2026 |
-| `home/*` | le foto delle mappe nella Home e l'immagine di caricamento: scattate dentro il gioco | nostre | — | `tools/foto_mappe.gd`, `tools/foto_avvio.gd`, 25/12/2026 |
+| `home/avvio.png` | l'immagine che si vede mentre il gioco si scarica: scattata dentro il gioco | nostra | — | 25/12/2026 |
 
 CC0 non chiede nemmeno il credito: gli autori restano nominati qui per correttezza.
 L'OFL chiede che i caratteri restino sotto la stessa licenza se ridistribuiti da soli: dentro

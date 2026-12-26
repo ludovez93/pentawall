@@ -9,8 +9,8 @@ sta nella cartella superiore e non è pubblicata qui.
 
 ## Stato
 
-**Tappa 17 — un aspetto solo, il parco gonfiabile.** Si apre sul tuo personaggio in piedi in un angolo
-dell'arena, con la musica; da **GIOCA** si entra in una **partita a sei da tre minuti** nell'arena intera: fischio
+**Tappa 20 — «La visiera».** Si apre sul tuo casco: nella visiera si riflette il posto dove si va a giocare, e
+accanto ci sono la modalità, la mappa e le impostazioni; da **GIOCA** si entra in una **partita a sei da tre minuti** nell'arena intera: fischio
 d'inizio con l'annunciatore (3 · 2 · 1 · GO), classifica viva, palle colorate, ultimo minuto con la
 musica che cambia, e alla fine il **podio con RIGIOCA**.
 
@@ -25,7 +25,7 @@ l'ultima volta o dove ti hanno sentito sparare, se non hanno notizie girano per 
 passano vicino a una palla colorata la vanno a prendere.
 
 I banchi di prova — poligono, angolo, arena senza partita — sono ancora tutti lì, dietro **cinque
-tocchi sulla riga della versione** in basso a destra nella schermata d'ingresso.
+tocchi sulla versione**, in Impostazioni, Informazioni.
 
 ### I banchi di prova
 
