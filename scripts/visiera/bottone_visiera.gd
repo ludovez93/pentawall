@@ -68,23 +68,26 @@ func _draw() -> void:
 		p.pieno(forma, Color(Visiera.GOMMA, 0.75 if giu else 0.42))
 		p.bordo(forma, Visiera.BIANCO if giu else Visiera.CONTORNO, 2.0)
 	else:
-		var grosso := minf(minf(size.x / _u / Visiera.RIQUADRO.x, size.y / _u / Visiera.RIQUADRO.y), 1.0)
-		p.pieno(p.allargata(forma, 5.5 * grosso), Visiera.ORO)
-		p.pieno(p.allargata(forma, 3.5 * grosso), Visiera.GOMMA)
-		if giu:
-			forma = p.allargata(forma, -3.0)
-		# L'oro sfuma dall'alto al basso, coi due riflessi obliqui.
-		p.pieno(forma, Color("ffcf42"), Color("faaa08"))
-		_riflessi(p, forma)
+		d_oro_su(p, mio, giu)
 	p.scritta(scritta, size.x * 0.5 / _u, size.y * 0.5 / _u + corpo * 0.36, corpo,
 			Visiera.S_TITOLO if d_oro else Visiera.S_NOME, Visiera.SULL_ORO if d_oro else Visiera.BIANCO, Penna.CENTRO)
 	p.posa()
 
 
-func _riflessi(p: Penna, forma: PackedVector2Array) -> void:
-	for lampo in [[300.0, 328.0], [338.0, 346.0]]:
-		var k := size / Visiera.RIQUADRO
-		var striscia := PackedVector2Array([Vector2(lampo[0], -4) * k, Vector2(lampo[1], -4) * k,
-				Vector2(lampo[1] - 32.0, 86) * k, Vector2(lampo[0] - 32.0, 86) * k])
+## La sagoma d'oro con la gomma nera attorno, dentro `mio` (in punti dello schermo). `giu`: si stringe sotto il dito.
+static func d_oro_su(p: Penna, mio: Rect2, giu := false) -> void:
+	var forma := Visiera.sagoma(mio)
+	var grosso := minf(minf(mio.size.x / p.u / Visiera.RIQUADRO.x, mio.size.y / p.u / Visiera.RIQUADRO.y), 1.0)
+	p.pieno(p.allargata(forma, 5.5 * grosso), Visiera.ORO)
+	p.pieno(p.allargata(forma, 3.5 * grosso), Visiera.GOMMA)
+	if giu:
+		forma = p.allargata(forma, -3.0)
+	# L'oro sfuma dall'alto al basso, coi due riflessi obliqui.
+	p.pieno(forma, Color("ffcf42"), Color("faaa08"))
+	for lampo: Array in [[300.0, 328.0], [338.0, 346.0]]:
+		var k := mio.size / Visiera.RIQUADRO
+		var striscia := PackedVector2Array()
+		for q: Vector2 in [Vector2(lampo[0], -4), Vector2(lampo[1], -4), Vector2(lampo[1] - 32.0, 86), Vector2(lampo[0] - 32.0, 86)]:
+			striscia.append(mio.position + q * k)
 		for pezzo in Geometry2D.intersect_polygons(forma, striscia):
 			p.pieno(pezzo, Color(1, 1, 1, 0.20))

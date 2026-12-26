@@ -15,8 +15,6 @@ const PASSO := 76.0
 const FONDO := 380.0
 ## Il riquadro della visiera piccola, com'è con quattro righe.
 const VISIERINA := Vector2(116, 58)
-## La parte del riflesso che ci sta dentro, da 0 a 1: la stessa proporzione, niente immagini schiacciate.
-const TAGLIO := Rect2(0.08, 0.20, 0.84, 0.69)
 const SPENTO := 0.28
 
 var _righe_mappa: Array[BottoneVisiera] = []
@@ -107,13 +105,15 @@ func _righe(p: Penna) -> void:
 
 
 func _disegna(p: Penna) -> void:
-	SegniVisiera.indietro(p, 426, 21, _indietro.tinta())
-	p.scritta("SCEGLI LA MAPPA", 468, 53, 25, Visiera.S_TITOLO)
-	p.scritta(Modalita.parole()[_modo], X1, 53, 15, S_DI_FIANCO, Visiera.ORO, Penna.DESTRA)
+	SegniVisiera.testata(p, "SCEGLI LA MAPPA", X, 25, _indietro.tinta())
+	p.scritta(Modalita.parole()[_modo], X1, 53, 15, Visiera.S_DI_FIANCO, Visiera.ORO, Penna.DESTRA)
 	var k := _stretta()
 	for i in _mappe.size():
-		_visierina(p, _mappe[i], Rect2(X1 - VISIERINA.x * k, _y(i) + 4.0 * k, VISIERINA.x * k, VISIERINA.y * k), _mappe[i] == _qui,
-				Mappe.ci_si_gioca(_mappe[i], _modo))
+		var sua := _mappe[i] == _qui
+		var luce := float(_entrate.get(_mappe[i], 0.0)) * (1.0 if Mappe.ci_si_gioca(_mappe[i], _modo) else SPENTO)
+		p.visierina(Visiera.della_mappa("riflesso", _mappe[i]) if luce > 0.0 else null,
+				Rect2(X1 - VISIERINA.x * k, _y(i) + 4.0 * k, VISIERINA.x * k, VISIERINA.y * k),
+				Visiera.ORO if sua else Visiera.CONTORNO, 3.5 if sua else 2.0, luce)
 
 
 ## I nomi e le loro righe. La parola scelta cresce mentre quella di prima cala.
@@ -137,24 +137,6 @@ func _disegna_i_nomi(p: Penna) -> void:
 				Visiera.SPENTA if not vale else Visiera.TESTO if sua else Visiera.DESCRIZIONE)
 
 
-## Il posto dentro una visiera piccola, con lo stesso lampo di luce di quella grande.
-func _visierina(p: Penna, mappa: String, dove: Rect2, sua: bool, vale: bool) -> void:
-	var forma := Visiera.sagoma(p.riquadro(dove.position.x, dove.position.y, dove.size.x, dove.size.y))
-	var luce := float(_entrate.get(mappa, 0.0)) * (1.0 if vale else SPENTO)
-	_davanti.draw_colored_polygon(forma, Color("050507"))
-	if luce > 0.0:
-		var uv := PackedVector2Array()
-		for q in Visiera.sagoma(TAGLIO):
-			uv.append(q)
-		_davanti.draw_polygon(forma, PackedColorArray([Color(1, 1, 1, luce)]), uv, Visiera.della_mappa("riflesso", mappa))
-		var lampo := PackedVector2Array()
-		for q: Vector2 in [Vector2(300, -4), Vector2(340, -4), Vector2(290, 86), Vector2(250, 86)]:
-			lampo.append(p.punto(dove.position.x, dove.position.y) + q / Visiera.RIQUADRO * dove.size * p.u)
-		for pezzo in Geometry2D.intersect_polygons(forma, lampo):
-			p.pieno(pezzo, Color(1, 1, 1, 0.10))
-	p.bordo(forma, Visiera.ORO if sua else Visiera.CONTORNO, 3.5 if sua else 2.0)
-
-
 func _a_ogni_fotogramma(delta: float) -> void:
 	if _quota < 1.0:
 		_quota = minf(_quota + minf(delta, 0.05) / FilaVisiera.DURA, 1.0)
@@ -168,7 +150,3 @@ func _a_ogni_fotogramma(delta: float) -> void:
 			_entrate[mappa] = minf(c + minf(delta, 0.05) / 0.12, 1.0)
 			_davanti.queue_redraw()
 			break
-
-
-## La parola in oro in alto a destra.
-const S_DI_FIANCO := {"peso": 740, "largo": 108, "lettere": 0.0, "parole": 0.0}

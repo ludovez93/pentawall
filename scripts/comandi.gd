@@ -831,7 +831,7 @@ func _spegni_i_punti() -> void:
 
 
 func in_pausa() -> bool:
-	return _pausa.visible or (_impostazioni != null and _impostazioni.visible)
+	return _pausa.visible or (_impostazioni != null and _impostazioni.aperta())
 
 
 ## Un tocco lì è per la pausa, non per il campo.
@@ -843,6 +843,7 @@ func sul_tasto_di_pausa(dove: Vector2) -> bool:
 func _impostazioni_dalla_pausa() -> void:
 	if _impostazioni == null:
 		_impostazioni = VisieraImpostazioni.new()
+		_impostazioni.in_partita = true
 		add_child(_impostazioni)
 		_impostazioni.chiusa.connect(func() -> void: _impostazioni.vai_a(_pausa, true))
 	_impostazioni.prepara(_mappa())

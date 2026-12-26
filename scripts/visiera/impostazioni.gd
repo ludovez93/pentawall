@@ -7,13 +7,14 @@ extends SchermataVisiera
 signal chiusa
 ## I banchi di prova, dietro i cinque tocchi sulla versione: la scena da aprire.
 signal attrezzo(scena: String)
+## Si è cancellato tutto: il gioco è come la prima volta.
+signal ricominciato
 
 const X := 250.0
 const DESTRA := 547.0
 const X1 := 812.0
 const LARGO := 265.0
 const SEZIONI: Array[String] = ["Comandi", "Audio", "Grafica", "Lingua", "Informazioni"]
-const S_TITOLETTO := {"peso": 740, "largo": 112, "lettere": -0.01, "parole": 0.03}
 const S_SCRITTA := {"peso": 640, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const S_SCRITTA_FORTE := {"peso": 740, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const FONDO_SPENTO := Color(0, 0, 0, 0.22)
@@ -22,6 +23,11 @@ const FONDO_SPENTO := Color(0, 0, 0, 0.22)
 const MISURE := [["piccoli", "Piccoli", 24.0, 17.0], ["normali", "Normali", 128.0, 21.0], ["grandi", "Grandi", 236.0, 25.0]]
 const VOLUMI := [["musica", "Musica", "Quella del menù e quella della partita."],
 		["effetti", "Effetti", "Dardi, colpi e pubblico."], ["voce", "Voce", "Quella che annuncia la partita."]]
+
+const QUALITA := [["automatica", "Automatica"], ["alta", "Alta"], ["leggera", "Leggera"]]
+## Ogni quanto cominciano le tre qualità, e com'è rimpicciolito il posto in quella leggera.
+const PASSO_QUALITA := 193.0
+const QUADRETTI := Vector2i(104, 64)
 
 const TOCCHI_PER_APRIRE := 5
 const ATTREZZI := [["Arena libera", "res://scenes/arena.tscn", 547.0, 266.0], ["Poligono", "res://scenes/poligono.tscn", 684.0, 266.0],
@@ -38,7 +44,17 @@ var _di: Array[Array] = [[], [], [], [], []]
 var _mira: CursoreVisiera
 var _volumi: Array[CursoreVisiera] = []
 var _tocchi := 0
+var _mappa := ""
+## Il riflesso a quadretti della qualità leggera, fatto una volta per mappa.
+var _leggero: Texture2D = null
+var _leggero_di := ""
+## Le schermate che si aprono da qui, accanto a questa.
+var _licenze: VisieraLicenze
+var _conferma: VisieraConferma
+## Aperta dalla pausa: di là non si butta via niente, né la partita né i record.
+var in_partita := false
 var _attrezzi: Array[BottoneVisiera] = []
+var _cancella: BottoneVisiera
 
 
 func _init() -> void:
@@ -55,6 +71,7 @@ func _init() -> void:
 	_indietro.pressed.connect(func() -> void: chiusa.emit())
 	_fai_i_comandi()
 	_fai_l_audio()
+	_fai_la_grafica()
 	_fai_le_informazioni()
 	apri_sezione(0)
 
@@ -62,6 +79,7 @@ func _init() -> void:
 ## `mappa`: quella del riflesso, la stessa da cui si viene.
 func prepara(mappa: String) -> void:
 	della_mappa(mappa, 187.0)
+	_mappa = mappa
 	_mira.valore = Preferenze.cursore_dalla_mira(Preferenze.mira())
 	for i in VOLUMI.size():
 		_volumi[i].valore = float(Preferenze.leggi(VOLUMI[i][0]))
@@ -69,6 +87,19 @@ func prepara(mappa: String) -> void:
 	_fila.scegli(0, true)
 	apri_sezione(0)
 	_leggi_la_pubblicazione()
+
+
+## Se si vede lei o una delle schermate che ha aperto.
+func aperta() -> bool:
+	return visible or (_licenze != null and _licenze.visible) or (_conferma != null and _conferma.visible)
+
+
+func licenze() -> VisieraLicenze:
+	return _licenze
+
+
+func conferma() -> VisieraConferma:
+	return _conferma
 
 
 func sezione() -> int:
@@ -79,7 +110,7 @@ func apri_sezione(quale: int) -> void:
 	_fila.scegli(quale)
 	for i in _di.size():
 		for cosa: Control in _di[i]:
-			cosa.visible = i == quale
+			cosa.visible = i == quale and not (in_partita and cosa == _cancella)
 	for b in _attrezzi:
 		b.visible = quale == 4 and _tocchi >= TOCCHI_PER_APRIRE
 	_disponi()
@@ -139,8 +170,20 @@ func _fai_l_audio() -> void:
 		_di[1].append(c)
 
 
+func _fai_la_grafica() -> void:
+	for i in QUALITA.size():
+		_scelta(2, QUALITA[i][1], X + PASSO_QUALITA * i, 186, 176, 94, func() -> void: Preferenze.scrivi("qualita", QUALITA[i][0]))
+	_scelta(2, "30", DESTRA, 306, 132, 66, func() -> void: Preferenze.scrivi("fluidita", 30))
+	_scelta(2, "60", DESTRA + 133, 306, 132, 66, func() -> void: Preferenze.scrivi("fluidita", 60))
+
+
 func _fai_le_informazioni() -> void:
 	_scelta(4, "Versione", X, 138, 240, 100, _tocco_sulla_versione)
+	var leggi := posa(BottoneVisiera.contorno("Leggi", 16), DESTRA, 190, 150, 50)
+	leggi.pressed.connect(_apri_le_licenze)
+	_cancella = posa(BottoneVisiera.contorno("Cancella", 16), X, 312, 150, 50)
+	_cancella.pressed.connect(_chiedi_conferma)
+	_di[4].append_array([leggi, _cancella])
 	for a: Array in ATTREZZI:
 		var b := posa(BottoneVisiera.contorno(a[0], 13.5), a[2], a[3], 128, 48)
 		b.pressed.connect(func() -> void: attrezzo.emit(a[1]))
@@ -156,8 +199,35 @@ func _tocco_sulla_versione() -> void:
 	apri_sezione(4)
 
 
+func _apri_le_licenze() -> void:
+	if _licenze == null:
+		_licenze = VisieraLicenze.new()
+		get_parent().add_child(_licenze)
+		_licenze.chiusa.connect(func() -> void: _licenze.vai_a(self, true))
+	_licenze.prepara(_mappa)
+	vai_a(_licenze)
+
+
+func _chiedi_conferma() -> void:
+	if _conferma == null:
+		_conferma = VisieraConferma.new()
+		get_parent().add_child(_conferma)
+		_conferma.no.connect(func() -> void: _conferma.vai_a(self, true))
+		_conferma.si.connect(_ricomincia)
+	_conferma.della_mappa(_mappa)
+	vai_a(_conferma)
+
+
+## Tutto come la prima volta: impostazioni, record, consigli già visti, modalità e mappa scelte.
+func _ricomincia() -> void:
+	Preferenze.ricomincia()
+	Modalita.scegli(Modalita.SCONTRO)
+	Mappe.scegli(Mappe.DI_SERIE)
+	ricominciato.emit()
+
+
 func attrezzi_aperti() -> bool:
-	return _attrezzi.any(func(b: Control) -> bool: return b.is_visible_in_tree())
+	return _attrezzi.any(func(b: Control) -> bool: return b.visible)
 
 
 # ------------------------------------------------------------------ il disegno
@@ -167,17 +237,17 @@ func _righe(p: Penna) -> void:
 
 
 func _disegna(p: Penna) -> void:
-	SegniVisiera.indietro(p, 236, 21, _indietro.tinta())
-	p.scritta("IMPOSTAZIONI", 278, 53, 27, Visiera.S_TITOLO)
+	SegniVisiera.testata(p, "IMPOSTAZIONI", X, 27, _indietro.tinta())
 	match _fila.scelta:
 		0: _disegna_i_comandi(p)
 		1: _disegna_l_audio(p)
+		2: _disegna_la_grafica(p)
+		3: _disegna_la_lingua(p)
 		4: _disegna_le_informazioni(p)
-		_: p.scritta("In arrivo", X, 158, 17, S_TITOLETTO, Visiera.ORO)
 
 
 func _voce(p: Penna, x: float, base: float, titolo: String, riga: String) -> void:
-	p.scritta(titolo, x, base, 17, S_TITOLETTO)
+	p.scritta(titolo, x, base, 17, Visiera.S_TITOLETTO)
 	p.scritta(riga, x, base + 17.5, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 
 
@@ -237,11 +307,57 @@ func _disegna_l_audio(p: Penna) -> void:
 		_voce(p, X, 177 + 78 * i, VOLUMI[i][1], VOLUMI[i][2])
 
 
+func _disegna_la_grafica(p: Penna) -> void:
+	_voce(p, X, 158.5, "Qualità", "Automatica: il gioco si regola da solo sul tuo telefono.")
+	for i in QUALITA.size():
+		var sua := String(Preferenze.leggi("qualita")) == QUALITA[i][0]
+		var x := X + PASSO_QUALITA * i
+		p.visierina(_a_quadretti() if i == 2 else Visiera.della_mappa("riflesso", _mappa), Rect2(x, 186, 176, 74),
+				Visiera.ORO if sua else Visiera.CONTORNO, 3.5 if sua else 2.0)
+		p.scritta(QUALITA[i][1], x + 88, 278, 14, S_SCRITTA, Visiera.ORO if sua else Visiera.BIANCO, Penna.CENTRO)
+	_voce(p, X, 322, "Fluidità", "Con 60 è più scorrevole.")
+	p.scritta("Con 30 la batteria dura di più.", X, 357, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	_doppio(p, DESTRA, 306, LARGO, 66, "30", "60", 0 if int(Preferenze.leggi("fluidita")) == 30 else 1, 26.0)
+
+
+## Il posto visto con la qualità leggera, esagerato: rimpicciolito e reingrandito senza sfumare.
+func _a_quadretti() -> Texture2D:
+	if _leggero == null or _leggero_di != _mappa:
+		var immagine := Visiera.della_mappa("riflesso", _mappa).get_image()
+		if immagine.is_compressed():
+			immagine.decompress()
+		var intera := immagine.get_size()
+		immagine.resize(QUADRETTI.x, QUADRETTI.y, Image.INTERPOLATE_TRILINEAR)
+		immagine.resize(intera.x, intera.y, Image.INTERPOLATE_NEAREST)
+		_leggero = ImageTexture.create_from_image(immagine)
+		_leggero_di = _mappa
+	return _leggero
+
+
+func _disegna_la_lingua(p: Penna) -> void:
+	BottoneVisiera.d_oro_su(p, p.riquadro(X, 158, 272, 112))
+	p.scritta("Italiano", X + 138, 211, 30, Visiera.S_SCELTA, Visiera.SULL_ORO, Penna.CENTRO)
+	p.scritta("Qui non si muore: si fanno punti.", X + 138, 235, 13.5, Visiera.S_PICCOLA, Visiera.SULL_ORO, Penna.CENTRO)
+	var forma := Visiera.sagoma(p.riquadro(X + 290, 158, 272, 112))
+	p.pieno(forma, FONDO_SPENTO)
+	p.bordo(forma, Visiera.CONTORNO, 2.0)
+	p.scritta("English", X + 428, 211, 30, Visiera.S_SCELTA, Visiera.SPENTA, Penna.CENTRO)
+	p.scritta("In arrivo", X + 428, 235, 13.5, S_SCRITTA_FORTE, Visiera.ORO, Penna.CENTRO)
+	p.scritta("La lingua cambia tutte le scritte del gioco.", X, 308, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
+
+
 func _disegna_le_informazioni(p: Penna) -> void:
 	_voce(p, X, 158.5, "Versione", "Quella che stai giocando.")
 	var larga := p.scritta(String(ProjectSettings.get_setting("application/config/version")), X - 1, 226, 43, Visiera.S_TITOLO)
 	# Quale pubblicazione sta servendo la pagina: serve a noi, quando un difetto «non si è chiuso».
 	p.scritta(_pubblicazione, X + larga + 10, 226, 13.5, Visiera.S_DESCRIZIONE, Visiera.SPENTA)
+	_voce(p, DESTRA, 158.5, "Licenze", "Chi ha fatto suoni, caratteri e modelli.")
+	_voce(p, X, 280.5, "Ricomincia da capo", "Cancella scelte e risultati dal telefono.")
+	p.scritta("Si fa dalla Home, fuori dalla partita." if in_partita else "Prima chiede conferma.",
+			X if in_partita else X + 166, 341, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	if not attrezzi_aperti():
+		SegniVisiera.marchio(p, DESTRA, 300, 30)
+		p.scritta("Qui non si muore: si fanno punti.", DESTRA, 322, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 
 
 func _a_ogni_fotogramma(delta: float) -> void:

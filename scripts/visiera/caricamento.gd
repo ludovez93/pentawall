@@ -41,5 +41,5 @@ func _disegna(p: Penna) -> void:
 	SegniVisiera.marchio(p, X, 150, 49.5)
 	p.scritta("Caricamento", X, 190, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
 	p.cifre("%d%%" % percento(), X1, 201, 30, Visiera.S_TITOLO, Visiera.BIANCO, Penna.DESTRA)
-	p.scritta("Lo sai?", X, 268, 17, VisieraImpostazioni.S_TITOLETTO)
+	p.scritta("Lo sai?", X, 268, 17, Visiera.S_TITOLETTO)
 	p.scritta(_consiglio, X, 289, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)

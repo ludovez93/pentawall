@@ -35,6 +35,10 @@ const S_PICCOLA := {"peso": 620, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const S_FORTE := {"peso": 760, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const S_DESCRIZIONE := {"peso": 480, "largo": 100, "lettere": 0.0, "parole": 0.0}
 
+## Il titolo di una voce, e la parola d'oro in alto a destra.
+const S_TITOLETTO := {"peso": 740, "largo": 112, "lettere": -0.01, "parole": 0.03}
+const S_DI_FIANCO := {"peso": 740, "largo": 108, "lettere": 0.0, "parole": 0.0}
+
 const CARATTERE := "res://assets/visiera/VisieraSans.ttf"
 const IMMAGINI := "res://assets/visiera/%s.webp"
 const PESO := 0x77676874       ## «wght», come lo vuole il motore
@@ -124,6 +128,8 @@ static func immagine(nome: String) -> Texture2D:
 ## Entrando in partita le immagini delle altre mappe non servono più, e il telefono ne tiene la memoria.
 static func tieni_solo(mappa: String) -> void:
 	for nome_ in _immagini.keys():
+		if String(nome_).begins_with("schiera_"):
+			_immagini.erase(nome_)
 		for m in Mappe.elenco:
 			if String(m["chiave"]) != mappa and String(nome_).ends_with("_" + String(m["chiave"])):
 				_immagini.erase(nome_)

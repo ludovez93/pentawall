@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="it">
+<!--
+	La pagina di PENTAWALL nel browser (tappa 20, 26/12/2026): prende il posto di quella di Godot. Tre cose sue:
+	1. la schermata di caricamento, uguale a quella del gioco (`VisieraCaricamento`): si vede in un attimo, la barra segue
+	   lo scaricamento vero e poi l'accensione del gioco, e se ne va quando il gioco dice che la Home si vede (`pwPronto`);
+	2. i messaggi in italiano, anche quando la rete non c'e' o si ferma;
+	3. un rimedio agli shader che Godot compila senza usarli mai («Le varianti di serie», in fondo).
+	Le parole con il dollaro le mette Godot quando esporta. Le immagini accanto le mette `tools/prepara_web.py`.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>$GODOT_PROJECT_NAME</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="$GODOT_PROJECT_NAME">
+<meta name="theme-color" content="#14110f">
+$GODOT_HEAD_INCLUDE
+<style>
+@font-face { font-family: Visiera; src: url(VisieraSans.woff) format("woff"); font-weight: 200 900; font-stretch: 75% 125%; font-display: block; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; touch-action: none; }
+#canvas { position: fixed; left: 0; top: 0; display: block; }
+#canvas:focus { outline: none; }
+#attesa { position: fixed; inset: 0; overflow: hidden; background: #1b1714; color: #f4f2ec; font-family: Visiera, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#attesa.via { opacity: 0; transition: opacity .25s; }
+#attesa * { position: absolute; }
+#muro { left: 0; top: 0; width: 100%; height: 100%; }
+/* Il palco sta sdraiato: col telefono in piedi si gira di lato, cosi' girandolo il casco si raddrizza. */
+#palco { left: 0; top: 0; transform-origin: 0 0; }
+#casco, #colonna { left: 0; top: 0; width: 874px; height: 402px; transform-origin: 0 0; }
+.riga { left: 0; top: 0; width: 100%; height: 2px; border: solid #6b6864; border-width: 2px 0; }
+#corsa { height: 6px; overflow: hidden; }
+#piena, #dentro { left: 0; top: 0; width: 100%; height: 6px; }
+#piena { overflow: hidden; }
+#piena .riga { border-color: #ffbe1f; }
+#casco img { left: 0; top: 0; width: 384px; height: 402px; }
+#lente { left: 57px; top: 123px; width: 312px; height: 191px; overflow: hidden; }
+#casco #riflesso { width: 312px; height: 191px; }
+.scritta { white-space: nowrap; line-height: 1; }
+#nome { left: 440px; top: 105px; font-size: 49.5px; font-weight: 900; font-stretch: 125%; letter-spacing: -.02em; }
+#nome span { position: static; }
+#nome i { position: static; display: inline-block; width: 5px; height: 51px; margin-right: 5px; background: #f4f2ec; transform: skewX(-9deg); vertical-align: -7px; }
+#nome i:first-of-type { margin-left: 9px; }
+#nome i:last-of-type { margin-right: 10px; }
+#cosa { left: 440px; top: 177px; font-size: 15px; color: #e2e0d9; }
+#conto { left: 702px; top: 175px; height: 30px; width: 110px; overflow: hidden; font-size: 30px; font-weight: 900; font-stretch: 125%; letter-spacing: -.02em; line-height: 30px; text-align: right; }
+#numeri { right: 0; top: 0; }
+#numeri div { position: static; height: 30px; }
+#losai { left: 440px; top: 253px; font-size: 17px; font-weight: 740; font-stretch: 112%; }
+#consiglio { left: 440px; top: 276px; font-size: 15px; color: #e2e0d9; }
+#avviso { left: 440px; top: 253px; width: 372px; display: none; }
+#avviso b { left: 0; top: 0; font-size: 17px; line-height: 1; font-weight: 740; font-stretch: 112%; white-space: nowrap; }
+#avviso span { left: 0; top: 23px; width: 372px; font-size: 15px; line-height: 19px; color: #e2e0d9; }
+#avviso button { left: 0; top: 76px; width: 176px; height: 52px; border: 0; padding: 0; background: none; font-family: inherit; }
+#avviso svg { left: 0; top: 0; }
+#avviso button span { left: 0; top: 0; width: 100%; font-size: 17px; font-weight: 720; font-stretch: 112%; line-height: 52px; text-align: center; color: #f4f2ec; }
+.fermo #losai, .fermo #consiglio { display: none; }
+.fermo #avviso { display: block; }
+#gira { display: none; left: 0; top: 0; width: 402px; height: 874px; transform-origin: 0 0; }
+#gira h1 { left: 48px; top: 640px; margin: 0; font-size: 38px; line-height: 38px; font-weight: 900; font-stretch: 125%; letter-spacing: -.02em; white-space: nowrap; }
+#gira p { left: 48px; top: 729px; margin: 0; font-size: 15px; line-height: 17px; color: #e2e0d9; white-space: nowrap; }
+.inpiedi #gira { display: block; }
+.inpiedi #colonna, .inpiedi #fondoriga, .inpiedi #corsa { display: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="attesa">
+	<div id="palco">
+		<img id="muro" alt="">
+		<div id="fondoriga"><div class="riga"></div></div>
+		<div id="corsa"><div id="piena"><div id="dentro"><div class="riga"></div></div></div></div>
+		<div id="casco"><img id="guscio" alt=""><div id="lente"><img id="riflesso" alt=""></div></div>
+		<div id="colonna">
+			<div id="nome" class="scritta"></div>
+			<div id="cosa" class="scritta">Caricamento</div>
+			<div id="conto"><div id="numeri"></div></div>
+			<div id="losai" class="scritta">Lo sai?</div>
+			<div id="consiglio" class="scritta"></div>
+			<div id="avviso"><b></b><span></span><button type="button"><svg width="176" height="52" viewBox="0 0 372 82" preserveAspectRatio="none"><path d="M5 47C4 27 18 14 52 10.500C120 4 262 3.500 343 7.500C358 8.300 366.500 14 366 27L362 62C361 72 355 76.500 343 77C262 79.500 128 79.500 58 75.500C22 73 6 66 5 47Z" fill="rgba(8,8,10,.42)" stroke="#8f8d8b" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><span>Riprova</span></button></div>
+		</div>
+	</div>
+	<div id="gira">
+		<svg style="left:48px;top:520px" width="96" height="96"><g transform="translate(96 0) scale(-1 1)" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="22" width="30" height="54" rx="6" stroke="#8f8d8b" stroke-width="2.500"/><rect x="34" y="52" width="54" height="30" rx="6" fill="#17161a" stroke="#ffbe1f" stroke-width="3"/><path d="M50 22c12 0 20 7 21 19M71 41l-7-6M71 41l6-7" stroke="#f4f2ec" stroke-width="3"/></g></svg>
+		<h1>GIRA IL<br>TELEFONO</h1><p>Si gioca con lo schermo in orizzontale.</p>
+	</div>
+</div>
+<noscript>Per giocare serve JavaScript: si accende nelle impostazioni del browser.</noscript>
+<script>
+// ------------------------------------------------------------------ la schermata
+const cerca = (id) => document.getElementById(id);
+const attesa = cerca('attesa');
+const memoria = {
+	leggi(voce) { try { return localStorage.getItem(voce); } catch (e) { return null; } },
+	scrivi(voce, valore) { try { localStorage.setItem(voce, valore); } catch (e) { /* senza memoria si va lo stesso */ } },
+};
+// La mappa dell'ultima volta: la dice il gioco, cosi' la Home che arriva ha lo stesso riflesso.
+const MAPPE = ['palestra', 'piana', 'alta', 'paese'];
+const mappa = MAPPE.includes(memoria.leggi('pw_mappa')) ? memoria.leggi('pw_mappa') : 'palestra';
+cerca('muro').src = 'stanza_' + mappa + '.webp';
+cerca('guscio').src = 'casco_' + mappa + '.webp';
+cerca('riflesso').src = 'lente_' + mappa + '.webp';
+const LO_SAI = ['Un colpo di sponda vale il doppio.', 'Chi esce lascia un bottino: prendilo.', 'La palla dorata chiude la partita.'];
+cerca('consiglio').textContent = LO_SAI[Math.floor(Math.random() * LO_SAI.length)];
+// Il nome sta in un posto solo, `project.godot`: qui arriva col titolo, e si divide dove lo divide il gioco.
+const pezzo = (cosa, testo) => { const nodo = document.createElement(cosa); nodo.textContent = testo; return nodo; };
+cerca('nome').append(pezzo('span', document.title.slice(0, 5)), pezzo('i', ''), pezzo('i', ''), pezzo('span', document.title.slice(5)));
+for (let n = 0; n <= 100; n++) cerca('numeri').append(pezzo('div', n + '%'));
+
+function disponi() {
+	const w = window.innerWidth, h = window.innerHeight, inpiedi = h > w;
+	const lungo = Math.max(w, h), corto = Math.min(w, h), u = corto / 402, via = lungo / u - 874;
+	attesa.classList.toggle('inpiedi', inpiedi);
+	const p = cerca('palco').style;
+	p.width = lungo + 'px'; p.height = corto + 'px';
+	p.transform = inpiedi ? 'translateX(' + w + 'px) rotate(90deg)' : 'none';
+	cerca('casco').style.transform = 'scale(' + u + ') translateX(' + Math.min(via, 0) + 'px)';
+	cerca('colonna').style.transform = 'scale(' + u + ') translateX(' + via + 'px)';
+	cerca('gira').style.transform = 'scale(' + u + ')';
+	for (const id of ['fondoriga', 'corsa']) {
+		const r = cerca(id).style, inizio = 360 + Math.min(via, 0);
+		r.left = inizio * u + 'px'; r.top = 214 * u + 'px'; r.width = 812 + via - inizio + 'px';
+		r.transformOrigin = '0 0'; r.transform = 'scale(' + u + ')';
+	}
+}
+disponi();
+window.addEventListener('resize', disponi);
+
+// Dove sta la barra, da 0 a 1. Con `secondi` ci va da sola, piano piano: la muove il browser fuori da questa pagina, e
+// non si ferma nemmeno quando il gioco, accendendosi, tiene occupato tutto. Barra, lente e numeri vanno insieme.
+const TAGLIO = 5;
+function mostra(q, secondi) {
+	const come = secondi ? 'transform ' + secondi + 's cubic-bezier(.15,.55,.45,1)' : 'none';
+	const x = (q * 1.12 - 1.06) * 312;
+	const mosse = {
+		piena: 'translateX(' + (q - 1) * 100 + '%)', dentro: 'translateX(' + (1 - q) * 100 + '%)',
+		lente: 'translateX(' + x + 'px) skewX(-' + TAGLIO + 'deg)', riflesso: 'skewX(' + TAGLIO + 'deg) translateX(' + -x + 'px)',
+		numeri: 'translateY(' + -30 * Math.floor(q * 100 + 0.001) + 'px)',
+	};
+	for (const id in mosse) { const s = cerca(id).style; s.transition = come; s.transform = mosse[id]; }
+}
+mostra(0);
+
+function avviso(titolo, testo) {
+	attesa.classList.toggle('fermo', !!titolo);
+	if (titolo) { cerca('avviso').children[0].textContent = titolo; cerca('avviso').children[1].textContent = testo; }
+}
+cerca('avviso').querySelector('button').addEventListener('click', () => window.location.reload());
+const SENZA_RETE = ['Non c’è connessione.', 'La prima volta serve internet. Poi il gioco si apre anche senza.'];
+
+// ------------------------------------------------------------------ quanto manca
+// Il tempo che manca e' lo scaricamento, misurato mentre va, piu' l'accensione, che si ricorda dall'ultima volta: la
+// percentuale e' il tempo passato su quello di tutto.
+const ACCENSIONE = Math.min(Math.max(Number(memoria.leggi('pw_accensione')) || 5000, 1200), 20000);
+const CONFIG = $GODOT_CONFIG;
+const TUTTO = Object.values(CONFIG.fileSizes).reduce((a, b) => a + b, 0);
+let partito = 0, scaricato = 0, ultimo = 0, quota = 0, fase = 'scarica', acceso = 0;
+function passo() {
+	if (fase !== 'scarica') return;
+	const ora = performance.now(), f = Math.min(scaricato / TUTTO, 1), t = ora - partito;
+	quota = Math.max(quota, f > 0 ? t / (t / f + ACCENSIONE) : 0.02 * (1 - Math.exp(-t / 1500)));
+	mostra(quota);
+	// Da quindici secondi non arriva piu' niente: lo si dice, e se riparte l'avviso se ne va.
+	const muta = ora - ultimo > 15000;
+	if (muta !== attesa.classList.contains('fermo')) avviso(muta && 'La connessione si è fermata.', 'Se riparte, si va avanti da qui.');
+	if (f >= 1) accendi(); else requestAnimationFrame(passo);
+}
+function accendi() {
+	fase = 'accende';
+	acceso = performance.now();
+	avviso();
+	// Un fotogramma per posare la barra dov'e', poi va da sola.
+	requestAnimationFrame(() => { if (fase === 'accende') mostra(0.99, ACCENSIONE * 3 / 1000); });
+}
+// La chiama il gioco, quando la Home e' sullo schermo.
+window.pwPronto = function () {
+	if (fase === 'pronto') return;
+	fase = 'pronto';
+	window.pwPronto.a = performance.now();
+	if (acceso) memoria.scrivi('pw_accensione', Math.round(performance.now() - acceso));
+	mostra(1, 0.15);
+	setTimeout(() => attesa.classList.add('via'), 160);
+	setTimeout(() => attesa.remove(), 450);
+	window.removeEventListener('resize', disponi);
+};
+
+// ------------------------------------------------------------------ le varianti di serie
+// Per ogni materiale Godot compila subito quattro programmi «di serie», con dentro tutti i tipi di lampada, e poi quello
+// che usa davvero. I primi due non disegnano mai niente, e sul PC valevano da uno a due secondi e mezzo l'uno: erano i
+// fermi di 3-4 secondi della Home (misurato il 26/12/2026). Qui, a quelli soli, si dice che lampade non ce ne sono:
+// restano validi e si compilano in un ventesimo del tempo. Un programma che spegne gia' qualche lampada e' uno di quelli
+// che servono, e passa com'e'.
+if (window.WebGL2RenderingContext) {
+	const P = WebGL2RenderingContext.prototype, prima = P.shaderSource;
+	P.shaderSource = function (shader, testo) {
+		if (testo.includes('#define BASE_PASS') && !testo.includes('#define DISABLE_LIGHT')) {
+			testo = testo.replace('#define BASE_PASS', ['LIGHTMAP', 'LIGHT_OMNI', 'LIGHT_SPOT', 'LIGHT_AREA'].map((l) => '#define DISABLE_' + l + '\n').join('') + '#define BASE_PASS');
+		}
+		return prima.call(this, shader, testo);
+	};
+}
+</script>
+<script src="$GODOT_URL" onerror="avviso(...SENZA_RETE)"></script>
+<script>
+(function () {
+	if (typeof Engine === 'undefined') return;
+	if ('serviceWorker' in navigator && CONFIG.serviceWorker) {
+		window.addEventListener('load', () => navigator.serviceWorker.register(CONFIG.serviceWorker));
+	}
+	const manca = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+	if (manca.length) { avviso('Questo browser non apre il gioco.', 'Serve una versione più recente. Manca: ' + manca.join(', ') + '.'); return; }
+	const motore = new Engine(CONFIG);
+	function parti() {
+		partito = ultimo = performance.now();
+		requestAnimationFrame(passo);
+		motore.startGame({ onProgress(ora) { if (ora !== scaricato) { scaricato = ora; ultimo = performance.now(); } } }).then(() => {
+			// Se il gioco non chiama (la pagina nuova con un pacchetto vecchio) si apre lo stesso.
+			setTimeout(window.pwPronto, 12000);
+		}, (errore) => {
+			console.error(errore);
+			fase = 'fermo';
+			if (!navigator.onLine || /Failed loading|fetch|network|Load failed/i.test(String(errore))) avviso(...SENZA_RETE);
+			else avviso('Il gioco non si è aperto.', String((errore && errore.message) || errore).slice(0, 120));
+		});
+	}
+	// Prima la schermata, poi i 40 MB: se partono insieme si dividono la rete, e per un po' non si vede niente.
+	const figure = ['muro', 'guscio', 'riflesso'].map((id) => cerca(id).decode().catch(() => {}));
+	Promise.race([Promise.all(figure), new Promise((r) => setTimeout(r, 2500))]).then(parti);
+}());
+</script>
+</body>
+</html>

@@ -13,6 +13,8 @@ extends RefCounted
 const SINISTRA := -1
 const CENTRO := 0
 const DESTRA := 1
+## La parte del riflesso che sta in una visiera piccola, da 0 a 1: la stessa proporzione, niente immagini schiacciate.
+const TAGLIO := Rect2(0.08, 0.20, 0.84, 0.69)
 
 ## Per i collaudi, che devono sapere che cosa si legge e dove: con `registra` acceso ogni scritta lascia qui il suo
 ## testo, il corpo in punti e il riquadro sullo schermo.
@@ -96,6 +98,30 @@ func scritta(testo: String, x: float, base: float, corpo: float, stile: Dictiona
 	var w := font.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, vero).x
 	_scrivi(font, punto(x, base) - Vector2(w * (float(lato) + 1.0) * 0.5, 0.0), testo, vero, colore, ombra)
 	return w / u
+
+
+## Una frase su più righe, larga al massimo `largo` punti: `base` è la prima. Rende quante righe sono.
+func a_capo(testo: String, x: float, base: float, largo: float, corpo: float, stile: Dictionary, colore := Visiera.BIANCO,
+		passo := 17.5) -> int:
+	var righe_ := spezza(testo, largo, corpo, stile)
+	for i in righe_.size():
+		scritta(righe_[i], x, base + passo * i, corpo, stile, colore)
+	return righe_.size()
+
+
+## Le righe in cui si divide una frase.
+func spezza(testo: String, largo: float, corpo: float, stile: Dictionary) -> PackedStringArray:
+	var fuori := PackedStringArray()
+	var riga := ""
+	for parola in testo.split(" "):
+		var piu := parola if riga == "" else riga + " " + parola
+		if riga != "" and larga(piu, corpo, stile) > largo:
+			fuori.append(riga)
+			riga = parola
+		else:
+			riga = piu
+	fuori.append(riga)
+	return fuori
 
 
 ## Come sopra per un numero che cambia: ogni cifra in una casella larga uguale, così non balla.
@@ -262,6 +288,24 @@ func tacca(x: float, y: float, w: float, h: float, piena: bool, colore := Visier
 	var forma := Visiera.sagoma(riquadro(x, y, w, h))
 	pieno(forma, colore if piena else Color(Visiera.GOMMA, 0.55))
 	bordo(forma, Visiera.GOMMA if piena else Color("d8d6d0"), 1.5)
+
+
+## **Il posto dentro una visiera piccola**: il riflesso di una mappa, con lo stesso lampo di luce di quella grande. `luce`
+## da 0 a 1; l'immagine va giù subito, sotto alle forme.
+func visierina(immagine: Texture2D, dove: Rect2, colore: Color, spesso: float, luce := 1.0) -> void:
+	var forma := Visiera.sagoma(riquadro(dove.position.x, dove.position.y, dove.size.x, dove.size.y))
+	tela.draw_colored_polygon(forma, Color("050507"))
+	if luce > 0.0 and immagine != null:
+		var uv := PackedVector2Array()
+		for q in Visiera.sagoma(TAGLIO):
+			uv.append(q)
+		tela.draw_polygon(forma, PackedColorArray([Color(1, 1, 1, luce)]), uv, immagine)
+		var lampo := PackedVector2Array()
+		for q: Vector2 in [Vector2(300, -4), Vector2(340, -4), Vector2(290, 86), Vector2(250, 86)]:
+			lampo.append(punto(dove.position.x, dove.position.y) + q / Visiera.RIQUADRO * dove.size * u)
+		for pezzo in Geometry2D.intersect_polygons(forma, lampo):
+			pieno(pezzo, Color(1, 1, 1, 0.10))
+	bordo(forma, colore, spesso)
 
 
 ## La stessa forma, più larga di `quanto` punti da ogni parte.

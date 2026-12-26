@@ -1,0 +1,35 @@
+class_name VisieraNovita
+extends VisieraSotto
+
+## **Le novità**: che cosa è arrivato da poco e che cosa arriverà. Quella che si gioca già si tocca, e porta alla Home con
+## la sua mappa scelta.
+
+signal vai(mappa: String)
+
+const CARTE := [["paese", "Il paese", "La piazza, i vicoli e i tetti. Ci giochi lo Scontro.", "Si gioca già"],
+		["", "Il bosco", "Sette bandiere fra gli alberi giganti, per la Gara.", "In arrivo"],
+		["", "Il castello", "Il cortile e le sue porte, per la Palla.", "In arrivo"]]
+
+var _carte: Array[BottoneVisiera] = []
+
+
+func _init() -> void:
+	super("NOVITÀ", "Quando arriva qualcosa di nuovo, lo trovi qui.")
+	for i in CARTE.size():
+		if CARTE[i][0] != "":
+			var b := posa(BottoneVisiera.area(CARTE[i][1]), X + i * PASSO - 2.0, 144, 176, 204)
+			b.pressed.connect(func() -> void: vai.emit(CARTE[i][0]))
+			_carte.append(b)
+
+
+func _colonna(p: Penna, i: int, x: float) -> void:
+	var carta: Array = CARTE[i]
+	var giocabile: bool = carta[0] != ""
+	var dove := Rect2(x - 2.0, 144, 176, 92)
+	if giocabile:
+		p.visierina(Visiera.della_mappa("riflesso", carta[0]), dove, Visiera.ORO, 3.5)
+	else:
+		SegniVisiera.paesaggio(p, dove, i == 2)
+	p.scritta(carta[1], x, 270, 20, Visiera.S_NOME, _carte[0].tinta() if giocabile else Visiera.BIANCO)
+	p.a_capo(carta[2], x, 296.5, 172, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	p.scritta(carta[3], x, 340, 14, Visiera.S_DI_FIANCO, Visiera.BIANCO if giocabile else Visiera.ORO)
