@@ -643,7 +643,13 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 	_conta("i primi tre stanno davanti alla gradinata, fermi", lontani == 0, "%d fuori posto" % lontani)
 
 	# Per tutta la festa: la camera non entra in niente, dal basso vede chi ha vinto, e
-	# chi ha vinto salta.
+	# chi ha vinto salta (è lui che salta, coi piedi suoi: si guarda il suo piede più basso).
+	var piedi := []
+	for osso in ["foot_l", "foot_r"]:
+		var piede := BoneAttachment3D.new()
+		piede.bone_name = osso
+		(giocatore.corpo().get("_scheletro") as Skeleton3D).add_child(piede)
+		piedi.append(piede)
 	var dentro := 0
 	var coperto := 0
 	var salto := 0.0
@@ -658,12 +664,14 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 		if (Time.get_ticks_msec() - inizio) < int(Arena.FESTA_BASSA * 1000.0) and not spazio.intersect_ray(
 				PhysicsRayQueryParameters3D.create(camera.global_position, testa, Strati.SOLIDO)).is_empty():
 			coperto += 1
-		salto = maxf(salto, giocatore.corpo().position.y)
+		salto = maxf(salto, minf((piedi[0] as Node3D).global_position.y, (piedi[1] as Node3D).global_position.y) - giocatore.global_position.y)
 		await process_frame
 	var durata := float(Time.get_ticks_msec() - inizio) / 1000.0
 	_conta("la camera della festa non entra in niente e vede chi ha vinto",
 			dentro == 0 and coperto == 0, "%d fotogrammi dentro un solido, %d coperta" % [dentro, coperto])
-	_conta("chi ha vinto salta (più di trenta centimetri)", salto > 0.3, "%.2f m" % salto)
+	for piede: Node in piedi:
+		piede.queue_free()
+	_conta("chi ha vinto salta (tutti e due i piedi più su di trenta centimetri)", salto > 0.3, "%.2f m" % salto)
 	_conta("la festa dura meno di quattro secondi, e poi sale il podio",
 			durata > 3.0 and durata < 4.0 and (comandi.get("_podio") as Control).visible
 			and comandi.testo_parola() == "", "%.1f s" % durata)

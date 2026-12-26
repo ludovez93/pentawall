@@ -66,6 +66,14 @@ func _lavora() -> void:
 			"ombra":
 				_in_fila(Vector3(-11.0, 0.02, 3.0), 1.3, PI)
 				await _scatta(nome, Vector3(-8.0, 1.7, 18.0), Vector3(-8.0, 1.2, 3.0), 60.0)
+			"versioni":        # lo stesso nemico, alla stessa distanza, col corpo intero e con la versione leggera
+				for i in [1, 4]:
+					_in_fila(Vector3(0, -30, 0), 2.0, PI)
+					_metti(chi[i], Vector3(1.2, 0.02, 11.2), PI + 0.5)
+					for quanto: float in [4.0, 0.2]:
+						for pezzo in chi[i].corpo()._pezzi_di_pelle():
+							pezzo.lod_bias = quanto
+						await _scatta("versioni_%s_%.2f" % [chi[i].personaggio, quanto], Vector3(1.2, 1.5, 16.4), Vector3(1.2, 1.15, 11.2), 60.0)
 			"podio":        # vuole mappa=palestra, dove ci sono le tribune
 				var chi_c_e: Array = _arena.get("_concorrenti")
 				for i in chi_c_e.size():

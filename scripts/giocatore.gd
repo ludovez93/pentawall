@@ -478,7 +478,6 @@ func in_festa(accesa: bool) -> void:
 		if comandi != null and comandi.has_method("ricarica"):
 			comandi.call("ricarica", 0.0)
 		return
-	festeggia(0.0)
 	# La sfumatura si rifà da capo al primo fotogramma: l'arena l'ha azzerata.
 	_sfumatura = -1.0
 	if comandi != null and comandi.has_method("mira_consumata"):
@@ -487,12 +486,6 @@ func in_festa(accesa: bool) -> void:
 		comandi.call("salto_richiesto")
 		if comandi.has_method("schivata_richiesta"):
 			comandi.call("schivata_richiesta")
-
-
-## Il salto della festa: il corpo sale di `quota` metri, l'anello e l'ombra restano a terra.
-func festeggia(quota: float) -> void:
-	if _corpo != null:
-		_corpo.position.y = quota
 
 
 ## L'hanno preso. Stesso conto di tutti: 25 punti, 50 se di sponda.

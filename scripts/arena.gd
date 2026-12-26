@@ -1877,8 +1877,7 @@ func rigioca() -> void:
 ## la parola («HAI VINTO», «2° POSTO») con la faccia di chi ha vinto. Poi la camera sale
 ## sull'arena e arriva il riquadro di sempre con RIGIOCA. Un tocco la salta.
 ##
-## Nei corpi a cartone un'esultanza non c'è (c'è solo un cenno della testa): il salto è
-## il corpo che sale, con la posa del salto e il braccio del blaster alzato.
+## Dal 26/12/2026 (tappa 19) i tre sono persone ed esultano da sé: saltano, e poi agitano il lanciadardi (`Umano.gesto`).
 ## Gara e palla tengono il podio di prima: la tappa 14 riguarda lo scontro.
 const FESTA := 3.6
 ## Fin qui la camera sta bassa; poi sale, in `FESTA_SALITA` secondi.
@@ -1908,9 +1907,8 @@ const CAMPO_FESTA := 52.0
 const CAMPO_FESTA_ALTO := 60.0
 ## I tre scoppi di coriandoli, in secondi dall'inizio.
 const SCOPPI_FESTA := [0.15, 1.0, 1.85]
-## Quanto salta ognuno dei tre, ogni quanto, e con che ritardo sul primo.
-const SALTI_FESTA := [{"alto": 0.55, "ogni": 0.62, "dopo": 0.0},
-	{"alto": 0.38, "ogni": 0.70, "dopo": 0.22}, {"alto": 0.38, "ogni": 0.66, "dopo": 0.41}]
+## Con che ritardo sul primo esultano gli altri due (secondi): tutti insieme sembravano la stessa persona.
+const RITARDO_FESTA := [0.0, 0.22, 0.41]
 
 
 ## La festa è in corso (la camera sui tre, il podio non ancora arrivato).
@@ -1978,30 +1976,12 @@ func _muovi_la_festa(delta: float) -> void:
 			continue
 		var chi := voce["corpo"] as Node3D
 		var posto := int(voce["posto"])
-		var salto: Dictionary = SALTI_FESTA[posto]
-		var quota := 0.0
-		var pendenza := 0.0
-		var giro := 0.0
-		var da_quando := _eta_festa - float(salto["dopo"])
-		if in_corso and _festa > 0.0 and da_quando >= 0.0:
-			var ogni := float(salto["ogni"])
-			var quale := int(da_quando / ogni)
-			var u := fposmod(da_quando, ogni) / ogni
-			# Quattro quinti del salto in aria, l'ultimo a terra a riprendere lo slancio.
-			if u < 0.8:
-				var v := u / 0.8
-				quota = float(salto["alto"]) * 4.0 * v * (1.0 - v)
-				# Chi ha vinto, al terzo salto, fa un giro su se stesso.
-				if posto == 0 and quale == 2:
-					giro = TAU * smoothstep(0.0, 1.0, v)
-			# Il blaster in aria: fermo in alto chi ha vinto, su e giù gli altri due.
-			pendenza = deg_to_rad(55.0 if posto == 0
-					else 30.0 + 20.0 * sin(_eta_festa * 5.0 + float(posto)))
-		chi.call("festeggia", quota)
-		chi.rotation.y = GIRO_FESTA + giro
-		var corpo := chi.call("corpo") as Corpo
+		chi.rotation.y = GIRO_FESTA
+		var corpo := chi.call("corpo") as Umano
 		if corpo != null:
-			corpo.aggiorna(Vector3.ZERO, quota < 0.04, pendenza, delta)
+			if in_corso and _eta_festa >= float(RITARDO_FESTA[posto]):
+				corpo.gesto(&"esulta")
+			corpo.aggiorna(Vector3.ZERO, true, 0.0, delta)
 	if in_corso and _festa <= 0.0:
 		_chiudi_la_festa()
 
@@ -2053,7 +2033,10 @@ func _sciogli_la_festa() -> void:
 	_festa = 0.0
 	_podio_in_attesa = {}
 	for voce in _festeggiati:
-		if is_instance_valid(voce["corpo"]) and voce["corpo"] != _giocatore:
+		if not is_instance_valid(voce["corpo"]):
+			continue
+		((voce["corpo"] as Node).call("corpo") as Umano).gesto(&"")
+		if voce["corpo"] != _giocatore:
 			(voce["corpo"] as Node).call("in_festa", false)
 	_festeggiati.clear()
 	_giocatore.in_festa(false)

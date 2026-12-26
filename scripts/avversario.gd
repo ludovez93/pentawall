@@ -307,7 +307,6 @@ var _rado := 0.0
 ## La festa del podio (tappa 14, blocco F): fermo, senza contorno, e salta sul posto.
 var _festa := false
 var _festa_senza_nome := false
-var _quota_targhetta := 0.0
 
 
 static func crea(genitore: Node, dove: Vector3, livello: int = 1, chi := "BRACE") -> Avversario:
@@ -452,17 +451,6 @@ func in_festa(accesa: bool, senza_nome := false) -> void:
 	velocity = Vector3.ZERO
 	if _corpo != null:
 		_corpo.lampeggia(false)
-	if not accesa:
-		festeggia(0.0)
-
-
-## Il salto della festa: il corpo sale di `quota` metri e il nome con lui; l'anello e
-## l'ombra restano a terra.
-func festeggia(quota: float) -> void:
-	if _corpo != null:
-		_corpo.position.y = quota
-	if _targhetta != null:
-		_targhetta.position.y = _quota_targhetta + quota
 
 
 ## Il FANTASMA (tappa 11, blocco B): il corpo diventa un velo e il nome sopra la testa
@@ -1318,7 +1306,6 @@ func _costruisci() -> void:
 	# L'anello lime a terra (tappa 14).
 	_anello = Corpo.anello_a_terra(Color(ALONI[alone_scelto]["colore"]))
 	_aspetto.add_child(_anello)
-	_quota_targhetta = _targhetta.position.y
 
 	# La canna del gioco: da qui parte il dardo, come sempre. Il lampo alla bocca lo
 	# fa il blaster del corpo, che sta nella mano e si muove con lei.
