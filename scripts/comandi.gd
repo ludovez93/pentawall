@@ -1426,10 +1426,11 @@ func _scalda_le_schermate() -> void:
 				muro.size = Vector2(2, 2)
 				angolo.add_child(muro)]:
 		(come as Callable).call()
-		await get_tree().process_frame
-		await get_tree().process_frame
-		if not is_instance_valid(angolo) or not is_inside_tree():
-			return
+		for fotogramma in 2:
+			# Si può uscire dalla partita in mezzo: dopo ogni attesa si guarda se ci si è ancora.
+			await get_tree().process_frame
+			if not is_inside_tree() or not is_instance_valid(angolo):
+				return
 	angolo.queue_free()
 
 
