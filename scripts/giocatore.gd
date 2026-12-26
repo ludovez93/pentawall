@@ -86,7 +86,7 @@ const FRA_POCO := 0.12          ## secondi
 const ALTRA_SPALLA := 0.3       ## quanto dev'essere migliore un posto dall'altra parte, oltre al resto
 const ATTESA_SPALLA := 2.2      ## secondi: in quattro, al più due cambi
 ## Fra le case i muri sono da tutte e due le parti: si passa di là solo se di qua il personaggio non si vede, e ci si resta.
-const ATTESA_SE_NASCOSTO := 0.5
+const ATTESA_SE_NASCOSTO := 0.3
 const ATTESA_FRA_LE_CASE := 4.0
 ## **In un paese vero la camera entra nelle case** (tappa 19): col muro alle spalle non c'era un posto da cui vedere una persona
 ## intera, e il corpo spariva fino a un secondo e mezzo di fila. Le case sono disegnate solo da fuori: da dentro il muro non si
@@ -199,7 +199,6 @@ var _cercate := 0
 var _migliore := SPALLE[0]
 var _voto_migliore := 0.0
 var _dal_cambio := ATTESA_SPALLA   ## da quanto si sta da questa parte
-var _dal_penultimo := 100.0
 var _rado := 0.0
 var _si_dirada := false
 var _giro_di_prima := 0.0
@@ -822,7 +821,6 @@ func _cerca_la_spalla(delta: float) -> void:
 	if _camera_nuova > 0.0:
 		_giro_al_secondo = 0.0
 	_dal_cambio += delta
-	_dal_penultimo += delta
 	var fra_poco := _testa_fra(FRA_POCO)
 	var adesso := minf(_braccio.spring_length, _braccio.get_hit_length())
 	var poi := _posto_che_vede(fra_poco, _spalla).z
@@ -905,7 +903,7 @@ func _cerca(teste: Array[Transform3D]) -> void:
 	var spalle := SPALLE if Arena.case_vuote.is_empty() else SPALLE + SPALLE_BASSE
 	var attesa := ATTESA_SPALLA
 	if spalle != SPALLE:
-		attesa = ATTESA_FRA_LE_CASE if _voto_migliore > 0.4 or _dal_penultimo < 2.6 else ATTESA_SE_NASCOSTO
+		attesa = ATTESA_FRA_LE_CASE if _voto_migliore > 0.4 else ATTESA_SE_NASCOSTO
 	for posto: Vector2 in spalle.slice(_cercate, _cercate + 4):
 		var di_la := (posto.x < 0.0) != (_spalla_voluta.x < 0.0)
 		if di_la and _dal_cambio < attesa:
@@ -924,7 +922,6 @@ func _cerca(teste: Array[Transform3D]) -> void:
 
 func _vai_alla_spalla(posto: Vector2) -> void:
 	if (posto.x < 0.0) != (_spalla_voluta.x < 0.0):
-		_dal_penultimo = _dal_cambio
 		_dal_cambio = 0.0
 	_spalla_voluta = posto
 
