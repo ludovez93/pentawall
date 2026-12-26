@@ -732,7 +732,7 @@ func _si_mira_dai_bottoni() -> void:
 	await _il_colpo_in_canna_si_perde(fuoco, passo)
 	await _dai_bottoni_in_ogni_mano(passo)
 	_le_parole_del_gesto()
-	_le_scritte_fanno_posto()
+	await _le_scritte_fanno_posto()
 	_comandi.lancia(false)
 
 
@@ -845,8 +845,27 @@ func _le_scritte_fanno_posto() -> void:
 			and in_basso.position.y > mirino.y and in_basso.size == in_alto.size, "%s da %s" % [in_basso, in_alto])
 	quadro.fai_posto([Rect2(in_basso.get_center(), Vector2.ZERO).grow(30.0)] as Array[Rect2])
 	_conta("e poi sta ferma", quadro.ingombro() == in_basso)
+	# Le più lunghe, quelle della fine e quelle della dorata, stanno nello schermo anche a 667 × 375.
+	var di_prima := root.size
+	var fuori := PackedStringArray()
+	for schermo: Vector2i in [Vector2i(874, 402), Vector2i(667, 375)]:
+		root.size = schermo
+		await process_frame
+		var tutto := root.get_visible_rect().grow(-4.0)
+		for parola in ["GOL DORATO", "TEMPO SCADUTO", "TUTTI AL TRAGUARDO"]:
+			_comandi.parola(parola, "Quarzo chiude la partita.", 2.0, true)
+			if not tutto.encloses(quadro.ingombro()):
+				fuori.append("%s a %s: %s" % [parola, schermo, quadro.ingombro()])
+		_comandi.parola("")
+		for detto: Array in [["QUARZO HA TUTTI I COLORI", "Se segna la dorata, è finita."], ["QUARZO SEGNA LA DORATA", "Ma gli mancano dei colori: si continua."]]:
+			_comandi.annuncia(detto[0], detto[1])
+			if not tutto.encloses(quadro.ingombro()):
+				fuori.append("%s a %s: %s" % [detto[0], schermo, quadro.ingombro()])
+	root.size = di_prima
+	await process_frame
+	_conta("le scritte più lunghe stanno nello schermo, anche a 667 × 375", fuori.is_empty(), "; ".join(fuori))
 	_comandi.annuncia("BANDIERA 4 PRESA!")
-	_conta("quella dopo ricomincia dal suo posto", quadro.ingombro().position.y == in_alto.position.y)
+	_conta("quella dopo ricomincia dal suo posto", absf(quadro.ingombro().position.y - in_alto.position.y) < 1.0)
 	_comandi.annuncia("")
 
 

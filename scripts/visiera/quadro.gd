@@ -245,12 +245,17 @@ func ingombro() -> Rect2:
 func _ingombro_in_alto() -> Rect2:
 	var p := Penna.new(self, _u)
 	if parola_grande() != "":
-		var w := maxf(p.larga(_grande, _corpo_grande, Visiera.S_TITOLO), p.larga(_dettaglio, 15, Visiera.S_NOME)) + 16.0
+		var w := maxf(p.larga(_grande, _corpo_che_ci_sta(p), Visiera.S_TITOLO), p.larga(_dettaglio, 15, Visiera.S_NOME)) + 16.0
 		return p.riquadro(_mezzo() - w * 0.5, _cima_della_parola(), w, _fondo_della_parola() - _cima_della_parola())
 	if testo_annunciato() != "":
 		var w := _largo_l_annuncio(p)
 		return p.riquadro(_mezzo() - w * 0.5, ANNUNCIO_Y, w, _alto_l_annuncio())
 	return Rect2()
+
+
+## «TUTTI AL TRAGUARDO» è lunga: su uno schermo stretto si stringe, invece di uscirne.
+func _corpo_che_ci_sta(p: Penna) -> float:
+	return _corpo_grande * minf((_mezzo() * 2.0 - 60.0) / maxf(p.larga(_grande, _corpo_grande, Visiera.S_TITOLO), 1.0), 1.0)
 
 
 func _cima_della_parola() -> float:
@@ -421,7 +426,7 @@ func _disegna_la_parola() -> void:
 	var p := Penna.new(_parola, _u)
 	var m := _mezzo()
 	var base := _base_della_parola()
-	var larga := p.scritta(_grande, m, base, _corpo_grande, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO, true)
+	var larga := p.scritta(_grande, m, base, _corpo_che_ci_sta(p), Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO, true)
 	# La doppia riga corre da sinistra a destra mentre la parola entra.
 	var corre := smoothstep(0.0, 0.24, _durata_grande - _vita_grande)
 	p.righe(m - larga * 0.5, m - larga * 0.5 + larga * corre, base + 8.0)
