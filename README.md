@@ -70,6 +70,10 @@ gioco parte lo stesso, con l'ultima versione scaricata.
 Quale versione stai guardando lo dice <https://ludovez93.github.io/pentawall/versione.txt>: la
 firma della pubblicazione e l'ora.
 
+**La pagina è nostra** (`web/pagina.html`), non quella di Godot: la schermata di caricamento, i messaggi in italiano, e un
+rimedio agli shader che Godot compila senza usarli. L'esportazione la riempie; `tools/prepara_web.py` ci mette accanto quello
+che le serve e controlla che ci sia tutto.
+
 ## Come si gioca
 
 | | Sul telefono | Sul PC |
@@ -107,7 +111,8 @@ gravità 18,1 m/s², dardo a 19 m/s.
 
 ```
 Godot --path . -s tools/prova_balistica.gd       # 20 controlli sulla riflessione, senza schermo
-Godot --path . -s tools/prova_ingresso.gd        # 26 controlli sulla schermata d'ingresso
+Godot --path . -s tools/prova_ingresso.gd        # benvenuto, Home, menù, scelta della mappa, a tutte le misure
+Godot --path . -s tools/prova_impostazioni.gd    # ogni voce ha effetto e si ritrova; licenze, ricominciare da capo
 Godot --path . -s tools/prova_arena.gd           # 117 controlli: pianta, cammino, partita, caccia
 Godot --path . -s tools/prova_mappe.gd           # la scelta della mappa, i posti, la tabella di vista (su una mappa finta)
 Godot --path . -s tools/prova_vivo.gd            # 70 controlli: corpi, forme, pavimenti, camera, suoni, palle colorate, luce, resa
@@ -123,6 +128,9 @@ Godot --path . --resolution 1280x560 -s tools/scatti_pose.gd   # le pose da vici
 Godot --path . --resolution 854x390 -s tools/scatti_pavimento.gd  # il pavimento fotogramma per fotogramma
 Godot --path . --resolution 854x390 -s tools/scatti_bordo.gd      # la camera addossata ai muri
 Godot --path . --resolution 854x390 -s tools/prova_banco_scheda.gd  # il banco della scheda video, sul PC
+Godot --path . --resolution 874x402 --fixed-fps 30 -s tools/prova_giro.gd  # il giro di tutti i menù coi tocchi, con una partita in mezzo
+Godot --headless --path . --export-pack Web <cartella>/index.pck && python tools/prepara_web.py <cartella> --senza-modelli <altra esportazione>
+node tools/prova_apertura_web.js <cartella> <dove> 10   # la prima apertura a 10 Mbit, le seguenti, quella senza rete
 node tools/banco_web.js 8765                     # lo stesso banco nel browser (`?scheda` sulla pagina)
 PW_SPEDISCI=1 node tools/banco_web.js https://ludovez93.github.io/pentawall/index.html  # quello pubblicato, con le righe al Server 2
 python tools/prepara_suoni.py                    # i suoni, dal materiale libero ad assets/audio

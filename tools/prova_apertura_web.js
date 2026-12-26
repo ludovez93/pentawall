@@ -32,8 +32,12 @@ function file(nome) {
 }
 // Una fila sola per tutti: i file si dividono la rete, a pezzi da 16 KB.
 const fila = [];
+let resto = 0, orologio = Date.now();
 setInterval(() => {
-  let resto = MEGABIT * 1e6 / 8 * 0.02;
+  // Si conta il tempo passato davvero: su Windows un giro da 20 ms ne dura 31.
+  const ora = Date.now();
+  resto = Math.min(resto, 0) + MEGABIT * 1e6 / 8 * Math.min(ora - orologio, 200) / 1000;
+  orologio = ora;
   while (resto > 0 && fila.length) {
     const t = fila.shift(), pezzo = t.corpo.subarray(t.da, t.da + 16384);
     if (t.risposta.destroyed || !acceso) { t.risposta.destroy(); continue; }
