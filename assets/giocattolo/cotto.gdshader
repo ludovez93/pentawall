@@ -5,5 +5,5 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 #include "res://assets/giocattolo/cotto.gdshaderinc"
 
 void fragment() {
-	ALBEDO = colore;
+	ALBEDO = COME_SI_VEDE(colore);
 }

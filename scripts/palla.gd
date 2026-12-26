@@ -190,6 +190,7 @@ static func pelle(dorata: bool) -> StandardMaterial3D:
 	if not _pelli.has(dorata):
 		var materiale := StandardMaterial3D.new()
 		materiale.vertex_color_use_as_albedo = true
+		materiale.vertex_color_is_srgb = Disegno.lineare()
 		materiale.roughness = 0.3
 		materiale.metallic = 0.45 if dorata else 0.0
 		_pelli[dorata] = materiale

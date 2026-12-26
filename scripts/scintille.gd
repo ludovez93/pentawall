@@ -396,6 +396,8 @@ func _prepara_le_impronte() -> void:
 	sfumatura.offsets = PackedFloat32Array([0.0, 0.50, 0.62, 0.80, 0.93])
 	sfumatura.colors = PackedColorArray([Color(0.22, 0.22, 0.30, 0.75), Color(0.35, 0.35, 0.42, 0.55),
 			Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.90), Color(1, 1, 1, 0.0)])
+	for i in sfumatura.get_point_count():
+		sfumatura.set_color(i, Disegno.velo(sfumatura.get_color(i)))
 	var conca := GradientTexture2D.new()
 	conca.width = 64
 	conca.height = 64
@@ -439,7 +441,7 @@ func _muovi_le_impronte(delta: float) -> void:
 		var larga := LARGA_IMPRONTA * _crescita(impronta.global_position) \
 				* (smoothstep(-0.12, 0.2, t) - 0.30 * smoothstep(0.2, 0.55, t) + 0.14 * smoothstep(0.55, 0.85, t))
 		impronta.scale = Vector3.ONE * maxf(larga, 0.01)
-		(impronta.material_override as StandardMaterial3D).albedo_color.a = 1.0 - smoothstep(0.55, 1.0, t)
+		(impronta.material_override as StandardMaterial3D).albedo_color.a = Disegno.velo(Color(1, 1, 1, 1.0 - smoothstep(0.55, 1.0, t))).a
 
 
 # ------------------------------------------------------------------ l'uscita
@@ -543,6 +545,8 @@ static func _pelle_di_particella(trama: Texture2D) -> StandardMaterial3D:
 	var pelle := StandardMaterial3D.new()
 	pelle.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pelle.vertex_color_use_as_albedo = true
+	# I colori delle particelle sono scritti come si vedono; in Compatibility l'interruttore farebbe solo uno shader diverso.
+	pelle.vertex_color_is_srgb = Disegno.lineare()
 	pelle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pelle.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	# Senza questo interruttore la misura delle particelle non conta: ogni quadrato resta grande come la

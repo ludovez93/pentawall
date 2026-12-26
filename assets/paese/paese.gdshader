@@ -6,5 +6,5 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 void fragment() {
 	// Sotto l'uno: sopra ci va solo il dardo, che fa bagliore.
-	ALBEDO = min(texture(superfici, vec3(dove.xy, floor(dove.z + 0.5))).rgb * COLOR.rgb * FORTE, vec3(0.98));
+	ALBEDO = COME_SI_VEDE(min(texture(superfici, vec3(dove.xy, floor(dove.z + 0.5))).rgb * COLOR.rgb * FORTE, vec3(0.98)));
 }

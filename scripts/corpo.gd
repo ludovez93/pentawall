@@ -661,7 +661,7 @@ static func anello_a_terra(colore: Color) -> MeshInstance3D:
 	var pelle := StandardMaterial3D.new()
 	pelle.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pelle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pelle.albedo_color = Color(colore.r, colore.g, colore.b, 0.92)
+	pelle.albedo_color = Disegno.velo(Color(colore.r, colore.g, colore.b, 0.92))
 	pelle.disable_receive_shadows = true
 	var anello := MeshInstance3D.new()
 	anello.name = "AnelloATerra"
@@ -764,7 +764,7 @@ func _animazione(nome: String) -> AnimationNodeAnimation:
 static func pelle_contorno(colore: Color) -> StandardMaterial3D:
 	var materiale := StandardMaterial3D.new()
 	materiale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	materiale.albedo_color = colore
+	materiale.albedo_color = Disegno.velo(colore)
 	materiale.cull_mode = BaseMaterial3D.CULL_FRONT
 	materiale.grow = true
 	materiale.grow_amount = 0.055
@@ -778,7 +778,7 @@ static func pelle_contorno(colore: Color) -> StandardMaterial3D:
 static func pelle_sagoma(colore: Color) -> StandardMaterial3D:
 	var materiale := StandardMaterial3D.new()
 	materiale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	materiale.albedo_color = Color(colore.r, colore.g, colore.b, 0.8)
+	materiale.albedo_color = Disegno.velo(Color(colore.r, colore.g, colore.b, 0.8))
 	materiale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	materiale.depth_test = BaseMaterial3D.DEPTH_TEST_INVERTED
 	materiale.grow = true

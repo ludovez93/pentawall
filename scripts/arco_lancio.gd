@@ -23,7 +23,7 @@ func _ready() -> void:
 	_pelle.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_pelle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_pelle.disable_receive_shadows = true
-	_pelle.albedo_color = Color(1, 1, 1, 0.7)
+	_pelle.albedo_color = Disegno.velo(Color(1, 1, 1, 0.7))
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(SPESSORE, SPESSORE, 1.0)
 	for i in PEZZI:
@@ -52,7 +52,7 @@ func _ready() -> void:
 
 ## Disegna l'arco per i punti dati (dal primo all'urto), nel colore dato.
 func mostra(punti: PackedVector3Array, colore: Color) -> void:
-	_pelle.albedo_color = Color(colore.r, colore.g, colore.b, 0.75)
+	_pelle.albedo_color = Disegno.velo(Color(colore.r, colore.g, colore.b, 0.75))
 	if punti.size() < 2:
 		nascondi()
 		return

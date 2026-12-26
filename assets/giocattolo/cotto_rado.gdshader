@@ -13,5 +13,5 @@ void fragment() {
 	if (quanto < 0.001 || quanto < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
 		discard;
 	}
-	ALBEDO = colore;
+	ALBEDO = COME_SI_VEDE(colore);
 }

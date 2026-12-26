@@ -63,7 +63,8 @@ static func illumina(arena: Node3D, ambiente: Environment) -> void:
 	var pelle := PanoramaSkyMaterial.new()
 	pelle.panorama = load(CIELO)
 	# Le nuvole bianche restano sotto la soglia del bagliore, che è del dardo.
-	pelle.energy_multiplier = 0.92
+	# Nel disegno dell'app l'energia moltiplica la luce e non il colore: 0,92 alla 2,2 è lo stesso cielo.
+	pelle.energy_multiplier = 0.832 if Disegno.lineare() else 0.92
 	var cielo := Sky.new()
 	cielo.sky_material = pelle
 	cielo.radiance_size = Sky.RADIANCE_SIZE_32

@@ -15,5 +15,5 @@ void fragment() {
 	if (qui.a < 0.45 || quanto < 0.001 || quanto < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
 		discard;
 	}
-	ALBEDO = min(qui.rgb * COLOR.rgb * FORTE, vec3(0.98));
+	ALBEDO = COME_SI_VEDE(min(qui.rgb * COLOR.rgb * FORTE, vec3(0.98)));
 }

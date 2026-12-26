@@ -15,6 +15,10 @@ extends Node
 ## scatto che si vuole vedere.
 ##
 ## Fuori dalla pagina web (PC, collaudi) la riga si stampa e basta.
+##
+## **Nell'app** (tappa 22) la riga, la stessa, va in un file: `sonda.txt`, nella cartella dell'app che si vede da File.
+## Non parte niente: il file lo manda chi gioca, se vuole. Coi cinque tocchi sulla versione i numeri si vedono anche sullo
+## schermo, mentre si gioca.
 
 const INDIRIZZO := "https://sonda.92-4-172-126.sslip.io/pentawall"
 const OGNI := 10.0            ## secondi fra una spedizione e l'altra
@@ -37,6 +41,17 @@ const SOGLIA_SCATTO_MS := 40.0
 ## partita. Serve a dire se il telefono **può** andare sopra i 30, prima di
 ## toccare qualsiasi cosa: un tetto e un affanno si curano in modi opposti.
 const RIPOSO := 5.0
+
+## Se si gioca nell'app e non nella pagina. Il collaudo lo accende a mano.
+static var nell_app := OS.has_feature("mobile") and not OS.has_feature("web")
+## I numeri sullo schermo: li accendono i cinque tocchi (`VisieraImpostazioni`), e restano finché l'app non si chiude.
+static var a_schermo := false
+static var diario := "user://sonda.txt"
+## Oltre questa misura il file ricomincia: sono più di due ore di partite.
+const DIARIO_PIENO := 400000
+
+var _cartello: Label
+var _scritto_a := 0
 
 var _in_partita := false
 var _riposo := false
@@ -165,6 +180,12 @@ func _ready() -> void:
 			var pezzi: PackedStringArray = String(letto).split("|")
 			if pezzi.size() == 4:
 				_schermo = "schermo=%sx%s&dpr=%s&app=%s" % [pezzi[0], pezzi[1], pezzi[2], pezzi[3]]
+	if nell_app:
+		# I punti e la densità, come li dice la pagina; `app=2` è l'app vera (1 è la pagina aperta dall'icona).
+		_versione = pubblicazione() if pubblicazione() != "" else "?"
+		var densita := DisplayServer.screen_get_scale()
+		var punti := Vector2(DisplayServer.window_get_size()) / densita
+		_schermo = "schermo=%dx%d&dpr=%d&app=2" % [roundi(punti.x), roundi(punti.y), roundi(densita)]
 	if _schermo == "":
 		var misura := DisplayServer.window_get_size()
 		_schermo = "schermo=%dx%d&dpr=1&app=0" % [misura.x, misura.y]
@@ -279,6 +300,8 @@ func _process(_delta: float) -> void:
 		_lenti += 1
 	if ms > SOGLIA_SCATTO_MS:
 		_scatti += 1
+	if a_schermo and int(_finestra) != _scritto_a:
+		_scrivi_a_schermo()
 	if _finestra >= OGNI:
 		_spedisci("")
 
@@ -321,6 +344,8 @@ func riga(motivo := "") -> String:
 	# punti della pagina e `dpr` la densità: da soli non dicono quanti pixel si disegnano.
 	var tela := DisplayServer.window_get_size()
 	testo += "&tela=%dx%d" % [tela.x, tela.y]
+	if nell_app:
+		testo += "&disegno=" + RenderingServer.get_current_rendering_method()
 	# L'aspetto: uno solo dalla tappa 17, col numero che aveva fra le varianti, perché le
 	# partite di prima si confrontino con quelle di adesso.
 	testo += "&aspetto=%d" % Aspetto.NUMERO
@@ -388,9 +413,51 @@ func _invia(testo: String) -> void:
 		""" % indirizzo)
 	else:
 		print("sonda: ", testo)
+		if nell_app:
+			_scrivi_nel_diario(testo)
+
+
+## La versione pubblicata che gira nell'app: la lavorazione la scrive in un file prima di esportare. Nella pagina la dice lei.
+static func pubblicazione() -> String:
+	return FileAccess.get_file_as_string("res://versione.txt").strip_edges().left(7) if FileAccess.file_exists("res://versione.txt") else ""
+
+
+static func _scrivi_nel_diario(testo: String) -> void:
+	var file := FileAccess.open(diario, FileAccess.READ_WRITE)
+	if file == null or file.get_length() > DIARIO_PIENO:
+		file = FileAccess.open(diario, FileAccess.WRITE)
+	if file == null:
+		return
+	file.seek_end()
+	file.store_line("quando=%s&%s" % [Time.get_datetime_string_from_system(), testo])
+
+
+## Una volta al secondo, i numeri dei secondi passati dall'ultima riga: gli stessi della riga, coi nomi per esteso.
+func _scrivi_a_schermo() -> void:
+	_scritto_a = int(_finestra)
+	if _cartello == null:
+		var foglio := CanvasLayer.new()
+		foglio.layer = 90
+		add_child(foglio)
+		_cartello = Label.new()
+		_cartello.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 6)
+		_cartello.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_cartello.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_cartello.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_cartello.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cartello.add_theme_font_size_override("font_size", 17)
+		_cartello.add_theme_constant_override("outline_size", 6)
+		_cartello.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		foglio.add_child(_cartello)
+	var n := float(maxi(_fotogrammi, 1))
+	_cartello.text = "%d fotogrammi, il peggiore %d ms · nitidezza %.2f · %d chiamate\nprocessore %.1f ms · lavoro %.1f ms · %s, %s" % [
+			roundi(float(_fotogrammi) / maxf(_finestra, 0.001)), roundi(_peggiore_ms), Resa.scala(get_viewport()),
+			roundi(float(_chiamate_somma) / n), _calcolo_somma / n + _fisica_somma / float(maxi(_fisica_giri, 1)),
+			_lavoro_somma / float(maxi(_lavoro_giri, 1)), RenderingServer.get_video_adapter_name(), _versione]
 
 
 func _azzera() -> void:
+	_scritto_a = 0
 	_lavoro_somma = 0.0
 	_lavoro_giri = 0
 	_calcolo_somma = 0.0

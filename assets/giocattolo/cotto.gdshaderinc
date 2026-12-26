@@ -2,8 +2,9 @@
 // La luce è già nel colore del vertice, cotta sul PC. Qui si aggiunge solo il lucido della gomma, che
 // cambia girandoci intorno: un filo di cielo sui bordi e il punto di sole. Si calcola sui vertici.
 // L'alfa del colore dice quanto è lucido: fino a un terzo il cielo, da lì in su anche il sole.
-// In Compatibility si lavora coi colori come si vedono (sRGB), senza passare dal lineare: provato qui il
-// 25/12/2026, convertendoli il blu diventava notte.
+// Si lavora coi colori come si vedono (sRGB): si consegnano con `COME_SI_VEDE`, che sa in quale disegno si è.
+#include "res://assets/disegno.gdshaderinc"
+
 uniform vec3 verso_il_sole = vec3(-0.359, 0.829, 0.428);
 varying vec3 colore;
 

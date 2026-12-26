@@ -3456,4 +3456,4 @@ func _respiro_degli_anelli(delta: float) -> void:
 		var quanto := 1.0 - _vita_anelli[i] / VITA_ANELLO
 		anello.scale = Vector3.ONE * (0.5 + quanto * 2.9)
 		var materiale: StandardMaterial3D = anello.material_override
-		materiale.albedo_color.a = 0.95 * (1.0 - quanto)
+		materiale.albedo_color.a = Disegno.velo(Color(NEON_SPONDA, 0.95 * (1.0 - quanto))).a

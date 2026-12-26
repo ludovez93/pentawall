@@ -1,6 +1,6 @@
 ; Impostazioni del progetto PENTAWALL.
-; Modalita Compatibility (OpenGL/GLES3): e' quella scelta per girare sul PC di
-; sviluppo e sui telefoni. Non cambiare senza rileggere STATUS.md.
+; Due disegni (tappa 22): Compatibility (OpenGL/GLES3) sul PC di sviluppo e nella pagina web, che non ne ha altri;
+; Mobile (Metal) nell'app dell'iPhone. Devono dare la stessa immagine: `assets/disegno.gdshaderinc` e `scripts/disegno.gd`.
 
 config_version=5
 
@@ -22,13 +22,16 @@ boot_splash/image="res://assets/visiera/avvio.png"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/handheld/orientation=4
+; Nell'app un tetto solo, sessanta: a centoventi il telefono scalda per fotogrammi che il gioco non usa, e il confronto con la
+; pagina, che si ferma a sessanta, non vorrebbe dire niente.
+window/ios/allow_high_refresh_rate=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.mobile="mobile"
 ; Obbligatoria per esportare su telefono: senza, Godot rifiuta l'esportazione
 ; e non dice nemmeno perche' (il controllo e' muto).
 textures/vram_compression/import_etc2_astc=true

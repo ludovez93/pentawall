@@ -204,9 +204,9 @@ func segna(prossima: int) -> void:
 		for tubo in [_colonna, _anima]:
 			(tubo as Node3D).position = _posti[prossima] + Vector3(0, ALTA_COLONNA * 0.5 + 0.02, 0)
 		var colore := colore_di(prossima)
-		_pelle_colonna.albedo_color = Color(colore.r, colore.g, colore.b, 0.42)
+		_pelle_colonna.albedo_color = Disegno.velo(Color(colore.r, colore.g, colore.b, 0.42))
 		var chiaro := colore.lerp(Color.WHITE, 0.6)
-		_pelle_anima.albedo_color = Color(chiaro.r, chiaro.g, chiaro.b, 0.8)
+		_pelle_anima.albedo_color = Disegno.velo(Color(chiaro.r, chiaro.g, chiaro.b, 0.8))
 
 
 const ALTA_COLONNA := 40.0

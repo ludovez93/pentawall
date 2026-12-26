@@ -210,7 +210,7 @@ func _materiale(colore: Color, luce: float) -> StandardMaterial3D:
 	var materiale := StandardMaterial3D.new()
 	materiale.albedo_color = colore
 	materiale.emission_enabled = true
-	materiale.emission = colore
-	materiale.emission_energy_multiplier = luce
+	# La forza sta nel colore e non nell'energia: l'energia nei due disegni di Godot non è lo stesso conto (`Disegno`).
+	materiale.emission = colore * luce
 	materiale.roughness = 0.5
 	return materiale

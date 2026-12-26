@@ -237,8 +237,8 @@ static func opaco(colore: Color, misura := Vector3.ONE) -> StandardMaterial3D:
 	# Un filo di luce propria: senza, gli angoli in ombra diventano buchi neri e
 	# l'arena smette di essere satura dappertutto, che è l'anima del 1999.
 	materiale.emission_enabled = true
-	materiale.emission = colore
-	materiale.emission_energy_multiplier = 0.10
+	# La forza sta nel colore e non nell'energia: l'energia nei due disegni di Godot non è lo stesso conto (`Disegno`).
+	materiale.emission = colore * 0.10
 	return materiale
 
 
@@ -257,11 +257,10 @@ static func lucido(colore: Color) -> StandardMaterial3D:
 	materiale.metallic = 0.42
 	materiale.metallic_specular = 0.85
 	materiale.emission_enabled = true
-	materiale.emission = colore
 	# Acceso, ma **sotto la soglia del bagliore**: sopra l'uno ci va solo il dardo,
 	# ed è quello che tiene insieme «arena satura» e «dardo sempre leggibile»
 	# (DECISIONI.md § B).
-	materiale.emission_energy_multiplier = 0.92
+	materiale.emission = colore * 0.92
 	return materiale
 
 
@@ -284,8 +283,7 @@ static func acceso(colore: Color, luce: float) -> StandardMaterial3D:
 	materiale.roughness = 0.5
 	materiale.metallic = 0.05
 	materiale.emission_enabled = true
-	materiale.emission = colore
-	materiale.emission_energy_multiplier = luce
+	materiale.emission = colore * luce
 	return materiale
 
 

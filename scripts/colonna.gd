@@ -44,5 +44,5 @@ func segna(dove: Vector3, colore := Color.WHITE) -> void:
 	if not visible:
 		return
 	global_position = dove
-	(_velo.material_override as StandardMaterial3D).albedo_color = Color(colore, 0.42)
-	(_anima.material_override as StandardMaterial3D).albedo_color = Color(colore.lerp(Color.WHITE, 0.6), 0.8)
+	(_velo.material_override as StandardMaterial3D).albedo_color = Disegno.velo(Color(colore, 0.42))
+	(_anima.material_override as StandardMaterial3D).albedo_color = Disegno.velo(Color(colore.lerp(Color.WHITE, 0.6), 0.8))
