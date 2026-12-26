@@ -8,6 +8,9 @@ extends RefCounted
 ## `[quante, che cosa si scriveva]`, dall'ultimo `ricomincia()`.
 var nate: Array[Array] = []
 var _erano := {}
+## I caratteri delle scritte che stanno nel mondo: si ricercano una volta ogni trenta, che l'arena ha migliaia di nodi.
+var _nel_mondo := {}
+var _giri := 0
 
 
 func ricomincia() -> void:
@@ -54,10 +57,11 @@ func guarda(dove: Node) -> void:
 func _adesso() -> Dictionary:
 	var fuori := {}
 	var ts := TextServerManager.get_primary_interface()
-	var nel_mondo := {}
-	for e: Label3D in (Engine.get_main_loop() as SceneTree).root.find_children("*", "Label3D", true, false):
-		if e.font != null:
-			nel_mondo["%s %d" % [e.font.get_rids()[0], e.font_size]] = true
+	if _giri % 30 == 0:
+		for e: Label3D in (Engine.get_main_loop() as SceneTree).root.find_children("*", "Label3D", true, false):
+			if e.font != null:
+				_nel_mondo["%s %d" % [e.font.get_rids()[0], e.font_size]] = true
+	_giri += 1
 	var caratteri := Visiera._caratteri.duplicate()
 	caratteri["insegne"] = Vestizione.carattere_insegne()
 	for chi: String in caratteri:
@@ -70,5 +74,5 @@ func _adesso() -> Dictionary:
 				var chiave := "%s, corpo %d%s%s" % [stile, misura.x, " col contorno" if misura.y > 0 else "", "" if scala > 0.0 else " nel mondo"]
 				var prima: Array = fuori.get(chiave, [0, 0, 0.0, false])
 				fuori[chiave] = [maxi(int(c["glyphs"]), prima[0]), misura.x, scala,
-						prima[3] or scala > 0.0 or nel_mondo.has("%s %d" % [rid, misura.x])]
+						prima[3] or scala > 0.0 or _nel_mondo.has("%s %d" % [rid, misura.x])]
 	return fuori
