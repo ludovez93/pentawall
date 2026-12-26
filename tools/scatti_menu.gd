@@ -11,6 +11,9 @@ extends SceneTree
 var _o := {}
 var _casa: VisieraHome
 var _porta: Ingresso
+## Con `tela=2622x1206` si disegna su una tela di quella misura, che una finestra non può avere: è il telefono vero, tre pixel
+## per punto.
+var _tela: SubViewport = null
 
 
 func _initialize() -> void:
@@ -31,6 +34,14 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	if _o.has("tela"):
+		_tela = SubViewport.new()
+		_tela.size = Vector2i(int(_o["tela"].get_slice("x", 0)), int(_o["tela"].get_slice("x", 1)))
+		# Come la finestra del gioco: la tela è alta 720 e si stira ai pixel veri.
+		_tela.size_2d_override = Vector2i(roundi(720.0 * _tela.size.x / _tela.size.y), 720)
+		_tela.size_2d_override_stretch = true
+		_tela.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(_tela)
 	for cosa: String in String(_o.get("cosa", "home,home-gara,mappa,mappa-gara,impostazioni,audio")).split(","):
 		Modalita._scelta = Modalita.SCONTRO
 		Mappe.scegli(_o.get("mappa", "paese"))
@@ -44,8 +55,13 @@ func _apri() -> void:
 		current_scene.queue_free()
 		await process_frame
 	_porta = load("res://scenes/ingresso.tscn").instantiate()
-	root.add_child(_porta)
-	current_scene = _porta
+	if _tela == null:
+		root.add_child(_porta)
+		current_scene = _porta
+	else:
+		for vecchia in _tela.get_children():
+			vecchia.free()
+		_tela.add_child(_porta)
 	await _riposa(0.5)
 	_casa = _porta.home()
 
@@ -63,7 +79,7 @@ func _riposa(secondi: float) -> void:
 func _scatta(nome: String) -> void:
 	await RenderingServer.frame_post_draw
 	var dove := "%s/%s%s.png" % [_o.get("cartella", "res://scatti"), nome, _o.get("coda", "")]
-	root.get_texture().get_image().save_png(dove)
+	(_tela if _tela != null else root).get_texture().get_image().save_png(dove)
 	print("SCATTO ", dove)
 
 

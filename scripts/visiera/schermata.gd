@@ -199,7 +199,9 @@ func _va_via(indietro: bool, col_casco_mio := false) -> void:
 	_moto.tween_method(func(t: float) -> void:
 		if col_casco_mio:
 			_casco_ora = lerpf(da, FUORI_A_SINISTRA, t * t)
-		_sposta_la_colonna(DA_DESTRA * t if indietro else 0.0, (1.0 - t) * (1.0 - t))
+		# Il casco se ne va più piano della colonna, che intanto deve lasciare il posto alla nuova.
+		var via := minf(t * 1.6, 1.0) if col_casco_mio else t
+		_sposta_la_colonna(DA_DESTRA * t if indietro else 0.0, (1.0 - via) * (1.0 - via))
 		_disponi(), 0.0, 1.0, SCORRE * 0.6 if col_casco_mio else ESCE)
 	_moto.tween_callback(chiudi)
 

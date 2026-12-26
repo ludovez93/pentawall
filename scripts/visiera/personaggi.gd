@@ -20,6 +20,8 @@ const SCHIERA := [
 ]
 const X := 62.0
 const X1 := 812.0
+## Dove finisce la nuvola di NEBBIA, che esce dalla fila.
+const FIN_DOVE := 844.0
 ## Quanto dura il lampo di luce di chi si tocca.
 const LAMPO := 0.55
 const STRETTO := 24.0
@@ -56,7 +58,7 @@ func _margine() -> float:
 
 
 func _stretta() -> float:
-	return minf((Visiera.largo(size) - 2.0 * _margine()) / (X1 - X), 1.0)
+	return minf((Visiera.largo(size) - _margine() - 8.0) / (FIN_DOVE - X), 1.0)
 
 
 ## Una x del disegno al suo posto: `scarto` si toglie perché penna e bottoni lo rimettono.

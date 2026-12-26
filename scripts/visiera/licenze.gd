@@ -98,10 +98,11 @@ static func _leggi() -> Array[Array]:
 	return fuori
 
 
-## Senza i segni con cui è scritto il file, e senza le date, che servono solo a noi.
+## Senza i segni con cui è scritto il file, e senza le date e i nostri percorsi, che servono solo a noi.
 static func _pulita(testo_: String) -> String:
 	var date := RegEx.create_from_string(" ?(· |, )?\\(?(dal )?\\d{2}/\\d{2}/\\d{4}\\)?")
-	return date.sub(testo_.replace("**", "").replace("`", ""), "", true).replace(" · ", ", ").strip_edges()
+	var percorsi := RegEx.create_from_string(" ?\\(`tappa[^`]*`\\)")
+	return date.sub(percorsi.sub(testo_, "", true).replace("**", "").replace("`", ""), "", true).replace(" · ", ", ").strip_edges()
 
 
 ## I capoversi di un testo: le righe spezzate a mano si riattaccano.
