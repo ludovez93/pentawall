@@ -43,6 +43,12 @@ const QUOTA_LAVORO := 0.5
 ## Un fotogramma più lungo di così non è la scena che pesa: è la pagina ferma o un
 ## blocco. La finestra che lo contiene non si giudica.
 const PAUSA_MS := 250.0
+## **Un fermo isolato non è la scena che pesa** (26/12/2026): la prima volta di una scritta o di un suono ferma un
+## fotogramma, e meno pixel non lo accorciano. È un fermo quello che dura più di due volte e mezzo il fotogramma di
+## mezzo del giro, ed è isolato se nel giro ce n'è al massimo uno ogni venti: quelli si tolgono dal conto, il resto si
+## giudica come sempre. Se sono di più è la scena che va a strappi, e si contano tutti.
+const VOLTE_UN_FERMO := 2.5
+const FERMI_UNO_OGNI := 20
 const GIRO := 2.0
 ## I primi secondi della partita non contano: entrano i corpi, parte il fischio.
 const ATTESA := 3.0
@@ -53,8 +59,7 @@ var _giro_preferenze := -1
 var _qualita := ""
 var _ultimo := 0
 var _tempo_ms := 0.0
-var _fotogrammi := 0
-var _peggiore_ms := 0.0
+var _tempi := PackedFloat32Array()
 ## Il lavoro, come nella sonda: dal primo script del fotogramma all'ultima chiamata
 ## di disegno.
 var _inizio_giro := 0
@@ -133,14 +138,29 @@ func _process(delta: float) -> void:
 		_attesa -= delta
 		_azzera()
 		return
+	_segna(ms)
+
+
+## Un fotogramma in più nel giro; a giro finito si decide. Il collaudo le dà i tempi, senza telefono.
+func _segna(ms: float) -> void:
 	_tempo_ms += ms
-	_fotogrammi += 1
-	_peggiore_ms = maxf(_peggiore_ms, ms)
+	_tempi.append(ms)
 	if _tempo_ms < GIRO * 1000.0:
 		return
-	_decidi(float(_fotogrammi) * 1000.0 / _tempo_ms, _lavoro_ms / float(maxi(_lavori, 1)),
-			_peggiore_ms)
+	_tempi.sort()
+	_decidi(_al_secondo(_tempi), _lavoro_ms / float(maxi(_lavori, 1)), _tempi[-1])
 	_azzera()
+
+
+## I fotogrammi al secondo di un giro, senza i fermi isolati. `tempi` dal più corto al più lungo.
+static func _al_secondo(tempi: PackedFloat32Array) -> float:
+	var restano := tempi.bsearch(tempi[tempi.size() / 2] * VOLTE_UN_FERMO, false)
+	if (tempi.size() - restano) * FERMI_UNO_OGNI > tempi.size():
+		restano = tempi.size()
+	var somma := 0.0
+	for i in restano:
+		somma += tempi[i]
+	return restano * 1000.0 / somma
 
 
 ## La qualità cambiata dalla pausa vale appena si torna in campo: la scena riparte dalla misura della scelta nuova.
@@ -174,7 +194,6 @@ func ferma() -> bool:
 
 func _azzera() -> void:
 	_tempo_ms = 0.0
-	_fotogrammi = 0
-	_peggiore_ms = 0.0
+	_tempi.clear()
 	_lavoro_ms = 0.0
 	_lavori = 0

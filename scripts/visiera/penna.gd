@@ -20,6 +20,9 @@ const TAGLIO := Rect2(0.08, 0.20, 0.84, 0.69)
 ## testo, il corpo in punti e il riquadro sullo schermo.
 static var registra := false
 static var registro: Array[Dictionary] = []
+## Per chi vuole sapere quali scritte servono senza disegnarle (`LettereVisiera`): se c'è un elenco, `posa()` le mette lì,
+## `[font, corpo, contorno, dove, testo]`, e non disegna niente.
+static var raccolta: Variant = null
 
 var tela: CanvasItem
 var u := 1.0
@@ -47,12 +50,21 @@ func _init(su: CanvasItem, unita: float, spostamento := 0.0) -> void:
 
 ## Mette giù tutto quello che è stato raccolto.
 func posa() -> void:
+	var alone := int(round(3.4 * u))
+	if raccolta != null:
+		for voce: Dictionary in _scritte.values():
+			for s: Array in voce["scritte"]:
+				var dove: Vector2 = s[0] if s.size() <= 4 else Vector2.ZERO
+				if s[3]:
+					raccolta.append([voce["font"], voce["corpo"], alone, dove, s[1]])
+				raccolta.append([voce["font"], voce["corpo"], 0, dove, s[1]])
+		_scritte.clear()
+		return
 	if not _facce.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(tela.get_canvas_item(), _facce, _punti, _tinte)
 		_punti = PackedVector2Array()
 		_tinte = PackedColorArray()
 		_facce = PackedInt32Array()
-	var alone := int(round(3.4 * u))
 	for ombra in [true, false]:
 		for chiave: String in _scritte:
 			var voce: Dictionary = _scritte[chiave]
@@ -159,7 +171,7 @@ func _scrivi(font: Font, dove: Vector2, testo: String, vero: int, colore: Color,
 	if not _scritte.has(chiave):
 		_scritte[chiave] = {"font": font, "corpo": vero, "scritte": []}
 	_scritte[chiave]["scritte"].append([dove, testo, Color(colore, colore.a * alfa), ombra])
-	if registra:
+	if registra and raccolta == null:
 		var misura := font.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, vero)
 		registro.append({"testo": testo, "corpo": vero / u, "colore": colore, "riquadro": tela.get_global_transform()
 				* Rect2(dove - Vector2(0.0, vero * 0.75), Vector2(misura.x, vero * 0.95))})
@@ -185,6 +197,8 @@ func rettangolo(x: float, y: float, w: float, h: float, colore: Color, giu := Co
 
 ## Una forma piena coi bordi lisci, già in punti dello schermo. `giu`: se c'è, il colore sfuma dall'alto al basso.
 func pieno(forma: PackedVector2Array, colore: Color, giu := Color.TRANSPARENT) -> void:
+	if raccolta != null:
+		return
 	var n := forma.size()
 	var normali := _normali(forma)
 	var alto := INF
@@ -318,6 +332,8 @@ func allargata(forma: PackedVector2Array, quanto: float) -> PackedVector2Array:
 
 
 func _striscia(forma: PackedVector2Array, normali: PackedVector2Array, colore: Color, spesso: float, chiusa: bool) -> void:
+	if raccolta != null:
+		return
 	var n := forma.size()
 	var mezzo := maxf(spesso * u * 0.5, _pelo)
 	var punti := PackedVector2Array()

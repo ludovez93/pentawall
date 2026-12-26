@@ -48,12 +48,77 @@ func _lavora() -> void:
 	await _fino_a_sei_mappe()
 	await _le_mappe_lasciate_a_meta()
 	await _il_telefono_in_piedi()
+	await _le_lettere()
 	for f in [Mappe.file, Preferenze.file]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	Modalita.scegli(modalita_di_prima)
-	_conta("le prove sono arrivate in fondo", _in_fondo == 11, "%d su 11" % _in_fondo)
+	_conta("le prove sono arrivate in fondo", _in_fondo == 12, "%d su 12" % _in_fondo)
 	print("\nINGRESSO: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
+
+
+## **Le lettere della partita nascono nella Home** (`LettereVisiera`): quello che i comandi veri scrivono deve essere fra
+## le scritte preparate, stesso carattere, stessa misura e stesso posto, o la prima volta il telefono si ferma.
+func _le_lettere() -> void:
+	root.size = Vector2i(SCHERMO.y, SCHERMO.x)
+	LettereVisiera._pronte_per = Vector2.ZERO
+	var porta := await _apri()
+	await _pronta(porta)
+	_conta("col telefono in piedi le lettere aspettano: quella misura non è di nessuna partita",
+			LettereVisiera._pronte_per == Vector2.ZERO)
+	root.size = SCHERMO
+	await process_frame
+	var scadenza := Time.get_ticks_msec() + 60000
+	while root.has_node("lettere") and Time.get_ticks_msec() < scadenza:
+		await process_frame
+	var misura := root.get_visible_rect().size
+	_conta("le lettere della partita si preparano dalla Home, e poi il nodo se ne va",
+			LettereVisiera._pronte_per == misura and not root.has_node("lettere"))
+	var lettere := LettereVisiera.new(misura)
+	lettere.set_process(false)
+	lettere.visible = false
+	root.add_child(lettere)
+	var pronte := {}
+	for come: Callable in lettere.tutte(Modalita.scelta()):
+		for s: Array in LettereVisiera.raccogli(come):
+			pronte[_firma(s)] = true
+	lettere.queue_free()
+	await _tocca(porta.home(), "GIOCA")
+	while Time.get_ticks_msec() < scadenza + 60000 and not (current_scene is Arena):
+		await process_frame
+	var comandi := (current_scene as Arena).comandi()
+	var quadro: QuadroVisiera = comandi.get("_quadro")
+	var fuori: VisieraFuori = comandi.get("_fuori")
+	var mancano := []
+	for testo: String in LettereVisiera.cartelli(Modalita.scelta()) + ["SEI PRIMO!", "PUNTI DOPPI!"]:
+		comandi.annuncia(testo, "Ogni colpo vale il doppio" if testo == "PUNTI DOPPI!" else "1250 PUNTI" if testo == "SEI PRIMO!" else "")
+		mancano.append_array(LettereVisiera.raccogli(quadro._disegna_l_annuncio) + LettereVisiera.raccogli(quadro._disegna_la_parola))
+	comandi.annuncia("")
+	for chi: String in Arena.NOMI:
+		comandi.fuori({"chi": chi, "come": "Rientri con tre tacche piene.", "tacche": true, "per": Arena.STACCO})
+		mancano.append_array(LettereVisiera.raccogli(fuori._disegna_davanti))
+		comandi.fuori({})
+	var scritte := mancano.size()
+	mancano = mancano.filter(func(s: Array) -> bool: return not pronte.has(_firma(s))).map(func(s: Array) -> String: return s[4])
+	_conta("ci sono tutti gli annunci e «FUORI!», come li disegnano i comandi veri", scritte > 40 and mancano.is_empty(),
+			"%d scritte, mancano %s" % [scritte, mancano.slice(0, 5)])
+	# Un cartello nuovo dell'arena, scritto domani: le sue lettere devono esserci già.
+	var cerca := RegEx.create_from_string("_comandi\\.(annuncia|notizia)\\(\"([^\"]+)\"")
+	var senza := []
+	for trovato in cerca.search_all(FileAccess.get_file_as_string("res://scripts/arena.gd")):
+		var testo := trovato.get_string(2).replace("%s", "").replace("%d", "")
+		var note := ""
+		for modo in Modalita.NOMI.size():
+			note += "".join(LettereVisiera.cartelli(modo) if trovato.get_string(1) == "annuncia" else LettereVisiera.notizie(modo))
+		# Il cartello della manopola di prova del dardo: in partita non c'è.
+		if not testo.begins_with("DARDO") and Array(testo.split("")).any(func(l: String) -> bool: return not note.contains(l)):
+			senza.append(testo)
+	_conta("e le lettere di ogni cartello scritto nell'arena", senza.is_empty(), str(senza))
+	_in_fondo += 1
+
+
+static func _firma(s: Array) -> String:
+	return "%d %d %d %.3f %s" % [(s[0] as Font).get_instance_id(), s[1], s[2], (s[3] as Vector2).x, s[4]]
 
 
 ## **La prima volta** c'è il benvenuto, una volta sola: di lì si gioca, o si va al menù.
@@ -238,9 +303,11 @@ func _e_il_corpo_a_puntini(m: MeshInstance3D) -> bool:
 
 ## Premuto GIOCA **prima** che l'arena sia pronta: si vede il caricamento, che avanza, e si entra appena lo è.
 func _gioca_prima_del_tempo() -> void:
+	LettereVisiera._pronte_per = Vector2.ZERO
 	var porta := await _apri()
 	await _tocca(porta.home(), "GIOCA")
 	await _aspetta(0.05)
+	var lettere_intanto := false
 	var carica: VisieraCaricamento = porta.get("_caricamento")
 	_conta("premuto GIOCA prima del tempo, si vede il caricamento", carica != null and carica.visible
 			and not (current_scene is Arena))
@@ -251,6 +318,7 @@ func _gioca_prima_del_tempo() -> void:
 		if is_instance_valid(carica):
 			if visti.is_empty() or visti[-1] != carica.percento():
 				visti.append(carica.percento())
+			lettere_intanto = lettere_intanto or (LettereVisiera._al_lavoro != null and LettereVisiera._al_lavoro.is_processing())
 			giusti = giusti and is_equal_approx(float(carica.casco.materiale().get_shader_parameter("scoperto")), float(porta.get("_quota")))
 		await process_frame
 	var ordinati := visti.duplicate()
@@ -258,6 +326,9 @@ func _gioca_prima_del_tempo() -> void:
 	_conta("la percentuale sale e non torna mai indietro", visti.size() > 10 and visti == ordinati, str(visti))
 	_conta("e il riflesso si scopre con lei", giusti)
 	_conta("e si entra appena l'arena è pronta", current_scene is Arena)
+	await process_frame
+	_conta("chi aspetta l'arena non aspetta le lettere: si fanno sotto al conto alla rovescia", not lettere_intanto
+			and LettereVisiera._al_lavoro != null and LettereVisiera._al_lavoro.is_processing() and LettereVisiera._al_lavoro._fretta > 0.0)
 	_in_fondo += 1
 
 

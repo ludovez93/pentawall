@@ -60,6 +60,14 @@ func _ready() -> void:
 	add_child(Suoni.new())
 	Suoni.musica("musica_ingresso")
 	_prepara_l_arena()
+	# Aperto in piedi e poi girato: le lettere si preparano alla misura con cui si gioca.
+	get_viewport().size_changed.connect(_prepara_le_lettere)
+
+
+## Con GIOCA già toccato si finiscono sotto al conto alla rovescia (`Comandi`).
+func _prepara_le_lettere() -> void:
+	if not _gioca_chiesto:
+		LettereVisiera.prepara(self)
 
 
 ## Quello che si chiede scrivendo l'indirizzo della pagina: serve a chi misura dal browser.
@@ -118,6 +126,7 @@ func _cambia_modalita(quale: int) -> void:
 	if quale == Modalita.scelta():
 		return
 	Modalita.scegli(quale)
+	_prepara_le_lettere()
 	# Una mappa può non valere per tutte le modalità: cambiando modalità può cambiare lei.
 	_apri_la_mappa()
 
@@ -233,6 +242,7 @@ func _comincia() -> void:
 		return
 	# L'arena si sta ancora preparando: si vede a che punto è, e si entra appena è pronta.
 	_gioca_chiesto = true
+	LettereVisiera.sospendi()
 	if _caricamento == null:
 		_caricamento = VisieraCaricamento.new()
 		add_child(_caricamento)
@@ -300,6 +310,7 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	Arena.in_preparazione = false
 	await arena.preparata
 	_avanti(0.15)
+	_prepara_le_lettere()
 	await _scalda_l_arena(arena, giro)
 	if giro != _giro:
 		return

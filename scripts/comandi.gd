@@ -1525,6 +1525,8 @@ func _accendi_la_partita() -> void:
 ## del riflesso si compila adesso, un pezzo per fotogramma, grandi due punti in un angolo. Se no il primo «FUORI!» sul
 ## telefono si pagherebbe tutto insieme.
 func _scalda_le_schermate() -> void:
+	# Di solito le ha già fatte la Home: qui si finisce quello che manca, sotto al conto e più in fretta.
+	LettereVisiera.prepara(self, Arena.CONTO_INIZIALE)
 	var mappa := _mappa()
 	var angolo := Control.new()
 	angolo.mouse_filter = Control.MOUSE_FILTER_IGNORE
