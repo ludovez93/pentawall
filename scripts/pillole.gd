@@ -189,8 +189,8 @@ func _aggiorna_a_terra() -> void:
 ## le cifre alte quattordici punti sul telefono.
 func _numero() -> Label3D:
 	var scritta := Label3D.new()
-	scritta.font = Comandi.carattere_titolo()
-	scritta.font_size = 84
+	scritta.font = Visiera.carattere(Visiera.S_FORTE, 80)
+	scritta.font_size = 80
 	scritta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	scritta.modulate = ORO
 	scritta.outline_modulate = NAVY

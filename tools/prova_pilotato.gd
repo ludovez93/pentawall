@@ -192,12 +192,21 @@ func _lavora() -> void:
 		_video = "res://scatti/pilotato-%s-%d" % [_modo, Aspetto.NUMERO]
 		_registra()
 
-	# La Home: si tocca la modalità, poi GIOCA quando l'arena è pronta.
+	if not argomenti.has("prima_volta"):
+		Preferenze.segna_visto("benvenuto")
+	# La Home: si tocca la modalità, poi GIOCA quando l'arena è pronta. La prima volta c'è il benvenuto, e di lì si va al menù.
 	Modalita.scegli(Modalita.SCONTRO)
 	var ingresso: Ingresso = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(ingresso)
 	current_scene = ingresso
 	await _riposa(8)
+	if ingresso.benvenuto() != null and ingresso.benvenuto().visible:
+		while ingresso.benvenuto().eta < SchermataVisiera.SORDA:
+			await process_frame
+		_vista = root.get_visible_rect().size
+		_fattore = Vector2(DisplayServer.window_get_size()) / _vista
+		await _tocca(ingresso.benvenuto().bottone("Vai al menù"))
+		await _riposa(20)
 	while ingresso.home().eta < SchermataVisiera.SORDA:
 		await process_frame
 	_vista = root.get_visible_rect().size

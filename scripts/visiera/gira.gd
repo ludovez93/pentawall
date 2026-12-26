@@ -8,7 +8,10 @@ extends CanvasLayer
 const NOME := "GiraTelefono"
 
 var _tela: Control
-var _mappa := ""
+## La Home girata di un quarto: il muro e il casco. Nasce la prima volta che serve.
+var _palco: Control
+var _muro: TextureRect
+var _casco: CascoVisiera
 
 
 ## Da chiamare quando il gioco si apre: se c'è già, non ne nasce un altro.
@@ -40,12 +43,28 @@ func _ready() -> void:
 
 
 func _guarda() -> void:
-	var adesso := in_piedi(get_viewport().get_visible_rect().size)
-	if adesso and not visible:
-		_mappa = Arena.mappa if Arena.mappa != "" else Mappe.DI_SERIE
-	visible = adesso
-	if adesso:
-		_tela.queue_redraw()
+	var schermo := get_viewport().get_visible_rect().size
+	visible = in_piedi(schermo)
+	if not visible:
+		return
+	if _palco == null:
+		_palco = Control.new()
+		_palco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_palco.rotation = PI * 0.5
+		add_child(_palco)
+		move_child(_palco, 0)
+		_muro = TextureRect.new()
+		_muro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_muro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_palco.add_child(_muro)
+		_casco = CascoVisiera.new()
+		_palco.add_child(_casco)
+	_palco.position = Vector2(schermo.x, 0.0)
+	_muro.size = Vector2(schermo.y, schermo.x)
+	_muro.texture = Visiera.della_mappa("stanza", Arena.mappa)
+	_casco.unita(schermo.x / Visiera.ALTO)
+	_casco.mostra(Arena.mappa)
+	_tela.queue_redraw()
 
 
 ## A ogni fotogramma finché è in piedi: la partita può cominciare, o tornare in campo, mentre il telefono è così.
@@ -53,22 +72,11 @@ func _process(_delta: float) -> void:
 	if visible and not get_tree().paused:
 		var scena := get_tree().current_scene
 		if scena is Arena:
-			(scena as Arena).metti_in_pausa()
+			(scena as Arena).comandi().metti_in_pausa()
 
 
 func _disegna() -> void:
-	var schermo := _tela.size
-	var u := schermo.x / Visiera.ALTO
-	var lungo := schermo.y / u
-	# Il palco sdraiato, girato di un quarto: la sua altezza è la larghezza del telefono.
-	_tela.draw_set_transform(Vector2(schermo.x, 0.0), PI * 0.5, Vector2(u, u))
-	_tela.draw_texture_rect(Visiera.della_mappa("stanza", _mappa), Rect2(0, 0, lungo, Visiera.ALTO), false)
-	_tela.draw_texture_rect(Visiera.della_mappa("casco", _mappa), Rect2(Vector2.ZERO, CascoVisiera.CASCO), false)
-	var lente := Visiera.immagine("lente_in_piedi")
-	if lente != null:
-		_tela.draw_texture_rect(lente, CascoVisiera.RIFLESSO, false)
-	_tela.draw_set_transform(Vector2.ZERO)
-	var p := Penna.new(_tela, u)
+	var p := Penna.new(_tela, _tela.size.x / Visiera.ALTO)
 	_segno(p, 48, 520)
 	p.scritta("GIRA IL", 48, 674, 38, Visiera.S_TITOLO)
 	p.scritta("TELEFONO", 48, 712, 38, Visiera.S_TITOLO)

@@ -1121,8 +1121,8 @@ func _pulsante(testo: String, scarto: Vector2, misura: Vector2, colore: Color,
 	pulsante.offset_top = scarto.y
 	pulsante.offset_right = scarto.x + misura.x
 	pulsante.offset_bottom = scarto.y + misura.y
-	pulsante.add_theme_font_size_override("font_size", 22)
-	pulsante.add_theme_font_override("font", carattere_titolo())
+	pulsante.add_theme_font_size_override("font_size", 17)
+	pulsante.add_theme_font_override("font", Visiera.carattere(Visiera.S_FORTE, 17))
 	pulsante.add_theme_color_override("font_color", Color(1, 1, 1, 0.92))
 	for stato in ["normal", "hover", "focus"]:
 		pulsante.add_theme_stylebox_override(stato, _sfondo(colore, 0.34))
@@ -1176,7 +1176,7 @@ func _etichetta(dimensione: int, colore: Color, contorno := 0) -> Label:
 	if contorno > 0:
 		etichetta.add_theme_color_override("font_outline_color", NAVY)
 		etichetta.add_theme_constant_override("outline_size", contorno)
-	etichetta.add_theme_font_override("font", carattere_testo())
+	etichetta.add_theme_font_override("font", Visiera.carattere(Visiera.S_PICCOLA, dimensione))
 	etichetta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return etichetta
 
@@ -1213,38 +1213,10 @@ static func colore_del_posto(posto: int) -> Color:
 
 # ------------------------------------------------------------------ la partita
 
-## I due caratteri dell'interfaccia (tappa 11, blocco C3a, il misto 1 scelto il
-## 24/10/2026): le cifre e i titoli in **Bebas Neue**, i testi in **Barlow Condensed**
-## SemiBold. Russo One ed Exo 2 venivano dalla Home al neon e non da un'arena-giocattolo.
-## Tutti e due SIL OFL. Caricati una volta; se mancano si torna a quello del motore.
-const CARATTERE_TESTO := "res://assets/font/BarlowCondensed-SemiBold.ttf"
-const CARATTERE_TITOLO := "res://assets/font/BebasNeue-Regular.ttf"
-static var _testo: Font = null
-static var _titolo: Font = null
-
 var _in_partita := false
 var _bottone_pausa: Button
 var _fischio: Label
 var _tempo_fischio := 0.0
-
-
-static func carattere_testo() -> Font:
-	if _testo == null:
-		# Il file è già SemiBold: il peso non si chiede più al motore (Exo 2 era
-		# variabile, Barlow Condensed no, e una FontVariation su un carattere fisso
-		# non fa niente).
-		var base: Font = load(CARATTERE_TESTO) if ResourceLoader.exists(CARATTERE_TESTO) else null
-		_testo = base if base != null else ThemeDB.fallback_font
-	return _testo
-
-
-static func carattere_titolo() -> Font:
-	if _titolo == null:
-		if ResourceLoader.exists(CARATTERE_TITOLO):
-			_titolo = load(CARATTERE_TITOLO)
-		else:
-			_titolo = ThemeDB.fallback_font
-	return _titolo
 
 
 ## L'interfaccia della partita al posto di quella di collaudo: via la riga tecnica e i pulsanti di prova,

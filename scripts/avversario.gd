@@ -1226,8 +1226,8 @@ func _costruisci() -> void:
 static func targhetta(nome: String) -> Label3D:
 	var etichetta := Label3D.new()
 	etichetta.text = nome
-	etichetta.font = Comandi.carattere_titolo()
-	etichetta.font_size = 72
+	etichetta.font = Visiera.carattere(Visiera.S_FORTE, 58)
+	etichetta.font_size = 58
 	etichetta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	etichetta.modulate = Color(1, 1, 1, 0.95)
 	etichetta.outline_modulate = Color(0.02, 0.02, 0.06, 0.85)

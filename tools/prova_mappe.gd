@@ -19,6 +19,7 @@ var _in_fondo := 0
 
 
 func _initialize() -> void:
+	Preferenze.segna_visto("benvenuto")
 	_lavora()
 
 

@@ -12,6 +12,7 @@ const CARTELLA := "res://scatti"
 
 
 func _initialize() -> void:
+	Preferenze.segna_visto("benvenuto")
 	_lavora()
 
 

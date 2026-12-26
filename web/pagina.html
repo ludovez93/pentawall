@@ -19,12 +19,14 @@
 <meta name="theme-color" content="#14110f">
 $GODOT_HEAD_INCLUDE
 <style>
-@font-face { font-family: Visiera; src: url(VisieraSans.woff) format("woff"); font-weight: 200 900; font-stretch: 75% 125%; font-display: block; }
+@font-face { font-family: Visiera; src: url(VisieraSans.woff) format("woff"); font-weight: 400 900; font-stretch: 100% 125%; font-display: block; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; touch-action: none; }
 #canvas { position: fixed; left: 0; top: 0; display: block; }
 #canvas:focus { outline: none; }
 #attesa { position: fixed; inset: 0; overflow: hidden; background: #1b1714; color: #f4f2ec; font-family: Visiera, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#attesa.via { opacity: 0; transition: opacity .25s; }
+/* Prima le scritte, poi il resto: due schermate una sopra l'altra non si leggono. */
+#attesa.via { opacity: 0; transition: opacity .22s .08s; }
+#attesa.via #colonna { opacity: 0; transition: opacity .1s; }
 #attesa * { position: absolute; }
 #muro { left: 0; top: 0; width: 100%; height: 100%; }
 /* Il palco sta sdraiato: col telefono in piedi si gira di lato, cosi' girandolo il casco si raddrizza. */
@@ -182,9 +184,16 @@ window.pwPronto = function () {
 	if (acceso) memoria.scrivi('pw_accensione', Math.round(performance.now() - acceso));
 	mostra(1, 0.15);
 	setTimeout(() => attesa.classList.add('via'), 160);
-	setTimeout(() => attesa.remove(), 450);
+	setTimeout(() => attesa.remove(), 520);
 	window.removeEventListener('resize', disponi);
+	setTimeout(tieni, 8000);
 };
+// All'operaio l'elenco dei file di adesso: la prima volta li ha scaricati la pagina, e senza rete non li avrebbe nessuno.
+function tieni() {
+	if (!('serviceWorker' in navigator)) return;
+	const file = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.startsWith(location.origin));
+	navigator.serviceWorker.ready.then((r) => r.active.postMessage({ tieni: [...new Set([location.pathname, 'index.html', ...file])] }));
+}
 
 // ------------------------------------------------------------------ le varianti di serie
 // Per ogni materiale Godot compila subito quattro programmi «di serie», con dentro tutti i tipi di lampada, e poi quello

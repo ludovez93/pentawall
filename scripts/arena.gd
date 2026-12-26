@@ -1027,6 +1027,10 @@ func mappa_aperta() -> String:
 	return _mappa
 
 
+func comandi() -> Comandi:
+	return _comandi
+
+
 func giocatore() -> Giocatore:
 	return _giocatore
 

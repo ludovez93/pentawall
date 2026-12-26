@@ -15,6 +15,7 @@ const SCORRE := 0.28
 const ESCE := 0.11
 const DA_DESTRA := 90.0
 const DA_SINISTRA := -36.0
+const FUORI_A_SINISTRA := 400.0
 
 const VELO := Color(0.035, 0.039, 0.055)
 
@@ -158,10 +159,11 @@ func chiudi() -> void:
 
 ## **Da questa schermata a un'altra.** Le due stanno nello stesso genitore; `indietro` è il verso del ritorno.
 func vai_a(altra: SchermataVisiera, indietro := false) -> void:
-	var da := _casco_ora
+	# Dove il casco non c'è (i personaggi) se ne va a sinistra, e di là torna.
+	var da := _casco_ora if casco != null else FUORI_A_SINISTRA
 	altra.apri()
 	altra._arriva(da, self, indietro)
-	_va_via(indietro)
+	_va_via(indietro, altra.casco == null)
 
 
 ## Se sta andando via per lasciare il posto a un'altra: si vede ancora, ma non è più lei.
@@ -185,17 +187,20 @@ func _arriva(da: float, prima: SchermataVisiera, indietro: bool) -> void:
 	_moto.tween_callback(_fermo)
 
 
-func _va_via(indietro: bool) -> void:
+func _va_via(indietro: bool, col_casco_mio := false) -> void:
 	_esce = true
 	_sordi(true)
 	_dietro.visible = false
+	var da := _casco_ora
 	if casco != null:
-		casco.visible = false
+		casco.visible = col_casco_mio
 	move_to_front()
 	_moto = create_tween()
 	_moto.tween_method(func(t: float) -> void:
+		if col_casco_mio:
+			_casco_ora = lerpf(da, FUORI_A_SINISTRA, t * t)
 		_sposta_la_colonna(DA_DESTRA * t if indietro else 0.0, (1.0 - t) * (1.0 - t))
-		_disponi(), 0.0, 1.0, ESCE)
+		_disponi(), 0.0, 1.0, SCORRE * 0.6 if col_casco_mio else ESCE)
 	_moto.tween_callback(chiudi)
 
 
@@ -257,13 +262,19 @@ func dal_casco(x: float) -> float:
 
 
 func _notification(cosa: int) -> void:
-	if cosa == NOTIFICATION_RESIZED and _dietro != null:
+	# In piedi non si dispone: sopra c'è «Gira il telefono», e a quella misura le lettere verrebbero enormi.
+	if cosa == NOTIFICATION_RESIZED and _dietro != null and not GiraTelefono.in_piedi(size):
 		_disponi()
 		ridisegna()
 
 
+## Se c'è uno schermo su cui disporre: col telefono in piedi no.
+func _si_dispone() -> bool:
+	return is_inside_tree() and size.y > 0.0 and not GiraTelefono.in_piedi(size)
+
+
 func _disponi() -> void:
-	if size.y <= 0.0:
+	if not _si_dispone():
 		return
 	_u = Visiera.unita(size)
 	var via := scarto()

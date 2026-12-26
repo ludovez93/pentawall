@@ -21,6 +21,9 @@ var _home: VisieraHome
 var _scelta: VisieraMappa
 var _impostazioni: VisieraImpostazioni
 var _caricamento: VisieraCaricamento
+var _benvenuto: VisieraBenvenuto
+## I quattro menù, per nome: nascono la prima volta che si aprono.
+var _menu := {}
 var _vetrina: SubViewport
 var _arena_pronta: Node = null
 var _gioca_chiesto := false
@@ -42,12 +45,18 @@ func _ready() -> void:
 	_home.mappa.connect(_scegli_la_mappa)
 	_home.impostazioni.connect(_apri_le_impostazioni)
 	_home.modo_scelto.connect(_cambia_modalita)
+	_home.menu.connect(_apri_il_menu)
 	Arena.mappa = Mappe.per(Modalita.scelta())
 	_home.mostra(Arena.mappa)
-	_home.apri()
+	if Preferenze.visto("benvenuto") or Arena.banco_scheda:
+		_home.apri()
+	else:
+		_dai_il_benvenuto()
+	GiraTelefono.accendi(get_tree())
 	_gioca_chiesto = Arena.banco_scheda
 	# Prima la Home, intera, sullo schermo; poi i suoni e la partita, che costano.
 	await _un_fotogramma()
+	_dillo_alla_pagina()
 	add_child(Suoni.new())
 	Suoni.musica("musica_ingresso")
 	_prepara_l_arena()
@@ -78,6 +87,21 @@ func _leggi_l_indirizzo() -> void:
 		Mappe.scegli(quale)
 
 
+## Nel browser, sopra al gioco che si accende c'è la schermata di caricamento della pagina (`web/pagina.html`): se ne va
+## quando la Home è sullo schermo, e la volta dopo si apre con la stessa mappa nella visiera.
+func _dillo_alla_pagina() -> void:
+	if not OS.has_feature("web"):
+		return
+	await RenderingServer.frame_post_draw
+	JavaScriptBridge.eval("window.pwPronto && window.pwPronto();")
+	_ricorda_la_mappa()
+
+
+func _ricorda_la_mappa() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("try { localStorage.setItem('pw_mappa', '%s'); } catch (e) {}" % Arena.mappa)
+
+
 func _dall_indirizzo(voce: String) -> String:
 	var letta: Variant = JavaScriptBridge.eval(
 			"String(new URLSearchParams(window.location.search).get('%s') || '')" % voce, true)
@@ -106,6 +130,7 @@ func _apri_la_mappa() -> void:
 	if quale == Arena.mappa and _giro > 0:
 		return
 	Arena.mappa = quale
+	_ricorda_la_mappa()
 	_prepara_l_arena(DOPO_IL_CAMBIO)
 
 
@@ -133,8 +158,73 @@ func _apri_le_impostazioni() -> void:
 		add_child(_impostazioni)
 		_impostazioni.chiusa.connect(func() -> void: _impostazioni.vai_a(_home, true))
 		_impostazioni.attrezzo.connect(func(scena: String) -> void: get_tree().change_scene_to_file(scena))
+		_impostazioni.ricominciato.connect(_ricomincia)
 	_impostazioni.prepara(Arena.mappa)
 	_home.vai_a(_impostazioni)
+
+
+## I quattro menù della Home: ognuno torna qui con la freccia.
+func _apri_il_menu(quale: String) -> void:
+	if not _menu.has(quale):
+		var nuovo: SchermataVisiera
+		match quale:
+			"Sfide":
+				nuovo = VisieraSfide.new()
+			"Personaggi":
+				nuovo = VisieraPersonaggi.new()
+			"Classifica":
+				nuovo = VisieraClassifica.new()
+			_:
+				nuovo = VisieraNovita.new()
+				(nuovo as VisieraNovita).vai.connect(func(mappa: String) -> void: _vai_alla_novita(nuovo, mappa))
+		add_child(nuovo)
+		nuovo.connect("chiusa", func() -> void: nuovo.vai_a(_home, true))
+		_menu[quale] = nuovo
+	_menu[quale].call("prepara", Arena.mappa)
+	_home.vai_a(_menu[quale])
+
+
+## Dalle novità a una mappa che si gioca già: si torna alla Home con quella scelta, in una modalità dove vale.
+func _vai_alla_novita(da: SchermataVisiera, mappa: String) -> void:
+	if not Mappe.pronte().has(mappa):
+		return
+	if not Mappe.ci_si_gioca(mappa, Modalita.scelta()):
+		Modalita.scegli(int(Mappe.dati(mappa)["modi"][0]))
+	Mappe.scegli(mappa)
+	_home.chiudi()
+	_apri_la_mappa()
+	da.vai_a(_home, true)
+
+
+func menu(quale: String) -> SchermataVisiera:
+	return _menu.get(quale)
+
+
+# ------------------------------------------------------------------ la prima volta
+
+func _dai_il_benvenuto() -> void:
+	if _benvenuto == null:
+		_benvenuto = VisieraBenvenuto.new()
+		add_child(_benvenuto)
+		_benvenuto.gioca.connect(func() -> void:
+			Preferenze.segna_visto("benvenuto")
+			_comincia())
+		_benvenuto.menu.connect(func() -> void:
+			Preferenze.segna_visto("benvenuto")
+			_benvenuto.vai_a(_home))
+	_benvenuto.della_mappa(Arena.mappa)
+	_benvenuto.apri()
+
+
+func benvenuto() -> VisieraBenvenuto:
+	return _benvenuto
+
+
+## «Ricomincia da capo»: si riparte dal benvenuto, come chi apre il gioco la prima volta.
+func _ricomincia() -> void:
+	_impostazioni.conferma().chiudi()
+	_dai_il_benvenuto()
+	_apri_la_mappa()
 
 
 func _comincia() -> void:
@@ -147,7 +237,7 @@ func _comincia() -> void:
 		_caricamento = VisieraCaricamento.new()
 		add_child(_caricamento)
 	_caricamento.racconta(Arena.mappa, _quota)
-	_home.vai_a(_caricamento)
+	(_benvenuto if _benvenuto != null and _benvenuto.visible else _home).vai_a(_caricamento)
 
 
 ## **Si entra nell'arena già pronta**: la si porta dalla vetrina allo schermo, la

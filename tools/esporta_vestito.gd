@@ -393,7 +393,7 @@ func _sponde() -> void:
 func _scritta() -> void:
 	var testo := TextMesh.new()
 	testo.text = _posto
-	testo.font = load("res://assets/font/RussoOne-Regular.ttf")
+	testo.font = Vestizione.carattere_insegne()
 	testo.font_size = 64
 	testo.pixel_size = 1.0 / 46.0
 	testo.depth = 0.0

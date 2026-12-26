@@ -5,8 +5,8 @@ extends SceneTree
 ##
 ## Vuole la finestra, e si ferma se la scheda è la NVIDIA:
 ##   godot --path . --resolution 874x402 -s tools/scatti_menu.gd -- cartella=<dove> [mappa=paese] [cosa=home,mappa,...]
-## `cosa`: home, home-gara, mappa, mappa-gara, impostazioni, audio, informazioni, attrezzi, caricamento, premuti, e i
-## passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
+## `cosa`: home, home-gara, mappa, mappa-gara, personaggi, sfide, classifica, classifica-vuota, novita, impostazioni, audio,
+## grafica, lingua, informazioni, attrezzi, licenze, licenze-fondo, conferma, caricamento, benvenuto, avvio, e i passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
 
 var _o := {}
 var _casa: VisieraHome
@@ -26,6 +26,7 @@ func _initialize() -> void:
 	Mappe.file = "user://mappa_scatti.cfg"
 	Preferenze.usa("user://preferenze_scatti.cfg")
 	Preferenze.ricomincia()
+	Preferenze.segna_visto("benvenuto")
 	_lavora()
 
 
@@ -130,6 +131,116 @@ func _informazioni(nome: String) -> void:
 	_tocca(s, "Informazioni")
 	await _riposa(0.4)
 	await _scatta(nome)
+
+
+func _sezione(quale: String, nome: String) -> void:
+	_tocca(await _le_impostazioni(), quale)
+	await _riposa(0.4)
+	await _scatta(nome)
+
+
+func _grafica(nome: String) -> void:
+	await _sezione("Grafica", nome)
+
+
+func _lingua(nome: String) -> void:
+	await _sezione("Lingua", nome)
+
+
+func _licenze(nome: String) -> void:
+	var s := await _le_impostazioni()
+	_tocca(s, "Informazioni")
+	_tocca(s, "Leggi")
+	await _riposa(0.5)
+	await _scatta(nome)
+
+
+func _licenze_fondo(nome: String) -> void:
+	await _licenze(nome + "-cima")
+	var l := (_porta.get("_impostazioni") as VisieraImpostazioni).licenze()
+	l.set("_dove", 1.0e6)
+	l.call("_metti")
+	await _scatta(nome)
+
+
+func _conferma(nome: String) -> void:
+	var s := await _le_impostazioni()
+	_tocca(s, "Informazioni")
+	_tocca(s, "Cancella")
+	await _riposa(0.5)
+	await _scatta(nome)
+
+
+func _menu(quale: String, nome: String) -> void:
+	_tocca(_casa, quale)
+	await _riposa(0.6)
+	await _scatta(nome)
+
+
+func _personaggi(nome: String) -> void:
+	await _menu("Personaggi", nome)
+
+
+func _sfide(nome: String) -> void:
+	await _menu("Sfide", nome)
+
+
+func _novita(nome: String) -> void:
+	await _menu("Novità", nome)
+
+
+func _classifica_vuota(nome: String) -> void:
+	Preferenze.ricomincia()
+	Preferenze.segna_visto("benvenuto")
+	await _menu("Classifica", nome)
+
+
+## Coi numeri del disegno.
+func _classifica(nome: String) -> void:
+	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 6})
+	Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 42.3, "colpi": 9, "eliminazioni": 2})
+	Preferenze.segna_la_partita(Modalita.PALLA, {"punti": 150, "gol": 3, "colpi": 11, "eliminazioni": 3})
+	await _menu("Classifica", nome)
+
+
+func _benvenuto(nome: String) -> void:
+	Preferenze.ricomincia()
+	await _apri()
+	await _scatta(nome)
+	Preferenze.segna_visto("benvenuto")
+
+
+func _gira(nome: String) -> void:
+	await _riposa(0.3)
+	await _scatta(nome)
+
+
+## L'immagine che il motore mostra mentre si accende (`boot_splash`): il muro, il casco con la visiera spenta e il nome.
+func _avvio(nome: String) -> void:
+	var s := VisieraAvvio.new()
+	_porta.add_child(s)
+	s.della_mappa(_o.get("mappa", "palestra"))
+	s.apri()
+	await _riposa(0.3)
+	await _scatta(nome)
+
+
+func _moto_personaggi(nome: String) -> void:
+	_tocca(_casa, "Personaggi")
+	await _moto(nome)
+
+
+func _moto_dai_personaggi(nome: String) -> void:
+	_tocca(_casa, "Personaggi")
+	await _riposa(0.6)
+	_tocca(_porta.menu("Personaggi"), "Indietro")
+	await _moto(nome)
+
+
+class VisieraAvvio extends SchermataVisiera:
+	func _disegna(p: Penna) -> void:
+		casco.materiale().set_shader_parameter("scoperto", 0.0)
+		SegniVisiera.marchio(p, 440, 218, 49.5)
 
 
 func _attrezzi(nome: String) -> void:

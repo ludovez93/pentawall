@@ -336,8 +336,8 @@ func _sfera(tipo: String) -> Node3D:
 
 	var nome := Label3D.new()
 	nome.text = String(dati["nome"])
-	nome.font = Comandi.carattere_titolo()
-	nome.font_size = 64
+	nome.font = Visiera.carattere(Visiera.S_FORTE, 50)
+	nome.font_size = 50
 	nome.pixel_size = 0.0035
 	nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	nome.modulate = colore

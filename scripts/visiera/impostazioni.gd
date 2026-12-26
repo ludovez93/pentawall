@@ -118,7 +118,7 @@ func apri_sezione(quale: int) -> void:
 
 
 func _disponi() -> void:
-	if _parole.size() == SEZIONI.size() and is_inside_tree() and size.y > 0.0:
+	if _parole.size() == SEZIONI.size() and _si_dispone():
 		var aree := _fila.aree(Penna.new(_davanti, Visiera.unita(size)))
 		for i in _parole.size():
 			_parole[i].posto = aree[i]
@@ -310,7 +310,7 @@ func _disegna_l_audio(p: Penna) -> void:
 func _disegna_la_grafica(p: Penna) -> void:
 	_voce(p, X, 158.5, "Qualità", "Automatica: il gioco si regola da solo sul tuo telefono.")
 	for i in QUALITA.size():
-		var sua := String(Preferenze.leggi("qualita")) == QUALITA[i][0]
+		var sua: bool = String(Preferenze.leggi("qualita")) == QUALITA[i][0]
 		var x := X + PASSO_QUALITA * i
 		p.visierina(_a_quadretti() if i == 2 else Visiera.della_mappa("riflesso", _mappa), Rect2(x, 186, 176, 74),
 				Visiera.ORO if sua else Visiera.CONTORNO, 3.5 if sua else 2.0)
@@ -353,9 +353,11 @@ func _disegna_le_informazioni(p: Penna) -> void:
 	p.scritta(_pubblicazione, X + larga + 10, 226, 13.5, Visiera.S_DESCRIZIONE, Visiera.SPENTA)
 	_voce(p, DESTRA, 158.5, "Licenze", "Chi ha fatto suoni, caratteri e modelli.")
 	_voce(p, X, 280.5, "Ricomincia da capo", "Cancella scelte e risultati dal telefono.")
-	p.scritta("Si fa dalla Home, fuori dalla partita." if in_partita else "Prima chiede conferma.",
-			X if in_partita else X + 166, 341, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	if in_partita:
+		p.scritta("Si fa dalla Home, fuori dalla partita.", X, 341, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 	if not attrezzi_aperti():
+		if not in_partita:
+			p.scritta("Prima chiede conferma.", X + 166, 341, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 		SegniVisiera.marchio(p, DESTRA, 300, 30)
 		p.scritta("Qui non si muore: si fanno punti.", DESTRA, 322, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 

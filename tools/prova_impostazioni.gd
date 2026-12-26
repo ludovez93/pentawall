@@ -22,6 +22,7 @@ func _lavora() -> void:
 	Mappe.file = "user://mappa_impostazioni_%d.cfg" % OS.get_process_id()
 	Mappe._scelta = ""
 	Preferenze.usa("user://preferenze_impostazioni_%d.cfg" % OS.get_process_id())
+	Preferenze.segna_visto("benvenuto")
 	var modalita_di_prima := Modalita.scelta()
 	Modalita._scelta = Modalita.SCONTRO
 	# Al primo fotogramma la finestra senza schermo si rimette alla sua misura: la nostra si dà dopo.

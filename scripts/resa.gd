@@ -49,6 +49,8 @@ const ATTESA := 3.0
 
 var _attesa := ATTESA
 var _ferma := false
+var _giro_preferenze := -1
+var _qualita := ""
 var _ultimo := 0
 var _tempo_ms := 0.0
 var _fotogrammi := 0
@@ -119,6 +121,7 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_apri_il_giro()
+	_segui_la_scelta()
 	# Scende da sola solo in «automatica»: chi ha scelto la qualità se la tiene.
 	if _ferma or not Giocatore.a_pollice() or String(Preferenze.leggi("qualita")) != "automatica":
 		return
@@ -137,6 +140,19 @@ func _process(delta: float) -> void:
 	_decidi(float(_fotogrammi) * 1000.0 / _tempo_ms, _lavoro_ms / float(maxi(_lavori, 1)),
 			_peggiore_ms)
 	_azzera()
+
+
+## La qualità cambiata dalla pausa vale appena si torna in campo: la scena riparte dalla misura della scelta nuova.
+func _segui_la_scelta() -> void:
+	if _giro_preferenze == Preferenze.giro:
+		return
+	_giro_preferenze = Preferenze.giro
+	var adesso := String(Preferenze.leggi("qualita"))
+	if _qualita != "" and adesso != _qualita:
+		regola(get_viewport())
+		_ferma = false
+		_attesa = ATTESA
+	_qualita = adesso
 
 
 ## Una decisione per giro. Il collaudo la chiama direttamente, senza telefono.

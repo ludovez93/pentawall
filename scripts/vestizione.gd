@@ -1,10 +1,11 @@
 class_name Vestizione
 extends RefCounted
 
-## Il carattere delle insegne dell'arena, e le scritte del cubo sopra la vasca (`VestitoArena.cubo`). Il carattere è
-## libero (`assets/LICENZE.md`).
+## Il carattere delle insegne dell'arena, e le scritte del cubo sopra la vasca (`VestitoArena.cubo`): dal 26/12/2026 è
+## quello dell'interfaccia, il più pesante, largo quanto quello di prima (Russo One). Dentro ha le misure ridotte
+## (mipmap), sennò da lontano le lettere si sgranano: vedi `Muratura.carattere`.
 
-const CARATTERE_INSEGNE := "res://assets/font/RussoOne-Regular.ttf"
+const PESO_INSEGNE := {"peso": 900, "largo": 100}
 
 static var _carattere: Font = null
 
@@ -25,11 +26,14 @@ static func aggiorna_tabellone(tabellone: Node3D, grande: String, piccola: Strin
 static func carattere_insegne() -> Font:
 	if _carattere != null:
 		return _carattere
-	var base: Font = load(CARATTERE_INSEGNE)
-	if base is FontFile:
-		var copia: FontFile = (base as FontFile).duplicate()
-		copia.generate_mipmaps = true
-		_carattere = copia
-	else:
+	var base := load(Visiera.CARATTERE) as FontFile
+	if base == null:
 		_carattere = Muratura.carattere()
+		return _carattere
+	var copia: FontFile = base.duplicate()
+	copia.generate_mipmaps = true
+	var pesante := FontVariation.new()
+	pesante.base_font = copia
+	pesante.variation_opentype = {Visiera.PESO: PESO_INSEGNE["peso"], Visiera.LARGHEZZA: PESO_INSEGNE["largo"]}
+	_carattere = pesante
 	return _carattere

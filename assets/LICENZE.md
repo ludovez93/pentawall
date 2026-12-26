@@ -4,16 +4,16 @@ Tutto libero, verificato all'origine il 12/09/2026 e il 03/10/2026 (i suoni). Ni
 
 Il 25/12/2026 (tappa 17, blocco 0) se ne sono andati con le varianti dell'aspetto i corpi umani, i capelli e le animazioni di
 Quaternius, le maschere della divisa e quattro superfici di ambientCG: si ritrovano nella storia, commit `f96dbca`. Lo stesso giorno,
-col vestito cotto della mappa di oggi (tappa 18, passo 3), il pubblico di Quaternius, la lamiera di ambientCG e le grafiche dei muri: commit `c4fccd2`.
+col vestito cotto della mappa di oggi (tappa 18, passo 3), il pubblico di Quaternius, la lamiera di ambientCG e le grafiche dei muri: commit `c4fccd2`. Il 26/12/2026 (tappa 20) sono
+usciti Russo One, Bebas Neue e Barlow Condensed: tutto il gioco scrive con un carattere solo.
+
+**Queste righe si leggono anche nel gioco** (Impostazioni, Informazioni, Licenze: `VisieraLicenze`), senza date e senza quello che è nostro.
 
 | Cartella | Cosa | Autore | Licenza | Origine |
 |---|---|---|---|---|
 | `models/caschi/casco-*.glb` | i sei concorrenti: corpo, scheletro e animazioni di Kenney; casco, divisa, zaino e texture nostri | Kenney «Mini Characters», ritoccati da noi | CC0 1.0 | kenney.nl/assets/mini-characters · 25/12/2026 |
 | `models/caschi/blaster.glb`, `models/caschi/divise.tres`, `models/caschi/Textures/divise.png` | il blaster, il materiale e la texture comune | nostri | — | 25/12/2026 |
-| `font/RussoOne-Regular.ttf` | carattere dei titoli e delle insegne | Jovanny Lemonad | SIL OFL 1.1 | fonts.google.com/specimen/Russo+One |
-| `font/BebasNeue-Regular.ttf` | carattere delle cifre e dei titoli dell'interfaccia (dal 25/10/2026) | Ryoichi Tsunekawa, Dharma Type | SIL OFL 1.1 | fonts.google.com/specimen/Bebas+Neue |
-| `font/BarlowCondensed-SemiBold.ttf` | carattere dei testi dell'interfaccia (dal 25/10/2026) | Jeremy Tribby | SIL OFL 1.1 | fonts.google.com/specimen/Barlow+Condensed |
-| `visiera/VisieraSans.ttf` | carattere dell'interfaccia (dal 26/12/2026): **Mona Sans** variabile, ridotto ai caratteri e agli assi che servono e rinominato, come chiede la licenza (nome riservato «Mona»); il testo della licenza è accanto, in `OFL-VisieraSans.txt` | The Mona Sans Project Authors (GitHub, Degarism Studio) | SIL OFL 1.1 | github.com/github/mona-sans · `tappa20/partita-chiara/attrezzi/fai_carattere.py` |
+| `visiera/VisieraSans.ttf` | carattere dell'interfaccia e delle insegne (dal 26/12/2026): **Mona Sans** variabile, ridotto ai caratteri e agli assi che servono e rinominato, come chiede la licenza (nome riservato «Mona»); il testo della licenza è accanto, in `OFL-VisieraSans.txt` | The Mona Sans Project Authors (GitHub, Degarism Studio) | SIL OFL 1.1 | github.com/github/mona-sans · `tappa20/partita-chiara/attrezzi/fai_carattere.py` |
 | `visiera/*.webp` | il casco, il riflesso delle mappe, il muro e il casco di TORO dell'interfaccia «La visiera» | nostri | — | resi in Blender da modelli nostri, `tappa20/menu-2/attrezzi/strati.py`, 26/12/2026 |
 | `audio/sparo.ogg` | scatto di un blaster giocattolo vero + scoppio + tonfo, sommati | qubodup (OpenGameArt «Toy Double Barrel Shotgun Sounds»), «Pop Effect Sounds» (OpenGameArt), Kenney «Impact Sounds» | CC0 1.0 | opengameart.org/content/toy-double-barrel-shotgun-sounds · opengameart.org/content/pop-effect-sounds · kenney.nl/assets/impact-sounds |
 | `audio/rimbalzo.ogg`, `incassato.ogg`, `passo_0…4.ogg` | «tock» di legno, tonfo sordo, passi su parquet | Kenney «Impact Sounds» | CC0 1.0 | kenney.nl/assets/impact-sounds |

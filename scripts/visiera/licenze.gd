@@ -98,9 +98,10 @@ static func _leggi() -> Array[Array]:
 	return fuori
 
 
-## Senza i segni con cui è scritto il file.
+## Senza i segni con cui è scritto il file, e senza le date, che servono solo a noi.
 static func _pulita(testo_: String) -> String:
-	return testo_.replace("**", "").replace("`", "").strip_edges()
+	var date := RegEx.create_from_string(" ?(· |, )?\\(?(dal )?\\d{2}/\\d{2}/\\d{4}\\)?")
+	return date.sub(testo_.replace("**", "").replace("`", ""), "", true).replace(" · ", ", ").strip_edges()
 
 
 ## I capoversi di un testo: le righe spezzate a mano si riattaccano.
@@ -115,7 +116,7 @@ static func _a_capo(testo_: String) -> Array[String]:
 
 func _disponi() -> void:
 	super()
-	if _finestra == null or size.y <= 0.0:
+	if _finestra == null or not _si_dispone():
 		return
 	_finestra.position = Vector2(X + scarto(), CIMA) * _u
 	_finestra.size = Vector2(X1 - X, Visiera.ALTO - CIMA) * _u

@@ -24,16 +24,25 @@
 // 05/10/2026, non è più ripartita. Adesso il file va al gioco mentre arriva, e la
 // barra cammina con lui.
 //
+// **Senza rete** (26/12/2026). La pagina che lo dice (`web/senza_rete.html`) si mette da parte quando l'operaio si
+// installa, e si dà a chi apre senza rete un gioco che qui non c'è ancora. E il gioco c'è già dalla prima volta: quando
+// la Home è sullo schermo la pagina manda l'elenco dei suoi file («tieni»), e l'operaio copia quelli che il browser ha
+// appena scaricato, senza chiederli di nuovo al server.
+//
 // Questo file non cambia da una pubblicazione all'altra, ed è voluto: un operaio
 // di servizio che resta identico non ha versioni vecchie da smaltire. Quando
-// cambia (l'ultima volta il 06/10/2026), la prima apertura lo installa mentre il
+// cambia (l'ultima volta il 26/12/2026), la prima apertura lo installa mentre il
 // vecchio serve ancora quella pagina, e dalla seconda lavora il nuovo.
 
 const CACHE = 'pentawall';
+const SENZA_RETE = 'index.offline.html';
 
 // Il nuovo operaio entra in servizio subito, senza aspettare che si chiudano le
 // schede aperte, e prende in carico anche la pagina già a video.
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (evento) => {
+	self.skipWaiting();
+	evento.waitUntil(caches.open(CACHE).then((cache) => cache.add(new Request(SENZA_RETE, { cache: 'no-cache' }))).catch(() => {}));
+});
 self.addEventListener('activate', (evento) => evento.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', (evento) => {
@@ -56,14 +65,41 @@ self.addEventListener('fetch', (evento) => {
 			return risposta;
 		} catch (senzaRete) {
 			const cache = await caches.open(CACHE);
-			const copia = await cache.match(indirizzo);
-			if (copia !== undefined) {
+			const apre = richiesta.mode === 'navigate';
+			const copia = await cache.match(indirizzo, { ignoreSearch: apre })
+				|| (apre && await cache.match(new URL(SENZA_RETE, self.registration.scope).href));
+			if (copia) {
 				return copia;
 			}
 			throw senzaRete;
 		}
 	})());
 });
+
+// I file del gioco che la pagina ha già: la prima volta li ha chiesti prima che l'operaio ci fosse.
+self.addEventListener('message', (evento) => {
+	if (evento.data && evento.data.tieni) {
+		evento.waitUntil(tieni(evento.data.tieni));
+	}
+});
+
+async function tieni(file) {
+	const cache = await caches.open(CACHE);
+	for (const nome of file) {
+		const indirizzo = new URL(nome, self.registration.scope).href;
+		try {
+			if (await cache.match(indirizzo) === undefined) {
+				// Solo dalla memoria del browser: se non ce l'ha non si scarica, ci pensa la prossima apertura.
+				const risposta = await fetch(indirizzo, { cache: 'only-if-cached', mode: 'same-origin' });
+				if (risposta.ok) {
+					await cache.put(indirizzo, risposta);
+				}
+			}
+		} catch (nonCe) {
+			// Resta come prima.
+		}
+	}
+}
 
 // La copia di riserva, scritta mentre il gioco legge l'originale. Se il file non è
 // cambiato la copia si lascia andare subito: tenuta lì, il browser ne terrebbe in

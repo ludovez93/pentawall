@@ -636,6 +636,7 @@ func _partite_accelerate() -> void:
 
 
 func _la_home() -> void:
+	Preferenze.segna_visto("benvenuto")
 	Modalita.scegli(Modalita.SCONTRO)
 	var ingresso: Ingresso = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(ingresso)

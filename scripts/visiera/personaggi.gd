@@ -65,7 +65,7 @@ func _x(x: float) -> float:
 
 
 func _disponi() -> void:
-	if _bottoni.size() == SCHIERA.size() and size.y > 0.0:
+	if _bottoni.size() == SCHIERA.size() and _si_dispone():
 		_indietro.posto.position.x = _x(X) - 14.0
 		for i in SCHIERA.size():
 			var mezzo := (93.0 if not SCHIERA[i][7] else 44.0) * _stretta()

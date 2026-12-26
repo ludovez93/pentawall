@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="it">
+<!-- La pagina senza rete di PENTAWALL: la dà l'operaio di servizio quando manca la connessione e il gioco su questo telefono
+	non c'è ancora. Tutta qui dentro: senza rete non si può chiedere niente. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Non c’è connessione</title>
+<style>
+html, body { margin: 0; height: 100%; background: #14110f; color: #f4f2ec; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { display: flex; align-items: center; justify-content: center; }
+main { padding: 24px; max-width: 372px; }
+.righe { width: 176px; height: 2px; border: solid #ffbe1f; border-width: 2px 0; margin: 10px 0 18px; }
+h1 { margin: 0; font-size: 26px; line-height: 30px; font-weight: 800; }
+p { margin: 0 0 24px; font-size: 15px; line-height: 20px; color: #e2e0d9; }
+button { position: relative; width: 236px; height: 60px; border: 0; padding: 0; background: none; color: #14110a; font: 800 22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button svg { position: absolute; left: 0; top: 0; overflow: visible; }
+button span { position: relative; }
+</style>
+</head>
+<body>
+<main>
+	<h1>Non c’è connessione.</h1>
+	<div class="righe"></div>
+	<p>La prima volta serve internet. Poi il gioco si apre anche senza.</p>
+	<button type="button"><svg width="236" height="60" viewBox="0 0 372 82" preserveAspectRatio="none"><path d="M5 47C4 27 18 14 52 10.500C120 4 262 3.500 343 7.500C358 8.300 366.500 14 366 27L362 62C361 72 355 76.500 343 77C262 79.500 128 79.500 58 75.500C22 73 6 66 5 47Z" fill="#ffbe1f"/></svg><span>RIPROVA</span></button>
+</main>
+<script>
+document.querySelector('button').addEventListener('click', () => window.location.reload());
+window.addEventListener('online', () => window.location.reload());
+</script>
+</body>
+</html>

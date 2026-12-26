@@ -25,6 +25,7 @@ var _arena: Arena
 
 
 func _initialize() -> void:
+	Preferenze.segna_visto("benvenuto")
 	_lavora()
 
 
