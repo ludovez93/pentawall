@@ -1149,6 +1149,34 @@ func _la_resa() -> void:
 	_conta("a 59 fotogrammi non si tocca niente",
 			is_equal_approx(root.scaling_3d_scale, Resa.SCALA_TELEFONO) and not resa.ferma())
 	resa.queue_free()
+	# I giri veri, fotogramma per fotogramma (partita del 26/12/2026 sul PAESE: scesa due volte coi fermi della prima volta,
+	# e i fotogrammi dopo erano gli stessi di prima). Un fermo isolato non è la scena che pesa.
+	var a_sessanta := func(i: int) -> float: return 16.7
+	for prova: Array in [
+			["due secondi a 60 con tre fermi da 150 ms isolati non fanno scendere", a_sessanta, {20: 150.0, 45: 150.0, 70: 150.0}, false],
+			["né con due fermi uno dopo l'altro, 145 e 111 ms", a_sessanta, {30: 145.0, 31: 111.0}, false],
+			["né con tre fermi da 60 ms fra i salti di un fotogramma che il telefono fa sempre",
+				func(i: int) -> float: return 33.3 if i % 9 == 0 else 16.7, {20: 60.0, 45: 60.0, 70: 60.0}, false],
+			["metà fotogrammi a 16,7 e metà a 33 fanno scendere", func(i: int) -> float: return 33.3 if i % 2 else 16.7, {}, true],
+			["22 ms fissi fanno scendere", func(i: int) -> float: return 22.0, {}, true],
+			["22 ms fissi con un fermo in mezzo anche", func(i: int) -> float: return 22.0, {40: 150.0}, true],
+			["e una scena che va a strappi, un fotogramma lungo ogni dieci, anche",
+				func(i: int) -> float: return 70.0 if i % 10 == 0 else 16.7, {}, true]]:
+		resa = Resa.new()
+		root.add_child(resa)
+		resa.set_process(false)
+		resa.set_physics_process(false)
+		root.scaling_3d_scale = Resa.SCALA_TELEFONO
+		var passati := 0.0
+		var i := 0
+		while passati < Resa.GIRO * 1000.0:
+			var ms: float = prova[2].get(i, prova[1].call(i))
+			resa._segna(ms)
+			passati += ms
+			i += 1
+		_conta(prova[0], prova[3] == not is_equal_approx(root.scaling_3d_scale, Resa.SCALA_TELEFONO),
+				"%d fotogrammi, scala %.2f" % [i, root.scaling_3d_scale])
+		resa.queue_free()
 	# Fino al 26/12/2026 qui si vietava di partire sopra 0,65: erano i materiali di ottobre. Con la luce cotta
 	# l'iPhone tiene 58-60 fotogrammi a nitidezza piena; quello che conta è scendere in fretta se una mappa pesa.
 	_conta("se la mappa pesa si arriva alla scala minima in non più di dieci secondi",
