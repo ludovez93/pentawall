@@ -7,13 +7,13 @@ extends RefCounted
 ## telefono e valgono subito. La schermata per cambiarle le chiede qui e non tiene niente di suo.
 ## Chi mostra qualcosa che dipende da loro guarda `giro`: cresce a ogni cambio, e allora si rifà.
 ##
-## I valori di partenza sono il gioco com'era il giorno prima.
+## I valori di partenza sono il gioco com'era il giorno prima, tranne la mira (`MIRA_DI_SERIE`).
 
 ## Il file. I collaudi ne usano uno loro: girano insieme, e quello del telefono non si tocca.
 static var file := "user://preferenze.cfg"
 
 const DI_SERIE := {
-	"mira": 1.0,                 ## quante volte la velocità di sempre, da MIRA_MINIMA a MIRA_MASSIMA
+	"mira": MIRA_DI_SERIE,       ## quante volte `Comandi.SENSIBILITA`, da MIRA_MINIMA a MIRA_MASSIMA
 	"mano": "destra",            ## la mano che spara: «destra» o «sinistra»
 	"bottoni": "normali",        ## «piccoli», «normali», «grandi»
 	"vibrazione": true,
@@ -23,9 +23,14 @@ const DI_SERIE := {
 	"qualita": "automatica",     ## «automatica», «alta», «leggera» (`Resa`)
 	"fluidita": 60,              ## 60 o 30 fotogrammi al secondo
 }
+## **La velocità di partenza della mira** (tappa 20, «il girare è un po’ lento»). Le guide di Call of Duty Mobile e di PUBG
+## Mobile si regolano tutte così: una strisciata del pollice deve girarti di 180°. Alla velocità di prima (1,0) sull'iPhone
+## 17 Pro 5 centimetri facevano 105° e il mezzo schermo 152°: non ci si girava mai. Così fanno 142° e 206°.
+## Il numero salvato è lo stesso di prima: chi aveva scelto la sua velocità la ritrova.
+const MIRA_DI_SERIE := 1.35
 const MIRA_MINIMA := 0.4
-const MIRA_MASSIMA := 2.0
-## Il cursore della mira, da 0 a 1: a metà c'è la velocità di sempre, e di qua e di là si arriva alle due estreme.
+const MIRA_MASSIMA := 2.8
+## Il cursore della mira, da 0 a 1: a metà c'è la velocità di serie, e di qua e di là si arriva alle due estreme.
 const MIRA_A_META := 0.5
 ## Quanto crescono i bottoni in partita.
 const MISURE := {"piccoli": 0.86, "normali": 1.0, "grandi": 1.2}
@@ -88,13 +93,13 @@ static func mira() -> float:
 
 
 static func mira_dal_cursore(dove: float) -> float:
-	return lerpf(MIRA_MINIMA, 1.0, dove / MIRA_A_META) if dove < MIRA_A_META \
-			else lerpf(1.0, MIRA_MASSIMA, (dove - MIRA_A_META) / (1.0 - MIRA_A_META))
+	return lerpf(MIRA_MINIMA, MIRA_DI_SERIE, dove / MIRA_A_META) if dove < MIRA_A_META \
+			else lerpf(MIRA_DI_SERIE, MIRA_MASSIMA, (dove - MIRA_A_META) / (1.0 - MIRA_A_META))
 
 
 static func cursore_dalla_mira(quanta: float) -> float:
-	return inverse_lerp(MIRA_MINIMA, 1.0, quanta) * MIRA_A_META if quanta < 1.0 \
-			else MIRA_A_META + inverse_lerp(1.0, MIRA_MASSIMA, quanta) * (1.0 - MIRA_A_META)
+	return inverse_lerp(MIRA_MINIMA, MIRA_DI_SERIE, quanta) * MIRA_A_META if quanta < MIRA_DI_SERIE \
+			else MIRA_A_META + inverse_lerp(MIRA_DI_SERIE, MIRA_MASSIMA, quanta) * (1.0 - MIRA_A_META)
 
 
 static func mancino() -> bool:
