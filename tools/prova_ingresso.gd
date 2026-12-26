@@ -77,7 +77,7 @@ func _le_lettere() -> void:
 	lettere.visible = false
 	root.add_child(lettere)
 	var pronte := {}
-	for come: Callable in lettere.tutte():
+	for come: Callable in lettere.tutte(Modalita.scelta()):
 		for s: Array in LettereVisiera.raccogli(come):
 			pronte[_firma(s)] = true
 	lettere.queue_free()
@@ -88,7 +88,7 @@ func _le_lettere() -> void:
 	var quadro: QuadroVisiera = comandi.get("_quadro")
 	var fuori: VisieraFuori = comandi.get("_fuori")
 	var mancano := []
-	for testo: String in LettereVisiera.cartelli() + ["SEI PRIMO!", "PUNTI DOPPI!"]:
+	for testo: String in LettereVisiera.cartelli(Modalita.scelta()) + ["SEI PRIMO!", "PUNTI DOPPI!"]:
 		comandi.annuncia(testo, "Ogni colpo vale il doppio" if testo == "PUNTI DOPPI!" else "1250 PUNTI" if testo == "SEI PRIMO!" else "")
 		mancano.append_array(LettereVisiera.raccogli(quadro._disegna_l_annuncio) + LettereVisiera.raccogli(quadro._disegna_la_parola))
 	comandi.annuncia("")
@@ -105,7 +105,9 @@ func _le_lettere() -> void:
 	var senza := []
 	for trovato in cerca.search_all(FileAccess.get_file_as_string("res://scripts/arena.gd")):
 		var testo := trovato.get_string(2).replace("%s", "").replace("%d", "")
-		var note := "".join(LettereVisiera.cartelli() if trovato.get_string(1) == "annuncia" else LettereVisiera.notizie())
+		var note := ""
+		for modo in Modalita.NOMI.size():
+			note += "".join(LettereVisiera.cartelli(modo) if trovato.get_string(1) == "annuncia" else LettereVisiera.notizie(modo))
 		# Il cartello della manopola di prova del dardo: in partita non c'è.
 		if not testo.begins_with("DARDO") and Array(testo.split("")).any(func(l: String) -> bool: return not note.contains(l)):
 			senza.append(testo)

@@ -197,6 +197,8 @@ func rettangolo(x: float, y: float, w: float, h: float, colore: Color, giu := Co
 
 ## Una forma piena coi bordi lisci, già in punti dello schermo. `giu`: se c'è, il colore sfuma dall'alto al basso.
 func pieno(forma: PackedVector2Array, colore: Color, giu := Color.TRANSPARENT) -> void:
+	if raccolta != null:
+		return
 	var n := forma.size()
 	var normali := _normali(forma)
 	var alto := INF
@@ -330,6 +332,8 @@ func allargata(forma: PackedVector2Array, quanto: float) -> PackedVector2Array:
 
 
 func _striscia(forma: PackedVector2Array, normali: PackedVector2Array, colore: Color, spesso: float, chiusa: bool) -> void:
+	if raccolta != null:
+		return
 	var n := forma.size()
 	var mezzo := maxf(spesso * u * 0.5, _pelo)
 	var punti := PackedVector2Array()

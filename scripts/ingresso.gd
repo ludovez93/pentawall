@@ -124,6 +124,7 @@ func _cambia_modalita(quale: int) -> void:
 	if quale == Modalita.scelta():
 		return
 	Modalita.scegli(quale)
+	_prepara_le_lettere()
 	# Una mappa può non valere per tutte le modalità: cambiando modalità può cambiare lei.
 	_apri_la_mappa()
 
