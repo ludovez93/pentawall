@@ -466,6 +466,15 @@ func _il_tasto_della_schivata() -> void:
 			if nome in ["FUOCO", "SALTA", "LANCIA", "SCHIVATA"]:
 				tondi[nome] = figlio
 	_conta("in partita ci sono i quattro tasti tondi", tondi.size() == 4, str(tondi.keys()))
+	# Il pollice destro gira la visuale: più in dentro di così i tasti si premono senza volere (26/12/2026, detto da Ludovico).
+	var in_dentro := PackedStringArray()
+	var limiti := {"FUOCO": Vector2(70, 70), "SALTA": Vector2(170, 60), "SCHIVATA": Vector2(145, 125), "LANCIA": Vector2(70, 160)}
+	for voce: String in limiti:
+		var limite: Vector2 = limiti[voce]
+		var posto: Vector2 = TastiVisiera.POSTI[voce][0]
+		if posto.x > limite.x or posto.y > limite.y:
+			in_dentro.append("%s %s" % [voce, posto])
+	_conta("i tasti stanno nell'angolo del pollice, non dove gira la visuale", in_dentro.is_empty(), ", ".join(in_dentro))
 	if tondi.size() < 4:
 		return
 	var suo := (tondi["SCHIVATA"] as Button).get_global_rect()

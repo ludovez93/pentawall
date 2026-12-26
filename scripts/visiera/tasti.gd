@@ -5,17 +5,19 @@ extends RefCounted
 ## per chi spara con la destra, a sinistra per i mancini), e cresce con la grandezza scelta: tutti insieme, così le
 ## distanze restano. Chi li preme e che cosa fanno lo sa `Comandi`.
 
-## `[scarto dall'angolo, raggio]`.
+## `[scarto dall'angolo, raggio]`. **Sono i posti di sempre** (quelli di `58c657e`, giocati per mesi sul suo iPhone): il
+## 26/12/2026 il disegno nuovo li aveva portati 50-60 punti verso il centro, circa un centimetro, dove il pollice gira la
+## visuale, e Ludovico li premeva senza volere. Non si spostano per far tornare un disegno.
 const POSTI := {
-	"FUOCO": [Vector2(122, 92), 41.0],
-	"SALTA": [Vector2(214, 64), 28.0],
-	"SCHIVATA": [Vector2(198, 150), 28.0],
-	"LANCIA": [Vector2(108, 196), 34.0],
+	"FUOCO": [Vector2(64, 64), 41.0],
+	"SALTA": [Vector2(165, 52), 28.0],
+	"SCHIVATA": [Vector2(137, 119), 28.0],
+	"LANCIA": [Vector2(64, 152), 34.0],
 }
 ## Quanto si tocca più in là del cerchio che si vede.
 const ATTORNO := 5.0
 ## La leva a riposo: scarto dall'altro angolo.
-const LEVA := Vector2(138, 102)
+const LEVA := Vector2(87, 81)
 const FONDO := Color(0.031, 0.031, 0.039, 0.46)
 const FILO := Color(0.957, 0.949, 0.925, 0.72)
 
