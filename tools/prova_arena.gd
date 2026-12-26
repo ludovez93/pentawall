@@ -942,7 +942,9 @@ func _il_cronometro_chiude() -> void:
 	_conta("senza tribune la classifica finale sale subito: niente festa",
 			not bool(_arena.call("in_festa")) and comandi.fine_aperta(), "")
 	_conta("dice perché è finita, e i punti, le eliminazioni e i colpi di tutti e sei",
-			String(dati.get("motivo", "")).begins_with("Tempo scaduto") and dati["righe"].size() == 6
+			# In una partita di pochi secondi capita di finire in due in testa: allora si legge la regola dei pari punti.
+			(String(dati.get("motivo", "")).begins_with("Tempo scaduto") or String(dati.get("motivo", "")).to_lower().contains("a pari punti"))
+			and dati["righe"].size() == 6
 			and dati["misura"] == "Punti" and dati["righe"].any(func(r: Dictionary) -> bool: return int(r["colpi"]) > 0),
 			str(dati))
 	_conta("sotto, chi gioca è fermo e i tasti sono spenti",
