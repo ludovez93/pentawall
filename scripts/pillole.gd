@@ -8,8 +8,8 @@ extends Node3D
 ## come là.
 ##
 ## Nascono tutte all'apertura dell'arena, spente: così l'ingresso ne scalda la pelle e la
-## scritta con tutto il resto, e in partita si accendono e basta. La pelle è quella dei
-## moduli dell'arena-giocattolo (colori sui vertici): niente shader nuovo.
+## scritta con tutto il resto, e in partita si accendono e basta. Una fiala di vetro d'oro con la
+## stella dentro, fra due tappi di metallo (`Attrezzatura`, tappa 19).
 ##
 ## Forma e misure di Fable (`ricerca-grezza/stato-2026-12-22/fable-tre-scelte.md`).
 
@@ -28,7 +28,6 @@ const PENDE := deg_to_rad(15.0)
 const DA_TERRA := 0.7
 const GIRO_AL_SECONDO := 0.5
 const ONDA := 0.08
-const FASCIA := 0.06
 const ORO := Color("ffc42e")
 const CHIARO := Color("f2f2f5")
 const NAVY := Color("0f1b3d")
@@ -39,8 +38,6 @@ const DURATA_SALTELLO := 0.3
 ## Dove sono quelle a terra: gli avversari ci passano, se gli viene comodo.
 static var a_terra: Array[Vector3] = []
 
-static var _forma: ArrayMesh = null
-
 ## Chi può raccoglierle: lo dà l'arena, come per le palle colorate.
 var concorrenti: Callable = func() -> Array: return []
 
@@ -49,20 +46,12 @@ var _pillole: Array[Dictionary] = []
 
 
 func _ready() -> void:
-	if _forma == null:
-		_forma = _capsula()
-	# Con la luce sui vertici, come i moduli dopo `Arena._luce_per_vertice`: lo stesso shader.
-	var pelle := Giocattolo._materiale_dei_moduli()
-	pelle.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	for i in IN_RISERVA:
 		var nodo := Node3D.new()
 		nodo.name = "pillola_%d" % i
 		nodo.visible = false
 		add_child(nodo)
-		var corpo := MeshInstance3D.new()
-		corpo.mesh = _forma
-		corpo.material_override = pelle
-		corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var corpo := Attrezzatura.pezzo(Attrezzatura.capsula(ALTA, GROSSA, ORO, CHIARO, NAVY))
 		nodo.add_child(corpo)
 		var scritta := _numero()
 		nodo.add_child(scritta)
@@ -199,30 +188,3 @@ func _numero() -> Label3D:
 	scritta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	Avversario.a_misura_fissa(scritta)
 	return scritta
-
-
-## La capsula, in un pezzo solo coi colori nei vertici: sotto chiara, sopra oro, in mezzo la
-## fascia navy che sporge di un dito. Il centro sta nell'origine.
-static func _capsula() -> ArrayMesh:
-	var getto := Giocattolo.Getto.new()
-	var r := GROSSA * 0.5
-	var dritto := ALTA * 0.5 - r
-	var profilo := PackedVector2Array()
-	var normali := PackedVector2Array()
-	for k in 7:
-		var t := PI * 0.5 * float(k) / 6.0
-		profilo.append(Vector2(r * sin(t), -dritto - r * cos(t)))
-		normali.append(Vector2(sin(t), -cos(t)))
-	profilo.append(Vector2(r, 0.0))
-	normali.append(Vector2.RIGHT)
-	getto.tornio(profilo, normali, CHIARO, Transform3D.IDENTITY, 20)
-	var sopra := PackedVector2Array([Vector2(r, 0.0)])
-	var normali_sopra := PackedVector2Array([Vector2.RIGHT])
-	for k in 7:
-		var t := PI * 0.5 * float(k) / 6.0
-		sopra.append(Vector2(r * cos(t), dritto + r * sin(t)))
-		normali_sopra.append(Vector2(cos(t), sin(t)))
-	getto.tornio(sopra, normali_sopra, ORO, Transform3D.IDENTITY, 20)
-	getto.tondo(r + 0.012, FASCIA, 0.01, NAVY,
-			Transform3D(Basis(), Vector3(0, -FASCIA * 0.5, 0)), 20)
-	return getto.mesh()
