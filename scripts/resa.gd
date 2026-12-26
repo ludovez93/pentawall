@@ -11,7 +11,9 @@ extends Node
 ## schermo la stira, l'interfaccia resta nitida perché non passa di qui.
 ## Solo sul telefono: sul PC la misura resta quella di sempre.
 ##
-## **Si parte da 0,65** (04/10/2026): a tre quarti, con i materiali veri della
+## **Si parte da uno** (26/12/2026): con la luce cotta l'iPhone tiene 58-60 fotogrammi a nitidezza piena,
+## tre minuti filati sull'ALTA (sonda, `?scala=1`). Se una mappa pesa di piu' si scende da soli, come sotto.
+## Prima si partiva da 0,65 (04/10/2026): a tre quarti, con i materiali veri della
 ## tappa 8, il telefono faceva 21-27 fotogrammi nei tratti pesanti, a 0,65 28-33.
 ##
 ## **E si scende guardando il lavoro** (tappa 9, terza parte, 04/10/2026). Ogni due
@@ -26,7 +28,7 @@ extends Node
 ## quarti perché nel frattempo il giocatore guardava un posto più pesante
 ## (`LEARNED.md` § 53). Lavoro e fotogramma invece sono misurati nello stesso momento.
 
-const SCALA_TELEFONO := 0.65
+const SCALA_TELEFONO := 1.0
 const SCALA_MINIMA := 0.5
 const GRADINO := 0.1
 ## Sotto questi fotogrammi al secondo si guarda dov'è il limite.

@@ -980,8 +980,10 @@ func _la_resa() -> void:
 	_conta("a 59 fotogrammi non si tocca niente",
 			is_equal_approx(root.scaling_3d_scale, Resa.SCALA_TELEFONO) and not resa.ferma())
 	resa.queue_free()
-	_conta("e non si parte mai sopra la scala del 04/10 mattina",
-			Resa.SCALA_TELEFONO <= 0.65 + 0.001, "%.2f" % Resa.SCALA_TELEFONO)
+	# Fino al 26/12/2026 qui si vietava di partire sopra 0,65: erano i materiali di ottobre. Con la luce cotta
+	# l'iPhone tiene 58-60 fotogrammi a nitidezza piena; quello che conta è scendere in fretta se una mappa pesa.
+	_conta("se la mappa pesa si arriva alla scala minima in non più di dieci secondi",
+			gradini * Resa.GIRO <= 10.0 + 0.001, "%d gradini da %.0f secondi" % [gradini, Resa.GIRO])
 	root.scaling_3d_scale = di_prima
 	await process_frame
 
