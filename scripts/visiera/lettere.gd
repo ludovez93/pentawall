@@ -184,6 +184,8 @@ func della_partita(modo: int, da_capo := true) -> Array[Callable]:
 		fuori.append(_chi_guarda_gli_arrivi)
 	else:
 		fuori.append(_la_parola.bind("PUNTI DOPPI!", "Ogni colpo vale il doppio"))
+	if modo == Modalita.PALLA:
+		fuori.append(_il_tasto_lancia)
 	fuori.append(_la_parola.bind("SEI PRIMO!", ""))
 	var detti := cartelli(modo)
 	for testo: String in detti:
@@ -330,6 +332,14 @@ func _chi_guarda_gli_arrivi() -> void:
 	var p := Penna.new(self, _u)
 	Comandi.tocca_per_la_classifica(p, Visiera.largo(size))
 	p.posa()
+
+
+## Il tasto che compare con la prima palla in mano, grande come lo fa `Comandi._disponi_i_tasti`.
+func _il_tasto_lancia() -> void:
+	var tasto := Control.new()
+	tasto.size = Vector2.ONE * (TastiVisiera.raggio("LANCIA") + TastiVisiera.ATTORNO) * 2.0 * _u
+	TastiVisiera.lancia(tasto, _u, false, Visiera.ORO)
+	tasto.free()
 
 
 ## La schermata finale in un posto di arrivo: il titolo, le colonne, i nomi, i bottoni. I numeri e le frasi, che cambiano ogni

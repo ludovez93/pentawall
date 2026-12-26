@@ -248,6 +248,13 @@ func _le_bandiere(righe: Array) -> void:
 
 
 func _le_palle(tu: Giocatore, bot: Array, righe: Array) -> void:
+	# Una presa davvero, passandoci sopra: con lei in mano compare LANCIA.
+	await _finche(func() -> bool: return _arena.palle().palle().any(func(p: Palla) -> bool: return p.libera()), 20.0)
+	for palla: Palla in _arena.palle().palle():
+		if palla.libera() and not _comandi.lancia_visibile():
+			tu.global_position = palla.global_position
+			await _passano(8)
+	_conta("(con una palla in mano c'è LANCIA)", _comandi.lancia_visibile())
 	for palla: Palla in _arena.palle().palle():
 		_arena.call("_su_palla_presa", tu, palla)
 		await _passano(3)
