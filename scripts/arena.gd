@@ -2928,7 +2928,7 @@ func _guida_verso_la_palla(delta: float) -> void:
 			_guida.colore)
 	# Dritti sulla cosa, e in vista: basta la colonna, e la freccia sul bordo se si guarda altrove. Se no il
 	# segnalino sul punto della strada da raggiungere.
-	_comandi.freccia(_guida.passo + Vector3(0, 1.4, 0), _guida.colore, _guida.cosa, not _guida.dritto)
+	_comandi.freccia(_guida.mostrato + Vector3(0, 1.4, 0), _guida.colore, _guida.cosa, not _guida.dritto)
 
 
 func guida() -> GuidaPalla:

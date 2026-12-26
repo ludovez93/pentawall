@@ -27,6 +27,8 @@ var colore := Color.WHITE
 ## Dove sta la meta (la palla, o il pavimento davanti alla porta), e il punto da seguire adesso.
 var meta := Vector3.INF
 var passo := Vector3.INF
+## Lo stesso punto come si vede: ci scorre in due decimi di secondo invece di saltare di un metro e mezzo alla volta.
+var mostrato := Vector3.INF
 ## Ci si arriva dritti, e si vede.
 var dritto := false
 
@@ -39,6 +41,7 @@ func spegni() -> void:
 	porta = -1
 	meta = Vector3.INF
 	passo = Vector3.INF
+	mostrato = Vector3.INF
 	dritto = false
 	_fra = 0.0
 
@@ -67,10 +70,10 @@ func aggiorna(arena: Arena, delta: float) -> void:
 	_fra -= delta
 	if _fra <= 0.0 or prima != [cosa, palla, porta]:
 		_fra = OGNI
-		var nuovo := _lungo_la_strada(arena, tu)
-		passo = nuovo if passo == Vector3.INF or prima != [cosa, palla, porta] else passo.lerp(nuovo, 0.6)
+		passo = _lungo_la_strada(arena, tu)
 	if dritto:
 		passo = meta
+	mostrato = passo if mostrato == Vector3.INF or prima != [cosa, palla, porta] else mostrato.lerp(passo, 1.0 - exp(-12.0 * delta))
 
 
 func _la_palla(palle: Palle, tu: Node3D, segnate: Array) -> Palla:
@@ -130,7 +133,10 @@ func _lungo_la_strada(arena: Arena, tu: Node3D) -> Vector3:
 		var tratto := strada[i - 1].distance_to(strada[i])
 		while prossimo <= fatta + tratto and prossimo <= AVANTI:
 			var qui := strada[i - 1].lerp(strada[i], (prossimo - fatta) / tratto)
-			if prossimo > 3.0 and not _si_vede(spazio, occhi, qui + Vector3(0, 0.9, 0)):
+			# Non basta vederlo: da una terrazza si vede il campo oltre il parapetto, ma la strada fa il giro
+			# dalla rampa. Il punto dev'essere raggiungibile quasi dritti.
+			if prossimo > 3.0 and (prossimo > da.distance_to(qui) * 1.12 + 0.5 \
+					or not _si_vede(spazio, occhi, qui + Vector3(0, 0.9, 0))):
 				return scelto
 			scelto = qui
 			prossimo += PASSO

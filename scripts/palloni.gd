@@ -112,7 +112,10 @@ static func _rifatta(parte: String, vera: Texture2D) -> Texture2D:
 	var foglio := (load(TOPPE) as Texture2D).get_image()
 	if foto == null or foglio == null:
 		return null
+	# Una copia: quella che il motore rende può essere la sua, e ritoccarla toglierebbe le ombre anche alle altre modalità.
+	foto = foto.duplicate() as Image
 	foto.convert(Image.FORMAT_RGB8)
+	foglio = foglio.duplicate() as Image
 	foglio.convert(Image.FORMAT_RGB8)
 	for i in OMBRE.size():
 		if OMBRE[i][0] == parte:

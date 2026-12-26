@@ -42,6 +42,45 @@ const TINTE := {"OCRA": "ocra", "MATTONE": "mattone", "SUDEST": "mattone", "TRIB
 const NOMI := {"OCRA": [4.6, -17.35, 1.7, 0.0], "TURBO": [17.6, 3.1, 1.7, 90.0], "TRIBUNA": [-18.4, -1.6, 1.7, 270.0],
 		"PORTICO": [0.0, 16.75, 1.6, 180.0]}
 
+## **Quei nomi non si vedono più** (tappa 20, C1): «OCRA» o «PORTICO» sono parole nostre, di lavorazione, e chi gioca le
+## leggeva a terra senza sapere che cosa fossero. Le lettere sono pezzi del pavimento, chiari: finché non si ricuoce
+## prendono il colore di quello che hanno intorno. Il cerchio e le righe del campo restano.
+const LETTERE := {"OCRA": "OCRA", "MATTONE": "TURBO", "TRIBUNA": "TRIBUNA", "PORTICO": "PORTICO"}
+
+
+static func _senza_nome(parte: String, superficie: Dictionary) -> Dictionary:
+	if not LETTERE.has(parte):
+		return superficie
+	var n: Array = NOMI[LETTERE[parte]]
+	# La scritta è alta `n[2]` e larga al massimo sei volte tanto; girata di un quarto, i lati si scambiano.
+	var mezza := Vector2(float(n[2]) * 3.2, float(n[2]) * 0.62)
+	if absf(fmod(float(n[3]), 180.0)) > 45.0:
+		mezza = Vector2(mezza.y, mezza.x)
+	var quanti := int(superficie["vertex_count"])
+	var dove: PackedByteArray = superficie["vertex_data"]
+	var tinte: PackedByteArray = (superficie["attribute_data"] as PackedByteArray).duplicate()
+	var passo := tinte.size() / quanti
+	# Nell'alfa c'è quanto si vede il tappeto: poco sui segni dipinti, di più sul pavimento (`TRAMA_SEGNI`, `TRAMA`).
+	var dipinti := PackedInt32Array()
+	var sotto := -1
+	for i in quanti:
+		if absf(dove.decode_float(i * 12) - float(n[0])) > mezza.x or absf(dove.decode_float(i * 12 + 8) - float(n[1])) > mezza.y:
+			continue
+		if tinte[i * passo + 3] < 120:
+			dipinti.append(i)
+		elif sotto < 0:
+			sotto = i
+	if dipinti.is_empty() or sotto < 0:
+		push_warning("a terra non c'è il nome di %s: se il vestito è stato ricotto senza, `LETTERE` si toglie" % parte)
+		return superficie
+	for i in dipinti:
+		for k in 4:
+			tinte[i * passo + k] = tinte[sotto * passo + k]
+	var senza := superficie.duplicate()
+	senza["attribute_data"] = tinte
+	return senza
+
+
 ## Il cubo sopra la vasca: dove sta, e la misura di uno schermo.
 const CUBO := Vector3(0.0, 9.4, 0.0)
 const CUBO_LATO := 5.2
@@ -101,7 +140,7 @@ static func _leggi(parte: String) -> Vestito:
 static func _pezzo(parte: String, v: Vestito, i: int) -> MeshInstance3D:
 	var dati := v.pezzi[i]
 	var mesh := ArrayMesh.new()
-	mesh.set("_surfaces", [dati["superficie"]])
+	mesh.set("_surfaces", [_senza_nome(parte, dati["superficie"]) if dati["strato"] == "pavimento" else dati["superficie"]])
 	var pezzo := MeshInstance3D.new()
 	pezzo.name = ("%s %s %d" % [parte, dati["strato"], i]).to_lower().replace(" ", "_")
 	pezzo.mesh = mesh
