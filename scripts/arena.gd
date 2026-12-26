@@ -715,6 +715,9 @@ func entra_in_campo() -> void:
 	if _modo_partita:
 		imposta_modalita(Modalita.scelta())
 		avvia_sfida()
+		# Il quadro di partita subito, non al primo giro: le scritte di prova dei comandi si disegnavano una volta prima di
+		# sparire, mai viste, e mandavano alla scheda 174 pagine di lettere nel fotogramma dell'ingresso.
+		_comandi.modalita_partita(tempo_scritto(), 1, 0)
 		if banco_scheda:
 			var banco := BancoScheda.new()
 			banco.arena = self
