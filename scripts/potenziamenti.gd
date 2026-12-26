@@ -260,19 +260,12 @@ func _rifai_l_aura(corpo: Node3D) -> void:
 		vecchia.queue_free()
 	if tipo == "":
 		return
-	var anello := MeshInstance3D.new()
+	# La pelle dell'attrezzatura, che con le sfere è già scaldata: con una sua, il primo che prendeva una sfera fermava il
+	# gioco nel browser tre secondi (26/12/2026).
+	var anello := Attrezzatura.pezzo(Attrezzatura.aura(tipo, (TIPI[tipo]["colore"] as Color)))
 	anello.name = "aura_potenziamento"
 	anello.set_meta("tipo", tipo)
-	var toro := TorusMesh.new()
-	toro.inner_radius = 0.55
-	toro.outer_radius = 0.68
-	toro.rings = 32
-	toro.ring_segments = 6
-	anello.mesh = toro
-	anello.scale = Vector3(1.0, 0.25, 1.0)
 	anello.position = Vector3(0, 0.06, 0)
-	anello.material_override = Muratura.acceso(TIPI[tipo]["colore"], 0.95)
-	anello.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	corpo.add_child(anello)
 
 

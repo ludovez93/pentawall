@@ -25,7 +25,8 @@ const LUCE_PAESE := {"cielo": "res://assets/cielo/cielo_paese.jpg", "sole": Vect
 ## `apertura`: la pianta è quella della palestra chiusa del 1999 e passa da `Apertura.apri`; le
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
 ## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei). `case_vuote`: dentro ai muri grossi non
-## c'è niente e da dentro non si vedono, quindi la camera ci può entrare (`Arena.case_vuote`). `giro`: come la girano gli avversari quando è piccola
+## c'è niente e da dentro non si vedono, quindi la camera ci può entrare (`Arena.case_vuote`). `campioni`: quanti per ogni punto, se non quelli del progetto (quattro): dove i triangoli
+## sono piccoli erano più di metà del costo per la scheda, e alla nitidezza del telefono due non si distinguono da quattro. `giro`: come la girano gli avversari quando è piccola
 ## (`Avversario.posti_di_ronda`).
 static var elenco: Array[Dictionary] = [
 	{"chiave": "palestra", "nome": "L’arena", "riga": "Gli spalti e la vasca in mezzo.", "cartella": "res://arene",
@@ -35,7 +36,7 @@ static var elenco: Array[Dictionary] = [
 	{"chiave": "alta", "nome": "Le terrazze", "riga": "Sei zone su cinque piani.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
 	{"chiave": "paese", "nome": "Il paese", "riga": "La piazza, i vicoli e i tetti.", "cartella": "res://arene",
-			"apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE, "case_vuote": true,
+			"apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE, "case_vuote": true, "campioni": Viewport.MSAA_2X,
 			"giro": {"addosso": 10.0, "duello": 3.0, "tregua": 12.0, "memoria": 2.0, "sfere": 6.0,
 					"in_mezzo": "PIAZZA, la piazza"}},
 ]

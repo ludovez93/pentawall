@@ -593,6 +593,15 @@ static func sfumato_fino() -> float:
 	return SFUMA_DA * _quanto_sfuma if not _sfumati.is_empty() else 0.0
 
 
+## I campioni per punto della mappa, finché ci si gioca: uscendo tornano quelli del progetto.
+func _regola_i_campioni(vista: Viewport) -> void:
+	var di_serie: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_4X)
+	var suoi: int = Mappe.dati(_mappa).get("campioni", di_serie)
+	if suoi != di_serie:
+		vista.msaa_3d = suoi as Viewport.MSAA
+		tree_exiting.connect(func() -> void: vista.msaa_3d = di_serie as Viewport.MSAA)
+
+
 ## Solo i muri grossi e dritti: dentro a una siepe o a un muretto la camera ci starebbe a metà.
 func _segna_le_case_vuote() -> void:
 	case_vuote.clear()
@@ -657,6 +666,7 @@ func _respiro() -> void:
 func entra_in_campo() -> void:
 	_in_preparazione = false
 	Resa.regola(get_viewport())
+	_regola_i_campioni(get_viewport())
 	if Posti.e_a_posti(_pianta):
 		Posti.non_da_lontano(self)
 	if not banco_scheda:
