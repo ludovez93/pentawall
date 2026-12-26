@@ -568,6 +568,24 @@ func _la_freccia() -> void:
 	_conta("controprova: in vista, né freccia né segnalino", comandi.dove_la_freccia() == Vector2.INF
 			and comandi.dove_il_segnalino() == Vector2.INF,
 			"freccia %s, segnalino %s" % [comandi.dove_la_freccia(), comandi.dove_il_segnalino()])
+	# E una scritta grande non copre il suo numero: ci si mette dove il numero sta proprio lì sotto.
+	var quadro: QuadroVisiera = comandi.get("_quadro")
+	var copriva := false
+	for pendenza in range(0, 40, 2):
+		tu.punta(Bandiere.giro_verso(davanti, b.dove(0)), float(pendenza))
+		await process_frame
+		var numero := tu.camera().unproject_position(cima)
+		comandi.annuncia("PRIMA LA BANDIERA 1")
+		if not quadro.ingombro().has_point(numero):
+			continue
+		copriva = true
+		# Qui l'arena è quella libera, e i comandi non sono «in partita»: glielo si chiede.
+		quadro.fai_posto(comandi._da_non_coprire())
+		_conta("una scritta grande non copre il numero della bandiera da prendere",
+				not quadro.ingombro().grow(10.0).has_point(tu.camera().unproject_position(cima)), str(quadro.ingombro()))
+		break
+	_conta("(la premessa: al suo posto lo copriva)", copriva)
+	comandi.annuncia("")
 	_arena.chiudi_sfida()
 	await process_frame
 	_conta("fuori dalla gara la freccia è spenta", comandi.dove_la_freccia() == Vector2.INF)

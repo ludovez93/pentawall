@@ -1023,8 +1023,7 @@ func _mettiti_alla_partenza(quale: int) -> void:
 	_giocatore.ferma()
 	_giocatore.punta(float(p["giro"]), PENDENZA_RICOMPARSA)
 	var dove := _giocatore.global_position
-	await _finche_c_e_il_mondo(dove)
-	if not is_inside_tree() or _partenza != quale or _gara:
+	if not await _finche_c_e_il_mondo(dove) or _partenza != quale or _gara:
 		return
 	if not _versi_di_partenza.has(quale):
 		_versi_di_partenza[quale] = _verso_con_aria(dove, float(p["giro"]))
@@ -1033,14 +1032,17 @@ func _mettiti_alla_partenza(quale: int) -> void:
 
 ## Appena l'arena arriva sullo schermo i solidi non sono ancora nella fisica: si aspetta che ci siano il pavimento e la rete
 ## di cammino, che si prepara per conto suo, sotto il conto alla rovescia: di solito un passo o due, al massimo due secondi.
-func _finche_c_e_il_mondo(dove: Vector3) -> void:
+## Falso se non è arrivato: dietro alla Home, dove l'arena si prepara ferma, il mondo non c'è, e una corsa provata a vuoto
+## direbbe che si passa dappertutto.
+func _finche_c_e_il_mondo(dove: Vector3) -> bool:
 	var sotto := PhysicsRayQueryParameters3D.create(dove + Vector3.UP, dove + Vector3.DOWN * 2.0, Strati.SOLIDO)
 	for tentativo in 120:
 		if Strada.c_e(self) and not get_world_3d().direct_space_state.intersect_ray(sotto).is_empty():
-			return
+			return true
 		await get_tree().physics_frame
 		if not is_inside_tree():
-			return
+			return false
+	return false
 
 
 ## I versi già trovati, per partenza: ricominciando non si ricercano.
@@ -2949,8 +2951,7 @@ func _mettiti_in_griglia(posto: int) -> void:
 	_giocatore.global_position = dove
 	_giocatore.ferma()
 	_giocatore.punta(Bandiere.giro_verso(dove, _bandiere.dove(0)), PENDENZA_RICOMPARSA)
-	await _finche_c_e_il_mondo(dove)
-	if is_inside_tree() and _gara and _sfida:
+	if await _finche_c_e_il_mondo(dove) and _gara and _sfida:
 		_giocatore.punta(Strada.primo_giro(self, dove, _bandiere.dove(0)), PENDENZA_RICOMPARSA)
 
 

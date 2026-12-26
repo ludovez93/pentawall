@@ -86,10 +86,10 @@ static func regola(p: Penna, x: float, y: float, colore: Color) -> void:
 	p.anello(x + 16.7, y + 27, 4, colore, 2.0)
 
 
-## In cima a un sotto-menù: la freccia per tornare e il titolo. `x` è dove comincia la colonna.
-static func testata(p: Penna, titolo: String, x: float, corpo: float, tinta: Color) -> void:
-	indietro(p, x - 14.0, 21, tinta)
-	p.scritta(titolo, x + 28.0, 53, corpo, Visiera.S_TITOLO)
+## In cima a un sotto-menù: il titolo. `x` è dove comincia la colonna. La freccia per tornare è un bottone a parte, sempre nello
+## stesso punto (`SchermataVisiera.posa_l_indietro`).
+static func testata(p: Penna, titolo: String, x: float, corpo: float) -> void:
+	p.scritta(titolo, x, 53, corpo, Visiera.S_TITOLO)
 
 
 ## «In arrivo», con la sua doppia riga davanti: finisce a `x1`.

@@ -3,7 +3,7 @@ extends SceneTree
 ## Scatti di quello che ha trovato il secondo critico (tappa 20, passo D), nel gioco vero e a misura di telefono.
 ##   godot --path . --resolution 874x402 --rendering-method mobile --rendering-driver vulkan --gpu-index 1
 ##       -s tools/scatti_critico.gd -- <cartella> <scena> [<scena> ...] [mappa=paese]
-## Le scene: `partenza`, `fine`, `dorata`, `freccia`.
+## Le scene: `partenza`, `fine`, `dorata`, `freccia`, `cerchio`, `rallentato`, `scritta`, `pari`, `menu`.
 
 var _cartella := ""
 var _arena: Arena
@@ -116,6 +116,119 @@ func _segui_la_freccia(quanto: float) -> void:
 		_comandi.set("_movimento", Vector2(0, -1.0 if absf(storto) < 0.6 else -0.4))
 		await process_frame
 	_comandi.set("_movimento", Vector2.ZERO)
+
+
+## «Mira al cerchio bianco», col cerchio in vista.
+func _scena_cerchio() -> void:
+	for quale in ["corri", "spara"]:
+		Preferenze.segna_visto(Consigli.chiave(Modalita.SCONTRO, quale))
+	await _parti(Modalita.SCONTRO)
+	_via_gli_altri()
+	await _secondi(1.2)
+	await _uno_che_attraversa()
+	await _secondi(0.5)
+	await _scatta("cerchio")
+
+
+func _uno_che_attraversa() -> void:
+	var bot := _arena.avversari()[0]
+	var tu := _arena.giocatore()
+	bot.set("_immunita", 0.0)
+	for r: Dictionary in _arena.get("_rinascite"):
+		tu.global_position = r["dove"]
+		tu.ferma()
+		tu.punta(_arena._verso_alla_ricomparsa(r), 0.0)
+		bot.global_position = tu.global_position - tu.global_transform.basis.z * 9.0 + tu.global_transform.basis.x * 0.6 - Vector3(0, 0.4, 0)
+		bot.rotation.y = tu.rotation.y - PI * 0.5
+		bot.velocity = tu.global_transform.basis.x * 5.0
+		await _secondi(0.2)
+		if _comandi.dove_il_segno() != Vector2.INF:
+			return
+
+
+## Rallentato da un altro: i secondi sotto l'orologio e l'anello ai piedi.
+func _scena_rallentato() -> void:
+	for quale in Consigli.di(Modalita.SCONTRO):
+		Preferenze.segna_visto(Consigli.chiave(Modalita.SCONTRO, quale))
+	await _parti(Modalita.SCONTRO)
+	_via_gli_altri()
+	var potenziamenti := _arena.get_node("potenziamenti") as Potenziamenti
+	potenziamenti._prendi(_arena.avversari()[2], potenziamenti._sfere.filter(func(s: Dictionary) -> bool: return s["tipo"] == "fulmine")[0])
+	await _secondi(0.6)
+	await _scatta("rallentato")
+
+
+## La scritta grande che finirebbe sul numero della bandiera, e quella che finirebbe sul cerchio.
+func _scena_scritta() -> void:
+	await _parti(Modalita.GARA)
+	_via_gli_altri()
+	var tu := _arena.giocatore()
+	var b := _arena.bandiere()
+	for k in 24:
+		var li := b.dove(0) + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 24.0) * 9.0
+		if Strada.ci_si_passa(_arena.get_world_3d().direct_space_state, li, b.dove(0)):
+			tu.global_position = li + Vector3(0, 0.4, 0)
+			break
+	var numero := b.dove(0) + Vector3(0, Bandiere.ALTA + 1.0, 0)
+	tu.punta(Strada.giro_verso(tu.global_position, numero), 6.0)
+	await _secondi(0.6)
+	var quadro: QuadroVisiera = _comandi.get("_quadro")
+	for pendenza in range(-10, 40):
+		tu.punta(Strada.giro_verso(tu.global_position, numero), float(pendenza))
+		await process_frame
+		_comandi.annuncia("TI HA COLPITO TORO")
+		if quadro.ingombro().grow(-12.0).has_point(tu.camera().unproject_position(numero)):
+			break
+	await _secondi(0.5)
+	await _scatta("scritta-e-numero")
+
+
+func _scena_pari() -> void:
+	await _parti(Modalita.SCONTRO)
+	_via_gli_altri()
+	_arena._righe_di(_arena.avversari()[0])["punti"] = 625
+	_arena._righe_di(_arena.avversari()[1])["punti"] = 625
+	_arena._righe_di(_arena.giocatore())["punti"] = 300
+	_arena.set("_tempo", 0.05)
+	await _finche(func() -> bool: return _comandi.fine_aperta())
+	await _secondi(1.8)
+	await _scatta("pari-punti")
+
+
+## I menù: il benvenuto, la Home della GARA senza «Cambia», e la freccia «indietro» in tre schermate.
+func _scena_menu() -> void:
+	_arena.queue_free()
+	Mappe.file = "user://scatti_critico_mappa.cfg"
+	var di_prima := Modalita.scelta()
+	Preferenze.segna_visto("benvenuto")
+	Modalita.scegli(Modalita.GARA)
+	var porta: Ingresso = load("res://scenes/ingresso.tscn").instantiate()
+	root.add_child(porta)
+	current_scene = porta
+	await _secondi(4.0)
+	await _scatta("menu-1-home-gara")
+	var casa := porta.home()
+	for nome: String in ["Sfide", "Personaggi"]:
+		casa.menu.emit(nome)
+		await _secondi(1.2)
+		await _scatta("menu-2-" + nome.to_lower())
+		porta.menu(nome).chiusa.emit()
+		await _secondi(0.8)
+	casa.modo_scelto.emit(Modalita.SCONTRO)
+	await _secondi(1.0)
+	casa.mappa.emit()
+	await _secondi(1.5)
+	await _scatta("menu-3-mappa")
+	porta.get("_scelta").chiusa.emit()
+	await _secondi(0.8)
+	var benvenuto := VisieraBenvenuto.new()
+	porta.add_child(benvenuto)
+	benvenuto.della_mappa("palestra")
+	benvenuto.apri()
+	casa.visible = false
+	await _secondi(0.8)
+	await _scatta("menu-4-benvenuto")
+	Modalita.scegli(di_prima)
 
 
 # ------------------------------------------------------------------ gli attrezzi

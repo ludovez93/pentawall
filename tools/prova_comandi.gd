@@ -732,6 +732,7 @@ func _si_mira_dai_bottoni() -> void:
 	await _il_colpo_in_canna_si_perde(fuoco, passo)
 	await _dai_bottoni_in_ogni_mano(passo)
 	_le_parole_del_gesto()
+	_le_scritte_fanno_posto()
 	_comandi.lancia(false)
 
 
@@ -827,6 +828,26 @@ func _dai_bottoni_in_ogni_mano(passo: Vector2) -> void:
 	Preferenze.applica()
 	await process_frame
 	await process_frame
+
+
+## Una scritta grande non copre quello che si sta seguendo: si sposta sotto al mirino, una volta sola, e solo se lì è libero.
+func _le_scritte_fanno_posto() -> void:
+	var quadro: QuadroVisiera = _comandi.get("_quadro")
+	_comandi.annuncia("BANDIERA 3 PRESA!")
+	var in_alto := quadro.ingombro()
+	var numero := Rect2(in_alto.get_center(), Vector2.ZERO).grow(30.0)
+	quadro.fai_posto([Rect2(in_alto.end + Vector2(200, 0), Vector2(20, 20))] as Array[Rect2])
+	_conta("(controprova: se non copre niente resta dov'è)", quadro.ingombro() == in_alto)
+	quadro.fai_posto([numero] as Array[Rect2])
+	var in_basso := quadro.ingombro()
+	var mirino := root.get_visible_rect().size * 0.5
+	_conta("una scritta grande sopra a un numero o al cerchio scende sotto al mirino", not in_basso.intersects(numero)
+			and in_basso.position.y > mirino.y and in_basso.size == in_alto.size, "%s da %s" % [in_basso, in_alto])
+	quadro.fai_posto([Rect2(in_basso.get_center(), Vector2.ZERO).grow(30.0)] as Array[Rect2])
+	_conta("e poi sta ferma", quadro.ingombro() == in_basso)
+	_comandi.annuncia("BANDIERA 4 PRESA!")
+	_conta("quella dopo ricomincia dal suo posto", quadro.ingombro().position.y == in_alto.position.y)
+	_comandi.annuncia("")
 
 
 ## Il gesto si dice in una riga, e ci sta: nel benvenuto larga quanto GIOCA, nel consiglio fra i due pollici, anche coi bottoni
@@ -980,6 +1001,17 @@ func _le_parole_della_fine() -> void:
 	_conta("SCONTRO: perché è finita, e chi ha vinto",
 			Esito.motivo(Modalita.SCONTRO, [tu, toro], 1) == "Tempo scaduto: hai più punti di tutti."
 			and Esito.motivo(Modalita.SCONTRO, [toro, tu], 2) == "Tempo scaduto: Toro ha più punti di tutti.")
+	# A pari punti non si dice che uno ne ha di più: si dice la regola, che è quella di `Arena.classifica`.
+	var pari := func(chi: Array) -> Array: return chi.map(func(n: String) -> Dictionary: return {"nome": n, "punti": 625, "tu": n == "TU"})
+	_conta("a pari punti dice chi vince e perché",
+			Esito.motivo(Modalita.SCONTRO, pari.call(["QUARZO", "BRACE"]), 3) == "Quarzo e Brace a pari punti: vince chi è entrato prima in campo."
+			and Esito.motivo(Modalita.SCONTRO, pari.call(["TU", "TORO"]), 1) == "A pari punti con Toro: vinci tu, sei entrato prima in campo."
+			and Esito.motivo(Modalita.SCONTRO, pari.call(["BRACE", "LAMPO", "TORO"]), 4) == "Brace e altri 2 a pari punti: vince chi è entrato prima in campo."
+			and Esito.motivo(Modalita.PALLA, pari.call(["QUARZO", "BRACE"]), 3, "LAMPO") == "Gol dorato di Lampo: a pari punti vince chi è entrato prima in campo.",
+			Esito.motivo(Modalita.SCONTRO, pari.call(["QUARZO", "BRACE"]), 3))
+	var motivi := Penna.new(_comandi.get("_disegno"), root.get_visible_rect().size.y / Visiera.ALTO)
+	var piu_larga := motivi.larga("Nebbia e Quarzo a pari punti: vince chi è entrato prima in campo.", 15, Visiera.S_DESCRIZIONE)
+	_conta("e ci sta nella schermata finale", piu_larga <= VisieraFine.C_COLPI - VisieraFine.X, "%.0f" % piu_larga)
 	_conta("PALLA: il gol dorato chiude, e se chi l'ha segnato non è primo si dice anche chi lo è",
 			Esito.motivo(Modalita.PALLA, [toro, tu], 2, "TORO") == "Gol dorato di Toro: partita finita."
 			and Esito.motivo(Modalita.PALLA, [tu, toro], 1, "TORO") == "Gol dorato di Toro: partita finita. Hai più punti di tutti.")

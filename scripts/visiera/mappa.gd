@@ -33,7 +33,7 @@ var _entrate := {}
 func _init() -> void:
 	super()
 	_nomi = foglio(_disegna_i_nomi)
-	_indietro = posa(BottoneVisiera.area("Indietro"), 426, 21, 44, 44)
+	_indietro = posa_l_indietro()
 	_indietro.pressed.connect(func() -> void: chiusa.emit())
 
 
@@ -105,7 +105,7 @@ func _righe(p: Penna) -> void:
 
 
 func _disegna(p: Penna) -> void:
-	SegniVisiera.testata(p, "SCEGLI LA MAPPA", X, 25, _indietro.tinta())
+	SegniVisiera.testata(p, "SCEGLI LA MAPPA", X, 25)
 	p.scritta(Modalita.parole()[_modo], X1, 53, 15, Visiera.S_DI_FIANCO, Visiera.ORO, Penna.DESTRA)
 	var k := _stretta()
 	for i in _mappe.size():

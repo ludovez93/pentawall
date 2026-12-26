@@ -34,7 +34,7 @@ var _foglio: Control
 
 func _init() -> void:
 	super()
-	_indietro = posa(BottoneVisiera.area("Indietro"), 48, 21, 44, 44)
+	_indietro = posa_l_indietro()
 	_indietro.pressed.connect(func() -> void: chiusa.emit())
 	for i in SCHIERA.size():
 		_bottoni.append(posa(BottoneVisiera.area(SCHIERA[i][1]), 0, 0, 0, 0))
@@ -68,7 +68,6 @@ func _x(x: float) -> float:
 
 func _disponi() -> void:
 	if _bottoni.size() == SCHIERA.size() and _si_dispone():
-		_indietro.posto.position.x = _x(X) - 14.0
 		for i in SCHIERA.size():
 			var mezzo := (93.0 if i < 2 else 44.0) * _stretta()
 			_bottoni[i].posto = Rect2(_x(SCHIERA[i][3]) - mezzo, 84.0, mezzo * 2.0, 290.0)
@@ -91,7 +90,7 @@ func _disegna(p: Penna) -> void:
 
 
 func _disegna_le_scritte(p: Penna) -> void:
-	SegniVisiera.testata(p, "PERSONAGGI", _x(X), 27, _indietro.tinta())
+	SegniVisiera.testata(p, "PERSONAGGI", maxf(_x(X), INDIETRO.end.x + 8.0 - scarto()), 27)
 	p.righe(_x(X), _x(X1), 325, Visiera.RIGA_SPENTA)
 	for i in SCHIERA.size():
 		var chi: Array = SCHIERA[i]

@@ -42,6 +42,8 @@ func _lavora() -> void:
 	await _gioca_prima_del_tempo()
 	await _la_scelta_della_mappa()
 	await _i_quattro_menu()
+	await _la_prima_partita()
+	await _la_freccia_indietro()
 	await _a_tutte_le_misure()
 	await _fino_a_sei_mappe()
 	await _le_mappe_lasciate_a_meta()
@@ -49,7 +51,7 @@ func _lavora() -> void:
 	for f in [Mappe.file, Preferenze.file]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	Modalita.scegli(modalita_di_prima)
-	_conta("le prove sono arrivate in fondo", _in_fondo == 9, "%d su 9" % _in_fondo)
+	_conta("le prove sono arrivate in fondo", _in_fondo == 11, "%d su 11" % _in_fondo)
 	print("\nINGRESSO: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
 
@@ -309,22 +311,28 @@ func _la_scelta_della_mappa() -> void:
 			and (arene[0] as Arena).mappa_aperta() == "alta", str(arene.size()))
 	_conta("la Home è sempre la stessa, non si è ricaricata", current_scene == porta)
 
-	# In GARA e nella PALLA si gioca sulla mappa di serie: la Home la mostra, e la scelta dice perché le altre no.
+	# In GARA e nella PALLA si gioca sulla mappa di serie: la Home la mostra, e «Cambia» non c'è (tappa 20, passo D: apriva un
+	# elenco con tre mappe spente su quattro).
 	for modo: String in ["Gara", "Palla"]:
 		await _tocca(casa, modo)
 		await _aspetta(0.6)
 		_conta("con la %s si va su L’arena, e si vede" % modo, casa.casco.mappa_mostrata() == "palestra" and Arena.mappa == "palestra"
 				and (await _testi(casa)).has(Modalita.RIGHE[Modalita.scelta()]) and Modalita.nome() == modo.to_upper())
-		await _tocca(casa, "Mappa")
-		await _aspetta(1.0)
-		testi = await _testi(scelta)
-		_conta("e nella scelta le altre dicono perché no", testi.count("Per ora qui si gioca solo lo Scontro.") == Mappe.pronte().size() - 1
-				and testi.has(modo), str(testi))
-		await _tocca(scelta, "La fiera")
-		_conta("e toccate non rispondono", scelta.mappa_scelta() == "palestra" and scelta.casco.mappa_mostrata() == "palestra"
-				and Mappe.scelta() == "alta", Mappe.scelta())
-		await _tocca(scelta, "Indietro")
-		await _aspetta(0.6)
+		testi = await _testi(casa)
+		_conta("la mappa è una sola, e «Cambia» non c'è", casa.bottone("Mappa") == null and not testi.has("Cambia") and testi.has("L’arena"), str(testi))
+		await _tocca_qui(Vector2(700, 200))
+		await _tocca_qui(Vector2(210, 215))
+		await _aspetta(0.4)
+		_conta("e toccando lì, o la visiera, non si apre niente", casa.visible and not scelta.visible)
+	# Se un giorno la GARA si giocasse su due mappe su cinque, la scelta tornerebbe, con le altre spente e il loro perché.
+	scelta.prepara("palestra", Modalita.GARA)
+	scelta.apri()
+	await _aspetta(1.0)
+	testi = await _testi(scelta)
+	_conta("nella scelta, dove non si gioca c'è scritto perché", testi.count("Per ora qui si gioca solo lo Scontro.") == Mappe.pronte().size() - 1, str(testi))
+	await _tocca(scelta, "La fiera")
+	_conta("e toccate non rispondono", scelta.mappa_scelta() == "palestra" and Mappe.scelta() == "alta", Mappe.scelta())
+	scelta.chiudi()
 	_conta("la mappa scelta per lo Scontro resta salvata", Mappe.scelta() == "alta")
 	await _tocca(casa, "Scontro")
 	await _aspetta(0.6)
@@ -345,6 +353,60 @@ func _la_scelta_della_mappa() -> void:
 	_conta("usciti dalla partita la Home ha ancora Le terrazze, riletta dal telefono", porta.home().mappa_mostrata() == "alta"
 			and Mappe.scelta() == "alta")
 	await _pronta(porta)
+	_in_fondo += 1
+
+
+## Entrando dalla Home, com'è sul telefono, chi comincia guarda una strada vera. L'arena si prepara dietro alla Home, dove il
+## mondo non c'è ancora: il verso trovato là non vale.
+func _la_prima_partita() -> void:
+	Mappe.scegli("palestra")
+	Modalita.scegli(Modalita.SCONTRO)
+	var porta := await _apri()
+	await _pronta(porta)
+	# Si resta un poco sulla Home, come chi legge.
+	await _aspetta(3.0)
+	await _tocca(porta.home(), "GIOCA")
+	_conta("(la premessa: si gioca)", current_scene is Arena)
+	if not (current_scene is Arena):
+		return
+	await _aspetta(1.5)
+	var tu := (current_scene as Arena).giocatore()
+	var corsa := Strada.quanto_si_corre(tu, tu.global_position, -tu.global_transform.basis.z, 8.0)
+	_conta("entrando dalla Home si guarda una strada vera, non il varco finto", corsa >= 7.9,
+			"%.1f m a %.0f°" % [corsa, rad_to_deg(tu.rotation.y)])
+	(current_scene as Arena).torna_all_ingresso()
+	await _la_porta()
+	_in_fondo += 1
+
+
+## «Indietro» è sempre nello stesso punto dello schermo, qualunque sia la schermata.
+func _la_freccia_indietro() -> void:
+	var porta := await _apri()
+	var casa := porta.home()
+	var posti := {}
+	await _tocca(casa, "Mappa")
+	await _aspetta(0.6)
+	posti["la mappa"] = porta.get("_scelta").bottone("Indietro").get_global_rect()
+	await _tocca(porta.get("_scelta"), "Indietro")
+	await _aspetta(0.6)
+	for quale in VisieraHome.MENU:
+		await _tocca(casa, quale)
+		await _aspetta(0.6)
+		posti[quale] = porta.menu(quale).bottone("Indietro").get_global_rect()
+		await _tocca(porta.menu(quale), "Indietro")
+		await _aspetta(0.6)
+	await _tocca(casa, "Impostazioni")
+	await _aspetta(0.6)
+	var i: VisieraImpostazioni = porta.get("_impostazioni")
+	posti["le impostazioni"] = i.bottone("Indietro").get_global_rect()
+	await _tocca(i, "Informazioni")
+	await _tocca(i, "Leggi")
+	await _aspetta(0.6)
+	posti["le licenze"] = i.licenze().bottone("Indietro").get_global_rect()
+	var diversi := {}
+	for r: Rect2 in posti.values():
+		diversi[r.position.snappedf(0.1)] = true
+	_conta("la freccia «indietro» sta nello stesso punto in tutte e %d le schermate" % posti.size(), posti.size() == 7 and diversi.size() == 1, str(posti))
 	_in_fondo += 1
 
 

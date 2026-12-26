@@ -114,6 +114,11 @@ static func per(modo: int) -> String:
 	return scelta() if (dati(scelta())["modi"] as Array).has(modo) else DI_SERIE
 
 
+## C'è da scegliere: in `modo` si gioca su più di una mappa.
+static func da_scegliere(modo: int) -> bool:
+	return pronte().filter(func(chiave: String) -> bool: return ci_si_gioca(chiave, modo)).size() > 1
+
+
 static func ci_si_gioca(chiave: String, modo: int) -> bool:
 	return (dati(chiave)["modi"] as Array).has(modo)
 

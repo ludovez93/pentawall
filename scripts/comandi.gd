@@ -136,7 +136,7 @@ const MARGINE_FRECCIA := 110.0
 ## sopra il consiglio.
 const RIQUADRO_FRECCIA := Vector2(186, 84)
 ## In su c'è meno posto: fra l'annuncio e il mirino.
-const FRECCIA_IN_SU := 54.0
+const FRECCIA_IN_SU := 50.0
 ## Di quanti punti di schermo l'etichetta parte sopra il colpo: grande (tappa 11), la
 ## scritta coprirebbe chi l'ha preso.
 const ALZA_ETICHETTE := 70.0
@@ -211,6 +211,8 @@ func _process(delta: float) -> void:
 		_guizzo_schivata = maxf(_guizzo_schivata - delta, 0.0)
 		_tasto_schivata.scale = Vector2.ONE * (1.0
 				+ (GUIZZO_SCHIVATA - 1.0) * sin(PI * _guizzo_schivata / DURATA_GUIZZO))
+	if _in_partita and not _in_festa:
+		_quadro.fai_posto(_da_non_coprire())
 	_muovi_le_etichette(delta)
 	var voluto := 1.0 if _segno_punto != Vector3.INF and _segno_chi == _segno_visto else 0.0
 	_segno_quota = move_toward(_segno_quota, voluto,
@@ -525,6 +527,34 @@ func _zittisci_i_nomi_sotto(camera: Camera3D) -> void:
 			if scritta.intersects(nome):
 				avversario.zittisci_il_nome(NOME_SOTTO_UNA_SCRITTA)
 				break
+
+
+## Quello che si sta seguendo con gli occhi, e una scritta grande non deve coprire: il cerchio dell'anticipo, il numero della
+## tua bandiera (nel mondo, o nel suo segnalino) e la freccia.
+func _da_non_coprire() -> Array[Rect2]:
+	var cose: Array[Rect2] = []
+	var cerchio := dove_il_segno()
+	if cerchio != Vector2.INF:
+		cose.append(Rect2(cerchio, Vector2.ZERO).grow(SEGNO_RAGGIO + 6.0))
+	if _freccia_meta == Vector3.INF:
+		return cose
+	var freccia_ := dove_la_freccia()
+	if freccia_ != Vector2.INF and not is_nan(_freccia_giro):
+		cose.append(Rect2(freccia_, Vector2.ZERO).grow(30.0))
+	var segnalino := dove_il_segnalino()
+	if segnalino != Vector2.INF:
+		cose.append(Rect2(segnalino - Vector2(0, 46.0), Vector2.ZERO).grow(30.0))
+	var camera := get_viewport().get_camera_3d()
+	if not _freccia_coperta and _freccia_testo.is_valid_int() and camera != null and not camera.is_position_behind(_freccia_meta):
+		# Il numero sull'asta è alto un metro e sessanta: quanto prende sullo schermo dipende da quanto è lontano.
+		var alto := NUMERO_ALTO * _disegno.size.y * 0.5 / tan(deg_to_rad(camera.fov) * 0.5) \
+				/ maxf(camera.global_position.distance_to(_freccia_meta), 1.0)
+		cose.append(Rect2(camera.unproject_position(_freccia_meta), Vector2.ZERO).grow(alto * 0.5 + 4.0))
+	return cose
+
+
+## Quanto è alto, in metri, il numero in cima all'asta (`Bandiere._asta`).
+const NUMERO_ALTO := 1.6
 
 
 ## Il posto che si prendono le scritte al centro (l'annuncio, o la parola grande): un rettangolo vuoto

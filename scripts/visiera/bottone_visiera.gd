@@ -12,6 +12,8 @@ var d_oro := false
 var nudo := false
 ## Sta sul casco e non sulla colonna: su uno schermo stretto si sposta con lui.
 var sul_casco := false
+## La freccia «indietro»: sta sempre nello stesso punto dello schermo e si disegna da sé (`SchermataVisiera.posa_l_indietro`).
+var indietro := false
 ## Il posto in punti del disegno, e se segue il bordo destro: li usa `SchermataVisiera`.
 var posto := Rect2()
 var _u := 1.0
@@ -58,6 +60,12 @@ func metti(dove: Rect2, unita: float) -> void:
 
 
 func _draw() -> void:
+	if indietro:
+		var q := Penna.new(self, _u)
+		q.tondo(22, 22, 19, Color(Visiera.GOMMA, 0.72))
+		SegniVisiera.indietro(q, 0, 0, tinta())
+		q.posa()
+		return
 	if nudo:
 		return
 	var p := Penna.new(self, _u)

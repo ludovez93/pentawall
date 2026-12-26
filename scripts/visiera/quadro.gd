@@ -15,6 +15,9 @@ const ANNUNCIO_ALTO := 42.0
 ## Con la seconda riga, che spiega.
 const ANNUNCIO_CON_DETTAGLIO := 60.0
 const VITA_ANNUNCIO := 1.6
+## **Quando sotto alla scritta c'è qualcosa che si sta seguendo** — il numero della bandiera da prendere, il cerchio
+## dell'anticipo, la freccia — la scritta scende di tanto, sotto al mirino (tappa 20, passo D). Una volta sola per scritta.
+const PIU_IN_BASSO := 136.0
 const ENTRA := 0.12
 const ESCE := 0.20
 ## La parola grande: la riga di base, e quanto dura.
@@ -55,6 +58,8 @@ var _dettaglio := ""
 var _vita_grande := 0.0
 var _durata_grande := 0.0
 var _corpo_grande := PAROLA_CORPO
+var _sceso := 0.0
+var _spostata := false
 var _consiglio: Control
 var _consigliato: Array = []
 var _vita_fatto := 0.0
@@ -142,6 +147,7 @@ func testo_della_notizia() -> String:
 func annuncia(testo: String, durata := VITA_ANNUNCIO, dettaglio := "") -> void:
 	_testo = testo
 	_dettaglio_testo = dettaglio
+	_rimetti_in_alto()
 	_vita_testo = durata if testo != "" else 0.0
 	_durata_testo = durata
 	_annuncio.visible = testo != ""
@@ -153,6 +159,7 @@ func annuncia(testo: String, durata := VITA_ANNUNCIO, dettaglio := "") -> void:
 func parola(testo: String, dettaglio := "", durata := 1.5, del_podio := false) -> void:
 	_grande = testo
 	_dettaglio = dettaglio
+	_rimetti_in_alto()
 	_vita_grande = durata if testo != "" else 0.0
 	_durata_grande = durata
 	_corpo_grande = PAROLA_DEL_PODIO if del_podio else PAROLA_CORPO
@@ -204,8 +211,38 @@ func parola_grande() -> String:
 	return _grande if _vita_grande > 0.0 else ""
 
 
+## Quello che la scritta al centro non deve coprire, in riquadri dello schermo. Se lo copre e sotto al mirino è libero,
+## ci va lei.
+func fai_posto(cose: Array[Rect2]) -> void:
+	if _spostata or cose.is_empty():
+		return
+	var qui := ingombro()
+	if not qui.has_area() or not cose.any(func(r: Rect2) -> bool: return r.intersects(qui)):
+		return
+	var li := Rect2(qui.position + Vector2(0, PIU_IN_BASSO * _u), qui.size)
+	if cose.any(func(r: Rect2) -> bool: return r.intersects(li)):
+		return
+	_spostata = true
+	_sceso = PIU_IN_BASSO
+	_annuncio.position.y = _sceso * _u
+	_parola.position.y = _sceso * _u
+
+
+func _rimetti_in_alto() -> void:
+	_spostata = false
+	_sceso = 0.0
+	_annuncio.position.y = 0.0
+	_parola.position.y = 0.0
+
+
 ## Il posto che si prendono le scritte al centro, sullo schermo: vuoto se non ce ne sono.
 func ingombro() -> Rect2:
+	var posto := _ingombro_in_alto()
+	posto.position.y += _sceso * _u
+	return posto
+
+
+func _ingombro_in_alto() -> Rect2:
 	var p := Penna.new(self, _u)
 	if parola_grande() != "":
 		var w := maxf(p.larga(_grande, _corpo_grande, Visiera.S_TITOLO), p.larga(_dettaglio, 15, Visiera.S_NOME)) + 16.0

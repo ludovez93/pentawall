@@ -35,7 +35,7 @@ var _per := Vector2.ZERO
 func _init() -> void:
 	super()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_indietro = posa(BottoneVisiera.area("Indietro"), 236, 21, 44, 44)
+	_indietro = posa_l_indietro()
 	_indietro.pressed.connect(func() -> void: chiusa.emit())
 	_finestra = Control.new()
 	_finestra.clip_contents = true
@@ -183,7 +183,7 @@ func _righe(p: Penna) -> void:
 
 
 func _disegna(p: Penna) -> void:
-	SegniVisiera.testata(p, "LICENZE", X, 27, _indietro.tinta())
+	SegniVisiera.testata(p, "LICENZE", X, 27)
 
 
 func _disegna_il_blocco(i: int, pezzo: Control) -> void:

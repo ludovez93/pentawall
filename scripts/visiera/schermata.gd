@@ -126,6 +126,17 @@ func posa(bottone: BottoneVisiera, x: float, y: float, w: float, h: float) -> Bo
 	return bottone
 
 
+## **La freccia «indietro» sta sempre nello stesso punto**, in alto a sinistra, qualunque sia la schermata (tappa 20, passo D:
+## stava in tre posti diversi). Non segue né la colonna né il casco, e sopra al casco si legge perché ha il suo tondo scuro.
+const INDIETRO := Rect2(48, 21, 44, 44)
+
+
+func posa_l_indietro() -> BottoneVisiera:
+	var b := BottoneVisiera.area("Indietro")
+	b.indietro = true
+	return posa(b, INDIETRO.position.x, INDIETRO.position.y, INDIETRO.size.x, INDIETRO.size.y)
+
+
 ## Un cursore: `x`, `y` e `w` sono quelli del disegno, da dove comincia il meno a dove finisce il più.
 func posa_cursore(cursore: CursoreVisiera, x: float, y: float, w: float) -> CursoreVisiera:
 	cursore.posto = Rect2(x - CursoreVisiera.MARGINE, y, w + 2.0 * CursoreVisiera.MARGINE, CursoreVisiera.ALTO)
@@ -289,6 +300,8 @@ func _disponi() -> void:
 		if figlio is BottoneVisiera or figlio is CursoreVisiera:
 			var dove: Rect2 = figlio.posto
 			var x := minf(via, 0.0) - _casco_ora if figlio is BottoneVisiera and figlio.sul_casco else via + _colonna_dx
+			if figlio is BottoneVisiera and figlio.indietro:
+				x = 0.0
 			var riquadro := Rect2((dove.position + Vector2(x, 0.0)) * _u, dove.size * _u)
 			(figlio as Control).modulate.a = _colonna_alfa
 			if (figlio as Control).size.is_equal_approx(riquadro.size):

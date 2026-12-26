@@ -171,6 +171,20 @@ jobs:
           # dopo le sei; l'arco disegnato e' la strada vera; gli avversari segnano.
           "$GODOT" --headless --path . -s tools/prova_palla.gd
 
+      - name: Collauda quello che ha trovato il critico
+        run: |
+          set -euo pipefail
+          # La tappa 20, passo D: dopo la fine le dita che battono non fanno ripartire niente; da
+          # ogni partenza e ricomparsa si corre dritto per otto metri; la freccia seguita da sola
+          # porta alla bandiera e alla porta; i consigli arrivano quando servono e non restano.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_fine.gd -- volte=6
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_consigli.gd
+          for mappa in palestra piana alta paese; do
+            "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_partenze.gd -- mappa=$mappa
+          done
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_freccia.gd
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_freccia.gd -- mappa=paese
+
       - name: Collauda il duello
         run: |
           set -euo pipefail

@@ -67,7 +67,7 @@ func _init() -> void:
 	for i in SEZIONI.size():
 		_parole.append(posa(BottoneVisiera.area(SEZIONI[i]), X, 78, 0, 0))
 		_parole[i].pressed.connect(func() -> void: apri_sezione(i))
-	_indietro = posa(BottoneVisiera.area("Indietro"), 236, 21, 44, 44)
+	_indietro = posa_l_indietro()
 	_indietro.pressed.connect(func() -> void: chiusa.emit())
 	_fai_i_comandi()
 	_fai_l_audio()
@@ -240,7 +240,7 @@ func _righe(p: Penna) -> void:
 
 
 func _disegna(p: Penna) -> void:
-	SegniVisiera.testata(p, "IMPOSTAZIONI", X, 27, _indietro.tinta())
+	SegniVisiera.testata(p, "IMPOSTAZIONI", X, 27)
 	match _fila.scelta:
 		0: _disegna_i_comandi(p)
 		1: _disegna_l_audio(p)

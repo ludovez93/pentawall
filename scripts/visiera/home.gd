@@ -21,6 +21,7 @@ var _parole: Array[BottoneVisiera] = []
 var _menu: Array[BottoneVisiera] = []
 var _x_menu: Array[float] = []
 var _bottone_mappa: BottoneVisiera
+var _visiera: BottoneVisiera
 var _bottone_regola: BottoneVisiera
 var _mappa := ""
 
@@ -37,10 +38,10 @@ func _init() -> void:
 	_bottone_regola.pressed.connect(func() -> void: impostazioni.emit())
 	_bottone_mappa = posa(BottoneVisiera.area("Mappa"), X, 177, X1 - X, 46)
 	_bottone_mappa.pressed.connect(func() -> void: mappa.emit())
-	var visiera := BottoneVisiera.area("Visiera")
-	visiera.sul_casco = true
+	_visiera = BottoneVisiera.area("Visiera")
+	_visiera.sul_casco = true
 	var r := CascoVisiera.RIFLESSO
-	posa(visiera, r.position.x, r.position.y, r.size.x, r.size.y).pressed.connect(func() -> void: mappa.emit())
+	posa(_visiera, r.position.x, r.position.y, r.size.x, r.size.y).pressed.connect(func() -> void: mappa.emit())
 	for i in MENU.size():
 		_menu.append(posa(BottoneVisiera.area(MENU[i]), X, 231, 0, 0))
 		_menu[i].pressed.connect(func() -> void: menu.emit(MENU[i]))
@@ -55,6 +56,9 @@ func mostra(quale: String) -> void:
 	else:
 		cambia_mappa(quale)
 	_mappa = quale
+	# Dove la mappa è una sola (GARA e PALLA) non c'è niente da cambiare: apriva un elenco con tre mappe spente su quattro.
+	for b: BottoneVisiera in [_bottone_mappa, _visiera]:
+		b.visible = Mappe.da_scegliere(Modalita.scelta())
 	_disponi()
 	ridisegna()
 
@@ -99,8 +103,9 @@ func _disegna(p: Penna) -> void:
 		p.scritta(String(dati["nome"]), X, 199, 20, Visiera.S_NOME)
 		p.scritta(String(dati.get("riga", "")), X, 216, 13.5, Visiera.S_DESCRIZIONE, Visiera.SPENTA)
 	var tinta := _bottone_mappa.tinta()
-	p.scritta("Cambia", 794, 204.5, 13.5, Visiera.S_PICCOLA, tinta, Penna.DESTRA)
-	SegniVisiera.avanti(p, 798, 205, tinta)
+	if _bottone_mappa.visible:
+		p.scritta("Cambia", 794, 204.5, 13.5, Visiera.S_PICCOLA, tinta, Penna.DESTRA)
+		SegniVisiera.avanti(p, 798, 205, tinta)
 	for i in _x_menu.size():
 		tinta = _menu[i].tinta()
 		SegniVisiera.menu(p, MENU[i], _x_menu[i], 235, tinta)

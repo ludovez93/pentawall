@@ -21,7 +21,7 @@ func _init(titolo_: String, riga_: String) -> void:
 	super()
 	titolo = titolo_
 	riga = riga_
-	_indietro = posa(BottoneVisiera.area("Indietro"), 236, 21, 44, 44)
+	_indietro = posa_l_indietro()
 	_indietro.pressed.connect(func() -> void: chiusa.emit())
 
 
@@ -36,7 +36,7 @@ func _righe(p: Penna) -> void:
 
 
 func _disegna(p: Penna) -> void:
-	SegniVisiera.testata(p, titolo, X, 27, _indietro.tinta())
+	SegniVisiera.testata(p, titolo, X, 27)
 	p.scritta(riga, X, 104, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
 	for i in 3:
 		_colonna(p, i, X + i * PASSO)
