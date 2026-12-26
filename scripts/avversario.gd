@@ -1468,7 +1468,7 @@ func _aggiorna_i_contorni() -> void:
 		var materiale: StandardMaterial3D = contorno["materiale"]
 		materiale.z_clip_scale = dietro
 		materiale.grow_amount = spessore * float(contorno["quota"])
-		materiale.albedo_color.a = quanto
+		materiale.albedo_color.a = Disegno.velo(Color(materiale.albedo_color, quanto)).a
 		# Oltre la portata il guscio **si spegne**, non resta trasparente: un guscio
 		# trasparente la scheda video lo disegna lo stesso, e sono due copie del corpo
 		# intero per ogni avversario lontano.

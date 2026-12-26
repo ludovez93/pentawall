@@ -982,7 +982,8 @@ func _ambiente() -> void:
 	_mondo = WorldEnvironment.new()
 	var ambiente := Environment.new()
 	ambiente.glow_enabled = true
-	ambiente.glow_intensity = 1.1
+	# Nell'app il bagliore si somma alla luce e non al colore: alla stessa forza l'alone sui fondi scuri è il doppio.
+	ambiente.glow_intensity = 0.55 if Disegno.lineare() else 1.1
 	# Sopra questa soglia ci va **solo il dardo**: è la regola che tiene insieme
 	# «arena satura» e «dardo sempre leggibile».
 	ambiente.glow_hdr_threshold = 1.0
@@ -3494,4 +3495,4 @@ func _respiro_degli_anelli(delta: float) -> void:
 		var quanto := 1.0 - _vita_anelli[i] / VITA_ANELLO
 		anello.scale = Vector3.ONE * (0.5 + quanto * 2.9)
 		var materiale: StandardMaterial3D = anello.material_override
-		materiale.albedo_color.a = 0.95 * (1.0 - quanto)
+		materiale.albedo_color.a = Disegno.velo(Color(NEON_SPONDA, 0.95 * (1.0 - quanto))).a

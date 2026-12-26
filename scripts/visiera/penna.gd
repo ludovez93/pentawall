@@ -65,7 +65,7 @@ func posa() -> void:
 					tela.draw_string(voce["font"], s[0], s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, voce["corpo"], s[2])
 				elif s[3]:
 					tela.draw_string_outline(voce["font"], s[0], s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, voce["corpo"],
-							alone, Color(0, 0, 0, 0.62 * (s[2] as Color).a))
+							alone, Color(0, 0, 0, 0.85 * (s[2] as Color).a))
 	_scritte.clear()
 
 

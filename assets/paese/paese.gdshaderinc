@@ -11,6 +11,8 @@
 //
 // Colori come si vedono (sRGB): il prodotto di fotografia, tinta e luce si fa così, e in lineare ci passa solo la curva.
 // `FORTE` la stampa `componi_s1.py`: quanta luce sta nel bianco dell'immagine (3) per quanta tinta sta nel bianco del vertice.
+#include "res://assets/disegno.gdshaderinc"
+
 const float FORTE = 1.8948;
 const vec3 ARIA = vec3(0.50, 0.62, 0.80);
 varying float aria; // quanta ce n'è in mezzo

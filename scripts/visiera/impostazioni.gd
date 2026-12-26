@@ -196,6 +196,9 @@ func _tocco_sulla_versione() -> void:
 	_tocchi += 1
 	if attrezzo.get_connections().is_empty():
 		_tocchi = 0
+	# Nell'app gli stessi cinque tocchi accendono i numeri della sonda sullo schermo, dalla partita dopo.
+	if _tocchi == TOCCHI_PER_APRIRE and Sonda.nell_app:
+		Sonda.a_schermo = true
 	apri_sezione(4)
 
 
@@ -370,6 +373,8 @@ func _a_ogni_fotogramma(delta: float) -> void:
 
 ## La pubblicazione la conosce solo la pagina: `versione.txt` lo scrive la lavorazione accanto al gioco.
 func _leggi_la_pubblicazione() -> void:
+	if Sonda.nell_app:
+		_pubblicazione = Sonda.pubblicazione()
 	if _pubblicazione != "" or not OS.has_feature("web"):
 		return
 	JavaScriptBridge.eval("""

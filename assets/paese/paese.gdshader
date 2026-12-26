@@ -5,5 +5,5 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 #include "res://assets/paese/paese_muri.gdshaderinc"
 
 void fragment() {
-	ALBEDO = muro(COLOR.rgb);
+	ALBEDO = COME_SI_VEDE(muro(COLOR.rgb));
 }

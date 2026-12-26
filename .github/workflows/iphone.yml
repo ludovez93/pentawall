@@ -3,14 +3,14 @@
 # Perche' esiste: iOS non si compila da Windows, e' una restrizione di Apple.
 # Qui si compila su macOS in cloud (gratuito sui repository pubblici) e si
 # consegna un .ipa NON FIRMATO: la firma la mette Sideloadly sul PC di casa,
-# con l'Apple ID di Ludovico. Nessun account da sviluppatore a pagamento.
+# con un Apple ID normale. Nessun account da sviluppatore a pagamento.
 #
 # Il risultato si scarica dalla pagina della lavorazione, voce "Artifacts".
 
 name: iPhone
 
 # Quando parte. Finche' si prova dal browser, l'.ipa serve solo quando lo si
-# chiede: girare a ogni push vuol dire costruire 27 MB che nessuno scarica.
+# chiede: girare a ogni push vuol dire costruire un'app che nessuno scarica.
 # Resta pero' la guardia della catena verso lo store, e le sue trappole non
 # stanno nel codice del gioco (quello lo collauda la lavorazione Web): stanno
 # nelle impostazioni del progetto, nel preset di esportazione e qui dentro.
@@ -24,26 +24,42 @@ on:
       - 'export_presets.cfg'
       - '.github/workflows/iphone.yml'
 
+permissions:
+  contents: read
+  actions: read
+
 env:
   GODOT_VERSION: "4.7.2"
   NOME_BINARIO: "pentawall"
 
+# **Due specie di macchina** (tappa 22). Il 25 e il 26/12/2026 il lavoro e' caduto dopo un quarto d'ora senza mai
+# partire: GitHub non aveva Mac con processore Apple liberi («The job was not acquired by Runner of type hosted»).
+# Allora: prima il Mac con processore Apple; se nessuno risponde, quello con processore Intel, che sta in un altro
+# gruppo di macchine e compila la stessa app. Se il primo e' partito e si e' rotto qualcosa, il secondo non riprova:
+# e' un guasto nostro. L'ultimo lavoro dice in chiaro com'e' andata.
 jobs:
-  ipa:
-    name: App per iPhone (non firmata)
-    runs-on: macos-latest
+  apple:
+    name: App per iPhone, su Mac Apple
+    runs-on: macos-26
     timeout-minutes: 45
-
-    steps:
+    steps: &passi
       - name: Prendi il codice
         uses: actions/checkout@v5
+
+      - name: Che macchina e'
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Scarica Godot e i modelli di esportazione
         run: |
           set -euo pipefail
           BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
-          curl -fsSL -o godot.zip   "$BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
-          curl -fsSL -o modelli.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -fsSL --retry 4 -o godot.zip   "$BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -fsSL --retry 4 -o modelli.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           unzip -q godot.zip
           unzip -q modelli.tpz
           DEST="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
@@ -63,18 +79,30 @@ jobs:
           "$GODOT" --headless --path . --import
           test -d .godot
 
-      - name: Collauda la balistica
+      - name: Collauda la balistica e l'app
         run: |
           set -euo pipefail
           # La riflessione a cinque muri e' il codice piu' riusato del progetto:
           # se si rompe, non ha senso costruire l'app. Venti controlli, un secondo.
           "$GODOT" --headless --path . -s tools/prova_balistica.gd
+          # Il disegno, il preset e la sonda dell'app: quello che nella pagina web non si vede.
+          "$GODOT" --headless --path . -s tools/prova_app.gd
 
       - name: Esporta il progetto Xcode
         run: |
           set -euo pipefail
+          # Quale pubblicazione e': la leggono la sonda e Impostazioni, Informazioni.
+          printf '%s\n' "$GITHUB_SHA" > versione.txt
+          # Nel pacchetto niente nomi di persona: ce n'e' uno in una nota della gara, e nel file non si tocca perche' la sua
+          # impronta sta nel vestito cotto dell'arena (`VestitoArena.impronta`). Si toglie qui, a collaudi fatti.
+          perl -pi -e 's/ approvato da \w+ \(/ approvato (/' arene/palestra_gara.json
+          python3 -m json.tool arene/palestra_gara.json > /dev/null
           mkdir -p build/ios
-          "$GODOT" --headless --path . --export-debug "iOS" "$PWD/build/ios/${NOME_BINARIO}.ipa"
+          # Di rilascio, non di prova: in debug i fotogrammi mentono.
+          # `shader_baker/enabled` resta spento (letto nel sorgente di 4.7.2): cuocerebbe gli shader del motore e i materiali
+          # salvati in un file, non i nostri, che nascono dal codice; e lavora solo con una finestra vera e l'editor in
+          # Mobile. Senza finestra qui non si appende niente. Si riapre se sul telefono la prima apertura risulta lunga.
+          "$GODOT" --headless --path . --export-release "iOS" "$PWD/build/ios/${NOME_BINARIO}.ipa"
           test -d "build/ios/${NOME_BINARIO}.xcodeproj"
 
       - name: Compila con Xcode, senza firma
@@ -89,7 +117,7 @@ jobs:
           xcodebuild \
             -project "${NOME_BINARIO}.xcodeproj" \
             -scheme "$SCHEMA" \
-            -configuration Debug \
+            -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath ./dd \
             CODE_SIGN_IDENTITY="" \
@@ -104,6 +132,14 @@ jobs:
           APP="$(find build/ios/dd/Build/Products -maxdepth 2 -name '*.app' -type d | head -1)"
           test -n "$APP"
           echo "app compilata: $APP"
+          # L'app che esce e' quella che si voleva: per il telefono, di rilascio, orizzontale, coi numeri leggibili da File.
+          case "$APP" in *Release-iphoneos*) ;; *) echo "NO: non e' la versione di rilascio"; exit 1;; esac
+          leggi() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist"; }
+          test "$(leggi CFBundleDisplayName)" = "PENTAWALL"
+          test "$(leggi UIFileSharingEnabled)" = "true"
+          test "$(leggi LSSupportsOpeningDocumentsInPlace)" = "true"
+          if leggi UISupportedInterfaceOrientations | grep -q Portrait; then echo "NO: l'app gira in verticale"; exit 1; fi
+          lipo -info "$APP/$(leggi CFBundleExecutable)"
           rm -rf build/Payload
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
@@ -118,3 +154,64 @@ jobs:
           path: build/*.ipa
           if-no-files-found: error
           retention-days: 30
+
+  # Il lavoro mai partito GitHub lo segna «cancelled», senza macchina (`runner_id` 0) e senza passi: letto sui due caduti.
+  # Uno annullato a mano mentre aspettava e' uguale, ma dura meno: sotto i dieci minuti non si riprova.
+  perche:
+    name: Il Mac Apple e' partito?
+    needs: apple
+    if: ${{ always() && needs.apple.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mai_partito: ${{ steps.guarda.outputs.mai_partito }}
+    steps:
+      - id: guarda
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          MAI="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --jq '
+            [.jobs[] | select(.name | endswith("su Mac Apple"))
+              | select(((.runner_id // 0) == 0) and ((.steps | length) == 0)
+                and (((.completed_at | fromdate) - (.started_at | fromdate)) > 600))] | length')"
+          if [ "$MAI" = "1" ]; then
+            echo "mai_partito=si" >> "$GITHUB_OUTPUT"
+            echo "::warning::Nessun Mac con processore Apple libero in un quarto d'ora: si prova con quello Intel."
+          else
+            echo "mai_partito=no" >> "$GITHUB_OUTPUT"
+            echo "::error::Il Mac Apple e' partito e si e' rotto qualcosa (o il lavoro e' stato annullato): il motivo e' nei suoi passi."
+          fi
+
+  intel:
+    name: App per iPhone, su Mac Intel
+    needs: perche
+    if: ${{ always() && needs.perche.outputs.mai_partito == 'si' }}
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps: *passi
+
+  esito:
+    name: Com'e' andata
+    needs: [apple, perche, intel]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APPLE: ${{ needs.apple.result }}
+      MAI: ${{ needs.perche.outputs.mai_partito }}
+      INTEL: ${{ needs.intel.result }}
+    steps:
+      - run: |
+          set -euo pipefail
+          dillo() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          if [ "$APPLE" = "success" ]; then dillo "L'app c'e', compilata sul Mac Apple: e' in fondo a questa pagina, voce Artifacts."; exit 0; fi
+          if [ "$INTEL" = "success" ]; then dillo "L'app c'e', compilata sul Mac Intel (gli Apple erano tutti occupati): voce Artifacts."; exit 0; fi
+          if [ "$MAI" = "si" ] && [ "$INTEL" = "cancelled" ]; then
+            dillo "GitHub non ha Mac liberi, ne' Apple ne' Intel. Il codice non c'entra: si rilancia piu' tardi."
+          elif [ "$MAI" = "si" ]; then
+            dillo "Il Mac Intel e' partito e si e' rotto qualcosa: il motivo e' nei suoi passi."
+          else
+            dillo "Il Mac Apple e' partito e si e' rotto qualcosa: il motivo e' nei suoi passi."
+          fi
+          exit 1

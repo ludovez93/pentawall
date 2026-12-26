@@ -79,10 +79,10 @@ func _spessa() -> float:
 func _tingi() -> void:
 	var viva := _colore.lerp(Color.WHITE, 0.45 * _accesa)
 	for i in _segmenti.size():
-		(_segmenti[i].material_override as StandardMaterial3D).albedo_color = Color(viva,
-				lerpf(0.55 if i == 0 else 0.85, 1.0, _accesa))
+		(_segmenti[i].material_override as StandardMaterial3D).albedo_color = Disegno.velo(Color(viva,
+				lerpf(0.55 if i == 0 else 0.85, 1.0, _accesa)))
 	if _marcatore != null:
-		(_marcatore.material_override as StandardMaterial3D).albedo_color = Color(viva, lerpf(0.9, 1.0, _accesa))
+		(_marcatore.material_override as StandardMaterial3D).albedo_color = Disegno.velo(Color(viva, lerpf(0.9, 1.0, _accesa)))
 
 
 ## `dalla_bocca`: dove si vede la bocca del blaster in mano al corpo (tappa 16). Cambia solo
@@ -140,6 +140,6 @@ func _materiale(opacita: float) -> StandardMaterial3D:
 	var materiale := StandardMaterial3D.new()
 	materiale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	materiale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	materiale.albedo_color = Color(_colore.r, _colore.g, _colore.b, opacita)
+	materiale.albedo_color = Disegno.velo(Color(_colore.r, _colore.g, _colore.b, opacita))
 	materiale.disable_receive_shadows = true
 	return materiale

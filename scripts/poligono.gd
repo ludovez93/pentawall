@@ -490,6 +490,5 @@ func _materiale_superficie(colore: Color, luce: float) -> StandardMaterial3D:
 	materiale.roughness = 0.62
 	materiale.metallic = 0.05
 	materiale.emission_enabled = true
-	materiale.emission = colore
-	materiale.emission_energy_multiplier = luce
+	materiale.emission = colore * luce
 	return materiale

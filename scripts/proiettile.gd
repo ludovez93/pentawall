@@ -151,7 +151,7 @@ func _process(delta: float) -> void:
 		_lampo.visible = true
 		_lampo.scale = Vector3.ONE * (0.6 + (1.0 - quota) * 2.0)
 		var materiale: StandardMaterial3D = _lampo.material_override
-		materiale.albedo_color = Color(2.4, 2.4, 2.4, quota)
+		materiale.albedo_color = Color(2.4, 2.4, 2.4, Disegno.velo(Color(1, 1, 1, quota)).a)
 	else:
 		_lampo.visible = false
 
@@ -322,7 +322,7 @@ static func _corredo() -> void:
 	# La scia è chiara (tappa 14): il dardo arancione si perdeva sui pannelli arancioni,
 	# e adesso lo stacca la scia, non il colore.
 	var scia := Color(1.0, 0.97, 0.88, 0.78)
-	_pelle_scia.albedo_color = scia
+	_pelle_scia.albedo_color = Disegno.velo(scia)
 
 
 ## Scalda le pelli del dardo, e va chiamata quando la scena si apre.

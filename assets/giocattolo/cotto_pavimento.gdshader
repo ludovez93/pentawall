@@ -5,9 +5,11 @@ shader_type spatial;
 // `LUCE_PIENA` = 1,5) nei colori come si vedono: 1,5 alla 1/2,2.
 render_mode unshaded, shadows_disabled, fog_disabled;
 
+#include "res://assets/disegno.gdshaderinc"
+
 const float FORTE = 1.2024;
-uniform sampler2D tappeto : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D luce : source_color, filter_linear, repeat_disable;
+uniform sampler2D tappeto : filter_linear_mipmap, repeat_enable;
+uniform sampler2D luce : filter_linear, repeat_disable;
 varying vec2 a_terra;
 
 void vertex() {
@@ -16,5 +18,5 @@ void vertex() {
 
 void fragment() {
 	vec3 trama = mix(vec3(1.0), texture(tappeto, a_terra).rgb, COLOR.a);
-	ALBEDO = min(trama * COLOR.rgb * texture(luce, UV).rgb * FORTE, vec3(0.98));
+	ALBEDO = COME_SI_VEDE(min(trama * COLOR.rgb * texture(luce, UV).rgb * FORTE, vec3(0.98)));
 }

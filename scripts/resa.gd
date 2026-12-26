@@ -94,6 +94,7 @@ func _ready() -> void:
 	# Gira per primo, come la sonda: il lavoro si conta dal primo script.
 	process_priority = -1000000
 	process_physics_priority = -1000000
+	Disegno.ascolta(get_viewport())
 	RenderingServer.frame_post_draw.connect(_fine_del_giro)
 
 
@@ -110,7 +111,7 @@ func _apri_il_giro() -> void:
 
 func _fine_del_giro() -> void:
 	if _giro_aperto:
-		_lavoro_ms += float(Time.get_ticks_usec() - _inizio_giro) / 1000.0
+		_lavoro_ms += Disegno.lavoro(_inizio_giro, get_viewport())
 		_lavori += 1
 	_giro_aperto = false
 

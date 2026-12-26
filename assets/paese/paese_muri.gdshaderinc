@@ -1,9 +1,12 @@
 // I muri, i tetti, i pavimenti e le cose: la fotografia, le macchie, la luce. Lo stesso conto per i pieni e per i diradati.
 #include "res://assets/paese/paese.gdshaderinc"
 
-uniform sampler2DArray superfici : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-// Lo stesso blocco, letto senza il filtro per lo sguardo di striscio: quello costa, e serve solo per terra (strati 0, 1 e 2).
-uniform sampler2DArray superfici_dritte : source_color, filter_linear_mipmap, repeat_enable;
+// Per terra (strati 0, 1 e 2) il filtro per lo sguardo di striscio non c'è, e non c'è mai stato: era scritto qui, ma in
+// Compatibility il filtro sta sull'immagine e non su chi la legge, e di due letture dello stesso blocco vince l'ultima (4.7.2,
+// `bind_uniforms_generic`). Nell'app funzionerebbe, e il pavimento sarebbe un altro: più nitido, e più caro.
+uniform sampler2DArray superfici : filter_linear_mipmap, repeat_enable;
+// Lo stesso blocco per tutto il resto, un filo più nitido (`muro`).
+uniform sampler2DArray superfici_dritte : filter_linear_mipmap, repeat_enable;
 uniform sampler2D luce : filter_linear, repeat_disable;
 // Il colore medio degli strati che si mescolano a macchie (1 l'erba fra le pietre, 4 l'intonaco scrostato): da lontano basta.
 const vec3 ERBA = vec3(0.526, 0.500, 0.387);

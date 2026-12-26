@@ -2,8 +2,10 @@
 // Quello che è lucido — visiera del tutto, casco e gemme un po' — vede una fotografia sola, piccola, del cielo e dei
 // tetti (`riflesso.png`), sommata. È un'illusione uguale per tutti e in ogni mappa: nessuno specchio vero.
 
-uniform sampler2D pelle : source_color, filter_linear_mipmap, repeat_disable;
-uniform sampler2D cielo : source_color, filter_linear_mipmap, repeat_enable;
+#include "res://assets/disegno.gdshaderinc"
+
+uniform sampler2D pelle : filter_linear_mipmap, repeat_disable;
+uniform sampler2D cielo : filter_linear_mipmap, repeat_enable;
 
 #ifdef RADO
 uniform float sparisce = 0.0;	// fino a questa distanza dalla camera (metri) non si vede; mezzo metro oltre è pieno
@@ -18,12 +20,12 @@ void fragment() {
 	}
 #endif
 	vec4 t = texture(pelle, UV);
-	ALBEDO = t.rgb;
+	ALBEDO = COME_SI_VEDE(t.rgb);
 	ROUGHNESS = t.a;
 	float lucido = 1.0 - smoothstep(0.04, 0.25, t.a);
 	vec3 r = normalize(mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL));
 	vec3 fuori = textureLod(cielo, vec2(atan(r.x, -r.z) * 0.1591549 + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) * 0.3183099), 0.0).rgb;
 	float taglio = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	// Di faccia si tinge del colore di sotto, come una visiera a specchio; di taglio è cielo pulito.
-	EMISSION = fuori * mix(t.rgb * 1.3 + 0.06, vec3(0.75), taglio) * lucido;
+	EMISSION = COME_SI_VEDE(fuori * mix(t.rgb * 1.3 + 0.06, vec3(0.75), taglio) * lucido);
 }

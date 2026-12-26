@@ -9,7 +9,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 
 #include "res://assets/paese/paese.gdshaderinc"
 
-uniform sampler2DArray superfici : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray superfici : filter_linear_mipmap, repeat_enable;
 uniform float sfuma_da = 0.0;
 uniform float sfuma_a = 0.001;
 varying vec3 prima;
@@ -40,5 +40,5 @@ void fragment() {
 	if ((foglia - 0.45) / max(fwidth(foglia) * 1.5, 0.02) + 0.49 < grana) {
 		discard;
 	}
-	ALBEDO = curva(texture(superfici, vec3(prima.xy, strato)).rgb * COLOR.rgb * FORTE);
+	ALBEDO = COME_SI_VEDE(curva(texture(superfici, vec3(prima.xy, strato)).rgb * COLOR.rgb * FORTE));
 }

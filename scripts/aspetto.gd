@@ -27,6 +27,12 @@ static func ombra(corpo: Node3D) -> void:
 		var sfumatura := Gradient.new()
 		sfumatura.set_color(0, Color(0, 0, 0, 0.68))
 		sfumatura.set_color(1, Color(0, 0, 0, 0.0))
+		if Disegno.lineare():
+			# L'opacità ricalcolata non è più una riga dritta: servono i punti in mezzo.
+			for i in 9:
+				sfumatura.add_point(float(i + 1) / 10.0, Color(0, 0, 0, 0.68 * (1.0 - float(i + 1) / 10.0)))
+			for i in sfumatura.get_point_count():
+				sfumatura.set_color(i, Disegno.velo(sfumatura.get_color(i)))
 		var tondo := GradientTexture2D.new()
 		tondo.gradient = sfumatura
 		tondo.fill = GradientTexture2D.FILL_RADIAL

@@ -7,6 +7,8 @@ shader_type spatial;
 // 0,25 palla di vetro col simbolo dentro, 0 vetro della capsula (il simbolo sta lungo l'asse: `UV2.y`).
 render_mode unshaded, shadows_disabled, fog_disabled;
 
+#include "res://assets/disegno.gdshaderinc"
+
 uniform sampler2D foglio : filter_linear_mipmap, repeat_disable;
 
 const vec3 SOLE = vec3(-0.45, 0.80, 0.40);
@@ -64,5 +66,5 @@ void fragment() {
 		c += fuori * fuori * (0.10 + 0.85 * pow(bordo, 2.5)) + 0.75 * smoothstep(0.90, 1.0, fuori.r);
 	}
 	// Sotto l'uno: sopra ci va solo il dardo, che fa bagliore.
-	ALBEDO = clamp(c, 0.0, 0.98);
+	ALBEDO = COME_SI_VEDE(clamp(c, 0.0, 0.98));
 }

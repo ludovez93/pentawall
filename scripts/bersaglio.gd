@@ -133,10 +133,9 @@ func _costruisci() -> void:
 		var chiaro := i % 2 == 1
 		materiale.albedo_color = Color(0.86, 0.9, 0.95) if chiaro else _colore
 		materiale.emission_enabled = true
-		materiale.emission = materiale.albedo_color
+		materiale.emission = materiale.albedo_color * 0.35
 		# Sotto la soglia del bagliore: nel mondo niente supera il bianco,
 		# solo il proiettile lo fa (DECISIONI.md § B).
-		materiale.emission_energy_multiplier = 0.35
 		materiale.roughness = 0.5
 		anello.material_override = materiale
 		_aspetto.add_child(anello)
@@ -151,7 +150,6 @@ func _costruisci() -> void:
 	_materiale_anello = StandardMaterial3D.new()
 	_materiale_anello.albedo_color = _colore
 	_materiale_anello.emission_enabled = true
-	_materiale_anello.emission = _colore
-	_materiale_anello.emission_energy_multiplier = 0.6
+	_materiale_anello.emission = _colore * 0.6
 	cappello.material_override = _materiale_anello
 	_aspetto.add_child(cappello)
