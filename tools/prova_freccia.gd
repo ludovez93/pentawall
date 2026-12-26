@@ -63,6 +63,7 @@ func _lavora() -> void:
 		await _la_gara()
 	if Mappe.ci_si_gioca(Arena.mappa, Modalita.PALLA):
 		await _la_palla()
+		await _fuori_dalla_porta()
 	else:
 		await _da_un_posto_all_altro()
 	_conta("mai fermo contro un muro per più di mezzo secondo", _muri.is_empty(), "%d volte: %s" % [_muri.size(), "; ".join(_muri)])
@@ -131,6 +132,45 @@ func _la_palla() -> void:
 			perse.append("%d da %s, fermo in %s" % [i, (posti[i]["dove"] as Vector3).snappedf(0.1), _tu.global_position.snappedf(0.1)])
 		_dici("ricomparsa %d: alla porta in %.1f s" % [i, tempo])
 	_conta("PALLA: da ognuna delle %d ricomparse la freccia porta alla porta" % posti.size(), perse.is_empty(), "; ".join(perse))
+
+
+## **Dopo il gol si esce dalla porta** (26/12/2026): la rete di cammino è cotta senza le porte, che ci sono solo nella PALLA, e la
+## freccia mandava contro il fianco chi ci era appena entrato (pilota, partita filmata). Da dentro la porta e da davanti ai
+## pali, verso otto punti intorno, dietro alla porta compresi.
+func _fuori_dalla_porta() -> void:
+	await _parti(Modalita.PALLA)
+	_arena.set_process(false)
+	var palle := _arena.palle()
+	var mappa := _tu.get_world_3d().navigation_map
+	var perse := PackedStringArray()
+	var muri_di_prima := _muri.size()
+	var quante := 0
+	var strada := Strada.new()
+	for i in palle.porte().size():
+		var base: Transform3D = palle.porte()[i]["base"]
+		for dove: Vector2 in [Vector2(0, -0.9), Vector2(1.45, -0.9), Vector2(-1.45, -0.9), Vector2(1.45, 0.5), Vector2(-1.45, 0.5)]:
+			for k in 8:
+				var meta := NavigationServer3D.map_get_closest_point(mappa, base * (Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8.0) * 8.0))
+				# Solo dove si arriva davvero: dietro alla porta c'è anche il muro dell'arena.
+				var tutta := Strada.da_a(_arena, base * Vector3(0, 0.3, 1.5), meta)
+				if absf(meta.y - base.origin.y) > 0.8 or tutta.is_empty() or tutta[tutta.size() - 1].distance_to(meta) > 0.5:
+					continue
+				_metti({"dove": base * Vector3(dove.x, 0.3, dove.y), "giro": NAN, "verso": rad_to_deg(base.basis.get_euler().y) + 90.0 * (k % 4)})
+				strada.spegni()
+				quante += 1
+				var tempo := 0.0
+				while tempo < 20.0 and _tu.global_position.distance_to(meta) > 1.5:
+					strada.segui(_arena, _tu.global_position, meta, root.get_process_delta_time())
+					_comandi.freccia(meta + Vector3(0, 1.4, 0), Color.WHITE, "", false, NAN if strada.dritto else strada.giro)
+					tempo += await _un_passo(meta, strada)
+				if tempo >= 20.0:
+					perse.append("porta %d, %s, verso %s, fermo in %s, svolta %s, intorno %s, dritto %s" % [i, dove, meta.snappedf(0.1),
+							_tu.global_position.snappedf(0.1), strada.svolta.snappedf(0.1), strada.intorno, strada.dritto])
+	_conta("PALLA: dalla porta, dopo un gol, la freccia porta via (%d strade)" % quante, perse.is_empty(), "%d no: %s" % [perse.size(), "; ".join(perse.slice(0, 6))])
+	_conta("e senza fermarsi contro la rete", _muri.size() == muri_di_prima, "%d volte: %s" % [_muri.size() - muri_di_prima,
+			"; ".join(_muri.slice(muri_di_prima, muri_di_prima + 5))])
+	_muri = _muri.slice(0, muri_di_prima)
+	_arena.set_process(true)
 
 
 ## Dove GARA e PALLA non ci sono la freccia la comanda il collaudo: la meta è la ricomparsa di mezzo giro più in là.

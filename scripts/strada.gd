@@ -11,6 +11,7 @@ extends RefCounted
 ## Quanto posto si lascia fra la spalla e gli spigoli. Chi mette il segnalino in mezzo allo schermo corre 85 centimetri più a
 ## sinistra della camera (`Giocatore.SPALLA_TERZA`): con dieci centimetri finiva contro lo spigolo.
 const AGIO := 0.4
+const STRETTO := -0.12
 ## A che altezza si guarda se ci si passa: appena sopra il gradino che si sale da soli. A sessanta centimetri un muretto da
 ## cinquantacinque, nel PAESE, pareva niente, e fermava.
 const GINOCCHIA := Gradino.ALTEZZA + 0.04
@@ -21,6 +22,7 @@ const AVANTI := 12.0
 ## **La svolta cambia solo quando ci si è vicini**, o non ci si arriva più: se no la freccia balla.
 const VICINO := 2.5
 const FUORI_STRADA := 2.0
+const ARRIVATO := 0.8
 ## Una strada lunga meno di così rispetto alla linea d'aria è dritta: si va addosso alla cosa.
 const DRITTA := 1.15
 ## Quanto in fretta gira la freccia (1/s): un quarto di giro in tre decimi di secondo.
@@ -29,6 +31,8 @@ const GIRA := 9.0
 const SALTO := 3.0
 
 var svolta := Vector3.INF
+## Si sta girando intorno a una cosa che la rete non conosce (`_intorno`): fin lì ci si arriva davvero, e non si cambia idea.
+var intorno := false
 var dritto := false
 ## In gradi come `Giocatore.punta`; `NAN` finché non si segue niente.
 var giro := NAN
@@ -39,6 +43,7 @@ var _storto := 0
 
 func spegni() -> void:
 	svolta = Vector3.INF
+	intorno = false
 	dritto = false
 	giro = NAN
 	_meta = Vector3.INF
@@ -50,7 +55,8 @@ func segui(arena: Node3D, da: Vector3, meta: Vector3, delta: float, arrivo := Ve
 	var nuova := _meta == Vector3.INF or _meta.distance_to(meta) > SALTO
 	_meta = meta
 	_fra -= delta
-	var vicino := svolta != Vector3.INF and not dritto and Vector2(da.x - svolta.x, da.z - svolta.z).length() < VICINO
+	var vicino := svolta != Vector3.INF and not dritto \
+			and Vector2(da.x - svolta.x, da.z - svolta.z).length() < (ARRIVATO if intorno else VICINO)
 	# Fra due svolte strette ci si è sempre vicini: anche lì al massimo dieci volte al secondo.
 	if nuova or _fra <= 0.0 or (vicino and _fra <= OGNI * 0.5):
 		_fra = OGNI
@@ -76,16 +82,75 @@ func _ricalcola(arena: Node3D, da: Vector3, meta: Vector3, arrivo: Vector3, camb
 	if lunga <= maxf(da.distance_to(arrivo) * DRITTA, 3.0) and ci_si_passa(spazio, da, meta) \
 			and si_vede(spazio, da + Vector3(0, 1.3, 0), meta + Vector3(0, 0.8, 0)):
 		dritto = true
+		intorno = false
 		_storto = 0
 		return
 	# Uno spigolo che passa in mezzo per un attimo non basta a dire che non è più dritta.
 	if dritto and not cambia and _storto < 2:
 		_storto += 1
 		return
-	if not dritto and not cambia and _da_quella_strada(strada, svolta) and ci_si_passa(spazio, da, svolta):
+	if not dritto and not cambia and (intorno or _da_quella_strada(strada, svolta)) \
+			and ci_si_passa(spazio, da, svolta, STRETTO if intorno else AGIO):
 		return
 	dritto = false
+	intorno = false
 	svolta = _la_piu_avanti(spazio, da, strada)
+	if not ci_si_passa(spazio, da, svolta) and _sbarrata(arena, strada):
+		var giro_largo := _intorno(arena, da, strada, arrivo)
+		if giro_largo != Vector3.INF:
+			svolta = giro_largo
+			intorno = true
+
+
+## Sulla strada della rete, nei primi metri, c'è una cosa che la rete non conosce: la sua linea di mezzo ci passa attraverso.
+## Uno spigolo stretto non basta: lì la rete ha ragione, e girarci intorno farebbe andare avanti e indietro.
+static func _sbarrata(arena: Node3D, strada: PackedVector3Array) -> bool:
+	var spazio := arena.get_world_3d().direct_space_state
+	var mappa := arena.get_world_3d().navigation_map
+	var prima := strada[0]
+	for i in range(1, 8):
+		var qui := NavigationServer3D.map_get_closest_point(mappa, a_metri(strada, 0.7 * i))
+		if not si_vede(spazio, prima + Vector3(0, 0.6, 0), qui + Vector3(0, 0.6, 0)):
+			return true
+		prima = qui
+	return false
+
+
+## **La rete non conosce tutto**: le porte ci sono solo nella PALLA, e lei passa attraverso ai loro fianchi. Quando subito
+## davanti non si passa, si cerca un punto qui intorno da cui la strada riprende: raggiungibile dritti, e da cui si raggiunge
+## dritti un pezzo di strada più avanti, o dove la strada che ne parte comincia libera. Vince il giro più corto.
+static func _intorno(arena: Node3D, da: Vector3, strada: PackedVector3Array, arrivo: Vector3) -> Vector3:
+	var spazio := arena.get_world_3d().direct_space_state
+	var mappa := arena.get_world_3d().navigation_map
+	var piu_avanti: Array[Vector3] = []
+	for metri: float in [3.0, 4.5, 6.0, 8.0]:
+		piu_avanti.append(a_metri(strada, metri))
+	var migliore := Vector3.INF
+	var corto := INF
+	for raggio: float in [2.2, 3.6]:
+		for k in 16:
+			var qui := da + Vector3.FORWARD.rotated(Vector3.UP, TAU * float(k) / 16.0) * raggio
+			var sulla_rete := NavigationServer3D.map_get_closest_point(mappa, qui)
+			if Vector2(sulla_rete.x - qui.x, sulla_rete.z - qui.z).length() > 0.4 or absf(sulla_rete.y - da.y) > 1.2 \
+					or not ci_si_passa(spazio, da, sulla_rete, STRETTO):
+				continue
+			for i in piu_avanti.size():
+				var tutto := raggio + sulla_rete.distance_to(piu_avanti[i]) - 1.5 * float(i)
+				if tutto < corto and ci_si_passa(spazio, sulla_rete, piu_avanti[i]):
+					corto = tutto
+					migliore = sulla_rete
+		if migliore != Vector3.INF:
+			return migliore
+	# Nessuno vede la strada di prima: allora il punto da cui ne parte una libera, il più vicino alla meta.
+	for k in 16:
+		var qui := NavigationServer3D.map_get_closest_point(mappa, da + Vector3.FORWARD.rotated(Vector3.UP, TAU * float(k) / 16.0) * 3.0)
+		if not ci_si_passa(spazio, da, qui, STRETTO) or qui.distance_to(da) < 2.0:
+			continue
+		var sua := da_a(arena, qui, arrivo)
+		if sua.size() > 1 and ci_si_passa(spazio, qui, a_metri(sua, 2.5)) and qui.distance_to(arrivo) < corto:
+			corto = qui.distance_to(arrivo)
+			migliore = qui
+	return migliore
 
 
 static func _da_quella_strada(strada: PackedVector3Array, punto: Vector3) -> bool:
@@ -158,16 +223,21 @@ static func da_a(arena: Node3D, da: Vector3, a: Vector3) -> PackedVector3Array:
 			NavigationServer3D.map_get_closest_point(mappa, a), true)
 
 
-## Ci passa un corpo, non uno sguardo: tre raggi all'altezza delle ginocchia, uno in mezzo e uno per spalla. Con uno solo la
-## freccia rasentava gli spigoli, e chi la seguiva ci restava contro (pilota, 26/12/2026). E tre all'altezza della testa:
-## sotto una rampa che scende, coi piedi si passa e col casco no.
-static func ci_si_passa(spazio: PhysicsDirectSpaceState3D, da: Vector3, a: Vector3) -> bool:
+## Ci passa un corpo, non uno sguardo: raggi all'altezza delle ginocchia, in mezzo e fino a oltre le spalle. Con uno solo la
+## freccia rasentava gli spigoli, e chi la seguiva ci restava contro; con tre il palo della porta, largo venti centimetri,
+## ci stava in mezzo (pilota, 26/12/2026). E tre all'altezza della testa: sotto una rampa che scende, coi piedi si passa e
+## col casco no.
+##
+## `agio` è lo spazio che si vuole oltre alle spalle. Chi è già contro un muro non ne ha: per venirne via si chiede di meno.
+static func ci_si_passa(spazio: PhysicsDirectSpaceState3D, da: Vector3, a: Vector3, agio := AGIO) -> bool:
 	var verso := Vector3(a.x - da.x, 0, a.z - da.z)
 	if verso.length_squared() < 0.04:
 		return true
-	var spalla := verso.normalized().cross(Vector3.UP) * (Giocatore.RAGGIO_CORPO + AGIO)
-	for lato in [0.0, 1.0, -1.0]:
+	var spalla := verso.normalized().cross(Vector3.UP) * (Giocatore.RAGGIO_CORPO + agio)
+	for lato: float in [0.0, 1.0, -1.0, 0.5, -0.5]:
 		for alto: float in [GINOCCHIA, Giocatore.ALTEZZA_CORPO]:
+			if alto > 1.0 and absf(lato) == 0.5:
+				continue
 			var su: Vector3 = spalla * float(lato) + Vector3(0, alto, 0)
 			if not si_vede(spazio, da + su, a + su):
 				return false
