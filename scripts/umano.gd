@@ -246,7 +246,8 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	a.ondeggia = 0.20 * _muove * clampf(quanto / VELOCI[2], 0.0, 1.0) * cos(TAU * (_giro - 0.04)) \
 			* (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
 	# Finito il balzo o il gesto i piedi si piantano subito dove si vedono, e tornano in guardia a passetti.
-	a.piedi = _in_aria < 0.55 and _balzo < 0.0 and _gesto == &""
+	# E chi tocca terra si pianta nello stesso fotogramma: a undici metri al secondo, un fotogramma sono venti centimetri.
+	a.piedi = a_terra and (_balzo < 0.0 or _in_balzo < 0.3) and _gesto == &""
 	a.fermo = _muove <= 0.0 and quanto < 0.1
 	a.braccia = 1.0 - _in_gesto
 	a.passo_giro = _passo_giro

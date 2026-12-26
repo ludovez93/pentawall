@@ -176,7 +176,7 @@ func _componi(delta: float) -> void:
 	var forte := acc.length()
 	var inclina := Quaternion.IDENTITY
 	if forte > 0.5:
-		var quanto := minf(forte * 0.0135, 0.20)
+		var quanto := minf(forte * 0.0165, 0.24)
 		inclina = Quaternion(Vector3.UP.cross(acc / forte), quanto)
 		bacino += acc / forte * quanto * 0.30
 	bacino.y -= molla
@@ -220,7 +220,7 @@ func _componi(delta: float) -> void:
 	var spalle := Quaternion(Vector3.UP, ondeggia * (1.0 - 0.65 * mira))
 	var alza := mira_su * lerpf(0.30, 0.52, mira)
 	var petto := colpo * gira_mira * spalle * Quaternion(Vector3.RIGHT, -alza - calcio * 0.055)
-	var schiena := inclina.slerp(Quaternion.IDENTITY, 0.45)
+	var schiena := inclina.slerp(Quaternion.IDENTITY, 0.28)
 	d1 = Quaternion.IDENTITY.slerp(petto, 0.45) * inclina * d1
 	d2 = Quaternion.IDENTITY.slerp(petto, 0.75) * schiena * d2
 	d3 = petto * schiena * d3
@@ -326,7 +326,9 @@ func _appoggia(lato: int, basso: float, avampiede: Vector3, mondo: Transform3D, 
 		return
 	if float(_passetto[lato]) >= 0.0:
 		_fai_il_passetto(lato, delta)
-		return
+		# Finito il passetto ci si pianta subito, in questo stesso fotogramma.
+		if float(_passetto[lato]) >= 0.0:
+			return
 	if not _inchiodato[lato]:
 		if basso < APPOGGIA:
 			_inchiodato[lato] = true
@@ -366,7 +368,8 @@ func _parti_col_passetto(lato: int, dura: float) -> void:
 func _fai_il_passetto(lato: int, delta: float) -> void:
 	var u := float(_passetto[lato]) + delta / float(_passetto_dura[lato])
 	var da: Vector3 = _da_dove[lato]
-	var resta := 1.0 - smoothstep(0.0, 1.0, u)
+	# Arriva sul posto prima di posarsi: chi si posa mentre ancora si sposta, striscia.
+	var resta := 1.0 - smoothstep(0.0, 0.82, u)
 	_scarto[lato] = Vector3(da.x * resta, clampf(da.length() * 0.35, 0.03, 0.08) * sin(PI * minf(u, 1.0)), da.z * resta)
 	_giro_piede[lato] = float(_da_giro[lato]) * resta
 	_passetto[lato] = u if u < 1.0 else -1.0
@@ -387,7 +390,7 @@ func _passo_sul_posto(lato: int, avampiede: Vector3, mondo: Transform3D, in_casa
 	var arrivo := mondo * (gira * avampiede)
 	# Arrivato, resta lì: se la mira continua a girare ci penserà il prossimo passo.
 	if u < 1.0:
-		var t := smoothstep(0.0, 1.0, u)
+		var t := smoothstep(0.0, 0.88, u)
 		_posto[lato] = (_da_dove[lato] as Vector3).lerp(arrivo, t)
 		_verso[lato] = lerp_angle(_da_giro[lato], giro_piede + resta_da_girare, t)
 	var di_quanto := in_casa * (_posto[lato] as Vector3) - avampiede
