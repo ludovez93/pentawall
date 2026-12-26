@@ -119,8 +119,8 @@ func posa(bottone: BottoneVisiera, x: float, y: float, w: float, h: float) -> Bo
 		bottone.pressed.connect(Suoni.tocco)
 		if bottone.nudo:
 			# Il suo segno lo disegna la schermata: si riaccende e si rispegne col dito.
-			bottone.button_down.connect(_davanti.queue_redraw)
-			bottone.button_up.connect(_davanti.queue_redraw)
+			bottone.button_down.connect(_ridisegna_davanti)
+			bottone.button_up.connect(_ridisegna_davanti)
 	_disponi()
 	return bottone
 
@@ -131,6 +131,15 @@ func posa_cursore(cursore: CursoreVisiera, x: float, y: float, w: float) -> Curs
 	add_child(cursore)
 	_disponi()
 	return cursore
+
+
+## Un bottone o un cursore che si vede, per nome: è così che lo trovano i collaudi e il pilota.
+func bottone(nome: String) -> Control:
+	for figlio in get_children():
+		if (figlio is BottoneVisiera or figlio is CursoreVisiera) and (figlio as Control).visible \
+				and String(figlio.get_meta("nome", "")) == nome:
+			return figlio
+	return null
 
 
 func apri() -> void:
@@ -213,7 +222,27 @@ func _sposta_la_colonna(dx: float, alfa: float) -> void:
 
 func ridisegna() -> void:
 	_dietro.queue_redraw()
+	_ridisegna_davanti()
+
+
+func _ridisegna_davanti() -> void:
 	_davanti.queue_redraw()
+	for foglio_ in _davanti.get_children():
+		(foglio_ as Control).queue_redraw()
+
+
+## Un foglio sopra alla colonna, che si ridisegna da solo: ci va quello che si muove spesso, così il resto (che sul PC
+## costa tre millesimi di secondo) resta com'è.
+func foglio(come: Callable) -> Control:
+	var tela := Control.new()
+	tela.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tela.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tela.draw.connect(func() -> void:
+		var p := Penna.new(tela, _u, scarto())
+		come.call(p)
+		p.posa())
+	_davanti.add_child(tela)
+	return tela
 
 
 ## Quanto si sposta la colonna perché resti attaccata al bordo destro.

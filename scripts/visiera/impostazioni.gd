@@ -30,6 +30,7 @@ const ATTREZZI := [["Arena libera", "res://scenes/arena.tscn", 547.0, 266.0], ["
 static var _pubblicazione := ""
 
 var _fila: FilaVisiera
+var _foglio_fila: Control
 var _parole: Array[BottoneVisiera] = []
 var _indietro: BottoneVisiera
 ## Le cose da toccare di ogni sezione: si accendono con lei.
@@ -45,6 +46,8 @@ func _init() -> void:
 	# Dalla pausa il gioco è fermo, e lei no.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_fila = FilaVisiera.new(SEZIONI, 0, X, X1, 112, 33, 18)
+	_foglio_fila = foglio(func(p: Penna) -> void:
+		_fila.disegna(p, func(i: int) -> Color: return _parole[i].tinta(Visiera.SPENTA)))
 	for i in SEZIONI.size():
 		_parole.append(posa(BottoneVisiera.area(SEZIONI[i]), X, 78, 0, 0))
 		_parole[i].pressed.connect(func() -> void: apri_sezione(i))
@@ -166,7 +169,6 @@ func _righe(p: Penna) -> void:
 func _disegna(p: Penna) -> void:
 	SegniVisiera.indietro(p, 236, 21, _indietro.tinta())
 	p.scritta("IMPOSTAZIONI", 278, 53, 27, Visiera.S_TITOLO)
-	_fila.disegna(p, func(i: int) -> Color: return _parole[i].tinta(Visiera.SPENTA))
 	match _fila.scelta:
 		0: _disegna_i_comandi(p)
 		1: _disegna_l_audio(p)
@@ -244,7 +246,8 @@ func _disegna_le_informazioni(p: Penna) -> void:
 
 func _a_ogni_fotogramma(delta: float) -> void:
 	if _fila.avanza(delta):
-		ridisegna()
+		_foglio_fila.queue_redraw()
+		_dietro.queue_redraw()
 
 
 ## La pubblicazione la conosce solo la pagina: `versione.txt` lo scrive la lavorazione accanto al gioco.

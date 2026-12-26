@@ -613,20 +613,14 @@ func _dieci_gare() -> void:
 
 func _la_home_sceglie() -> void:
 	Modalita.scegli(Modalita.SCONTRO)
-	var ingresso: Node = load("res://scenes/ingresso.tscn").instantiate()
+	var ingresso: Ingresso = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(ingresso)
 	current_scene = ingresso
 	await process_frame
-	var pulsanti: Array = ingresso.get("_modalita")
-	var nomi: Array[String] = []
-	for p in pulsanti:
-		nomi.append((p as Button).text)
-	_conta("sulla Home la riga delle modalità ha SCONTRO e GARA", nomi.size() == Modalita.NOMI.size()
-			and nomi[Modalita.SCONTRO] == "SCONTRO" and nomi[Modalita.GARA] == "GARA", str(nomi))
-	var gioca: Button = ingresso.get("_gioca")
-	var riga := (pulsanti[0] as Control).get_parent() as Control
-	_conta("e sta sopra GIOCA", riga.position.y + 52.0 <= gioca.position.y, "%.0f, %.0f" % [riga.position.y, gioca.position.y])
-	(pulsanti[1] as Button).pressed.emit()
+	var gara := ingresso.home().bottone("Gara") as Button
+	_conta("sulla Home c'è la Gara, sopra a GIOCA", gara != null
+			and gara.get_global_rect().end.y <= ingresso.home().bottone("GIOCA").global_position.y)
+	gara.pressed.emit()
 	_conta("toccata GARA, la scelta è la gara e resta salvata", Modalita.scelta() == Modalita.GARA
 			and _salvata() == Modalita.GARA)
 	var scadenza := Time.get_ticks_msec() + 60000

@@ -60,7 +60,7 @@ func _riletta(voce: String) -> Variant:
 # ------------------------------------------------------------------ comandi
 
 func _la_mira() -> void:
-	var c := _cosa(_s, "Mira") as CursoreVisiera
+	var c := _s.bottone("Mira") as CursoreVisiera
 	_conta("di serie la mira è quella di sempre, a metà del cursore", is_equal_approx(Preferenze.mira(), 1.0)
 			and is_equal_approx(c.valore, 0.5), "%.2f, %.2f" % [Preferenze.mira(), c.valore])
 	var salvata := [NAN]
@@ -112,10 +112,10 @@ func _le_scelte() -> void:
 func _i_volumi() -> void:
 	await _tocca(_s, "Audio")
 	await _aspetta(0.3)
-	_conta("toccata Audio, i cursori dei Comandi non ci sono più", _s.sezione() == 1 and _cosa(_s, "Mira") == null
-			and _cosa(_s, "Musica") != null)
+	_conta("toccata Audio, i cursori dei Comandi non ci sono più", _s.sezione() == 1 and _s.bottone("Mira") == null
+			and _s.bottone("Musica") != null)
 	for voce: Array in [["Musica", "musica", 0.3], ["Effetti", "effetti", 0.6], ["Voce", "voce", 0.0]]:
-		var c := _cosa(_s, voce[0]) as CursoreVisiera
+		var c := _s.bottone(voce[0]) as CursoreVisiera
 		var canale := AudioServer.get_bus_index(Preferenze.CANALI[voce[1]])
 		var pieno := AudioServer.get_bus_volume_db(canale)
 		_conta("%s: di serie è al massimo" % voce[0], c.valore == 1.0 and absf(pieno) < 0.01 and not AudioServer.is_bus_mute(canale))
@@ -145,8 +145,8 @@ func _le_altre_sezioni() -> void:
 		await _tocca(_s, "Versione")
 	_conta("quattro tocchi sulla versione non aprono niente", not _s.attrezzi_aperti())
 	await _tocca(_s, "Versione")
-	_conta("al quinto ci sono i banchi di prova", _s.attrezzi_aperti() and _cosa(_s, "Arena libera") != null
-			and _cosa(_s, "Poligono") != null and _cosa(_s, "Angolo") != null)
+	_conta("al quinto ci sono i banchi di prova", _s.attrezzi_aperti() and _s.bottone("Arena libera") != null
+			and _s.bottone("Poligono") != null and _s.bottone("Angolo") != null)
 	await _tocca(_s, "Indietro")
 	await _aspetta(0.6)
 	_conta("indietro torna alla Home, col casco al suo posto", _porta.home().visible and not _s.visible
@@ -156,8 +156,8 @@ func _le_altre_sezioni() -> void:
 	_conta("riaperte, sono di nuovo sui Comandi, e i banchi di prova sono chiusi", _s.sezione() == 0 and not _s.attrezzi_aperti())
 	await _tocca(_s, "Audio")
 	await _aspetta(0.3)
-	_conta("e i cursori hanno i valori scelti", is_equal_approx((_cosa(_s, "Musica") as CursoreVisiera).valore, 0.3)
-			and (_cosa(_s, "Voce") as CursoreVisiera).valore == 0.0)
+	_conta("e i cursori hanno i valori scelti", is_equal_approx((_s.bottone("Musica") as CursoreVisiera).valore, 0.3)
+			and (_s.bottone("Voce") as CursoreVisiera).valore == 0.0)
 	await _tocca(_s, "Indietro")
 	await _aspetta(0.6)
 	_in_fondo += 1
@@ -188,7 +188,7 @@ func _dalla_pausa() -> void:
 			and paused)
 	await _tocca(_s, "Sinistra")
 	await _tocca(_s, "Grandi")
-	await _tocca_sul_cursore(_cosa(_s, "Mira"), 1.0)
+	await _tocca_sul_cursore(_s.bottone("Mira"), 1.0)
 	await _tocca(_s, "Informazioni")
 	for i in VisieraImpostazioni.TOCCHI_PER_APRIRE + 1:
 		await _tocca(_s, "Versione")
@@ -219,19 +219,11 @@ func _aspetta(secondi: float) -> void:
 	await create_timer(secondi, true).timeout
 
 
-func _cosa(schermata: Node, nome: String) -> Control:
-	for figlio in schermata.get_children():
-		if (figlio is BottoneVisiera or figlio is CursoreVisiera) and String(figlio.get_meta("nome", "")) == nome \
-				and (figlio as Control).visible:
-			return figlio
-	return null
-
-
 ## Il dito in mezzo a un bottone, quando la schermata ha finito di essere sorda.
 func _tocca(schermata: SchermataVisiera, nome: String) -> void:
 	while schermata.eta < SchermataVisiera.SORDA + 0.02:
 		await process_frame
-	var b := _cosa(schermata, nome)
+	var b := schermata.bottone(nome)
 	if b == null:
 		_conta("(la premessa: c'è un bottone %s)" % nome, false)
 		return

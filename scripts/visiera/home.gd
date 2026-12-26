@@ -16,6 +16,7 @@ const MENU: Array[String] = ["Sfide", "Personaggi", "Classifica", "Novità"]
 const AVVISO := 1.6
 
 var _fila: FilaVisiera
+var _foglio_fila: Control
 var _parole: Array[BottoneVisiera] = []
 var _menu: Array[BottoneVisiera] = []
 var _x_menu: Array[float] = []
@@ -29,6 +30,8 @@ var _avviso := 0.0
 func _init() -> void:
 	super()
 	_fila = FilaVisiera.new(Modalita.parole(), Modalita.scelta(), X, X1, 130, 43, 21)
+	_foglio_fila = foglio(func(p: Penna) -> void:
+		_fila.disegna(p, func(i: int) -> Color: return _parole[i].tinta(Visiera.SPENTA)))
 	for i in Modalita.NOMI.size():
 		_parole.append(posa(BottoneVisiera.area(Modalita.parole()[i]), X, 96, 0, 0))
 		_parole[i].pressed.connect(func() -> void: modo_scelto.emit(i))
@@ -92,7 +95,6 @@ func _righe(p: Penna) -> void:
 func _disegna(p: Penna) -> void:
 	SegniVisiera.marchio(p, X, 52, 30)
 	SegniVisiera.regola(p, 779, 20, _bottone_regola.tinta())
-	_fila.disegna(p, func(i: int) -> Color: return _parole[i].tinta(Visiera.SPENTA))
 	p.scritta(Modalita.RIGHE[Modalita.scelta()], X, 168, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
 	if _mappa != "":
 		var dati := Mappe.dati(_mappa)
@@ -121,7 +123,8 @@ func _non_ancora(quale: int) -> void:
 
 func _a_ogni_fotogramma(delta: float) -> void:
 	if _fila.avanza(delta):
-		ridisegna()
+		_foglio_fila.queue_redraw()
+		_dietro.queue_redraw()
 	if _avviso > 0.0:
 		_avviso -= delta
 		if _avviso <= 0.0:

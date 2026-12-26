@@ -188,18 +188,20 @@ func _lavora() -> void:
 
 	# La Home: si tocca la modalità, poi GIOCA quando l'arena è pronta.
 	Modalita.scegli(Modalita.SCONTRO)
-	var ingresso: Node = load("res://scenes/ingresso.tscn").instantiate()
+	var ingresso: Ingresso = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(ingresso)
 	current_scene = ingresso
 	await _riposa(8)
+	while ingresso.home().eta < SchermataVisiera.SORDA:
+		await process_frame
 	_vista = root.get_visible_rect().size
 	_fattore = Vector2(DisplayServer.window_get_size()) / _vista
-	await _tocca((ingresso.get("_modalita") as Array)[quale])
+	await _tocca(ingresso.home().bottone(Modalita.parole()[quale]))
 	var scadenza := Time.get_ticks_msec() + 120000
 	while Time.get_ticks_msec() < scadenza and ingresso.get("_arena_pronta") == null:
 		await process_frame
 	await _riposa(4)
-	await _tocca(ingresso.get("_gioca"))
+	await _tocca(ingresso.home().bottone("GIOCA"))
 	scadenza = Time.get_ticks_msec() + 20000
 	while Time.get_ticks_msec() < scadenza and not (current_scene is Arena):
 		await process_frame

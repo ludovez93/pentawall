@@ -424,16 +424,13 @@ func _partite_accelerate() -> void:
 
 func _la_home() -> void:
 	Modalita.scegli(Modalita.SCONTRO)
-	var ingresso: Node = load("res://scenes/ingresso.tscn").instantiate()
+	var ingresso: Ingresso = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(ingresso)
 	current_scene = ingresso
 	await process_frame
-	var pulsanti: Array = ingresso.get("_modalita")
-	var nomi: Array[String] = []
-	for p in pulsanti:
-		nomi.append((p as Button).text)
-	_conta("sulla Home la riga dice SCONTRO, GARA e PALLA", nomi == ["SCONTRO", "GARA", "PALLA"], str(nomi))
-	(pulsanti[2] as Button).pressed.emit()
+	_conta("sulla Home ci sono Scontro, Gara e Palla", ["Scontro", "Gara", "Palla"].all(func(n: String) -> bool:
+		return ingresso.home().bottone(n) != null))
+	(ingresso.home().bottone("Palla") as Button).pressed.emit()
 	var scadenza := Time.get_ticks_msec() + 60000
 	while Time.get_ticks_msec() < scadenza and ingresso.get("_arena_pronta") == null:
 		await process_frame

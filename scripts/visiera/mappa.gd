@@ -21,6 +21,7 @@ const SPENTO := 0.28
 
 var _righe_mappa: Array[BottoneVisiera] = []
 var _indietro: BottoneVisiera
+var _nomi: Control
 var _mappe: Array[String] = []
 var _modo := 0
 var _qui := ""
@@ -33,6 +34,7 @@ var _entrate := {}
 
 func _init() -> void:
 	super()
+	_nomi = foglio(_disegna_i_nomi)
 	_indietro = posa(BottoneVisiera.area("Indietro"), 426, 21, 44, 44)
 	_indietro.pressed.connect(func() -> void: chiusa.emit())
 
@@ -109,25 +111,30 @@ func _disegna(p: Penna) -> void:
 	p.scritta("SCEGLI LA MAPPA", 468, 53, 25, Visiera.S_TITOLO)
 	p.scritta(Modalita.parole()[_modo], X1, 53, 15, S_DI_FIANCO, Visiera.ORO, Penna.DESTRA)
 	var k := _stretta()
-	# I caratteri calano meno delle righe: sotto i 12 punti non si legge.
-	var corpo := maxf(13.5 * k, 12.0)
+	for i in _mappe.size():
+		_visierina(p, _mappe[i], Rect2(X1 - VISIERINA.x * k, _y(i) + 4.0 * k, VISIERINA.x * k, VISIERINA.y * k), _mappe[i] == _qui,
+				Mappe.ci_si_gioca(_mappe[i], _modo))
+
+
+## I nomi e le loro righe. La parola scelta cresce mentre quella di prima cala.
+func _disegna_i_nomi(p: Penna) -> void:
+	var k := _stretta()
+	var t := _t()
 	for i in _mappe.size():
 		var dati := Mappe.dati(_mappe[i])
 		var sua := _mappe[i] == _qui
 		var vale := Mappe.ci_si_gioca(_mappe[i], _modo)
-		var y := _y(i)
 		var tinta := _righe_mappa[i].tinta() if vale and not sua else Visiera.BIANCO if vale else Visiera.SPENTA
-		# La parola scelta cresce mentre quella di prima cala.
-		var t := _t()
 		var cresce := t if sua else 1.0 - t if i == _prima else 0.0
-		var base := y + lerpf(27.0, 24.0, cresce) * k
+		var base := _y(i) + lerpf(27.0, 24.0, cresce) * k
 		if cresce > 0.0 and cresce < 1.0:
 			p.scritta_in_moto(String(dati["nome"]), X, base, 30.0 * k, lerpf(20.0, 30.0, cresce) / 30.0, Visiera.S_SCELTA, tinta)
 		else:
 			p.scritta(String(dati["nome"]), X, base, (30.0 if sua else 20.0) * k, Visiera.S_SCELTA if sua else Visiera.S_NOME, tinta)
-		p.scritta(String(dati.get("riga", "")) if vale else Mappe.perche_no(_mappe[i]), X, y + lerpf(46.0, 54.0, cresce) * k, corpo,
-				Visiera.S_DESCRIZIONE, Visiera.SPENTA if not vale else Visiera.TESTO if sua else Visiera.DESCRIZIONE)
-		_visierina(p, _mappe[i], Rect2(X1 - VISIERINA.x * k, y + 4.0 * k, VISIERINA.x * k, VISIERINA.y * k), sua, vale)
+		# I caratteri calano meno delle righe: sotto i 12 punti non si legge.
+		p.scritta(String(dati.get("riga", "")) if vale else Mappe.perche_no(_mappe[i]), X, _y(i) + lerpf(46.0, 54.0, cresce) * k,
+				maxf(13.5 * k, 12.0), Visiera.S_DESCRIZIONE,
+				Visiera.SPENTA if not vale else Visiera.TESTO if sua else Visiera.DESCRIZIONE)
 
 
 ## Il posto dentro una visiera piccola, con lo stesso lampo di luce di quella grande.
@@ -151,7 +158,8 @@ func _visierina(p: Penna, mappa: String, dove: Rect2, sua: bool, vale: bool) -> 
 func _a_ogni_fotogramma(delta: float) -> void:
 	if _quota < 1.0:
 		_quota = minf(_quota + minf(delta, 0.05) / FilaVisiera.DURA, 1.0)
-		ridisegna()
+		_nomi.queue_redraw()
+		_dietro.queue_redraw()
 	if eta < SCORRE:
 		return
 	for mappa in _mappe:

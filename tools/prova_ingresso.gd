@@ -57,7 +57,7 @@ func _la_prima_apertura() -> void:
 	Visiera._immagini.clear()
 	var porta := await _apri()
 	var casa := porta.home()
-	_conta("c'è GIOCA, e il gioco non parte in partita finché non lo si tocca", _bottone(casa, "GIOCA") != null
+	_conta("c'è GIOCA, e il gioco non parte in partita finché non lo si tocca", casa.bottone("GIOCA") != null
 			and not Arena.modo_partita)
 	_conta("senza niente di salvato si va sulla mappa di serie", casa.mappa_mostrata() == "palestra" and Arena.mappa == "palestra")
 	var caricate := Visiera._immagini.keys().filter(func(n: String) -> bool: return n != "maschera")
@@ -400,19 +400,11 @@ func _aspetta(secondi: float) -> void:
 	await create_timer(secondi).timeout
 
 
-func _bottone(schermata: Node, nome: String) -> Control:
-	for figlio in schermata.get_children():
-		if (figlio is BottoneVisiera or figlio is CursoreVisiera) and String(figlio.get_meta("nome", "")) == nome \
-				and (figlio as Control).visible:
-			return figlio
-	return null
-
-
 ## Il dito in mezzo a un bottone, quando la schermata ha finito di essere sorda.
 func _tocca(schermata: SchermataVisiera, nome: String) -> void:
 	while schermata.eta < SchermataVisiera.SORDA + 0.02:
 		await process_frame
-	var b := _bottone(schermata, nome)
+	var b := schermata.bottone(nome)
 	if b == null:
 		_conta("(la premessa: c'è un bottone %s)" % nome, false)
 		return

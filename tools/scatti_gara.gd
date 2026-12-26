@@ -21,12 +21,11 @@ func _lavora() -> void:
 	Modalita.scegli(Modalita.SCONTRO)
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75
-	var ingresso: Node = load("res://scenes/ingresso.tscn").instantiate()
+	var ingresso: Ingresso = load("res://scenes/ingresso.tscn").instantiate()
 	root.add_child(ingresso)
 	current_scene = ingresso
 	await _riposa(6)
-	var pulsanti: Array = ingresso.get("_modalita")
-	(pulsanti[Modalita.GARA] as Button).pressed.emit()
+	ingresso.home().modo_scelto.emit(Modalita.GARA)
 	var scadenza := Time.get_ticks_msec() + 90000
 	while Time.get_ticks_msec() < scadenza and ingresso.get("_arena_pronta") == null:
 		await process_frame
