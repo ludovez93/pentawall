@@ -1404,6 +1404,35 @@ func _accendi_la_partita() -> void:
 	# La pausa: 44 punti in alto a sinistra, dove non passa nessun pollice. Il disegno è nel quadro.
 	_bottone_pausa = _tasto("PAUSA", metti_in_pausa)
 	_disponi_i_tasti()
+	_scalda_le_schermate()
+
+
+## **Le schermate col casco si scaldano durante il conto alla rovescia**: le loro immagini vanno alla scheda e lo shader
+## del riflesso si compila adesso, un pezzo per fotogramma, grandi due punti in un angolo. Se no il primo «FUORI!» sul
+## telefono si pagherebbe tutto insieme.
+func _scalda_le_schermate() -> void:
+	var mappa := _mappa()
+	var angolo := Control.new()
+	angolo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(angolo)
+	move_child(angolo, 0)
+	var casco := CascoVisiera.new()
+	casco.unita(0.005)
+	angolo.add_child(casco)
+	for come in [func() -> void: casco.mostra(mappa), func() -> void: casco.mostra_di("TORO", mappa),
+			func() -> void:
+				var muro := TextureRect.new()
+				muro.texture = Visiera.della_mappa("stanza", mappa)
+				muro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				muro.size = Vector2(2, 2)
+				angolo.add_child(muro)]:
+		(come as Callable).call()
+		for fotogramma in 2:
+			# Si può uscire dalla partita in mezzo: dopo ogni attesa si guarda se ci si è ancora.
+			await get_tree().process_frame
+			if not is_inside_tree() or not is_instance_valid(angolo):
+				return
+	angolo.queue_free()
 
 
 ## I potenziamenti che hai, sotto l'orologio. `voci`: `[{"testo", "colore"}]`, coi secondi che restano;
