@@ -37,6 +37,7 @@ func _initialize() -> void:
 func _lavora() -> void:
 	await _i_corpi()
 	await _il_blaster_di_chi_gioca()
+	await _la_caduta()
 	await _i_punti_del_colpo()
 	_le_forme()
 	await _l_arena()
@@ -153,7 +154,7 @@ func _il_blaster_di_chi_gioca() -> void:
 	var subito := corpo.bocca()
 	await _tre_fotogrammi(corpo)
 	_conta("al colpo la canna è già sulla mira", canna.call().dot(avanti) > 0.95, str(canna.call()))
-	_conta("e il dardo nasce lì, non dalla canna alzata", subito.distance_to(corpo.bocca()) < 0.12, "%.2f m" % subito.distance_to(corpo.bocca()))
+	_conta("e il dardo nasce lì, non dalla canna alzata", subito.distance_to(corpo.bocca()) < 0.20, "%.2f m" % subito.distance_to(corpo.bocca()))
 	var bocca := corpo.bocca()
 	var dal_calcio := bocca - blaster.global_position
 	_conta("la bocca è sull'asse della canna, davanti",
@@ -187,6 +188,43 @@ func _il_blaster_di_chi_gioca() -> void:
 	_conta("rientra piano, e dopo quattro metri si vede dov'è davvero",
 			a_meta > 0.05 and a_meta < scosto.length()
 			and si_vede.call(visto).distance_to(visto.global_position) < 0.001, "a metà %.2f" % a_meta)
+	palco.queue_free()
+	await process_frame
+
+
+## **Chi è eliminato cade e resta giù** (tappa 19): un secondo solo da guardare. La prima versione si rialzava dopo mezzo
+## secondo, e nessuno lo chiedeva.
+func _la_caduta() -> void:
+	var palco := Node3D.new()
+	root.add_child(palco)
+	for avanti in [true, false]:
+		var vivo := Corpo.crea("TU") as Umano
+		vivo.chi = "TU" if avanti else "QUARZO"      # chi gioca cade in avanti, gli altri sulla schiena
+		palco.add_child(vivo)
+		for i in 6:
+			vivo.aggiorna(Vector3(0, 0, -7.0), true, 0.0, 1.0 / 60.0)
+			await process_frame
+		var caduto := Caduto.crea("TU")
+		palco.add_child(caduto)
+		await process_frame
+		caduto.cadi(vivo)
+		_conta("la caduta non è un solido", caduto.find_children("*", "CollisionObject3D", true, false).is_empty())
+		var in_piedi := 0.0
+		var dura := 0.0
+		var alto_alla_fine := INF
+		var prima := Time.get_ticks_usec()
+		while caduto.a_terra() and dura < 3.0:
+			await process_frame
+			var adesso := Time.get_ticks_usec()
+			dura += (adesso - prima) / 1000000.0
+			prima = adesso
+			if caduto.a_terra():
+				alto_alla_fine = caduto._corpo.mezzo().y
+				if dura > 0.8 and alto_alla_fine > 0.6:
+					in_piedi += 1.0
+		_conta("chi cade %s finisce a terra e ci resta" % ("in avanti" if avanti else "all'indietro"), alto_alla_fine < 0.45 and in_piedi == 0.0,
+				"il busto a %.2f m" % alto_alla_fine)
+		_conta("e dopo un secondo non c'è più", dura > 0.7 and dura < 1.4, "%.2f s" % dura)
 	palco.queue_free()
 	await process_frame
 

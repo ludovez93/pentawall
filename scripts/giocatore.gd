@@ -163,6 +163,7 @@ var _schivata := 0.0            ## secondi che mancano alla fine del balzo
 var _ricarica_schivata := 0.0
 var _verso_schivata := Vector3.ZERO
 var _anello_a_terra: MeshInstance3D
+var _su_dell_anello := Vector3.UP
 var _immunita := 0.0
 var _sensibilita_mouse := 0.0022
 var _corsa := 0.0               ## 0 fermo, 1 a piena velocità, lisciato
@@ -270,7 +271,11 @@ func _process(delta: float) -> void:
 		_piega_il_corpo()
 		if _anello_a_terra != null:
 			_anello_a_terra.visible = _corpo.si_vede()
-			_anello_a_terra.position.y = 0.035 + _corpo.sotto_il_piano()
+			# Sulle scale e in salita l'anello si stende sulla pendenza: piatto, tagliava le gambe a mezz'aria.
+			var su := (global_transform.basis.inverse() * get_floor_normal()).normalized() if is_on_floor() else Vector3.UP
+			_su_dell_anello = _su_dell_anello.lerp(su, 1.0 - exp(-delta * 12.0)).normalized()
+			_anello_a_terra.basis = Basis(Quaternion(Vector3.UP, _su_dell_anello)) * Basis.from_scale(Vector3(1.0, 0.12, 1.0))
+			_anello_a_terra.position.y = 0.035 + _corpo.sotto_il_piano() * 0.35
 
 
 ## La mira, da qualunque parte arrivi: mouse o pollice.

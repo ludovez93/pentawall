@@ -131,8 +131,8 @@ func _dati_della_presa() -> Dictionary:
 ##     gesto (esultanza, eliminazione) ───────────────────────────────────────────┴ gesto
 func _albero_degli_umani(libreria: AnimationLibrary) -> void:
 	for nome in libreria.get_animation_list():
-		var gira: bool = nome == &"fermo" or String(nome).contains("_a") or String(nome).contains("_i")
-		if gira and not String(nome).begins_with("aria") and not String(nome).begins_with("schivata"):
+		# Girano in tondo il fermo e le andature; salti, balzi e gesti si fanno una volta.
+		if nome == &"fermo" or String(nome).get_slice("_", 0) in NOMI:
 			libreria.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
 	_albero = AnimationTree.new()
 	_albero.name = "Animazioni"
