@@ -722,8 +722,8 @@ func _disegna_il_segnalino(dove: Vector2) -> void:
 	p.posa()
 
 
-## **Quello che riguarda te**, al centro, uno alla volta: cosa è appena successo. `dettaglio` serve solo
-## agli annunci che diventano una parola grande («150 PUNTI»); `tacche`, quante te ne restano, le aggiorna
+## **Quello che riguarda te**, al centro, uno alla volta: cosa è appena successo. `dettaglio` è la riga sotto («150 PUNTI»
+## sotto alla parola grande, «Se segna la dorata, è finita.» sotto a un annuncio); `tacche`, quante te ne restano, le aggiorna
 ## nel quadro. Le cose degli altri sono `notizia`.
 func annuncia(testo: String, dettaglio := "", quante := -1, durata := QuadroVisiera.VITA_ANNUNCIO) -> void:
 	_testo_avviso = testo
@@ -740,7 +740,12 @@ func annuncia(testo: String, dettaglio := "", quante := -1, durata := QuadroVisi
 		return
 	# Un annuncio nuovo prende il posto della parola: due scritte non si coprono mai.
 	_quadro.parola("")
-	_quadro.annuncia(testo, durata)
+	_quadro.annuncia(testo, durata, dettaglio)
+
+
+## La riga sotto all'annuncio, se c'è.
+func dettaglio_annunciato() -> String:
+	return _quadro.dettaglio_annunciato()
 
 
 ## Una cosa successa a un altro: piccola, di lato, sotto i tre in testa.

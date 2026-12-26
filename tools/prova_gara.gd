@@ -45,6 +45,7 @@ func _lavora() -> void:
 	_si_tira_a_chi_sta_davanti()
 	await _l_avversario_corre()
 	await _la_settima_vince()
+	await _il_momento_finale()
 	await _rigioca_e_chiudi()
 	await _la_freccia()
 	await _poi_lo_scontro_di_sempre()
@@ -412,6 +413,25 @@ func _la_settima_vince() -> void:
 	_conta("la colonna di luce si spegne", not b._colonna.visible)
 
 
+## **La gara che finisce ha il suo momento** (tappa 20, passo D): scaduti i venti secondi il campo resta, la parola grande dice
+## perché, e dopo due secondi arriva la classifica.
+func _il_momento_finale() -> void:
+	var tu := _arena.giocatore()
+	_arena.rigioca()
+	await _attendi(func() -> bool: return _arena.avversari().size() >= 5 and _arena.conto_alla_rovescia() <= 0.0, 12000)
+	var primo := _arena.avversari()[0]
+	_arena._righe_di(primo)["bandiere"] = _arena.bandiere().quante() - 1
+	primo.global_position = _arena.bandiere().dove(_arena.bandiere().quante() - 1) + Vector3(0, 0.4, 0)
+	await _attendi(func() -> bool: return _arena.agli_ultimi(), 3000)
+	_arena.set("_tempo", 0.05)
+	await _attendi(func() -> bool: return bool(_arena.get("_finita")), 3000)
+	_conta("scaduto il tempo degli altri: il campo si vede, e la parola dice perché è finita",
+			tu.comandi.testo_parola() == "TEMPO SCADUTO" and not tu.comandi.fine_aperta() and not root.disable_3d,
+			"«%s»" % tu.comandi.testo_parola())
+	await _attendi(func() -> bool: return tu.comandi.fine_aperta(), 6000)
+	_conta("poi la classifica", tu.comandi.fine_aperta() and tu.comandi.testo_parola() == "")
+
+
 func _rigioca_e_chiudi() -> void:
 	var b := _arena.bandiere()
 	var tu := _arena.giocatore()
@@ -436,7 +456,7 @@ func _rigioca_e_chiudi() -> void:
 	_arena._righe_di(vincitore)["bandiere"] = 6
 	await _porta(vincitore, b.dove(6))
 	_arena.set("_tempo", 0.3)
-	await _attendi(func() -> bool: return bool(_arena.get("_finita")), 4000)
+	await _attendi(func() -> bool: return comandi.fine_aperta(), 6000)
 	var dati: Dictionary = comandi.dati_della_fine()
 	_conta("scaduti i venti secondi si chiude, e il tempo di chi ha vinto resta suo: accanto a te le tue bandiere",
 			comandi.fine_aperta() and String(dati["righe"][0]["valore"]).contains(",")

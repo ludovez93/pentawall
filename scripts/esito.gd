@@ -41,6 +41,16 @@ static func motivo(modo: int, righe: Array, posto: int, dorata := "", arrivati :
 			else "Tempo scaduto: %s ha più punti di tutti." % primo
 
 
+## Chi ha vinto, sotto alla parola grande del momento finale (`Arena.MOMENTO`).
+static func chi_ha_vinto(modo: int, righe: Array, dorata := "", arrivati := 0) -> String:
+	if dorata != "":
+		return "Chiudi tu la partita!" if dorata == "TU" else "%s chiude la partita." % nome(dorata)
+	if modo == Modalita.GARA and arrivati <= 0:
+		return "Contano le bandiere prese."
+	var primo: Dictionary = righe[0]
+	return "Hai vinto tu!" if bool(primo["tu"]) else "Vince %s." % nome(String(primo["nome"]))
+
+
 ## Un tempo di gara ai decimi: «1:05,2».
 static func tempo(secondi: float) -> String:
 	var decimi := int(round(secondi * 10.0))

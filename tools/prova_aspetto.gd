@@ -704,7 +704,7 @@ func _la_festa_del_podio(arena: Node3D) -> void:
 	for i in 12:
 		await process_frame
 	arena.call("_finisci_la_partita", true)
-	_conta("in gara: niente festa, il podio sale subito",
+	_conta("in gara: niente festa, e chi salta l'attesa ha subito la classifica",
 			not bool(arena.call("in_festa")) and comandi.fine_aperta(), "")
 	arena.call("chiudi_sfida")
 	arena.call("imposta_modalita", Modalita.SCONTRO)

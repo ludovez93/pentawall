@@ -3,7 +3,7 @@ extends SceneTree
 ## Scatti di quello che ha trovato il secondo critico (tappa 20, passo D), nel gioco vero e a misura di telefono.
 ##   godot --path . --resolution 874x402 --rendering-method mobile --rendering-driver vulkan --gpu-index 1
 ##       -s tools/scatti_critico.gd -- <cartella> <scena> [<scena> ...] [mappa=paese]
-## Le scene: `partenza`, `fine`.
+## Le scene: `partenza`, `fine`, `dorata`.
 
 var _cartella := ""
 var _arena: Arena
@@ -51,6 +51,46 @@ func _scena_fine() -> void:
 	await _scatta("fine-1-dorme")
 	await _secondi(1.0)
 	await _scatta("fine-2-sveglia")
+
+
+## Uno ha tutti i colori; un altro segna la dorata senza averli; poi quello che li ha chiude.
+func _scena_dorata() -> void:
+	await _parti(Modalita.PALLA)
+	_via_gli_altri()
+	await _secondi(1.0)
+	var palle := _arena.palle()
+	var quarzo := _arena.avversari()[1]
+	var lampo := _arena.avversari()[2]
+	for i in 5:
+		_arena._righe_di(_arena.avversari()[i])["punti"] = 125 + 50 * i
+	_arena._righe_di(quarzo)["punti"] = 25
+	_arena._righe_di(quarzo)["segnate"] = [0, 1, 2, 3, 4]
+	_arena._su_palla_in_porta(palle.palle()[5], quarzo)
+	await _secondi(0.8)
+	await _scatta("dorata-1-tutti-i-colori")
+	await _secondi(3.0)
+	_arena._su_palla_in_porta(palle.dorata(), lampo)
+	await _secondi(0.8)
+	await _scatta("dorata-2-gli-mancano")
+	await _secondi(3.0)
+	_arena._su_palla_in_porta(palle.dorata(), _arena.giocatore())
+	await _secondi(0.6)
+	await _scatta("dorata-3-ti-mancano")
+	await _secondi(3.0)
+	_arena._su_palla_in_porta(palle.dorata(), quarzo)
+	await _secondi(0.8)
+	await _scatta("dorata-4-la-fine")
+	await _finche(func() -> bool: return _comandi.fine_aperta())
+	await _secondi(1.6)
+	await _scatta("dorata-5-classifica")
+	await _parti(Modalita.GARA)
+	_arena._righe_di(_arena.avversari()[1])["bandiere"] = 6
+	_arena._bandiera_toccata(2, 6)
+	await _secondi(0.6)
+	_arena.set("_tempo", 0.05)
+	await _finche(func() -> bool: return bool(_arena.get("_finita")))
+	await _secondi(0.7)
+	await _scatta("dorata-6-gara-scaduta")
 
 
 # ------------------------------------------------------------------ gli attrezzi

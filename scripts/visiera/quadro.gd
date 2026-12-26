@@ -12,6 +12,8 @@ const VITA_NOTIZIA := 3.2
 ## L'annuncio al centro: il posto, e quanto dura quando nessuno dice altro.
 const ANNUNCIO_Y := 88.0
 const ANNUNCIO_ALTO := 42.0
+## Con la seconda riga, che spiega.
+const ANNUNCIO_CON_DETTAGLIO := 60.0
 const VITA_ANNUNCIO := 1.6
 const ENTRA := 0.12
 const ESCE := 0.20
@@ -44,6 +46,7 @@ var _notizia := ""
 var _vita_notizia := 0.0
 var _annuncio: Control
 var _testo := ""
+var _dettaglio_testo := ""
 var _vita_testo := 0.0
 var _durata_testo := 0.0
 var _parola: Control
@@ -135,9 +138,10 @@ func testo_della_notizia() -> String:
 	return _notizia
 
 
-## Quello che riguarda te, al centro, uno alla volta. Vuoto, lo spegne.
-func annuncia(testo: String, durata := VITA_ANNUNCIO) -> void:
+## Quello che riguarda te, al centro, uno alla volta, con una riga che spiega se serve. Vuoto, lo spegne.
+func annuncia(testo: String, durata := VITA_ANNUNCIO, dettaglio := "") -> void:
 	_testo = testo
+	_dettaglio_testo = dettaglio
 	_vita_testo = durata if testo != "" else 0.0
 	_durata_testo = durata
 	_annuncio.visible = testo != ""
@@ -190,6 +194,10 @@ func testo_annunciato() -> String:
 	return _testo if _vita_testo > 0.0 else ""
 
 
+func dettaglio_annunciato() -> String:
+	return _dettaglio_testo if _vita_testo > 0.0 else ""
+
+
 func parola_grande() -> String:
 	return _grande if _vita_grande > 0.0 else ""
 
@@ -202,7 +210,7 @@ func ingombro() -> Rect2:
 		return p.riquadro(_mezzo() - w * 0.5, _cima_della_parola(), w, _fondo_della_parola() - _cima_della_parola())
 	if testo_annunciato() != "":
 		var w := _largo_l_annuncio(p)
-		return p.riquadro(_mezzo() - w * 0.5, ANNUNCIO_Y, w, ANNUNCIO_ALTO)
+		return p.riquadro(_mezzo() - w * 0.5, ANNUNCIO_Y, w, _alto_l_annuncio())
 	return Rect2()
 
 
@@ -269,7 +277,11 @@ func _riga(p: Penna, r: Dictionary, base: float) -> void:
 	var stile := Visiera.S_FORTE if tu else S_RIGA
 	p.scritta("%d" % int(r["posizione"]), 120, base, 13.5, stile, Visiera.ORO if tu else Visiera.TESTO,
 			Penna.SINISTRA, true)
-	p.scritta(Esito.nome(String(r["nome"])), 134, base, 13.5, stile, Visiera.BIANCO, Penna.SINISTRA, true)
+	var fin_qui := 134.0 + p.scritta(Esito.nome(String(r["nome"])), 134, base, 13.5, stile, Visiera.BIANCO, Penna.SINISTRA, true)
+	if bool(r.get("cerca_la_dorata", false)):
+		# Ha tutti i colori: la palla dorata accanto al nome, finché dura.
+		p.tondo(fin_qui + 9.0, base - 4.6, 6.2, Visiera.GOMMA)
+		p.tondo(fin_qui + 9.0, base - 4.6, 4.6, Visiera.ORO)
 	p.scritta(Comandi.valore_di(r), 226, base, 13.5, stile, Visiera.BIANCO, Penna.DESTRA, true)
 
 
@@ -311,7 +323,11 @@ func _corpo_dell_annuncio(p: Penna) -> float:
 
 
 func _largo_l_annuncio(p: Penna) -> float:
-	return p.larga(_testo, _corpo_dell_annuncio(p), Visiera.S_TITOLO) + 56.0
+	return maxf(p.larga(_testo, _corpo_dell_annuncio(p), Visiera.S_TITOLO), p.larga(_dettaglio_testo, 15, Visiera.S_NOME)) + 56.0
+
+
+func _alto_l_annuncio() -> float:
+	return ANNUNCIO_ALTO if _dettaglio_testo == "" else ANNUNCIO_CON_DETTAGLIO
 
 
 func _disegna_l_annuncio() -> void:
@@ -321,10 +337,12 @@ func _disegna_l_annuncio() -> void:
 	var corpo := _corpo_dell_annuncio(p)
 	var w := _largo_l_annuncio(p)
 	var m := _mezzo()
-	var forma := Visiera.sagoma(p.riquadro(m - w * 0.5, ANNUNCIO_Y, w, ANNUNCIO_ALTO))
+	var forma := Visiera.sagoma(p.riquadro(m - w * 0.5, ANNUNCIO_Y, w, _alto_l_annuncio()))
 	p.pieno(forma, Color(Visiera.GOMMA, 0.74))
 	p.bordo(forma, Visiera.ORO, 2.0)
 	p.scritta(_testo, m, ANNUNCIO_Y + 21.0 + corpo * 0.36, corpo, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
+	if _dettaglio_testo != "":
+		p.scritta(_dettaglio_testo, m, ANNUNCIO_Y + 47.0, 15, Visiera.S_NOME, Visiera.BIANCO, Penna.CENTRO)
 	p.posa()
 
 

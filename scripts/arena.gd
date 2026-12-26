@@ -107,6 +107,9 @@ const DURATA_GARA := 120.0
 const ULTIMI := Esito.ULTIMI
 ## Quanto resta al centro il cartello che lo dice.
 const AVVISO_DEGLI_ULTIMI := 3.0
+## **La fine della PALLA e della GARA ha il suo momento** (tappa 20, passo D): il campo fermo, la parola grande che dice che
+## cosa l'ha chiusa e chi è stato, poi la classifica. Prima era un taglio secco, una volta con la palla in mano.
+const MOMENTO := 2.0
 ## In gara restano TURBO, FULMINE, FANTASMA e RADAR; PUNTI DOPPI e LADRO parlano di punti,
 ## e qui non ce ne sono. Per lo stesso motivo i bersagli bonus si fanno da parte.
 const FUORI_GARA := ["doppio", "ladro"]
@@ -355,6 +358,10 @@ var _scoppi_fatti := 0
 var _festeggiati: Array[Dictionary] = []
 var _camera_festa: Camera3D
 var _podio_in_attesa := {}
+## Quanto manca alla classifica, mentre la parola grande dice perché è finita (`MOMENTO`).
+var _momento := 0.0
+## Quello che va detto al centro appena si può: `[testo, dettaglio]`. Sopra un colpo appena preso, o mentre si è fuori, no.
+var _da_dire: Array[Array] = []
 
 
 func _ready() -> void:
@@ -1171,6 +1178,10 @@ func _process(delta: float) -> void:
 	Tribune.muovi(get_node_or_null("tribune"), _tempo_vivo, delta)
 	if _festa_aperta:
 		_muovi_la_festa(delta)
+	if _momento > 0.0:
+		_momento -= delta
+		if _momento <= 0.0:
+			_chiudi_il_momento()
 	_prossimo_tabellone -= delta
 	if _prossimo_tabellone <= 0.0:
 		_prossimo_tabellone = 0.25
@@ -1198,6 +1209,7 @@ func _process(delta: float) -> void:
 			if not _finita:
 				_scorre_il_tempo(delta)
 				_guarda_la_classifica(delta)
+				_di_quello_che_resta()
 	if _modo_partita and _sfida:
 		_comandi.modalita_partita(tempo_scritto(), maxi(posizione_mia(), 1), punteggi()[0],
 				_bandiera_scritta(), quota_del_tempo(), _ultimi)
@@ -1388,7 +1400,7 @@ func _scorre_il_tempo(delta: float) -> void:
 			Suoni.ultimo_minuto()
 		_avvisi_dati += 1
 	if _tempo <= 0.0:
-		_finisci_la_partita(_ultimi)
+		_finisci_la_partita(_ultimi, "TEMPO SCADUTO")
 
 
 ## Il cronometro come si legge: minuti e secondi. Durante il conto alla rovescia
@@ -1500,6 +1512,7 @@ func avvia_sfida() -> void:
 	_ultimi = false
 	_arrivati = 0
 	_dorata_di = ""
+	_da_dire.clear()
 	_tiri = 0
 	_a_segno = 0
 	_presi = 0
@@ -1754,6 +1767,8 @@ func classifica() -> Array:
 			"tiri": int(riga.get("tiri", 0)),
 			"gol": int(riga.get("gol", 0)),
 		})
+		if _palla:
+			righe[i]["cerca_la_dorata"] = _ha_tutti_i_colori(riga)
 		if _gara:
 			var arrivo := int(riga.get("arrivo", 0))
 			righe[i]["bandiere"] = int(riga["bandiere"])
@@ -1792,7 +1807,8 @@ func _quanto_manca(riga: Dictionary) -> float:
 
 
 ## Quella che si vede in partita: **tre righe, e la tua c'è sempre** (tappa 20, C1): le prime tre, o le
-## prime due e te. A partita finita si mostrano tutte: l'ordine d'arrivo è la cosa per cui si è giocato.
+## prime due e te. A partita finita si mostrano tutte: l'ordine d'arrivo è la cosa per cui si è giocato. Nella PALLA chi ha
+## tutti i colori si vede sempre: se segna la dorata è finita.
 func classifica_da_mostrare() -> Array:
 	var righe := classifica()
 	if _finita or righe.size() <= PODIO:
@@ -1801,6 +1817,12 @@ func classifica_da_mostrare() -> Array:
 	for riga in righe:
 		if bool(riga["tu"]) and int(riga["posizione"]) > PODIO:
 			corte[PODIO - 1] = riga
+	for riga in righe.slice(PODIO - 1):
+		if bool(riga.get("cerca_la_dorata", false)) and not corte.has(riga):
+			# Al posto dell'ultimo che non sei tu.
+			corte[PODIO - 2 if bool(corte[PODIO - 1]["tu"]) else PODIO - 1] = riga
+			break
+	corte.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["posizione"]) < int(b["posizione"]))
 	return corte
 
 
@@ -2001,10 +2023,12 @@ func _si_vedono(uno: Node3D, altro: Node3D) -> bool:
 ## traguardo (la settima bandiera, la dorata in porta). Il campo si ferma, la classifica
 ## si apre tutta e sopra arriva il podio con RIGIOCA: è il momento per cui esiste la
 ## tappa 7, perché è lì che si vede se una partita ne chiama un'altra.
-func _finisci_la_partita(per_traguardo := false) -> void:
+## `perche` è la parola grande del momento finale (GARA e PALLA); vuota, si va dritti alla classifica.
+func _finisci_la_partita(per_traguardo := false, perche := "") -> void:
 	if _finita:
 		return
 	_finita = true
+	_da_dire.clear()
 	# Il cronometro si azzera solo quando è lui a chiudere. Chi arriva al traguardo si tiene
 	# il suo tempo sul quadrante, e il podio lo scrive: una gara chiusa con un minuto
 	# d'avanzo, letta a 0:00, sembrava tempo scaduto — e il tempo, in una gara, è il
@@ -2039,7 +2063,25 @@ func _finisci_la_partita(per_traguardo := false) -> void:
 		return
 	for bot in avversari():
 		bot.in_festa(true)
+	if perche != "" and (_gara or _palla):
+		_podio_in_attesa = dati
+		_momento = MOMENTO
+		_comandi.annuncia("")
+		_comandi.festa(true)
+		_comandi.parola(perche, Esito.chi_ha_vinto(modalita(), righe, _dorata_di, _arrivati), MOMENTO, true)
+		return
 	_comandi.fine(dati)
+	Suoni.folla(false)
+
+
+## Finito il momento, la classifica.
+func _chiudi_il_momento() -> void:
+	_momento = 0.0
+	_comandi.festa(false)
+	_comandi.parola("")
+	var attesa := _podio_in_attesa
+	_podio_in_attesa = {}
+	_comandi.fine(attesa)
 	Suoni.folla(false)
 
 
@@ -2251,6 +2293,11 @@ func _chiudi_la_festa() -> void:
 ## La partita riparte, o si chiude: chi gioca torna alla sua camera e ai suoi comandi.
 ## Gli avversari non c'è bisogno di rimetterli a posto: escono dal campo.
 func _sciogli_la_festa() -> void:
+	if _momento > 0.0:
+		_momento = 0.0
+		_podio_in_attesa = {}
+		_comandi.festa(false)
+		_comandi.parola("")
 	if not _festa_aperta:
 		return
 	_festa_aperta = false
@@ -2274,11 +2321,11 @@ func _input(evento: InputEvent) -> void:
 		return
 	var agli_arrivi := _guardo and not _finita and not get_tree().paused \
 			and not _comandi.sul_tasto_di_pausa(evento.position)
-	if _festa <= 0.0 and not agli_arrivi:
+	if _festa <= 0.0 and _momento <= 0.0 and not agli_arrivi:
 		return
 	if evento.pressed:
 		get_viewport().set_input_as_handled()
-	if not _sordina.tocco(evento):
+	if _momento > 0.0 or not _sordina.tocco(evento):
 		return
 	if agli_arrivi:
 		_finisci_la_partita(true)
@@ -2741,7 +2788,7 @@ func _arriva(riga: int) -> void:
 		if bot.bersaglio == corpo:
 			bot.punta_a(_chi_attaccare(bot))
 	if not manca_qualcuno:
-		_finisci_la_partita(true)
+		_finisci_la_partita(true, "TUTTI AL TRAGUARDO")
 		return
 	if corpo is Avversario:
 		var bot := corpo as Avversario
@@ -2963,24 +3010,49 @@ func _su_palla_in_porta(palla: Palla, autore: Node3D) -> void:
 	r["gol"] = int(r["gol"]) + 1
 	if palla.indice < Palla.DORATA and not segnate.has(palla.indice):
 		segnate.append(palla.indice)
+	var dorata := palla.indice == Palla.DORATA
 	if autore == _giocatore:
-		_comandi.annuncia("GOL! +%d PUNTI" % punti)
+		if dorata and not aveva_le_sei:
+			_comandi.annuncia("GOL! +%d PUNTI" % punti, "Ti mancano dei colori: si continua.", -1, AVVISO_DEGLI_ULTIMI)
+		else:
+			_comandi.annuncia("GOL! +%d PUNTI" % punti)
 		Suoni.bandiera(true)
-	elif palla.indice == Palla.DORATA:
-		_comandi.notizia("Gol dorato di %s" % Esito.nome(String(r["nome"])))
 	_aggiorna_la_classifica()
-	if palla.indice == Palla.DORATA and aveva_le_sei:
+	if dorata and aveva_le_sei:
 		_chiusa_dalla_dorata = true
 		_dorata_di = String(r["nome"])
-		_finisci_la_partita(true)
+		_finisci_la_partita(true, "GOL DORATO")
 		return
 	_palle.fai_uscire(palla, Palle.RITORNO)
-	if not _dorata_in_campo and segnate.size() >= Palla.DORATA:
+	if dorata and autore != _giocatore:
+		# Chi non sa la regola vedeva passare un gol dorato, e la partita andare avanti (tappa 20, passo D).
+		_dillo("%s SEGNA LA DORATA" % String(r["nome"]), "Ma gli mancano dei colori: si continua.")
+	if aveva_le_sei or segnate.size() < Palla.DORATA:
+		return
+	if not _dorata_in_campo:
 		_dorata_in_campo = true
 		_palle.fai_uscire(_palle.dorata())
-		# Riguarda te in tutti e due i casi: se la segna, la partita finisce.
-		_comandi.annuncia("ORA SEGNA LA DORATA!" if autore == _giocatore
-				else "%s CERCA LA DORATA" % String(r["nome"]))
+	# Da adesso un suo gol dorato chiude: lo si dice a tutti, e in classifica resta il segno accanto al nome.
+	if autore == _giocatore:
+		_dillo("HAI TUTTI I COLORI", "Se segni la dorata, è finita.")
+	else:
+		_dillo("%s HA TUTTI I COLORI" % String(r["nome"]), "Se segna la dorata, è finita.")
+
+
+func _ha_tutti_i_colori(riga: Dictionary) -> bool:
+	return (riga.get("segnate", []) as Array).size() >= Palla.DORATA
+
+
+## Una cosa che non si può perdere: aspetta che si sia in campo, e che chi ti ha colpito abbia avuto il suo cartello.
+func _dillo(testo: String, dettaglio: String) -> void:
+	_da_dire.append([testo, dettaglio])
+
+
+func _di_quello_che_resta() -> void:
+	if _da_dire.is_empty() or _fuori > 0.0 or _cartello_del_colpo > 0.0 or _comandi.testo_annunciato() != "":
+		return
+	var detto: Array = _da_dire.pop_front()
+	_comandi.annuncia(detto[0], detto[1], -1, AVVISO_DEGLI_ULTIMI)
 
 
 ## Il pulsante LANCIA (o T sul PC): parte la prima palla che porti fra quelle che non hai

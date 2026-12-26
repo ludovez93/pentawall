@@ -527,6 +527,32 @@ func _la_dorata() -> void:
 	await _gol(tu, palle.palle()[5])
 	await process_frame
 	_conta("chi segna la sesta fa entrare la dorata", palle.dorata().in_campo())
+	await _attendi(func() -> bool: return tu.comandi.testo_annunciato() == "HAI TUTTI I COLORI", 4000)
+	_conta("e si dice che cosa vuol dire", tu.comandi.testo_annunciato() == "HAI TUTTI I COLORI"
+			and tu.comandi.dettaglio_annunciato() == "Se segni la dorata, è finita.", tu.comandi.testo_annunciato())
+	# Il secondo a cui riesce vale come il primo: lo sanno tutti, e in classifica ha il segno anche da ultimo.
+	var altro := _arena.avversari()[3]
+	_arena._righe_di(altro)["segnate"] = [0, 1, 2, 3, 4]
+	_arena._righe_di(altro)["punti"] = 0
+	for uno in _arena.avversari():
+		if uno != altro:
+			_arena._righe_di(uno)["punti"] = 900
+	_arena._righe_di(tu)["segnate"] = []
+	await _gol(altro, palle.palle()[5])
+	var nome := String(_arena._righe_di(altro)["nome"])
+	await _attendi(func() -> bool: return tu.comandi.testo_annunciato() == nome + " HA TUTTI I COLORI", 6000)
+	_conta("un avversario con tutti i colori si annuncia a tutti", tu.comandi.testo_annunciato() == nome + " HA TUTTI I COLORI"
+			and tu.comandi.dettaglio_annunciato() == "Se segna la dorata, è finita.", tu.comandi.testo_annunciato())
+	var segnati := _arena.classifica_da_mostrare().filter(func(r: Dictionary) -> bool: return bool(r["cerca_la_dorata"]))
+	_conta("e in classifica si vede col suo segno, anche se è in fondo", segnati.size() == 1 and segnati[0]["nome"] == nome
+			and _arena.classifica_da_mostrare().any(func(r: Dictionary) -> bool: return bool(r["tu"])), str(segnati))
+	_arena._righe_di(tu)["punti"] = 5000
+	var posti := _arena.classifica_da_mostrare().map(func(r: Dictionary) -> int: return int(r["posizione"]))
+	_conta("in ordine, e anche quando sei fra i primi due", posti == [1, 2, 6] and _arena.classifica_da_mostrare().any(
+			func(r: Dictionary) -> bool: return bool(r["tu"])), str(posti))
+	_arena._righe_di(tu)["punti"] = 0
+	_arena._righe_di(altro)["segnate"] = []
+	_arena._righe_di(tu)["segnate"] = [0, 1, 2, 3, 4, 5]
 	# Segnata da chi non ha le sei: punti sì, fine no. Senza i PUNTI DOPPI addosso: prima che la
 	# prova lo fermasse poteva averli presi, e allora la dorata ne vale mille (una volta su
 	# ventiquattro, 25/12/2026).
@@ -535,10 +561,21 @@ func _la_dorata() -> void:
 	await _gol(bot, palle.dorata())
 	_conta("la dorata segnata da chi non ha le sei vale 500 ma non chiude", _punti_di(bot) - prima == 500
 			and not bool(_arena.get("_finita")), "%d punti" % (_punti_di(bot) - prima))
+	var suo := String(_arena._righe_di(bot)["nome"])
+	await _attendi(func() -> bool: return tu.comandi.testo_annunciato() == suo + " SEGNA LA DORATA", 6000)
+	_conta("e si dice perché: gli mancano dei colori", tu.comandi.testo_annunciato() == suo + " SEGNA LA DORATA"
+			and tu.comandi.dettaglio_annunciato() == "Ma gli mancano dei colori: si continua.", tu.comandi.testo_annunciato())
 	await _attendi(func() -> bool: return palle.dorata().in_campo(), 4000)
 	_conta("e torna in campo", palle.dorata().in_campo())
 	await _gol(tu, palle.dorata())
 	_conta("segnata da chi ha le sei chiude la partita", bool(_arena.get("_finita")))
+	_conta("col suo momento: il campo si vede, e la parola grande dice che cosa l'ha chiusa",
+			tu.comandi.testo_parola() == "GOL DORATO" and not tu.comandi.fine_aperta() and not root.disable_3d
+			and not tu.comandi.tasti_accesi(), "«%s»" % tu.comandi.testo_parola())
+	var da := Time.get_ticks_msec()
+	await _attendi(func() -> bool: return tu.comandi.fine_aperta(), 6000)
+	var dopo := (Time.get_ticks_msec() - da) / 1000.0
+	_conta("due secondi, poi la classifica", tu.comandi.fine_aperta() and dopo > 1.5 and dopo < 2.8, "%.1f s" % dopo)
 	var dati: Dictionary = tu.comandi.dati_della_fine()
 	_conta("e la schermata finale dice perché: il gol dorato tuo", tu.comandi.fine_aperta()
 			and String(dati["motivo"]).begins_with("Gol dorato tuo: partita finita."), str(dati.get("motivo")))
