@@ -13,10 +13,10 @@ const PIEDE := 282.0
 const SCHIERA := [
 	["tu", "Tu", "La stella. Sei tu.", 146.0, 380.0, 0.0, 36.0],
 	["toro", "Toro", "Le corna. Non arretra mai.", 338.0, 274.0, 0.0, 26.0],
-	["brace", "Brace", "Il fuoco.", 503.0, 250.0, 190.0, 20.0],
-	["lampo", "Lampo", "La saetta.", 595.0, 250.0, 60.0, 20.0],
-	["quarzo", "Quarzo", "I cristalli.", 687.0, 250.0, 90.0, 20.0],
-	["nebbia", "Nebbia", "La nuvola.", 776.0, 250.0, 0.0, 20.0],
+	["brace", "Brace", "Il fuoco.", 503.0, 250.0, 190.0, 18.0],
+	["lampo", "Lampo", "La saetta.", 595.0, 250.0, 60.0, 18.0],
+	["quarzo", "Quarzo", "I cristalli.", 687.0, 250.0, 90.0, 18.0],
+	["nebbia", "Nebbia", "La nuvola.", 776.0, 250.0, 0.0, 18.0],
 ]
 const X := 62.0
 const X1 := 812.0
