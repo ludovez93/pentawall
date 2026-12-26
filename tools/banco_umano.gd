@@ -28,6 +28,12 @@ const COPIONE := [
 	{"nome": "avanti_destra", "dura": 1.4, "leva": Vector2(0.707, 0.707)},
 	{"nome": "indietro_sinistra", "dura": 1.4, "leva": Vector2(-0.707, -0.707)},
 	{"nome": "si_ferma_2", "dura": 1.0},
+	{"nome": "piano_avanti", "dura": 1.8, "leva": Vector2(0, 0.28)},
+	{"nome": "piano_di_lato", "dura": 1.8, "leva": Vector2(-0.28, 0)},
+	{"nome": "piano_indietro", "dura": 1.8, "leva": Vector2(0, -0.28)},
+	{"nome": "mezza_avanti", "dura": 1.5, "leva": Vector2(0, 0.6)},
+	{"nome": "mezza_di_lato", "dura": 1.5, "leva": Vector2(0.6, 0)},
+	{"nome": "si_ferma_3", "dura": 0.8},
 	{"nome": "curva", "dura": 2.0, "leva": Vector2(0, 1), "giro": 110.0},
 	{"nome": "gira_sul_posto", "dura": 2.0, "giro": 100.0},
 	{"nome": "salto_fermo", "dura": 1.3, "salta": 0.2},
@@ -42,7 +48,7 @@ const COPIONE := [
 	{"nome": "colpo_davanti", "dura": 1.2, "colpo": 0.15, "da": Vector3(0, 0, -6)},
 	{"nome": "colpo_dietro", "dura": 1.2, "colpo": 0.15, "da": Vector3(0, 0, 6)},
 	{"nome": "colpo_in_corsa", "dura": 1.4, "leva": Vector2(0, 1), "colpo": 0.6, "da": Vector3(-5, 0, -30)},
-	{"nome": "esulta", "dura": 3.2, "gesto": &"esulta_salto"},
+	{"nome": "esulta", "dura": 3.2, "gesto": &"esulta"},
 	{"nome": "torna", "dura": 0.7},
 	{"nome": "eliminazione", "dura": 1.9, "gesto": &"eliminazione"},
 ]
@@ -170,6 +176,8 @@ func _gira(scena: Dictionary) -> void:
 
 func _passo(nome: String, misura: bool) -> void:
 	_sta_misurando = nome if misura else ""
+	if not misura:
+		_piede = [{}, {}]
 	await process_frame
 	_fotogrammi += 1
 	if _vista != "gioco":

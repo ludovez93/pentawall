@@ -58,6 +58,7 @@ var _da_terra := 10.0            ## secondi dall'atterraggio
 var _gesto := &""
 var _eta_gesto := 0.0
 var _in_gesto := 0.0
+var _esulta_da := 0.0            ## da dove ricomincia l'esultanza, dopo il salto (secondi)
 var _nodo_gesto: AnimationNodeAnimation
 var _in_mira := 1.0
 
@@ -103,7 +104,9 @@ func _costruisci() -> void:
 	_assetto.name = "Assetto"
 	_scheletro.add_child(_assetto)
 	_torsione = _assetto
-	_assetto.prepara(_scheletro, _dati_della_presa())
+	var dati := _dati_della_presa()
+	_assetto.prepara(_scheletro, dati)
+	_esulta_da = float(dati.get("esulta_da", 0.0))
 	# Albero e scheletro vanno avanti solo quando lo dice il ritmo (`_process`).
 	_scheletro.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	_in_mira = 0.0 if tiene_la_canna_in_su() else 1.0
@@ -128,7 +131,7 @@ func _dati_della_presa() -> Dictionary:
 ##     gesto (esultanza, eliminazione) ───────────────────────────────────────────┴ gesto
 func _albero_degli_umani(libreria: AnimationLibrary) -> void:
 	for nome in libreria.get_animation_list():
-		var gira: bool = nome == &"fermo" or nome == &"esulta" or String(nome).contains("_a") or String(nome).contains("_i")
+		var gira: bool = nome == &"fermo" or String(nome).contains("_a") or String(nome).contains("_i")
 		if gira and not String(nome).begins_with("aria") and not String(nome).begins_with("schivata"):
 			libreria.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
 	_albero = AnimationTree.new()
@@ -242,7 +245,8 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	a.calcio = _rinculo * _rinculo
 	a.ondeggia = 0.20 * _muove * clampf(quanto / VELOCI[2], 0.0, 1.0) * cos(TAU * (_giro - 0.04)) \
 			* (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
-	a.piedi = maxf(maxf(_in_aria, _in_balzo), _in_gesto) < 0.55
+	# Finito il balzo o il gesto i piedi si piantano subito dove si vedono, e tornano in guardia a passetti.
+	a.piedi = _in_aria < 0.55 and _balzo < 0.0 and _gesto == &""
 	a.fermo = _muove <= 0.0 and quanto < 0.1
 	a.braccia = 1.0 - _in_gesto
 	a.passo_giro = _passo_giro
@@ -387,7 +391,8 @@ func _molleggia(delta: float) -> void:
 	_rinculo = maxf(_rinculo - delta / RINCULO, 0.0)
 
 
-## Un gesto a corpo intero: `esulta_salto`, `esulta`, `eliminazione`. Vuoto per tornare a giocare.
+## Un gesto a corpo intero: `esulta` (salta, poi agita il lanciadardi finché dura la festa) o `eliminazione`. Vuoto per
+## tornare a giocare.
 func gesto(nome: StringName) -> void:
 	if nome != &"" and _gesto != nome:
 		_nodo_gesto.animation = nome
@@ -401,15 +406,11 @@ func _gesticola(delta: float) -> void:
 	if _in_gesto <= 0.0:
 		return
 	_eta_gesto += delta
-	var libreria := _albero.get_animation_library(&"")
-	var lunga := libreria.get_animation(_nodo_gesto.animation).length
-	var t := _eta_gesto
-	if _nodo_gesto.animation == &"esulta":
-		t = fposmod(t, lunga)
-	elif _gesto == &"esulta_salto" and t >= lunga - 0.10:
-		gesto(&"esulta")
-		return
-	_albero.set("parameters/tempo_gesto/seek_request", minf(t, lunga))
+	var lunga := _albero.get_animation_library(&"").get_animation(_nodo_gesto.animation).length
+	if _nodo_gesto.animation == &"esulta" and _eta_gesto >= lunga:
+		# Il salto si fa una volta sola: da lì in poi gira il pezzo che si chiude.
+		_eta_gesto -= lunga - _esulta_da
+	_albero.set("parameters/tempo_gesto/seek_request", minf(_eta_gesto, lunga))
 
 
 # ------------------------------------------------------------------ la bocca del lanciadardi

@@ -30,7 +30,7 @@ const TALLONE := 0.088
 const SUOLA := 0.027
 
 ## Il lanciadardi rispetto al mezzo delle spalle: in guardia (canna in su, davanti al petto) e in mira.
-const POSTO_PORTA := Vector3(-0.115, -0.215, 0.265)
+const POSTO_PORTA := Vector3(-0.215, -0.185, 0.235)
 const POSTO_MIRA := Vector3(-0.172, 0.034, 0.300)
 
 # --------------------------------------------- quello che dice il corpo, a ogni fotogramma
@@ -258,14 +258,14 @@ func _componi(delta: float) -> void:
 			bs * Vector3(-0.62, lerpf(-1.0, -0.72, mira), -0.25), d3)
 
 
-## In guardia la canna sta in su e un po' verso sinistra, e il fianco del lanciadardi guarda chi sta dietro.
+## In guardia la canna sta in su, sopra la spalla destra: dietro la schiena chi gioca non la vedeva mai (26/12/2026).
 static var _q_guardia := Quaternion.IDENTITY
 static var _guardia_fatta := false
 
 static func _guardia() -> Quaternion:
 	if not _guardia_fatta:
-		var z := Vector3(0.36, 0.70, 0.62).normalized()
-		var x := Vector3(0.25, 0.60, -0.76).cross(z).normalized()
+		var z := Vector3(-0.24, 0.84, 0.49).normalized()
+		var x := Vector3(0.45, 0.40, -0.80).cross(z).normalized()
 		_q_guardia = Basis(x, z.cross(x), z).get_rotation_quaternion()
 		_guardia_fatta = true
 	return _q_guardia
@@ -373,9 +373,11 @@ func _passo_sul_posto(lato: int, avampiede: Vector3, mondo: Transform3D, in_casa
 		_da_giro[lato] = _verso[lato]
 	var gira := Quaternion(Vector3.UP, resta_da_girare)
 	var arrivo := mondo * (gira * avampiede)
-	var t := smoothstep(0.0, 1.0, u)
-	_posto[lato] = (_da_dove[lato] as Vector3).lerp(arrivo, t)
-	_verso[lato] = lerp_angle(_da_giro[lato], giro_piede + resta_da_girare, t)
+	# Arrivato, resta lì: se la mira continua a girare ci penserà il prossimo passo.
+	if u < 1.0:
+		var t := smoothstep(0.0, 1.0, u)
+		_posto[lato] = (_da_dove[lato] as Vector3).lerp(arrivo, t)
+		_verso[lato] = lerp_angle(_da_giro[lato], giro_piede + resta_da_girare, t)
 	var di_quanto := in_casa * (_posto[lato] as Vector3) - avampiede
 	di_quanto.y = 0.075 * sin(PI * u)
 	_scarto[lato] = di_quanto
