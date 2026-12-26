@@ -86,7 +86,8 @@ const FRA_POCO := 0.12          ## secondi
 const ALTRA_SPALLA := 0.3       ## quanto dev'essere migliore un posto dall'altra parte, oltre al resto
 const ATTESA_SPALLA := 2.2      ## secondi: in quattro, al più due cambi
 ## Fra le case i muri sono da tutte e due le parti: si passa di là solo se di qua il personaggio non si vede, e ci si resta.
-const ATTESA_SE_NASCOSTO := 0.5
+const ATTESA_SE_NASCOSTO := 0.3
+const NASCOSTO_DAVVERO := 0.2
 const ATTESA_FRA_LE_CASE := 4.0
 ## **In un paese vero la camera entra nelle case** (tappa 19): col muro alle spalle non c'era un posto da cui vedere una persona
 ## intera, e il corpo spariva fino a un secondo e mezzo di fila. Le case sono disegnate solo da fuori: da dentro il muro non si
@@ -199,7 +200,7 @@ var _cercate := 0
 var _migliore := SPALLE[0]
 var _voto_migliore := 0.0
 var _dal_cambio := ATTESA_SPALLA   ## da quanto si sta da questa parte
-var _dal_penultimo := 100.0
+var _nascosto_da := 0.0           ## da quanto, dal posto di adesso, il personaggio non si vede
 var _rado := 0.0
 var _si_dirada := false
 var _giro_di_prima := 0.0
@@ -815,7 +816,7 @@ func _cerca_la_spalla(delta: float) -> void:
 	if _camera_nuova > 0.0:
 		_giro_al_secondo = 0.0
 	_dal_cambio += delta
-	_dal_penultimo += delta
+	_nascosto_da += delta
 	var fra_poco := _testa_fra(FRA_POCO)
 	var adesso := minf(_braccio.spring_length, _braccio.get_hit_length())
 	var poi := _posto_che_vede(fra_poco, _spalla).z
@@ -832,6 +833,8 @@ func _cerca_la_spalla(delta: float) -> void:
 			or minf(adesso, poi) < minf(BRACCIO_LARGO, lungo - 0.1)
 			or _qualcosa_in_mezzo(_camera.global_position, _casco())):
 		_cerca([fra_poco, _testa_fra(FRA_POCO * 2.5)])
+	else:
+		_nascosto_da = 0.0
 	if _camera_nuova > 0.0:
 		_camera_nuova = 0.0 if is_on_floor() else _camera_nuova - delta
 		_spalla = _spalla_voluta
@@ -889,16 +892,19 @@ func _cerca(teste: Array[Transform3D]) -> void:
 		return
 	if _cercate == 0:
 		if (_spalla_voluta.x >= 0.0 or _dal_cambio >= (ATTESA_SPALLA if Arena.case_vuote.is_empty() else ATTESA_FRA_LE_CASE)) and _voto_della_spalla(SPALLE[0], teste) >= 1.0:
+			_nascosto_da = 0.0
 			_vai_alla_spalla(SPALLE[0])
 			return
 		# Chi c'è già ha un vantaggio, e uno lontano è svantaggiato: fra due posti che si equivalgono la camera
 		# non va avanti e indietro.
 		_migliore = _spalla_voluta
 		_voto_migliore = _voto_della_spalla(_migliore, teste) + 0.2
+		if _voto_migliore > 0.4:
+			_nascosto_da = 0.0
 	var spalle := SPALLE if Arena.case_vuote.is_empty() else SPALLE + SPALLE_BASSE
 	var attesa := ATTESA_SPALLA
 	if spalle != SPALLE:
-		attesa = ATTESA_FRA_LE_CASE if _voto_migliore > 0.4 or _dal_penultimo < 2.6 else ATTESA_SE_NASCOSTO
+		attesa = ATTESA_FRA_LE_CASE if _nascosto_da < NASCOSTO_DAVVERO else ATTESA_SE_NASCOSTO
 	for posto: Vector2 in spalle.slice(_cercate, _cercate + 4):
 		var di_la := (posto.x < 0.0) != (_spalla_voluta.x < 0.0)
 		if di_la and _dal_cambio < attesa:
@@ -917,7 +923,6 @@ func _cerca(teste: Array[Transform3D]) -> void:
 
 func _vai_alla_spalla(posto: Vector2) -> void:
 	if (posto.x < 0.0) != (_spalla_voluta.x < 0.0):
-		_dal_penultimo = _dal_cambio
 		_dal_cambio = 0.0
 	_spalla_voluta = posto
 
@@ -944,7 +949,11 @@ func _posto_della_camera(testa: Transform3D, spalla: Vector2) -> Vector3:
 func _alle_spalle(da: Vector3, indietro: Vector3) -> bool:
 	var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + indietro * DENTRO_CASA,
 			Strati.SOLIDO, [get_rid()]))
-	return not urto.is_empty() and Arena.camera_passa.has(urto["rid"]) and absf((urto["normal"] as Vector3).dot(indietro)) > 0.84
+	if urto.is_empty() or not Arena.camera_passa.has(urto["rid"]):
+		return false
+	# Una sponda è sottile: anche di traverso la camera ci passa dietro. Un muro di cinta no.
+	var sottile := (urto["collider"] as Node).is_in_group(Muratura.GRUPPO_SPONDE)
+	return absf((urto["normal"] as Vector3).dot(indietro)) > (0.45 if sottile else 0.84)
 
 
 ## Quanto può restare indietro la camera entrando nella casa che ha alle spalle: quello che c'è, se non può. Conta l'inquadratura
