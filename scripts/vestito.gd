@@ -28,14 +28,13 @@ const FORME := "res://assets/giocattolo/cotto.gdshader"
 const FORME_RADE := "res://assets/giocattolo/cotto_rado.gdshader"
 const PAVIMENTO := "res://assets/giocattolo/cotto_pavimento.gdshader"
 
-## **Un posto vero** (tappa 19, IL PAESE): case, tetti e alberi con la loro superficie, presa da un'immagine a strati. Lo
-## strato del pezzo dice quale pelle prende: `paese` è pieno, `fronde` sono foglie, erba e teli, `selciato` ed `erba` i
-## pavimenti, che usano lo shader di sempre con un'altra immagine al posto del tappeto. Chi gioca sulle altre mappe non
-## carica niente di tutto questo.
+## **Un posto vero** (tappa 19, IL PAESE): case, tetti e alberi con le loro fotografie (`Superfici`) e la luce di tutta la mappa
+## in un'immagine sola, accanto al vestito del primo posto. Lo strato del pezzo dice quale pelle prende: `paese` è pieno, i
+## pavimenti compresi; `fronde` sono foglie, fiori ed erba. Chi gioca sulle altre mappe non carica niente di tutto questo.
 const PAESE := "res://assets/paese/paese.gdshader"
 const PAESE_RADO := "res://assets/paese/paese_rado.gdshader"
-const SUPERFICI := "res://assets/paese/strati_paese.png"
-const SUOLI := {"selciato": "res://assets/paese/selciato.png", "erba": "res://assets/paese/erba.png"}
+const FOTOGRAFIE := "res://assets/paese/superfici.res"
+const LUCE_PAESE := "res://arene/vestiti/paese_piazza_luce.png"
 
 ## L'impronta della pianta da cui è nato.
 @export var impronta := ""
@@ -95,8 +94,6 @@ static func metti_i_cotti(arena: Arena, c: Posti.Cantiere) -> void:
 				pezzo.set_meta(Posti.GRUPPO, gruppo)
 			if dati["strato"] == "pavimento":
 				pezzo.material_override = _pavimento(arena.mappa_aperta(), v.posto)
-			elif SUOLI.has(dati["strato"]):
-				pezzo.material_override = _suolo(arena.mappa_aperta(), dati["strato"])
 			elif dati["strato"] == "fronde":
 				pezzo.material_override = _materiale(PAESE_RADO)
 			else:
@@ -243,7 +240,8 @@ static func _materiale(shader: String) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = load(shader)
 		if shader in [PAESE, PAESE_RADO]:
-			m.set_shader_parameter("superfici", load(SUPERFICI))
+			m.set_shader_parameter("superfici", Superfici.blocco(FOTOGRAFIE))
+			m.set_shader_parameter("luce", load(LUCE_PAESE))
 		_materiali[shader] = m
 	return _materiali[shader]
 
@@ -255,16 +253,3 @@ static func _pavimento(mappa: String, nome: String) -> ShaderMaterial:
 	m.set_shader_parameter("tappeto", load(Giocattolo.TAPPETO))
 	m.set_shader_parameter("luce", load(percorso(mappa, nome).replace(".res", "_luce.png")))
 	return m
-
-
-## Il pavimento di un posto vero: la sua immagine in coordinate del mondo, e la luce di tutta la mappa in un'immagine
-## sola, vista dall'alto, che sta accanto al primo posto.
-static func _suolo(mappa: String, strato: String) -> ShaderMaterial:
-	var chiave := "%s %s" % [mappa, strato]
-	if not _materiali.has(chiave):
-		var m := ShaderMaterial.new()
-		m.shader = load(PAVIMENTO)
-		m.set_shader_parameter("tappeto", load(SUOLI[strato]))
-		m.set_shader_parameter("luce", load(percorso(mappa, "PIAZZA").replace(".res", "_luce.png")))
-		_materiali[chiave] = m
-	return _materiali[chiave]
