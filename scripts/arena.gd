@@ -1199,7 +1199,7 @@ func _process(delta: float) -> void:
 			_fai_entrare_il_prossimo()
 		elif _conto > 0.0:
 			_scorre_il_conto(delta)
-			if _il_mondo_c_e and not _gara:
+			if _il_mondo_c_e and not _gara and delta < FOTOGRAMMA_CORTO:
 				_cerca_un_verso()
 		else:
 			_orologio += delta
@@ -3535,9 +3535,14 @@ func _verso_alla_ricomparsa(posto: Dictionary) -> float:
 	return posto["verso"]
 
 
-## Un posto per fotogramma, sotto al conto alla rovescia: cercare il verso costa una decina di millesimi di secondo, in fondo
+## Un posto per volta, sotto al conto alla rovescia: cercare il verso costa una decina di millesimi di secondo, in fondo
 ## alle grotte cento, e così non si paga mai mentre si gioca. Fino al 26/12/2026 si cercavano sotto al primo «FUORI!»: venti
 ## fotogrammi lunghi di fila, e la nitidezza (`Resa`) li prendeva per una scena che pesa. Lì si finisce quello che manca.
+##
+## Solo dopo un `FOTOGRAMMA_CORTO`, in secondi: dove la macchina è già in affanno il conto alla rovescia si allungherebbe.
+const FOTOGRAMMA_CORTO := 0.04
+
+
 func _cerca_un_verso() -> void:
 	for posto in _rinascite:
 		if not posto.has("verso"):

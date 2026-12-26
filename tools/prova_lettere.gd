@@ -78,6 +78,14 @@ func _una_partita(modo: int, mappa: String) -> void:
 	_arena = current_scene
 	_comandi = _arena.comandi()
 	_conta("(%s: si è in campo, sulla mappa giusta)" % nome, _arena.mappa_aperta() == mappa and _arena.modalita() == modo)
+	if modo != Modalita.GARA:
+		# L'altra cosa che si paga una volta sola: cercata sotto al primo «FUORI!» erano venti fotogrammi lunghi di fila.
+		var tu := _arena.giocatore()
+		var posti: Array = _arena.get("_rinascite")
+		var pronti := posti.filter(func(r: Dictionary) -> bool: return r.has("verso") and Strada.quanto_si_corre(tu, r["dove"],
+				Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(r["verso"])), 8.0) >= 7.9)
+		_conta("%s: al VIA ogni ricomparsa sa già da che parte si corre" % nome, posti.size() > 20 and pronti.size() == posti.size(),
+				"%d su %d" % [pronti.size(), posti.size()])
 	await _passano(2)
 	print("  %s: fra GIOCA e il VIA nate %d lettere" % [nome, _conta_lettere.quante()])
 	if OS.get_cmdline_user_args().has("elenco"):
