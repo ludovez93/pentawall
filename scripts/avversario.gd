@@ -1368,8 +1368,10 @@ func _aggiorna_i_contorni() -> void:
 	var quanto := clampf((PORTATA_ALONE - distanza) / DISSOLVENZA_ALONE, 0.0, 1.0)
 	if _festa:
 		quanto = 0.0
+	var dietro := Corpo.dietro_di(camera, distanza)
 	for contorno in _contorni:
 		var materiale: StandardMaterial3D = contorno["materiale"]
+		materiale.z_clip_scale = dietro
 		materiale.grow_amount = spessore * float(contorno["quota"])
 		materiale.albedo_color.a = quanto
 		# Oltre la portata il guscio **si spegne**, non resta trasparente: un guscio

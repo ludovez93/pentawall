@@ -248,8 +248,8 @@ static func _cerca_la_punta(blaster: Node3D) -> Vector3:
 func contorni(scuro: Color, acceso: Color, quota_filo: float) -> Array:
 	var fuori := []
 	for pezzo in _pezzi_di_pelle():
-		var filo := _solo_fuori(pelle_contorno(scuro))
-		var esterno := _solo_fuori(pelle_contorno(acceso))
+		var filo := pelle_contorno(scuro)
+		var esterno := pelle_contorno(acceso)
 		filo.next_pass = esterno
 		# Il filo sopra il contorno acceso, sempre: a pari distanza l'ordine lo decideva il caso.
 		filo.render_priority = 1
@@ -495,19 +495,28 @@ static func pelle_contorno(colore: Color) -> StandardMaterial3D:
 	materiale.cull_mode = BaseMaterial3D.CULL_FRONT
 	materiale.grow = true
 	materiale.grow_amount = 0.055
+	# A uno non fa niente: lo usa il contorno degli avversari (`dietro_di`), e così lo shader resta uno per tutti.
+	materiale.use_z_clip_scale = true
+	materiale.z_clip_scale = 1.0
 	materiale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	materiale.disable_receive_shadows = true
 	return materiale
 
 
-## Il contorno gira **attorno** al corpo, non dentro. Un umano ha tante protezioni staccate, e attorno a ognuna usciva un
-## filo lime: dove il corpo si è già disegnato (il suo segno nello stencil, `umano.gdshader`) il contorno non passa.
-static func _solo_fuori(pelle: StandardMaterial3D) -> StandardMaterial3D:
-	pelle.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
-	pelle.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ
-	pelle.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
-	pelle.stencil_reference = 1
-	return pelle
+## **Il contorno gira attorno al corpo, non dentro.** Un umano ha tante protezioni staccate, e attorno a ognuna usciva un
+## filo lime. Il contorno si disegna trenta centimetri più lontano di dov'è, senza muoversi sullo schermo: il corpo gli
+## sta davanti dappertutto, e resta solo quello che esce dalla sagoma. Va detto a ogni fotogramma, dipende dalla distanza.
+## Provato anche con lo stencil (26/12/2026), più preciso: ma in Compatibility accende la passata di profondità per tutta
+## la scena, 80 disegni e 9 shader in più.
+const DIETRO := 0.30
+
+static func dietro_di(camera: Camera3D, distanza: float) -> float:
+	var n := camera.near
+	var f := camera.far
+	var d := maxf(distanza, n * 2.0)
+	var qui := n * (f - d) / (d * (f - n))
+	var la := n * (f - d - DIETRO) / ((d + DIETRO) * (f - n))
+	return (1.0 - la) / (1.0 - qui)
 
 
 ## La pelle della sagoma del radar: senza luci, quasi piena, gonfiabile, e disegnata
