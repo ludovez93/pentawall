@@ -56,6 +56,13 @@ static func prepara(da: Node, fretta := 0.0) -> void:
 		_modi[modo] = true
 	if _al_lavoro != null:
 		_al_lavoro._fretta = fretta
+		_al_lavoro.set_process(true)
+
+
+## Ferme fino al prossimo `prepara`: chi ha toccato GIOCA e aspetta l'arena non aspetta anche loro.
+static func sospendi() -> void:
+	if _al_lavoro != null:
+		_al_lavoro.set_process(false)
 
 
 func _init(misura: Vector2) -> void:

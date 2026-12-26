@@ -64,8 +64,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_prepara_le_lettere)
 
 
+## Con GIOCA già toccato si finiscono sotto al conto alla rovescia (`Comandi`).
 func _prepara_le_lettere() -> void:
-	LettereVisiera.prepara(self)
+	if not _gioca_chiesto:
+		LettereVisiera.prepara(self)
 
 
 ## Quello che si chiede scrivendo l'indirizzo della pagina: serve a chi misura dal browser.
@@ -240,6 +242,7 @@ func _comincia() -> void:
 		return
 	# L'arena si sta ancora preparando: si vede a che punto è, e si entra appena è pronta.
 	_gioca_chiesto = true
+	LettereVisiera.sospendi()
 	if _caricamento == null:
 		_caricamento = VisieraCaricamento.new()
 		add_child(_caricamento)

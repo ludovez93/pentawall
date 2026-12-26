@@ -301,9 +301,11 @@ func _e_il_corpo_a_puntini(m: MeshInstance3D) -> bool:
 
 ## Premuto GIOCA **prima** che l'arena sia pronta: si vede il caricamento, che avanza, e si entra appena lo è.
 func _gioca_prima_del_tempo() -> void:
+	LettereVisiera._pronte_per = Vector2.ZERO
 	var porta := await _apri()
 	await _tocca(porta.home(), "GIOCA")
 	await _aspetta(0.05)
+	var lettere_intanto := false
 	var carica: VisieraCaricamento = porta.get("_caricamento")
 	_conta("premuto GIOCA prima del tempo, si vede il caricamento", carica != null and carica.visible
 			and not (current_scene is Arena))
@@ -314,6 +316,7 @@ func _gioca_prima_del_tempo() -> void:
 		if is_instance_valid(carica):
 			if visti.is_empty() or visti[-1] != carica.percento():
 				visti.append(carica.percento())
+			lettere_intanto = lettere_intanto or (LettereVisiera._al_lavoro != null and LettereVisiera._al_lavoro.is_processing())
 			giusti = giusti and is_equal_approx(float(carica.casco.materiale().get_shader_parameter("scoperto")), float(porta.get("_quota")))
 		await process_frame
 	var ordinati := visti.duplicate()
@@ -321,6 +324,9 @@ func _gioca_prima_del_tempo() -> void:
 	_conta("la percentuale sale e non torna mai indietro", visti.size() > 10 and visti == ordinati, str(visti))
 	_conta("e il riflesso si scopre con lei", giusti)
 	_conta("e si entra appena l'arena è pronta", current_scene is Arena)
+	await process_frame
+	_conta("chi aspetta l'arena non aspetta le lettere: si fanno sotto al conto alla rovescia", not lettere_intanto
+			and LettereVisiera._al_lavoro != null and LettereVisiera._al_lavoro.is_processing() and LettereVisiera._al_lavoro._fretta > 0.0)
 	_in_fondo += 1
 
 
