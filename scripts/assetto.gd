@@ -45,7 +45,12 @@ var calcio := 0.0           ## il contraccolpo dello sparo, 0-1
 var botta := 0.0            ## la piega del colpo incassato, con segno (molleggia)
 var verso_botta := Vector3.BACK
 var molla := 0.0            ## di quanto si abbassa il bacino (atterraggio, colpo), metri
-var ondeggia := 0.0         ## il giro delle spalle nella corsa, radianti
+var fase := 0.0             ## a che punto è il giro dei passi (0-1): le spalle e il lanciadardi vanno con lui
+var corre := 0.0            ## quanto si corre, 0-1, negativo all'indietro
+var di_spalla := 1.0        ## il colpo incassato: quale spalla porta via (1 la destra, -1 la sinistra)
+## Il pavimento vero sotto i due piedi, quota nel mondo (lo cerca `Umano`), o `INF` se non si sa: scale e pendenze.
+var suolo := [INF, INF]
+var pendio := [Vector3.UP, Vector3.UP]
 var passo_giro := -1.0      ## girandosi sul posto: a che punto è il passo (0-1), o -1
 var resta_da_girare := 0.0  ## quanto manca al bacino per tornare sotto le spalle, radianti
 ## Quanto si è spostato l'ultimo appoggio rispetto all'animazione: lo legge il banco.
@@ -67,6 +72,12 @@ var _passetto := [-1.0, -1.0]                ## a che punto è il passetto di re
 var _passetto_dura := [PASSETTO, PASSETTO]
 var _da_dove := [Vector3.ZERO, Vector3.ZERO]
 var _da_giro := [0.0, 0.0]
+var _quota := [0.0, 0.0]            ## di quanto ogni piede sta sopra o sotto il piano del corpo
+var _pende := [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _alto := [0.0, 0.0]             ## la stessa cosa nel mondo, per chi è piantato
+var _giu_bacino := 0.0
+## Dove stanno le due punte adesso, nel mondo: è lì che si cerca il pavimento.
+var punte := [Vector3.INF, Vector3.INF]
 var _spalle_calme := Vector3.INF
 var _mezzo_spalle := Vector3(0.0, 1.40, 0.0)
 
@@ -97,6 +108,9 @@ func azzera_i_piedi() -> void:
 	_inchiodato = [false, false]
 	_scarto = [Vector3.ZERO, Vector3.ZERO]
 	_giro_piede = [0.0, 0.0]
+	_quota = [0.0, 0.0]
+	_giu_bacino = 0.0
+	punte = [Vector3.INF, Vector3.INF]
 	_spalle_calme = Vector3.INF
 
 
@@ -166,6 +180,26 @@ func _componi(delta: float) -> void:
 		# Mescolando due pose la gamba può finire sotto il pavimento: il piede ci si appoggia sopra.
 		if piedi and basso < 0.0:
 			caviglia.y -= basso
+		# Scale e pendenze: ogni piede va alla quota del pavimento che ha sotto. Chi è piantato ci arriva subito e ci
+		# resta; chi è in aria ci si prepara strada facendo.
+		var voluta := 0.0
+		var verso_pendio := Quaternion.IDENTITY
+		if piedi and float(suolo[lato]) != INF:
+			voluta = clampf(float(suolo[lato]) - mondo.origin.y, -0.60, 0.45)
+			verso_pendio = Quaternion(Vector3.UP, (in_casa.basis * (pendio[lato] as Vector3)).normalized())
+		var presto := 1.0 - exp(-delta * (60.0 if _inchiodato[lato] else 16.0))
+		if _inchiodato[lato] and float(suolo[lato]) != INF:
+			# Piantato: la sua quota è nel mondo, non nel corpo che intanto sale. Appena tocca finisce di arrivarci.
+			_alto[lato] = lerpf(_alto[lato], float(suolo[lato]), presto)
+			_quota[lato] = clampf(float(_alto[lato]) - mondo.origin.y, -0.75, 0.60)
+		else:
+			_quota[lato] = lerpf(_quota[lato], voluta, presto)
+			_alto[lato] = mondo.origin.y + float(_quota[lato])
+		_pende[lato] = (_pende[lato] as Quaternion).slerp(verso_pendio, presto)
+		caviglia = avampiede + _scarto[lato] + (_pende[lato] as Quaternion) * (caviglia - avampiede - _scarto[lato])
+		caviglia.y += _quota[lato]
+		gira = (_pende[lato] as Quaternion) * gira
+		punte[lato] = mondo * (avampiede + _scarto[lato])
 		caviglie[lato] = caviglia
 		gambe.append([dt, dc, gira * df, ginocchio - anca, anca])
 
@@ -180,9 +214,12 @@ func _componi(delta: float) -> void:
 		inclina = Quaternion(Vector3.UP.cross(acc / forte), quanto)
 		bacino += acc / forte * quanto * 0.30
 	bacino.y -= molla
+	# Il bacino scende quanto serve al piede più basso.
+	_giu_bacino = lerpf(_giu_bacino, minf(minf(_quota[0], _quota[1]) + 0.015, 0.0), 1.0 - exp(-delta * 16.0))
+	bacino.y += _giu_bacino
 	var via := verso_botta * botta
 	bacino += via * 0.075
-	dp = Quaternion(Vector3.UP, -_giro_del_busto() * 0.35) * inclina * dp
+	dp = Quaternion(Vector3.UP, -_giro_del_busto() * 0.24) * inclina * dp
 
 	# ------------------------------------------------ le gambe
 	for lato in 2:
@@ -201,8 +238,9 @@ func _componi(delta: float) -> void:
 		var vecchia: Vector3 = (g[3] as Vector3)
 		var vecchia_linea: Vector3 = (vecchia + dc * _o[k + 2]).normalized()
 		var fuori := vecchia - vecchia_linea * vecchia.dot(vecchia_linea)
-		var avanti := df * Vector3(0.0, 0.25, 1.0)
-		fuori = fuori.normalized() * minf(fuori.length() * 12.0, 1.0) + avanti * 0.35
+		# E un po' in fuori, come il piede: girandosi sul posto il ginocchio dietro cadeva dentro l'altro.
+		var avanti := df * Vector3(0.16 if lato == 0 else -0.16, 0.25, 1.0)
+		fuori = fuori.normalized() * minf(fuori.length() * 12.0, 1.0) + avanti * (0.35 if not fermo else 0.8)
 		fuori = (fuori - d * fuori.dot(d)).normalized()
 		var c := clampf((l1 * l1 + lungo * lungo - l2 * l2) / (2.0 * l1 * lungo), -1.0, 1.0)
 		var ginocchio := d * (l1 * c) + fuori * (l1 * sqrt(1.0 - c * c))
@@ -215,9 +253,18 @@ func _componi(delta: float) -> void:
 	# ------------------------------------------------ la schiena e la testa
 	var colpo := Quaternion.IDENTITY
 	if absf(botta) > 0.004:
-		colpo = Quaternion(Vector3.UP.cross(verso_botta).normalized(), botta * 0.56)
-	# In corsa le spalle girano al contrario del bacino; chi mira le tiene più ferme.
-	var spalle := Quaternion(Vector3.UP, ondeggia * (1.0 - 0.65 * mira))
+		# Il busto va via dalla parte opposta a chi ha tirato, e la spalla presa resta indietro: è la spalla che, vista
+		# da dietro, dice da dove è arrivato.
+		colpo = Quaternion(Vector3.UP, -di_spalla * botta * 0.46) \
+				* Quaternion(Vector3.UP.cross(verso_botta).normalized(), botta * 0.60) \
+				* Quaternion(Vector3.BACK, di_spalla * botta * 0.20 * absf(verso_botta.z))
+	# In corsa le spalle girano al contrario del bacino e un po' cadono dalla parte del piede che spinge. È corsa
+	# sciolta solo finché le mani sono libere: chi spara, o mira in su o in giù, tiene il busto fermo.
+	var sciolto := (1.0 - mira) * (1.0 - clampf(absf(mira_su) / 0.40, 0.0, 1.0))
+	var onda := cos(TAU * (fase - 0.04)) * corre
+	var doppia := cos(TAU * 2.0 * (fase - 0.10)) * absf(corre)
+	var spalle := Quaternion(Vector3.UP, onda * lerpf(0.06, 0.34, sciolto)) \
+			* Quaternion(Vector3.BACK, onda * 0.085 * sciolto) * Quaternion(Vector3.RIGHT, doppia * 0.035 * sciolto)
 	var alza := mira_su * lerpf(0.30, 0.52, mira)
 	var petto := colpo * gira_mira * spalle * Quaternion(Vector3.RIGHT, -alza - calcio * 0.085)
 	var schiena := inclina.slerp(Quaternion.IDENTITY, 0.28)
@@ -226,7 +273,8 @@ func _componi(delta: float) -> void:
 	d3 = petto * schiena * d3
 	var guarda := gira_mira * Quaternion(Vector3.RIGHT, -mira_su * 0.88 + 0.05)
 	# La guancia verso il calcio del lanciadardi, e la testa che accusa il colpo dopo il petto.
-	guarda = Quaternion.IDENTITY.slerp(colpo, 0.55) * guarda * Quaternion(Vector3.BACK, 0.04 * mira * braccia)
+	guarda = Quaternion.IDENTITY.slerp(colpo, 0.75) * guarda * Quaternion(Vector3.BACK, 0.04 * mira * braccia)
+	guarda = guarda * Quaternion(Vector3.UP, -onda * 0.05 * sciolto) * Quaternion(Vector3.BACK, onda * 0.035 * sciolto)
 	var testa := (guarda * dh).slerp(petto * dh, 1.0 - braccia) if braccia < 1.0 else guarda * dh
 	var collo := (petto * dn).slerp(testa, 0.55)
 	var p1 := bacino + dp * _o[1]
@@ -259,11 +307,12 @@ func _componi(delta: float) -> void:
 	var pende := gira_mira * Quaternion(Vector3.RIGHT, -mira_su * 0.75)
 	var arma := (canna * _guardia()).slerp(canna, mira)
 	# In guardia il lanciadardi va dietro alla corsa: gira con le spalle e dondola.
-	var dondola := ondeggia * (1.0 - mira)
-	arma = Quaternion(Vector3.UP, dondola * 0.7) * Quaternion(Vector3.BACK, dondola * 0.8) * arma
-	arma = Quaternion.IDENTITY.slerp(colpo, 0.7) * arma * Quaternion(Vector3.RIGHT, -0.21 * calcio)
+	arma = Quaternion(Vector3.UP, onda * 0.20 * sciolto) * Quaternion(Vector3.BACK, onda * 0.17 * sciolto) \
+			* Quaternion(Vector3.RIGHT, doppia * 0.07 * sciolto) * arma
+	arma = Quaternion.IDENTITY.slerp(colpo, 0.8) * arma * Quaternion(Vector3.RIGHT, -0.21 * calcio)
 	var dove := mezzo + pende * POSTO_PORTA.lerp(POSTO_MIRA, mira)
-	dove += arma * Vector3(0.0, 0.0, -0.078 * calcio) + Vector3(dondola * 0.10, 0.0, 0.0)
+	dove += arma * Vector3(0.0, 0.0, -0.078 * calcio) \
+			+ Vector3(onda * 0.035, -doppia * 0.022, 0.0) * sciolto
 	var bs := Basis(d3)
 	_braccio(s, 0, 7, bs, cl, sl, arma * _polso[0] + dove, arma * _impugna[0], bs * Vector3(0.55, -1.0, 0.10), d3)
 	_braccio(s, 1, 11, bs, cr, sr, arma * _polso[1] + dove, arma * _impugna[1],
@@ -370,7 +419,7 @@ func _fai_il_passetto(lato: int, delta: float) -> void:
 	var da: Vector3 = _da_dove[lato]
 	# Arriva sul posto prima di posarsi: chi si posa mentre ancora si sposta, striscia.
 	var resta := 1.0 - smoothstep(0.0, 0.82, u)
-	_scarto[lato] = Vector3(da.x * resta, clampf(da.length() * 0.35, 0.03, 0.08) * sin(PI * minf(u, 1.0)), da.z * resta)
+	_scarto[lato] = Vector3(da.x * resta, clampf(da.length() * 0.35, 0.03, 0.08) * pow(maxf(sin(PI * minf(u, 1.0)), 0.0), 0.6), da.z * resta)
 	_giro_piede[lato] = float(_da_giro[lato]) * resta
 	_passetto[lato] = u if u < 1.0 else -1.0
 
@@ -394,6 +443,6 @@ func _passo_sul_posto(lato: int, avampiede: Vector3, mondo: Transform3D, in_casa
 		_posto[lato] = (_da_dove[lato] as Vector3).lerp(arrivo, t)
 		_verso[lato] = lerp_angle(_da_giro[lato], giro_piede + resta_da_girare, t)
 	var di_quanto := in_casa * (_posto[lato] as Vector3) - avampiede
-	di_quanto.y = 0.075 * sin(PI * u)
+	di_quanto.y = 0.075 * pow(maxf(sin(PI * u), 0.0), 0.6)
 	_scarto[lato] = di_quanto
 	_giro_piede[lato] = wrapf(float(_verso[lato]) - giro_piede, -PI, PI)

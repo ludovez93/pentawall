@@ -30,7 +30,7 @@ const DIREZIONI_INDIETRO := {"i180": 180.0, "isx135": 135.0, "isx90": 90.0, "idx
 const SI_VOLTA := deg_to_rad(118.0)
 const TORNA := deg_to_rad(98.0)
 ## Fermo, il busto gira da solo fin qui; poi si spostano anche i piedi.
-const GIRA_COI_PIEDI := deg_to_rad(48.0)
+const GIRA_COI_PIEDI := deg_to_rad(40.0)
 const GIRO_SUL_POSTO := 0.34     ## secondi
 const BALZO := 0.34              ## secondi
 ## L'altezza della canna di chi gioca: in guardia quando non tira (`TIENE_LA_MIRA`), in mira al colpo.
@@ -243,8 +243,8 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	_in_mira = move_toward(_in_mira, vuole, delta * (VA_IN_MIRA if vuole > _in_mira else TORNA_IN_GUARDIA))
 	a.mira = smoothstep(0.0, 1.0, _in_mira)
 	a.calcio = _rinculo * _rinculo
-	a.ondeggia = 0.20 * _muove * clampf(quanto / VELOCI[2], 0.0, 1.0) * cos(TAU * (_giro - 0.04)) \
-			* (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
+	a.fase = _giro
+	a.corre = _muove * clampf(quanto / float(VELOCI[2]), 0.0, 1.0) * (-1.0 if _indietro else 1.0) * (1.0 - _in_aria)
 	# Finito il balzo o il gesto i piedi si piantano subito dove si vedono, e tornano in guardia a passetti.
 	# E chi tocca terra si pianta nello stesso fotogramma: a undici metri al secondo, un fotogramma sono venti centimetri.
 	a.piedi = a_terra and (_balzo < 0.0 or _in_balzo < 0.3) and _gesto == &""
@@ -253,6 +253,7 @@ func aggiorna(velocita: Vector3, a_terra: bool, pendenza: float, delta: float) -
 	a.passo_giro = _passo_giro
 	a.resta_da_girare = -_ritardo
 	_accusa(a, base)
+	_cerca_il_suolo(a, a_terra)
 
 
 ## Dove guardano le gambe. In marcia guardano la mira (le direzioni le fanno le animazioni); da fermo restano dove sono
@@ -315,7 +316,7 @@ func _marcia_avanti(marcia: Vector2, quanto: float, a_terra: bool, delta: float)
 		_albero.set("parameters/indietro/blend_position", _posto_marcia)
 		var strada := lerpf(_strada_del_giro(GIRO_AVANTI, va), _strada_del_giro(GIRO_INDIETRO, va), _verso_marcia) * corda
 		if a_terra:
-			_giro = fposmod(_giro + quanto * delta / strada, 1.0)
+			_giro = fposmod(_giro + quanto * delta / strada * (1.0 - 0.75 * clampf(_forza_del_colpo(), 0.0, 1.0)), 1.0)
 	_albero.set("parameters/giro/seek_request", _giro)
 
 
@@ -357,15 +358,65 @@ func _salta_di_lato(delta: float) -> void:
 		_albero.set("parameters/tempo_balzo/seek_request", _balzo if _balzo >= 0.0 else BALZO)
 
 
+## Il pavimento sotto ognuno dei due piedi: sulle scale e sui pendii il corpo sta su una quota sola, i piedi no. Solo per
+## chi è vicino a chi guarda (`RITMO_VICINO`): due domande alla fisica a fotogramma, e di lontano non si distingue.
+const CERCA_SU := 0.50
+const CERCA_GIU := 0.55
+
+func _cerca_il_suolo(a: Assetto, a_terra: bool) -> void:
+	var attivo := a_terra and a.piedi and is_inside_tree() and _da_vicino
+	# Un piede in aria guarda anche un palmo più avanti: sale prima del gradino, non dentro.
+	var davanti := _vel_di_prima.limit_length(1.0) * 0.26
+	for lato in 2:
+		var punta: Vector3 = a.punte[lato]
+		if not attivo or punta == Vector3.INF:
+			a.suolo[lato] = INF
+			continue
+		var gradino := GradiniVisti.quota(Arena.mappa, Vector3(punta.x, global_position.y, punta.z))
+		if gradino != INF:
+			if not a.piede_fermo(lato):
+				var poi := GradiniVisti.quota(Arena.mappa, Vector3(punta.x, global_position.y, punta.z) + davanti)
+				gradino = maxf(gradino, poi) if poi != INF else gradino
+			a.suolo[lato] = gradino
+			a.pendio[lato] = Vector3.UP
+			continue
+		var da := Vector3(punta.x, global_position.y + CERCA_SU, punta.z)
+		_domanda.from = da
+		_domanda.to = da - Vector3(0.0, CERCA_SU + CERCA_GIU, 0.0)
+		var sotto := get_world_3d().direct_space_state.intersect_ray(_domanda)
+		if sotto.is_empty() or (sotto["normal"] as Vector3).y < 0.6:
+			# Il piede sporge nel vuoto o contro un fianco: resta alla quota del corpo.
+			a.suolo[lato] = global_position.y
+			a.pendio[lato] = Vector3.UP
+		else:
+			a.suolo[lato] = (sotto["position"] as Vector3).y
+			a.pendio[lato] = sotto["normal"]
+
+
+## Vicino a chi guarda, deciso dal ritmo dell'animazione (`_ogni`).
+var _da_vicino := true
+static var _domanda := _la_domanda()
+
+static func _la_domanda() -> PhysicsRayQueryParameters3D:
+	var d := PhysicsRayQueryParameters3D.new()
+	d.collision_mask = Strati.SOLIDO
+	return d
+
+
+func _ogni() -> int:
+	var quanti := super._ogni()
+	_da_vicino = quanti == 1
+	return quanti
+
+
 ## Le molle: l'atterraggio che piega le ginocchia e il colpo che piega il busto.
 func _accusa(a: Assetto, base: Basis) -> void:
 	var t := _da_terra / 0.085
 	var giu := 0.17 * _tonfo * t * exp(1.0 - t) if _da_terra < 0.8 else 0.0
-	var k := 0.0
-	if _scossa > 0.0:
-		var e := SCOSSA_UMANA - _scossa
-		k = (1.0 - exp(-e / 0.020)) * exp(-e / 0.13) * cos(TAU * e / 0.62) / 0.60
-		giu += 0.06 * maxf(k, 0.0)
+	var k := _forza_del_colpo()
+	# In corsa il colpo rompe il passo: il bacino cede di più, la gamba si ferma mezzo passo (`_marcia_avanti`).
+	giu += lerpf(0.06, 0.13, _muove) * maxf(k, 0.0)
+	a.di_spalla = _di_spalla
 	a.botta = k
 	a.molla = giu
 	var via := Basis(Vector3.UP, -_ritardo) * _verso_scossa
@@ -373,6 +424,15 @@ func _accusa(a: Assetto, base: Basis) -> void:
 
 
 const SCOSSA_UMANA := 0.60
+var _di_spalla := 1.0
+
+
+## Quanto il corpo è via per il colpo: al colmo dopo tre centesimi, tornato dopo tre decimi, un filo oltre e poi fermo.
+func _forza_del_colpo() -> float:
+	if _scossa <= 0.0:
+		return 0.0
+	var e := SCOSSA_UMANA - _scossa
+	return (1.0 - exp(-e / 0.018)) * exp(-e / 0.15) * cos(TAU * e / 0.66) / 0.62
 
 
 func spara() -> void:
@@ -384,12 +444,42 @@ func spara() -> void:
 func colpito(da: Object = null) -> void:
 	super.colpito(da)
 	_scossa = SCOSSA_UMANA
+	# La spalla che va indietro è quella dalla parte di chi ha tirato; da davanti e da dietro, una volta l'una e una l'altra.
+	_di_spalla = -signf(_verso_scossa.x) if absf(_verso_scossa.x) > 0.35 else -_di_spalla
 
 
 ## Non si schiaccia e non si allunga: è una persona. Le molle le fa `Assetto`; qui scorre solo il tempo.
 func _molleggia(delta: float) -> void:
 	_scossa = maxf(_scossa - delta, 0.0)
 	_rinculo = maxf(_rinculo - delta / RINCULO, 0.0)
+
+
+const PARAMETRI := ["avanti/blend_position", "indietro/blend_position", "verso/blend_amount", "muove/blend_amount",
+	"volo/blend_position", "aria/blend_amount", "giro/seek_request"]
+
+
+## La posa di un altro corpo uguale, e da lì la caduta (`Caduto`).
+func prendi_la_posa_di(vivo: Umano) -> void:
+	for nome in ["_giro", "_muove", "_indietro", "_verso_marcia", "_posto_marcia", "_ritardo", "_in_aria", "_in_mira",
+			"_scossa", "_verso_scossa", "_di_spalla", "_da_quando_non_tira"]:
+		set(nome, vivo.get(nome))
+	for q in PARAMETRI:
+		_albero.set("parameters/" + q, vivo._albero.get("parameters/" + q))
+	_mira_di_prima = INF
+	_vel_di_prima = Vector3.ZERO
+	_spinta = Vector3.ZERO
+	_balzo = -1.0
+	_in_balzo = 0.0
+	_in_gesto = 0.0
+	_gesto = &""
+	_turno = 1 << 20
+	_assetto.azzera_i_piedi()
+	gesto(&"eliminazione")
+
+
+## Il mezzo del corpo com'è adesso, anche disteso: lì scoppia chi è caduto.
+func mezzo() -> Vector3:
+	return _scheletro.global_transform * _scheletro.get_bone_global_pose(_scheletro.find_bone("spine_02")).origin
 
 
 ## Un gesto a corpo intero: `esulta` (salta, poi agita il lanciadardi finché dura la festa) o `eliminazione`. Vuoto per
