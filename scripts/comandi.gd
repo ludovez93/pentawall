@@ -308,7 +308,8 @@ func _disegna_il_segno() -> void:
 		return
 	if _segno_quota <= 0.0 or _segno_dove == Vector2.INF:
 		return
-	var navy := Color(Visiera.GOMMA, _segno_quota)
+	var p := Penna.new(_disegno, 1.0)
+	var nero := Color(Visiera.GOMMA, _segno_quota)
 	var camera := get_viewport().get_camera_3d()
 	if dove != Vector2.INF and camera != null and is_instance_valid(_segno_visto):
 		var petto := camera.unproject_position(_segno_visto.global_position + Vector3(0, 0.95, 0))
@@ -316,15 +317,16 @@ func _disegna_il_segno() -> void:
 		var quanti := clampi(int(libero / 30.0), 0, 4)
 		for i in quanti:
 			var qui := petto.move_toward(dove, libero * (float(i) + 0.5) / float(quanti))
-			_disegno.draw_circle(qui, 5.6, navy)
-			_disegno.draw_circle(qui, 3.7, Color(SEGNO_FILO, _segno_quota))
+			p.tondo(qui.x, qui.y, 5.6, nero)
+			p.tondo(qui.x, qui.y, 3.7, Color(SEGNO_FILO, _segno_quota))
 	var raggio := lerpf(SEGNO_RAGGIO, SEGNO_RAGGIO - 3.0, _segno_stretto) \
 			* lerpf(1.4, 1.0, _segno_quota)
 	var tratto := lerpf(4.6, 7.4, _segno_stretto)
 	var tinta := Color.WHITE.lerp(SEGNO_ORA, _segno_stretto)
 	tinta.a = _segno_quota
-	_disegno.draw_arc(_segno_dove, raggio, 0.0, TAU, 48, navy, tratto + 5.6, true)
-	_disegno.draw_arc(_segno_dove, raggio, 0.0, TAU, 48, tinta, tratto, true)
+	p.anello(_segno_dove.x, _segno_dove.y, raggio, nero, tratto + 5.6)
+	p.anello(_segno_dove.x, _segno_dove.y, raggio, tinta, tratto)
+	p.posa()
 
 
 ## **L'anello della ricarica** (tappa 14): quanto manca al prossimo colpo, da uno appena
@@ -642,8 +644,10 @@ func pallini(stati: Array, colori: Array = []) -> void:
 func _disegna_il_segnalino(dove: Vector2) -> void:
 	var tondo := dove - Vector2(0, 46.0)
 	var punta := PackedVector2Array([dove, tondo + Vector2(-16.0, 20.0), tondo + Vector2(16.0, 20.0)])
-	_disegno.draw_colored_polygon(punta, Color(Visiera.GOMMA, 0.8))
-	_disco(tondo)
+	var p := Penna.new(_disegno, 1.0)
+	p.pieno(punta, Color(Visiera.GOMMA, 0.8))
+	_disco(p, tondo)
+	p.posa()
 
 
 ## **Quello che riguarda te**, al centro, uno alla volta: cosa è appena successo. `dettaglio` serve solo
@@ -947,8 +951,9 @@ func _disegna_il_mirino() -> void:
 	var w := Visiera.largo(_mirino.size)
 	if _guarda:
 		p.scritta("Tocca per vedere la classifica.", w * 0.5, 372, 15, Visiera.S_NOME, Visiera.BIANCO, Penna.CENTRO, true)
-		return
-	TastiVisiera.mirino(p, w * 0.5, Visiera.ALTO * 0.5)
+	else:
+		TastiVisiera.mirino(p, w * 0.5, Visiera.ALTO * 0.5)
+	p.posa()
 
 
 func _disegna_la_leva() -> void:
@@ -960,6 +965,7 @@ func _disegna_la_leva() -> void:
 	elif _in_partita:
 		var riposo := TastiVisiera.leva(Visiera.largo(_leva.size))
 		TastiVisiera.disegna_la_leva(p, riposo, riposo, false)
+	p.posa()
 
 
 ## La vignetta del colpo incassato: una fascia rossa sul bordo da cui è arrivato,
@@ -1299,22 +1305,19 @@ func _disegna_la_freccia() -> void:
 	var punta := dove + verso * 34.0
 	var dietro := dove - verso * 20.0
 	var tre := PackedVector2Array([punta, dietro + lato * 32.0, dietro - lato * 32.0])
-	_disegno.draw_colored_polygon(tre, Color(Visiera.GOMMA, 0.8))
-	_disegno.draw_polyline(PackedVector2Array([punta, dietro + lato * 32.0, dietro - lato * 32.0,
-			punta]), _freccia_colore, 4.0, true)
-	if _freccia_testo == "":
-		return
-	_disco(dove - verso * 64.0)
+	var p := Penna.new(_disegno, 1.0)
+	p.pieno(tre, Color(Visiera.GOMMA, 0.8))
+	p.bordo(tre, _freccia_colore, 4.0)
+	if _freccia_testo != "":
+		_disco(p, dove - verso * 64.0)
+	p.posa()
 
 
 ## Il disco nero con l'anello nel colore della bandiera e il suo numero dentro.
-func _disco(centro: Vector2) -> void:
-	_disegno.draw_circle(centro, 28.0, Color(Visiera.GOMMA, 0.8), true, -1.0, true)
-	_disegno.draw_arc(centro, 28.0, 0.0, TAU, 40, _freccia_colore, 4.0, true)
-	if _freccia_testo == "":
-		return
-	var p := Penna.new(_disegno, Visiera.unita(_disegno.size))
-	p.scritta(_freccia_testo, centro.x / p.u, centro.y / p.u + 6.6, 18, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
+func _disco(p: Penna, centro: Vector2) -> void:
+	p.tondo(centro.x, centro.y, 28.0, Color(Visiera.GOMMA, 0.8))
+	p.anello(centro.x, centro.y, 28.0, _freccia_colore, 4.0)
+	p.scritta(_freccia_testo, centro.x, centro.y + 11.8, 32, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
 
 
 ## Il giro che si fa una volta sola, quando la partita comincia: via i pulsanti di prova, e i quattro del

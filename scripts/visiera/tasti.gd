@@ -48,22 +48,17 @@ static func quieto(tasto: Control, u: float, nome: String, giu: bool, quota := 0
 		p.alfa = 0.45
 	if nome == "SALTA":
 		for y in [1.0, 10.0]:
-			_spezzata(p, [Vector2(c - 9 * k, c + y * k), Vector2(c, c + (y - 9) * k), Vector2(c + 9 * k, c + y * k)], 3.4 * k)
+			p.linea(PackedVector2Array([p.punto(c - 9 * k, c + y * k), p.punto(c, c + (y - 9) * k),
+					p.punto(c + 9 * k, c + y * k)]), Visiera.BIANCO, 3.4 * k)
 	else:
 		# Chi salta di lato: il posto di prima, tratteggiato, tre righe di vento e il corpo.
 		for i in 5:
 			p.anello(c - 11 * k, c, 5 * k, Visiera.BIANCO, 2.0 * k, TAU * i / 5.0, TAU * (i + 0.55) / 5.0)
 		for riga in [[-3.0, 2.0, -4.0], [-4.0, 3.0, 0.0], [-3.0, 2.0, 4.0]]:
-			_spezzata(p, [Vector2(c + riga[0] * k, c + riga[2] * k), Vector2(c + riga[1] * k, c + riga[2] * k)], 2.4 * k)
+			p.linea(PackedVector2Array([p.punto(c + riga[0] * k, c + riga[2] * k), p.punto(c + riga[1] * k, c + riga[2] * k)]),
+					Visiera.BIANCO, 2.4 * k)
 		p.tondo(c + 11 * k, c, 6 * k, Visiera.BIANCO)
-
-
-static func _spezzata(p: Penna, punti: Array, spessa: float) -> void:
-	var giro := PackedVector2Array()
-	for q: Vector2 in punti:
-		giro.append(p.punto(q.x, q.y))
-		p.tondo(q.x, q.y, spessa * 0.5, Visiera.BIANCO)
-	p.tela.draw_polyline(giro, Color(Visiera.BIANCO, p.alfa), spessa * p.u, true)
+	p.posa()
 
 
 ## Il fuoco: vuoto con l'anello d'oro; tenendo premuto si riempie dal basso (`carica`), e il dardo parte quando
@@ -81,6 +76,7 @@ static func fuoco(tasto: Control, u: float, carica: float, quota: float) -> void
 	else:
 		p.anello(c, c, r, Visiera.ORO, 3.0)
 	_dardo(p, c, 40.0 / 22.0 * r / 41.0)
+	p.posa()
 
 
 ## La parte di cerchio piena fino a `quanto` della sua altezza, dal basso.
@@ -116,6 +112,7 @@ static func lancia(tasto: Control, u: float, giu: bool, colore: Color) -> void:
 	p.tondo(c, c, r, Color(Visiera.GOMMA, 0.8 if giu else 0.6))
 	p.anello(c, c, r - 2.0, colore, 4.5)
 	p.scritta("LANCIA", c, c + 4.8, 13, Visiera.S_FORTE, Visiera.BIANCO, Penna.CENTRO)
+	p.posa()
 
 
 ## La leva: l'anello dov'è appoggiato il dito e il pomello che lo segue; a riposo, più tenue.
@@ -132,8 +129,6 @@ static func mirino(p: Penna, x: float, y: float) -> void:
 		for verso: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			var a := Vector2(x, y) + verso * 8.0
 			var b := Vector2(x, y) + verso * 16.0
-			p.tela.draw_line(p.punto(a.x, a.y), p.punto(b.x, b.y), passata[1], passata[0] * p.u)
-			p.tondo(a.x, a.y, passata[0] * 0.5, passata[1])
-			p.tondo(b.x, b.y, passata[0] * 0.5, passata[1])
+			p.linea(PackedVector2Array([p.punto(a.x, a.y), p.punto(b.x, b.y)]), passata[1], passata[0])
 	p.tondo(x, y, 3.8, Visiera.GOMMA)
 	p.tondo(x, y, 2.4, Color.WHITE)

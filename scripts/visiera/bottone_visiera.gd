@@ -57,19 +57,16 @@ func _draw() -> void:
 			forma = p.allargata(forma, -3.0)
 		# L'oro sfuma dall'alto al basso, coi due riflessi obliqui.
 		p.pieno(forma, Color("ffcf42"), Color("faaa08"))
-		_riflessi(forma)
-	var vero := p.corpo_vero(corpo)
-	var stile := Visiera.S_TITOLO if d_oro else Visiera.S_NOME
-	var font := Visiera.carattere(stile, vero)
-	var larga := font.get_string_size(scritta, HORIZONTAL_ALIGNMENT_LEFT, -1, vero).x
-	draw_string(font, Vector2((size.x - larga) * 0.5, size.y * 0.5 + float(vero) * 0.36), scritta,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, vero, Visiera.SULL_ORO if d_oro else Visiera.BIANCO)
+		_riflessi(p, forma)
+	p.scritta(scritta, size.x * 0.5 / _u, size.y * 0.5 / _u + corpo * 0.36, corpo,
+			Visiera.S_TITOLO if d_oro else Visiera.S_NOME, Visiera.SULL_ORO if d_oro else Visiera.BIANCO, Penna.CENTRO)
+	p.posa()
 
 
-func _riflessi(forma: PackedVector2Array) -> void:
+func _riflessi(p: Penna, forma: PackedVector2Array) -> void:
 	for lampo in [[300.0, 328.0], [338.0, 346.0]]:
 		var k := size / Visiera.RIQUADRO
 		var striscia := PackedVector2Array([Vector2(lampo[0], -4) * k, Vector2(lampo[1], -4) * k,
 				Vector2(lampo[1] - 32.0, 86) * k, Vector2(lampo[0] - 32.0, 86) * k])
 		for pezzo in Geometry2D.intersect_polygons(forma, striscia):
-			draw_colored_polygon(pezzo, Color(1, 1, 1, 0.20))
+			p.pieno(pezzo, Color(1, 1, 1, 0.20))

@@ -115,11 +115,15 @@ func _disegna_dietro() -> void:
 		_dietro.draw_texture_rect(muro, Rect2(Vector2.ZERO, size), false)
 	elif scuro > 0.0:
 		_dietro.draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.039, 0.055, scuro))
-	_righe(Penna.new(_dietro, _u, scarto()))
+	var p := Penna.new(_dietro, _u, scarto())
+	_righe(p)
+	p.posa()
 
 
 func _disegna_davanti() -> void:
-	_disegna(Penna.new(_davanti, _u, scarto()))
+	var p := Penna.new(_davanti, _u, scarto())
+	_disegna(p)
+	p.posa()
 
 
 ## Da riscrivere: quello che passa dietro al casco, cioè le doppie righe che ne escono.

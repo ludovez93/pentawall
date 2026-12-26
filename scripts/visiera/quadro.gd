@@ -6,6 +6,8 @@ extends Control
 ## Si ridisegna quando cambia qualcosa, non a ogni fotogramma. Lo riempie `Comandi`.
 
 const VELO := 128.0
+## Le righe piccole: una misura sola, che è un disegno in meno per ogni stile in più.
+const S_RIGA := {"peso": 600, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const VITA_NOTIZIA := 3.2
 ## L'annuncio al centro: il posto, e quanto dura quando nessuno dice altro.
 const ANNUNCIO_Y := 88.0
@@ -181,8 +183,7 @@ func _draw() -> void:
 	for i in righe.size():
 		_riga(p, righe[i], 27.0 + 17.0 * i)
 	if _notizia != "":
-		p.scritta(_notizia, 120, 80, 13, {"peso": 560, "largo": 100, "lettere": 0.0, "parole": 0.0},
-				Visiera.TESTO, Penna.SINISTRA, true)
+		p.scritta(_notizia, 120, 80, 13.5, S_RIGA, Visiera.TESTO, Penna.SINISTRA, true)
 	var m := _mezzo()
 	p.cifre(tempo, m, 43, 33, Visiera.S_TITOLO, Visiera.ORO if ultimi else Visiera.BIANCO, Penna.CENTRO, true)
 	p.righe(m - 60, m + 60, 51, Color(Visiera.BIANCO, 0.42))
@@ -197,28 +198,26 @@ func _draw() -> void:
 		for i in Arena.COLPI_PER_USCIRE:
 			p.tacca(672 + i * 28, 39, 24, 9, i < tacche)
 	_pallini(p)
+	p.posa()
 
 
 func _velo(p: Penna, w: float) -> void:
-	var tinte := [Color(0.024, 0.027, 0.039, 0.82), Color(0.024, 0.027, 0.039, 0.66), Color(0.024, 0.027, 0.039, 0.0)]
-	var quote := [0.0, VELO * 0.52, VELO]
+	var tinte: Array[Color] = [Color(0.024, 0.027, 0.039, 0.82), Color(0.024, 0.027, 0.039, 0.66), Color(0.024, 0.027, 0.039, 0.0)]
+	var quote: Array[float] = [0.0, VELO * 0.52, VELO]
 	for i in 2:
-		var su: float = quote[i] * p.u
-		var giu: float = quote[i + 1] * p.u
-		draw_polygon(PackedVector2Array([Vector2(0, su), Vector2(w * p.u, su), Vector2(w * p.u, giu), Vector2(0, giu)]),
-				PackedColorArray([tinte[i], tinte[i], tinte[i + 1], tinte[i + 1]]))
+		p.rettangolo(0, quote[i], w, quote[i + 1] - quote[i], tinte[i], tinte[i + 1])
 
 
 ## La pausa è la doppia riga, in piedi: 44 punti da toccare, il bottone vero sta in `Comandi`.
 func _pausa(p: Penna) -> void:
 	for x in [75.0, 86.5]:
-		draw_rect(p.riquadro(x - 0.7, 23.3, 7.9, 25.4), Visiera.GOMMA)
-		draw_rect(p.riquadro(x, 24, 6.5, 24), Visiera.BIANCO)
+		p.rettangolo(x - 0.7, 23.3, 7.9, 25.4, Visiera.GOMMA)
+		p.rettangolo(x, 24, 6.5, 24, Visiera.BIANCO)
 
 
 func _riga(p: Penna, r: Dictionary, base: float) -> void:
 	var tu := bool(r.get("tu", false))
-	var stile := {"peso": 760 if tu else 600, "largo": 100, "lettere": 0.0, "parole": 0.0}
+	var stile := Visiera.S_FORTE if tu else S_RIGA
 	p.scritta("%d" % int(r["posizione"]), 120, base, 13.5, stile, Visiera.ORO if tu else Visiera.SPENTA,
 			Penna.SINISTRA, true)
 	p.scritta(Esito.nome(String(r["nome"])), 134, base, 13.5, stile, Visiera.BIANCO, Penna.SINISTRA, true)
@@ -277,6 +276,7 @@ func _disegna_l_annuncio() -> void:
 	p.pieno(forma, Color(Visiera.GOMMA, 0.74))
 	p.bordo(forma, Visiera.ORO, 2.0)
 	p.scritta(_testo, m, ANNUNCIO_Y + 21.0 + corpo * 0.36, corpo, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
+	p.posa()
 
 
 func _disegna_la_parola() -> void:
@@ -292,3 +292,4 @@ func _disegna_la_parola() -> void:
 	if _dettaglio != "":
 		p.scritta(_dettaglio, m, base + 31.0, 15 if _corpo_grande <= PAROLA_CORPO else 20, Visiera.S_NOME, Visiera.BIANCO,
 				Penna.CENTRO, true)
+	p.posa()
