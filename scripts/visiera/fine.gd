@@ -17,6 +17,11 @@ const C_MISURA := 546.0
 ## Coi gol, che sono una colonna in più, i punti si fanno più in là.
 const C_PUNTI_COI_GOL := 490.0
 const C_GOL := 560.0
+## Le tre righe su di te stanno a sinistra di Home; la prima, se è lunga («18 colpi a segno: il tuo record è 22.»),
+## si stringe.
+const POSTO_SU_DI_TE := 232.0
+const S_PRIMA := {"peso": 740, "largo": 106, "lettere": 0.0, "parole": 0.0}
+const S_PRIMA_STRETTA := {"peso": 740, "largo": 100, "lettere": 0.0, "parole": 0.0}
 ## Le righe entrano una dopo l'altra, dall'ultima alla prima.
 const FRA_LE_RIGHE := 0.06
 const ENTRA := 0.18
@@ -44,7 +49,7 @@ func dati() -> Dictionary:
 
 func _righe(p: Penna) -> void:
 	if not _dati.is_empty():
-		p.righe(100, X + p.larga(String(_dati["titolo"]), 43, Visiera.S_TITOLO), 71)
+		p.righe(dal_casco(100), X + p.larga(String(_dati["titolo"]), 43, Visiera.S_TITOLO), 71)
 
 
 func _disegna(p: Penna) -> void:
@@ -78,7 +83,8 @@ func _disegna(p: Penna) -> void:
 	var tue: Array = _dati["su_di_te"]
 	for i in tue.size():
 		if i == 0:
-			p.scritta(tue[0], X, 335, 14, {"peso": 740, "largo": 106, "lettere": 0.0, "parole": 0.0}, Visiera.ORO)
+			var stile := S_PRIMA if p.larga(tue[0], 14, S_PRIMA) <= POSTO_SU_DI_TE else S_PRIMA_STRETTA
+			p.scritta(tue[0], X, 335, 14 if stile == S_PRIMA else 13, stile, Visiera.ORO)
 		else:
 			p.scritta(tue[i], X, 338 + 17 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 

@@ -62,7 +62,7 @@ static func su_di_te(modo: int, numeri: Dictionary, prima: Dictionary) -> Array[
 	var tuoi := int(numeri["colpi"])
 	var era := int(prima["colpi"]["prima"])
 	if tuoi == 0:
-		fuori.append("Nessun colpo a segno." if era == 0 else "Nessun colpo a segno: il tuo record è %d." % era)
+		fuori.append("Nessun colpo a segno." if era == 0 else "0 colpi a segno: il tuo record è %d." % era)
 	elif bool(prima["colpi"]["nuovo"]):
 		fuori.append(colpi(tuoi) + (": il tuo primo record!" if era == 0 else ": nuovo record!"))
 		if era > 0 and modo != Modalita.PALLA:
@@ -99,9 +99,9 @@ static func _sul_tempo(adesso: float, prima: Dictionary) -> Array[String]:
 	if bool(prima["nuovo"]):
 		if era <= 0.0:
 			return ["%s: il tuo primo tempo!" % tempo(adesso)]
-		return ["Il tuo tempo migliore: prima era %s." % tempo(era)]
+		return ["Nuovo tempo migliore: era %s." % tempo(era)]
 	if era <= 0.0:
-		return ["Per avere un tempo servono sette bandiere."]
+		return ["Per un tempo servono 7 bandiere."]
 	var resta: Array[String] = ["Il tuo tempo migliore resta %s." % tempo(era)]
 	if adesso > 0.0:
 		var in_piu := int(round(adesso - era))

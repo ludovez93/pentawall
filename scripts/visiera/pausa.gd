@@ -64,7 +64,7 @@ func _chiedi(uscire: bool) -> void:
 
 
 func _righe(p: Penna) -> void:
-	p.righe(360, 440.0 + p.larga(_titolo(), 52, Visiera.S_TITOLO), 107)
+	p.righe(dal_casco(360), 440.0 + p.larga(_titolo(), 52, Visiera.S_TITOLO), 107)
 
 
 func _titolo() -> String:

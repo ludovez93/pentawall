@@ -34,7 +34,7 @@ func dice() -> String:
 func _righe(p: Penna) -> void:
 	if _dati.is_empty():
 		return
-	var da := 360.0 if _grande != null else -p.dx
+	var da := dal_casco(360.0) if _grande != null else -p.dx
 	p.righe(da, 812, 205, Visiera.RIGA_SPENTA)
 	p.righe(da, lerpf(da, 812.0, clampf(eta / float(_dati["per"]), 0.0, 1.0)), 205)
 

@@ -81,6 +81,12 @@ func scarto() -> float:
 	return Visiera.largo(size) - Visiera.LARGO
 
 
+## Una x attaccata al casco e non alla colonna: è da lì che escono le doppie righe. Su uno schermo più largo il
+## casco resta al suo posto, e le righe si allungano.
+func dal_casco(x: float) -> float:
+	return x - maxf(scarto(), 0.0)
+
+
 func _notification(cosa: int) -> void:
 	if cosa == NOTIFICATION_RESIZED and _dietro != null:
 		_disponi()

@@ -119,6 +119,7 @@ func _lavora() -> void:
 	await _la_pausa()
 	await _le_preferenze()
 	_le_parole_della_fine()
+	_le_righe_ci_stanno()
 	await _la_schermata_della_fine()
 
 	_chiudi()
@@ -669,6 +670,27 @@ func _le_parole_della_fine() -> void:
 			== "7 colpi a segno: il tuo record è 9.")
 	_conta("un tempo di gara si legge a minuti, secondi e decimi", Esito.tempo(65.24) == "1:05,2" and Esito.tempo(48.0) == "0:48,0",
 			"%s, %s" % [Esito.tempo(65.24), Esito.tempo(48.0)])
+
+
+## Le tre righe su di te non finiscono sotto a Home, nemmeno coi numeri più lunghi: visto nella gara del pilota.
+func _le_righe_ci_stanno() -> void:
+	var p := Penna.new(_comandi.get("_disegno"), root.get_visible_rect().size.y / Visiera.ALTO)
+	var fuori := ""
+	for modo in [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]:
+		for era: float in [0.0, 88.0]:
+			for nuovo: bool in [false, true]:
+				for colpi: int in [0, 88]:
+					var voce := {"prima": era, "nuovo": nuovo}
+					var punti := {"prima": era * 100.0, "nuovo": nuovo}
+					for tempo: float in [0.0, 118.8]:
+						var righe := Esito.su_di_te(modo, {"colpi": colpi, "punti": 8888, "gol": 18, "tempo": tempo},
+								{"colpi": voce, "punti": punti, "gol": voce, "tempo": voce})
+						for i in righe.size():
+							var larga := p.larga(righe[i], 13.5, Visiera.S_DESCRIZIONE) if i > 0 \
+									else minf(p.larga(righe[0], 14, VisieraFine.S_PRIMA), p.larga(righe[0], 13, VisieraFine.S_PRIMA_STRETTA))
+							if larga > VisieraFine.POSTO_SU_DI_TE + 1.0:
+								fuori += "\n        %.0f «%s»" % [larga, righe[i]]
+	_conta("le righe su di te stanno tutte a sinistra di Home", fuori == "", fuori)
 
 
 ## La schermata finale copre tutto: la scena sotto non si disegna, e torna appena si riparte o si va alla Home. Il
