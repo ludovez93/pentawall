@@ -293,9 +293,12 @@ func _chi_copre_si_dirada() -> void:
 	_tu.in_festa(true)
 	_conta("con la festa tornano tutti pieni", not bot.diradato() and _col_contorno(bot))
 	_tu.in_festa(false)
-	# Niente da compilare in partita: la copia a puntini di ogni avversario ha lo shader di quella di chi gioca, che
-	# l'ingresso ha già scaldato.
+	# Niente da compilare in partita: la copia a puntini di ogni avversario ha lo shader di quella di chi gioca o della
+	# comparsa dell'ingresso, che l'ingresso ha già scaldato (dal 26/12/2026 chi gioca ha una pelle diversa dai pupazzi).
 	var miei := _shader_radi(_tu.corpo())
+	var comparsa := Ingresso._la_comparsa()
+	miei.append_array(_shader_radi(comparsa))
+	comparsa.free()
 	var nuovi := PackedStringArray()
 	for altro in _arena.avversari():
 		for chiave: String in _shader_radi(altro.corpo()):
