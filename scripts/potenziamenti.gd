@@ -23,7 +23,7 @@ extends Node3D
 ## - **RADAR**, 10 s: vedi le sagome di tutti attraverso i muri; a un avversario dice
 ##   sempre dov'è il suo bersaglio;
 ## - **FULMINE**, 4 s: tutti gli altri a metà velocità; col TURBO si moltiplicano;
-## - **LADRO**, 10 s: ogni tuo colpo toglie a chi lo incassa i punti che dà a te, mai
+## - **RUBAPUNTI** (fino al 26/12/2026 LADRO), 10 s: ogni tuo colpo toglie a chi lo incassa i punti che dà a te, mai
 ##   sotto zero (lo conta l'arena, `_su_colpo_valido`).
 ## Il FANTASMA batte il RADAR: velato, non lo mostrano le sagome e non lo sceglie
 ## nemmeno un avversario col radar (scelta mia del 05/10/2026).
@@ -39,7 +39,7 @@ const TIPI := {
 	"fantasma": {"nome": "FANTASMA", "colore": Color(0.86, 0.90, 1.0), "durata": 8.0},
 	"radar": {"nome": "RADAR", "colore": Color(0.18, 0.86, 0.46), "durata": 10.0},
 	"fulmine": {"nome": "FULMINE", "colore": Color(0.42, 0.46, 1.0), "durata": 4.0},
-	"ladro": {"nome": "LADRO", "colore": Color(1.0, 0.26, 0.22), "durata": 10.0},
+	"ladro": {"nome": "RUBAPUNTI", "colore": Color(1.0, 0.26, 0.22), "durata": 10.0},
 }
 const SPINTA_TURBO := 1.6
 const FRENO_FULMINE := 0.5

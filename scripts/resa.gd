@@ -30,6 +30,8 @@ extends Node
 
 const SCALA_TELEFONO := 1.0
 const SCALA_MINIMA := 0.5
+## La qualità «leggera» delle impostazioni: la misura da cui si partiva fino al 26/12/2026.
+const SCALA_LEGGERA := 0.65
 const GRADINO := 0.1
 ## Sotto questi fotogrammi al secondo si guarda dov'è il limite.
 const SOGLIA := 50.0
@@ -73,12 +75,12 @@ static func regola(viewport: Viewport) -> void:
 	viewport.scaling_3d_scale = scala_di_partenza()
 
 
-## La scala da cui parte la scena: quella chiesta dall'indirizzo, fra la minima e uno, o
-## quella del telefono.
+## La scala da cui parte la scena: quella chiesta dall'indirizzo, fra la minima e uno, quella scelta
+## nelle impostazioni («leggera»), o quella del telefono.
 static func scala_di_partenza() -> float:
 	if scala_chiesta > 0.0:
 		return clampf(scala_chiesta, SCALA_MINIMA, 1.0)
-	return SCALA_TELEFONO
+	return SCALA_LEGGERA if String(Preferenze.leggi("qualita")) == "leggera" else SCALA_TELEFONO
 
 
 ## La scala in uso, per la riga della sonda.
@@ -117,7 +119,8 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_apri_il_giro()
-	if _ferma or not Giocatore.a_pollice():
+	# Scende da sola solo in «automatica»: chi ha scelto la qualità se la tiene.
+	if _ferma or not Giocatore.a_pollice() or String(Preferenze.leggi("qualita")) != "automatica":
 		return
 	var adesso := Time.get_ticks_usec()
 	var ms := float(adesso - _ultimo) / 1000.0

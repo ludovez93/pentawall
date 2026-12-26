@@ -481,7 +481,7 @@ func incassa(muri: int, da: Object = null) -> bool:
 	# la vignetta sul bordo dello schermo è l'avviso periferico di MIGLIORIE.md
 	# § 4, e il contraccolpo — che c'era già — adesso inclina la camera.
 	Suoni.colpo_incassato()
-	Input.vibrate_handheld(VIBRA_INCASSATO)
+	Preferenze.vibra(VIBRA_INCASSATO)
 	var verso_schermo := Vector2(0, 1)
 	if da is Node3D:
 		var indietro := global_position - (da as Node3D).global_position
@@ -536,7 +536,7 @@ func _su_colpo(corpo: Object, punto: Vector3, _normale: Vector3, muri: int) -> v
 	# Il colpo si sente anche in mano: un tocco breve. Sull'app nativa del telefono
 	# lo fa il motore della vibrazione; nel browser di iOS non c'è, e non succede
 	# niente (tappa 8, blocco G).
-	Input.vibrate_handheld(VIBRA_COLPO)
+	Preferenze.vibra(VIBRA_COLPO)
 	if comandi != null and comandi.has_method("punti_dal_mondo"):
 		comandi.call("segna_il_colpo")
 		# Un bersaglio bonus vale il suo numero, dritto o di sponda (tappa 11, blocco F).

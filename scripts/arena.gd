@@ -39,11 +39,11 @@ const DURATA_PARTITA := 180.0
 const CONTO_INIZIALE := 3.0
 
 ## Gli annunci dell'ultimo pezzo di partita, in secondi che mancano.
-const AVVISI_TEMPO := [{"quando": 60.0, "cosa": "ULTIMO MINUTO"},
-	{"quando": 30.0, "cosa": "30 SECONDI"}]
+const AVVISI_TEMPO := [{"quando": 60.0, "cosa": "ULTIMO MINUTO!"},
+	{"quando": 30.0, "cosa": "MANCANO 30 SECONDI"}]
 
 ## Quanto si aspetta fra due annunci di posizione: senza, in mischia sarebbe una
-## mitragliata di «TI HANNO SUPERATO».
+## mitragliata di «NON SEI PIÙ PRIMO».
 const ATTESA_ANNUNCIO := 3.0
 
 ## **Come si è entrati.** Dal pulsante GIOCA dell'ingresso si arriva con questa
@@ -83,6 +83,12 @@ const COLPI_PER_USCIRE := 3
 ## prendeva colpi in fila dallo stesso avversario e usciva cinque volte al minuto (22/12/2026).
 const RESPIRO := 1.5
 
+## **Chi gioca, quando esce, resta fuori un secondo** (tappa 20, C1, 26/12/2026). Fino a qui passava
+## da una stanza all'altra fra un fotogramma e il seguente, e chi non sapeva le regole credeva che il
+## gioco fosse rotto (`critica/CRITICA.md`). In quel secondo lo schermo dice chi l'ha preso; nessuno lo
+## può colpire né inseguire, e non raccoglie niente. Poi rientra, con la protezione di sempre.
+const STACCO := 1.0
+
 ## Il mondo è pronto e l'arena aspetta di entrare in campo.
 signal preparata
 
@@ -94,6 +100,11 @@ signal preparata
 ## tutte chiuse, fra 42 e 53 secondi (mediana 48); tre a velocità vera, 44-50. Due minuti
 ## sono più del doppio della più lunga.
 const DURATA_GARA := 120.0
+## **Quando arriva il primo, gli altri hanno venti secondi** (chiesto da Ludovico il 26/12/2026,
+## `DECISIONI.md` § 37): prima la gara si chiudeva lì, con tutti gli altri a sei bandiere su sette. Chi
+## arriva si mette in ordine d'arrivo; allo scadere gli altri vanno in ordine di bandiere, e a pari
+## bandiere davanti chi è più vicino, in linea d'aria, alla sua prossima.
+const ULTIMI := Esito.ULTIMI
 ## In gara restano TURBO, FULMINE, FANTASMA e RADAR; PUNTI DOPPI e LADRO parlano di punti,
 ## e qui non ce ne sono. Per lo stesso motivo i bersagli bonus si fanno da parte.
 const FUORI_GARA := ["doppio", "ladro"]
@@ -311,6 +322,17 @@ var _chiusa_dalla_dorata := false
 var _arco_fra := 0
 ## I secondi dal via. In gara, a pari bandiere passa chi l'ha toccata prima.
 var _orologio := 0.0
+## La GARA è agli ultimi venti secondi, e quanti sono arrivati fin qui.
+var _ultimi := false
+var _arrivati := 0
+## Sei arrivato e guardi gli altri: un tocco chiude. Da quanto, perché il pollice che correva non basti.
+var _guardo := false
+var _eta_guardo := 0.0
+var _camera_arrivo: Camera3D
+## Quanto manca al tuo rientro dopo un'eliminazione; zero, sei in campo.
+var _fuori := 0.0
+## Chi ha segnato la dorata che ha chiuso la PALLA.
+var _dorata_di := ""
 var _fuori_ordine := -1
 var _attesa_fuori_ordine := 0.0
 ## La festa del podio (tappa 14, blocco F): quanto ne resta, da quanto dura, chi festeggia
@@ -1056,6 +1078,12 @@ func _process(delta: float) -> void:
 			_scorre_il_conto(delta)
 		else:
 			_orologio += delta
+			if _fuori > 0.0:
+				_fuori -= delta
+				if _fuori <= 0.0:
+					_rientra(_giocatore)
+			if _guardo:
+				_eta_guardo += delta
 			_scegli_i_bersagli(delta)
 			if _gara:
 				_guarda_le_bandiere(delta)
@@ -1064,7 +1092,7 @@ func _process(delta: float) -> void:
 				_guarda_la_classifica(delta)
 	if _modo_partita and _sfida:
 		_comandi.modalita_partita(tempo_scritto(), maxi(posizione_mia(), 1), punteggi()[0],
-				_bandiera_scritta())
+				_bandiera_scritta(), quota_del_tempo(), _ultimi)
 	if _comandi != null:
 		_segui_la_tua_bandiera()
 		_segui_la_tua_palla()
@@ -1104,8 +1132,10 @@ func sfere_della_pianta() -> Array:
 ## Quando un avversario prende una palla si annuncia solo se ti tocca da vicino: i
 ## punti doppi e il ladro pesano sui tuoi punti, il fulmine ti rallenta. Fantasma e
 ## radar restano zitti: sono armi di nascosto.
-const ANNUNCI_ALTRUI := {"doppio": "%s HA I PUNTI DOPPI", "fulmine": "%s HA IL FULMINE",
-	"ladro": "%s HA IL LADRO"}
+##
+## Il FULMINE rallenta anche te: sta al centro, con quello che ti riguarda. Gli altri due sono notizie
+## degli altri, piccole e di lato (tappa 20, C1).
+const ANNUNCI_ALTRUI := {"doppio": "%s ha i punti doppi", "ladro": "%s ruba i punti"}
 
 
 ## Chi può raccogliere una palla colorata: tutti i corpi in campo durante la partita.
@@ -1115,9 +1145,15 @@ func _corpi_in_campo() -> Array:
 		return fuori
 	for riga in _concorrenti:
 		var corpo: Node3D = riga["corpo"]
-		if corpo != null and is_instance_valid(corpo):
+		if corpo != null and is_instance_valid(corpo) and _in_gioco(riga):
 			fuori.append(corpo)
 	return fuori
+
+
+## Chi si può inseguire, colpire, e può raccogliere qualcosa: non tu mentre sei fuori, né chi è già
+## arrivato in fondo alla gara.
+func _in_gioco(riga: Dictionary) -> bool:
+	return int(riga.get("arrivo", 0)) == 0 and not (_fuori > 0.0 and riga["corpo"] == _giocatore)
 
 
 func _su_potenziamento_preso(chi: Node3D, tipo: String) -> void:
@@ -1134,8 +1170,12 @@ func _su_potenziamento_preso(chi: Node3D, tipo: String) -> void:
 	else:
 		Suoni.potenziamento(false)
 		var riga := _riga_di(chi)
-		if riga >= 0 and ANNUNCI_ALTRUI.has(tipo) and _cartello_del_colpo <= 0.0:
-			_comandi.annuncia(String(ANNUNCI_ALTRUI[tipo]) % String(_concorrenti[riga]["nome"]))
+		if riga < 0:
+			return
+		if tipo == "fulmine" and _cartello_del_colpo <= 0.0:
+			_comandi.annuncia("%s TI HA RALLENTATO" % String(_concorrenti[riga]["nome"]))
+		elif ANNUNCI_ALTRUI.has(tipo):
+			_comandi.notizia(String(ANNUNCI_ALTRUI[tipo]) % Esito.nome(String(_concorrenti[riga]["nome"])))
 
 
 func _su_potenziamento_finito(chi: Node3D, _tipo: String) -> void:
@@ -1164,7 +1204,7 @@ func _segui_i_potenziamenti() -> void:
 		var resto := _potenziamenti.resto(_giocatore, tipo)
 		if resto > 0.0:
 			var dati: Dictionary = Potenziamenti.TIPI[tipo]
-			voci.append({"testo": "%s · %d" % [String(dati["nome"]), int(ceil(resto))],
+			voci.append({"testo": "%s %d" % [String(dati["nome"]), int(ceil(resto))],
 					"colore": dati["colore"]})
 	_comandi.potenziamenti(voci)
 
@@ -1186,7 +1226,7 @@ func _scrivi_il_tabellone() -> void:
 	Tribune.scrivi(get_node_or_null("tabelloni"), "", righe)
 	if _tabellone == null:
 		return
-	var capo := "" if righe.is_empty() else "1° %s · %s" % [String(righe[0]["nome"]),
+	var capo := "" if righe.is_empty() else "1° %s %s" % [String(righe[0]["nome"]),
 			Comandi.valore_di(righe[0])]
 	if _finita:
 		Vestizione.aggiorna_tabellone(_tabellone, "FINE",
@@ -1213,7 +1253,7 @@ func _scorre_il_conto(delta: float) -> void:
 
 
 func _via() -> void:
-	_comandi.fischio("VIA")
+	_comandi.fischio("VIA!")
 	Suoni.via()
 	_prossima_riscelta = RISCELTA
 	_turno_riscelta = 0
@@ -1230,14 +1270,15 @@ func _via() -> void:
 ## partita dell'arena può finire, dalla decisione 19.
 func _scorre_il_tempo(delta: float) -> void:
 	_tempo = maxf(_tempo - delta, 0.0)
-	if _avvisi_dati < AVVISI_TEMPO.size() 			and _tempo <= float(AVVISI_TEMPO[_avvisi_dati]["quando"]):
+	if not _ultimi and _avvisi_dati < AVVISI_TEMPO.size() \
+			and _tempo <= float(AVVISI_TEMPO[_avvisi_dati]["quando"]):
 		_comandi.annuncia(String(AVVISI_TEMPO[_avvisi_dati]["cosa"]))
 		# L'ultimo minuto si sente: l'annunciatore, e la musica che cambia passo.
 		if _avvisi_dati == 0:
 			Suoni.ultimo_minuto()
 		_avvisi_dati += 1
 	if _tempo <= 0.0:
-		_finisci_la_partita()
+		_finisci_la_partita(_ultimi)
 
 
 ## Il cronometro come si legge: minuti e secondi. Durante il conto alla rovescia
@@ -1251,13 +1292,27 @@ func tempo_rimasto() -> float:
 	return _tempo
 
 
-## Quanto ha preso la partita, come si scrive sul podio: ai decimi se sta sotto il minuto
-## (una gara si gioca lì: G0 le ha chiuse in 42-53 s), a minuti e secondi se va oltre.
-func _tempo_impiegato() -> String:
-	var quanto := _durata - _tempo
-	if quanto < 60.0:
-		return "IN %s S" % ("%.1f" % quanto).replace(".", ",")
-	return "IN %d:%02d" % [int(quanto) / 60, int(quanto) % 60]
+## Quanta partita resta, da uno a zero: la doppia riga sotto l'orologio. Negli ultimi venti secondi della
+## gara riparte piena.
+func quota_del_tempo() -> float:
+	if _conto > 0.0:
+		return 1.0
+	return clampf(_tempo / (ULTIMI if _ultimi else _durata), 0.0, 1.0)
+
+
+## Gli ultimi venti secondi della gara, da quando arriva il primo.
+func agli_ultimi() -> bool:
+	return _ultimi
+
+
+## Sei fuori, e rientri fra poco.
+func fuori() -> bool:
+	return _fuori > 0.0
+
+
+## Sei arrivato e guardi arrivare gli altri.
+func guarda_gli_arrivi() -> bool:
+	return _guardo
 
 
 func conto_alla_rovescia() -> float:
@@ -1270,10 +1325,10 @@ func imposta_durata(secondi: float) -> void:
 	_durata = maxf(secondi, 1.0)
 
 
-## «SEI PRIMO» e «TI HANNO SUPERATO»: gli annunci che tengono dentro. Uno ogni
+## «SEI PRIMO!» e «NON SEI PIÙ PRIMO»: gli annunci che tengono dentro. Uno ogni
 ## tre secondi al massimo, o in mischia diventano una mitragliata.
 ##
-## **«TI HANNO SUPERATO» solo quando perdi il primo posto, e mai da zero** (tappa 12, F1,
+## **«NON SEI PIÙ PRIMO» solo quando perdi il primo posto, e mai da zero** (tappa 12, F1,
 ## approvata il 10/11/2026). Partiva a ogni posizione persa: all'inizio dello scontro erano
 ## sei cartelli in venticinque secondi, e la posizione si legge già nel riquadro in alto. A
 ## zero punti (in gara a zero bandiere) si è primi solo per l'ordine delle partenze, e perdere
@@ -1281,15 +1336,18 @@ func imposta_durata(secondi: float) -> void:
 func _guarda_la_classifica(delta: float) -> void:
 	_attesa_annuncio = maxf(_attesa_annuncio - delta, 0.0)
 	_cartello_del_colpo = maxf(_cartello_del_colpo - delta, 0.0)
+	# Quando il primo è arrivato il posto lo dice il traguardo; e mentre si è fuori parla quello.
+	if _ultimi or _fuori > 0.0:
+		return
 	var adesso := posizione_mia()
 	if adesso <= 0 or adesso == _posizione_annunciata or _attesa_annuncio > 0.0:
 		return
 	if _posizione_annunciata > 0:
 		var da_zero := (_bandiere_di(_giocatore) if _gara else int(punteggi()[0])) == 0
 		if adesso == 1:
-			_comandi.annuncia("SEI PRIMO", "" if _gara else "%d PUNTI" % int(punteggi()[0]))
+			_comandi.annuncia("SEI PRIMO!", "" if _gara else "%d PUNTI" % int(punteggi()[0]))
 		elif _posizione_annunciata == 1 and not da_zero:
-			_comandi.annuncia("TI HANNO SUPERATO")
+			_comandi.annuncia("NON SEI PIÙ PRIMO")
 	_posizione_annunciata = adesso
 	_attesa_annuncio = ATTESA_ANNUNCIO
 
@@ -1316,6 +1374,7 @@ func commuta_sfida() -> void:
 ## arredamento intorno al duello di sempre.
 func avvia_sfida() -> void:
 	_sciogli_la_festa()
+	_ferma_chi_gioca(false)
 	_sfida = true
 	_finita = false
 	_gara = _modalita == Modalita.GARA
@@ -1328,6 +1387,9 @@ func avvia_sfida() -> void:
 	_posizione_annunciata = 0
 	_attesa_annuncio = 0.0
 	_orologio = 0.0
+	_ultimi = false
+	_arrivati = 0
+	_dorata_di = ""
 	_tiri = 0
 	_a_segno = 0
 	_presi = 0
@@ -1337,7 +1399,7 @@ func avvia_sfida() -> void:
 	_pillole.svuota()
 	_fuori_ordine = -1
 	_attesa_fuori_ordine = 0.0
-	_comandi.spegni_il_podio()
+	_comandi.chiudi_la_fine()
 	_comandi.senza_punti = _gara
 	# I posti dove si va a cercare chi non si trova: le sei partenze.
 	var ronda: Array[Vector3] = []
@@ -1372,7 +1434,8 @@ func avvia_sfida() -> void:
 		_palle.riparti()
 	_concorrenti.append({"nome": "TU", "corpo": _giocatore, "punti": 0, "bandiere": 0,
 			"quando": 0.0, "posto": POSTO_TUO, "colpito": 0, "segnate": [], "gol": 0,
-			"punti_palle": 0, "tacche": COLPI_PER_USCIRE})
+			"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0,
+			"arrivo": 0, "tempo": 0.0})
 	_mostra_le_tacche(0)
 
 	# **Entrano uno per fotogramma.** Costruire un corpo — mesh, materiali, i due
@@ -1393,7 +1456,8 @@ func avvia_sfida() -> void:
 		var posto := posti_liberi[i % posti_liberi.size()]
 		_concorrenti.append({"nome": String(NOMI[i]), "corpo": null, "punti": 0, "bandiere": 0,
 				"quando": 0.0, "posto": posto, "colpito": 0, "segnate": [], "gol": 0,
-				"punti_palle": 0, "tacche": COLPI_PER_USCIRE})
+				"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0,
+				"arrivo": 0, "tempo": 0.0})
 		var dove := _dove_partenza((_partenza + 1 + i) % quante)
 		if _gara:
 			dove = griglia[posto] + Vector3(0, 0.4, 0)
@@ -1415,7 +1479,7 @@ func avvia_sfida() -> void:
 	_aggiorna_la_classifica()
 	_comandi.scrivi_sfida("CHIUDI")
 	if not _modo_partita:
-		_comandi.annuncia("%s · %s" % ["GARA" if _gara else "PARTITA",
+		_comandi.annuncia("%s %s" % ["GARA" if _gara else "PARTITA",
 				String(Avversario.TARATURE[_livello]["nome"]).to_upper()])
 
 
@@ -1448,6 +1512,7 @@ func _fai_entrare_il_prossimo() -> void:
 
 func chiudi_sfida() -> void:
 	_sciogli_la_festa()
+	_ferma_chi_gioca(false)
 	_sonda.fermati("chiusa")
 	Suoni.ferma_la_musica()
 	Suoni.folla(false)
@@ -1478,7 +1543,7 @@ func chiudi_sfida() -> void:
 		_comandi.lancia(false)
 		_arco.nascondi()
 	_comandi.spegni_la_classifica()
-	_comandi.spegni_il_podio()
+	_comandi.chiudi_la_fine()
 	_comandi.scrivi_sfida("SFIDA")
 	_comandi.annuncia("ARENA")
 
@@ -1548,7 +1613,9 @@ func punteggi() -> Array:
 ## l'altro, e la classifica ballerebbe senza motivo.
 ##
 ## **In gara** (tappa 11, blocco D1) conta le bandiere, e a pari bandiere passa chi l'ha
-## toccata prima; la riga dice «3/7» al posto dei punti.
+## toccata prima; la riga dice «3 su 7» al posto dei punti. Dal momento in cui arriva il primo
+## (`ULTIMI`) chi è arrivato sta davanti, in ordine d'arrivo e col suo tempo, e a pari bandiere passa
+## chi è più vicino alla prossima: la classifica che si vede correre è già quella finale.
 func classifica() -> Array:
 	var righe: Array = []
 	for i in _concorrenti.size():
@@ -1558,16 +1625,28 @@ func classifica() -> Array:
 			"punti": int(riga["punti"]),
 			"tu": riga["corpo"] == _giocatore,
 			"ordine": i,
+			"eliminazioni": int(riga.get("eliminazioni", 0)),
+			"colpi": int(riga.get("a_segno", 0)),
+			"gol": int(riga.get("gol", 0)),
 		})
 		if _gara:
+			var arrivo := int(riga.get("arrivo", 0))
 			righe[i]["bandiere"] = int(riga["bandiere"])
 			righe[i]["quando"] = float(riga["quando"])
-			righe[i]["testo"] = "%d/%d" % [int(riga["bandiere"]), _bandiere.quante()]
+			righe[i]["arrivo"] = arrivo
+			righe[i]["tempo"] = float(riga.get("tempo", 0.0))
+			righe[i]["manca"] = _quanto_manca(riga) if _ultimi else 0.0
+			righe[i]["testo"] = Esito.tempo(righe[i]["tempo"]) if arrivo > 0 \
+					else "%d su %d" % [int(riga["bandiere"]), _bandiere.quante()]
 	var gara := _gara
 	righe.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if gara:
+			if int(a["arrivo"]) != int(b["arrivo"]):
+				return int(b["arrivo"]) == 0 or (int(a["arrivo"]) > 0 and int(a["arrivo"]) < int(b["arrivo"]))
 			if int(a["bandiere"]) != int(b["bandiere"]):
 				return int(a["bandiere"]) > int(b["bandiere"])
+			if float(a["manca"]) != float(b["manca"]):
+				return float(a["manca"]) < float(b["manca"])
 			if int(a["bandiere"]) > 0 and float(a["quando"]) != float(b["quando"]):
 				return float(a["quando"]) < float(b["quando"])
 		elif int(a["punti"]) != int(b["punti"]):
@@ -1578,19 +1657,25 @@ func classifica() -> Array:
 	return righe
 
 
-## Quella che si vede in partita: **le prime tre e la tua**. Tutte e sei stanno
-## in centonovanta punti d'altezza, e sul telefono in orizzontale lo schermo ne ha
-## trecentonovanta: la classifica arriverebbe in mezzo al pollice sinistro.
-## A partita finita si mostrano tutte — l'ordine d'arrivo è la cosa per cui si è
-## giocato, e il pollice a quel punto non serve più.
+## Quanti metri mancano, in linea d'aria, alla prossima bandiera di un concorrente.
+func _quanto_manca(riga: Dictionary) -> float:
+	var corpo: Variant = riga["corpo"]
+	var prossima := int(riga["bandiere"])
+	if prossima >= _bandiere.quante() or not is_instance_valid(corpo):
+		return 0.0
+	return (corpo as Node3D).global_position.distance_to(_bandiere.dove(prossima))
+
+
+## Quella che si vede in partita: **tre righe, e la tua c'è sempre** (tappa 20, C1): le prime tre, o le
+## prime due e te. A partita finita si mostrano tutte: l'ordine d'arrivo è la cosa per cui si è giocato.
 func classifica_da_mostrare() -> Array:
 	var righe := classifica()
-	if _finita or righe.size() <= PODIO + 1:
+	if _finita or righe.size() <= PODIO:
 		return righe
 	var corte := righe.slice(0, PODIO)
 	for riga in righe:
 		if bool(riga["tu"]) and int(riga["posizione"]) > PODIO:
-			corte.append(riga)
+			corte[PODIO - 1] = riga
 	return corte
 
 
@@ -1721,7 +1806,7 @@ func _chi_attaccare(bot: Avversario) -> Node3D:
 	var solo_chi_porta := _palla and entro >= 0.0
 	for riga in _concorrenti:
 		var corpo: Node3D = riga["corpo"]
-		if corpo == null or corpo == bot or not is_instance_valid(corpo):
+		if corpo == null or corpo == bot or not is_instance_valid(corpo) or not _in_gioco(riga):
 			continue
 		if _potenziamenti.ha(corpo, "fantasma"):
 			continue
@@ -1733,7 +1818,7 @@ func _chi_attaccare(bot: Avversario) -> Node3D:
 		if _palla and not _palle.portate_da(corpo).is_empty():
 			quanto *= PREFERENZA_PORTATORI
 		altri.append({"corpo": corpo, "quanto": quanto})
-	if altri.is_empty():
+	if altri.is_empty() or int(_concorrenti[_riga_di(bot)].get("arrivo", 0) if _riga_di(bot) >= 0 else 0) > 0:
 		return null
 	altri.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["quanto"]) < float(b["quanto"]))
@@ -1756,7 +1841,9 @@ func _chi_attaccare(bot: Avversario) -> Node3D:
 	var attuale := bot.bersaglio
 	if attuale != null and is_instance_valid(attuale) and attuale != scelto \
 			and not _potenziamenti.ha(attuale, "fantasma") \
-			and not (_gara and _bandiere_di(attuale) <= mie) 			and not (solo_chi_porta and (_palle.portate_da(attuale).is_empty()
+			and altri.any(func(a: Dictionary) -> bool: return a["corpo"] == attuale) \
+			and not (_gara and _bandiere_di(attuale) <= mie) \
+			and not (solo_chi_porta and (_palle.portate_da(attuale).is_empty()
 					or bot.global_position.distance_to(attuale.global_position) > entro)):
 		var quanto := bot.global_position.distance_to(attuale.global_position)
 		if quanto <= quanto_scelto * AFFEZIONE and _si_vedono(bot, attuale):
@@ -1793,6 +1880,9 @@ func _finisci_la_partita(per_traguardo := false) -> void:
 	_sonda.fermati("traguardo")
 	_pillole.svuota()
 	_comandi.tacche(-1)
+	_comandi.fuori({})
+	_fuori = 0.0
+	_giocatore.visible = true
 	_potenziamenti.riparti()
 	if _palla:
 		_palle.ferma()
@@ -1804,22 +1894,68 @@ func _finisci_la_partita(per_traguardo := false) -> void:
 	_comandi.scrivi_sfida("ANCORA")
 	var righe := classifica()
 	var mia := posizione_mia()
-	# Il tempo sul podio solo a chi ha vinto (tappa 12, F2): «SEI 6° · IN 42,3 S» era il tempo
-	# del vincitore, e sembrava il tuo. Chi ha vinto si legge già nella prima riga.
-	var tempo := _tempo_impiegato() if per_traguardo and mia == 1 else ""
+	# **Sotto il riquadro finale niente si muove più** (tappa 20, C1): in GARA e nella PALLA ci si
+	# muoveva ancora, coi tasti accesi.
+	_ferma_chi_gioca(true)
 	Suoni.fine_partita(mia == 1)
-	# Dove ci sono le tribune lo scontro finisce con la festa, e il podio arriva dopo.
+	var dati := _racconta_la_fine(righe, maxi(mia, 1))
+	# Dove ci sono le tribune lo scontro finisce con la festa, e la classifica arriva dopo.
 	if _festa_possibile():
-		_apri_la_festa(righe, maxi(mia, 1), tempo)
+		_apri_la_festa(righe, maxi(mia, 1), dati)
 		return
-	_comandi.podio(righe, maxi(mia, 1), tempo)
+	for bot in avversari():
+		bot.in_festa(true)
+	_comandi.fine(dati)
 	Suoni.folla(false)
+
+
+## Chi gioca si ferma (partita finita, o appena arrivato in fondo), o torna alla sua camera e ai suoi
+## comandi. Il corpo resta in campo e si vede.
+func _ferma_chi_gioca(fermo: bool) -> void:
+	if fermo:
+		_giocatore.in_festa(true)
+		return
+	_fuori = 0.0
+	_guardo = false
+	if _comandi != null:
+		_comandi.fuori({})
+		_comandi.guarda_gli_arrivi(false)
+	if _giocatore.is_physics_processing() and _giocatore.visible:
+		return
+	_giocatore.visible = true
+	_giocatore.in_festa(false)
+	_giocatore.set("_immunita", 0.0)
+	_giocatore.camera().make_current()
+
+
+## Tutto quello che dice la schermata finale: il posto, perché è finita, i sei coi loro conti, e le tre
+## righe su di te coi record, che si salvano qui. Una partita da cui si esce prima non arriva qui.
+func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
+	var modo := modalita()
+	var tabella: Array[Dictionary] = []
+	for r: Dictionary in righe:
+		var valore := "%d" % int(r["punti"])
+		if _gara:
+			valore = Esito.tempo(float(r["tempo"])) if int(r["arrivo"]) > 0 \
+					else Esito.bandiere(int(r["bandiere"]))
+		tabella.append({"posizione": int(r["posizione"]), "nome": Esito.nome(String(r["nome"])),
+				"tu": bool(r["tu"]), "valore": valore, "gol": int(r["gol"]),
+				"eliminazioni": int(r["eliminazioni"]), "colpi": int(r["colpi"])})
+	var mia: Dictionary = righe[posto - 1]
+	var numeri := {"punti": int(mia["punti"]), "gol": int(mia["gol"]),
+			"tempo": float(mia.get("tempo", 0.0)), "colpi": int(mia["colpi"]),
+			"eliminazioni": int(mia["eliminazioni"])}
+	return {"titolo": Esito.titolo(posto), "posto": posto,
+			"motivo": Esito.motivo(modo, righe, posto, _dorata_di, _arrivati),
+			"misura": "Tempo" if _gara else "Punti", "coi_gol": _palla, "righe": tabella,
+			"su_di_te": Esito.su_di_te(modo, numeri, Preferenze.segna_la_partita(modo, numeri)),
+			"mappa": _mappa}
 
 
 ## Un'altra partita, a un tocco: stesso posto, punti e tempo da zero. È la
 ## domanda della tappa fatta col pollice invece che a parole.
 func rigioca() -> void:
-	_comandi.spegni_il_podio()
+	_comandi.chiudi_la_fine()
 	avvia_sfida()
 
 
@@ -1879,15 +2015,13 @@ func _festa_possibile() -> bool:
 			and get_node_or_null("tribune") != null
 
 
-func _apri_la_festa(righe: Array, posizione: int, tempo: String) -> void:
+func _apri_la_festa(righe: Array, posizione: int, dati: Dictionary) -> void:
 	_festa_aperta = true
-	_podio_in_attesa = {"righe": righe, "posizione": posizione, "tempo": tempo}
+	_podio_in_attesa = dati
 	_festa = FESTA
 	_eta_festa = 0.0
 	_scoppi_fatti = 0
 	_festeggiati.clear()
-	# Chi gioca si ferma comunque, anche fuori dal podio: la camera non è più la sua.
-	_giocatore.in_festa(true)
 	for i in mini(PODIO, righe.size()):
 		var corpo: Variant = _concorrenti[int(righe[i]["ordine"])]["corpo"]
 		if not is_instance_valid(corpo):
@@ -1906,14 +2040,14 @@ func _apri_la_festa(righe: Array, posizione: int, tempo: String) -> void:
 		add_child(_camera_festa)
 	_metti_la_camera_della_festa(0.0)
 	_camera_festa.make_current()
-	# La parola e, sotto, la faccia di chi ha vinto coi suoi punti.
+	# La parola e, sotto, chi ha vinto coi suoi punti.
 	var vince: Dictionary = righe[0]
 	var nome := String(vince["nome"])
 	_comandi.annuncia("")
 	_comandi.festa(true)
-	_comandi.parola("HAI VINTO" if posizione == 1 else "%d° POSTO" % posizione, FESTA,
-			{"chi": nome, "testo": nome if posizione == 1 else "VINCE %s" % nome,
-			"punti": "%s PUNTI" % Comandi.valore_di(vince)}, true)
+	var punti := "%s punti" % Comandi.valore_di(vince)
+	_comandi.parola(Esito.titolo(posizione),
+			punti if posizione == 1 else "Vince %s con %s" % [Esito.nome(nome), punti], FESTA, true)
 	Tribune.tifa(get_node_or_null("tribune"), FESTA)
 
 
@@ -1996,7 +2130,7 @@ func _chiudi_la_festa() -> void:
 	var attesa := _podio_in_attesa
 	_podio_in_attesa = {}
 	_metti_la_camera_della_festa(FESTA)
-	_comandi.podio(attesa["righe"], int(attesa["posizione"]), String(attesa["tempo"]))
+	_comandi.fine(attesa)
 	Suoni.folla(false)
 
 
@@ -2012,8 +2146,6 @@ func _sciogli_la_festa() -> void:
 		if is_instance_valid(voce["corpo"]) and voce["corpo"] != _giocatore:
 			(voce["corpo"] as Node).call("in_festa", false)
 	_festeggiati.clear()
-	_giocatore.in_festa(false)
-	_giocatore.camera().make_current()
 	_comandi.festa(false)
 	_comandi.parola("")
 
@@ -2031,6 +2163,12 @@ func _input(evento: InputEvent) -> void:
 		if _eta_festa >= FESTA_SORDA:
 			_festa_saltata = Engine.get_process_frames()
 			_chiudi_la_festa()
+	elif _guardo and not _finita and not get_tree().paused and not _comandi.sul_tasto_di_pausa(evento.position):
+		# Sei arrivato: un tocco salta l'attesa degli altri e va alla classifica.
+		get_viewport().set_input_as_handled()
+		if _eta_guardo >= FESTA_SORDA:
+			_festa_saltata = Engine.get_process_frames()
+			_finisci_la_partita(true)
 	elif _festa_saltata == Engine.get_process_frames():
 		get_viewport().set_input_as_handled()
 
@@ -2056,10 +2194,14 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 		_a_segno += 1
 	if chi_incassa == _giocatore:
 		_presi += 1
+	var autore := _riga_di(chi_spara)
+	# I colpi a segno di tutti e sei, per la classifica finale (tappa 20, C1): solo quelli presi da un
+	# concorrente. I bersagli bonus danno punti, ma non sono qualcuno che hai colpito.
+	if autore >= 0:
+		_concorrenti[autore]["a_segno"] = int(_concorrenti[autore].get("a_segno", 0)) + 1
 	if _gara:
 		_colpo_in_gara(chi_spara, chi_incassa)
 		return
-	var autore := _riga_di(chi_spara)
 	# I punti doppi di chi spara (tappa 8, blocco H).
 	if _potenziamenti != null and _potenziamenti.ha(chi_spara, "doppio"):
 		punti *= 2
@@ -2067,6 +2209,8 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	# Il terzo colpo, e quanto vale chi esce: il suo posto è quello che aveva **prima** di
 	# questo colpo, o chi butta fuori il primo lo troverebbe già secondo.
 	var esce := _perde_una_tacca(vittima)
+	if esce:
+		_segna_l_eliminazione(autore)
 	var pillola := 0
 	if esce and _a_tre_colpi() and vittima >= 0:
 		pillola = Pillole.valore_di(int(_concorrenti[vittima]["punti"]),
@@ -2088,15 +2232,15 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 			if not _modo_partita:
 				_comandi.annuncia(Comandi.annuncio_del_colpo(punti, muri))
 		elif chi_incassa == _giocatore and rubati > 0:
-			_comandi.annuncia("%s TI HA RUBATO %d" % [String(_concorrenti[autore]["nome"]), rubati], "", tue)
+			_comandi.annuncia("%s TI RUBA %d PUNTI" % [String(_concorrenti[autore]["nome"]), rubati], "", tue)
 		elif chi_incassa == _giocatore:
-			_comandi.annuncia("COLPITO DA %s" % String(_concorrenti[autore]["nome"]), "", tue)
+			_comandi.annuncia("TI HA COLPITO %s" % String(_concorrenti[autore]["nome"]), "", tue)
 		else:
 			# Un colpo fra due avversari: si sente da dove succede, sordo. È il
 			# rumore di una partita che va avanti anche dove non guardi.
 			Suoni.colpo_nel_mondo(chi_incassa.global_position)
 	elif chi_incassa == _giocatore:
-		_comandi.annuncia("COLPITO", "", tue)
+		_comandi.annuncia("TI HANNO COLPITO", "", tue)
 	if chi_incassa == _giocatore:
 		_tieni_il_cartello()
 	_aggiorna_la_classifica()
@@ -2117,6 +2261,13 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 		_palle.lascia_una(chi_incassa,
 				_concorrenti[riga_colpito]["segnate"] if riga_colpito >= 0 else [])
 	_ricompari.call_deferred(chi_incassa, chi_spara)
+
+
+## Un'eliminazione a chi ha tirato: nello SCONTRO il terzo colpo, in GARA e nella PALLA ogni colpo,
+## perché lì ne basta uno per rimandare via chi lo prende.
+func _segna_l_eliminazione(autore: int) -> void:
+	if autore >= 0:
+		_concorrenti[autore]["eliminazioni"] = int(_concorrenti[autore].get("eliminazioni", 0)) + 1
 
 
 ## La regola dei tre colpi vale solo nello SCONTRO.
@@ -2162,13 +2313,13 @@ func _su_pillola_presa(chi: Node3D, valore: int, dove: Vector3) -> void:
 	Suoni.pillola(dove, chi == _giocatore)
 	if chi == _giocatore:
 		_pillole_prese += 1
-		_comandi.scritta_dal_mondo(dove + Vector3(0, 1.6, 0), "+%d · PILLOLA" % valore)
+		_comandi.scritta_dal_mondo(dove + Vector3(0, 1.6, 0), "+%d BOTTINO" % valore)
 	_aggiorna_la_classifica()
 
 
 ## **Il cartello di un colpo preso resta suo** (tappa 12, F1): il cartello al centro ha un
-## posto solo, e l'annuncio di classifica che arrivava mezzo secondo dopo copriva «COLPITO
-## DA …». Dopo un colpo preso la classifica aspetta i suoi tre secondi, e le notizie sui
+## posto solo, e l'annuncio di classifica che arrivava mezzo secondo dopo copriva «TI HA
+## COLPITO …». Dopo un colpo preso la classifica aspetta i suoi tre secondi, e le notizie sui
 ## potenziamenti degli altri finché il cartello è acceso: «TORO HA IL LADRO» copriva
 ## «COLPITO DA NEBBIA» dopo 1,4 s (pilota, scontro in GIOCATTOLO, 12/11/2026).
 func _tieni_il_cartello() -> void:
@@ -2221,7 +2372,7 @@ func _su_bonus_preso(chi: Object, punti: int, bersaglio: BersaglioBonus) -> void
 		return
 	_concorrenti[autore]["punti"] = int(_concorrenti[autore]["punti"]) + punti
 	if chi != _giocatore and bersaglio.valore >= BONUS_ANNUNCIATO:
-		_comandi.annuncia("%s HA PRESO IL %d" % [String(_concorrenti[autore]["nome"]),
+		_comandi.notizia("%s prende %d punti" % [Esito.nome(String(_concorrenti[autore]["nome"])),
 				bersaglio.valore])
 	_aggiorna_la_classifica()
 
@@ -2277,17 +2428,54 @@ func bersagli_bonus() -> Array[BersaglioBonus]:
 ## l'altro lo tiene sotto tiro fino a 500, e le altre cinque partenze non servono a
 ## niente. Con la ricomparsa la caccia ricomincia a ogni colpo, e l'arena serve
 ## tutta.
-func _ricompari(chi: Node3D, _da: Object) -> void:
+func _ricompari(chi: Node3D, da: Object) -> void:
 	if not _sfida or _finita or chi == null or not is_instance_valid(chi):
 		return
+	# Chi esce si gonfia e scoppia dov'era (tappa 18, passo 5): senza, chi ricompare dall'altra parte
+	# dell'arena compare e basta, e non si capisce che cosa è successo.
+	Scintille.uscita(chi.call("corpo"))
+	if chi == _giocatore:
+		_esci_per_un_po(da)
+		return
+	_rientra(chi)
+
+
+## **FUORI!** Il corpo non c'è più, i comandi tacciono, lo schermo dice chi ti ha preso e come rientri;
+## fra `STACCO` secondi `_rientra`.
+func _esci_per_un_po(da: Object) -> void:
+	_fuori = STACCO
+	_giocatore.in_festa(true)
+	_giocatore.visible = false
+	_giocatore.proteggi(PROTEZIONE)
+	for bot in avversari():
+		if bot.bersaglio == _giocatore:
+			bot.punta_a(_chi_attaccare(bot))
+	var autore := _riga_di(da)
+	var fatte := _bandiere_di(_giocatore)
+	var come := "Rientri con tre tacche piene."
+	if _gara:
+		come = "Riparti dalla bandiera %d." % fatte if fatte > 0 else "Riparti dalla partenza."
+	elif _palla:
+		come = "Rientri lontano da tutti."
+	_comandi.annuncia("")
+	_comandi.fuori({"chi": String(_concorrenti[autore]["nome"]) if autore >= 0 else "",
+			"come": come, "tacche": _a_tre_colpi(), "per": STACCO})
+
+
+## Torna in campo, in un posto nuovo.
+func _rientra(chi: Node3D) -> void:
+	if not _sfida or _finita or chi == null or not is_instance_valid(chi):
+		return
+	if chi == _giocatore:
+		_fuori = 0.0
+		_comandi.fuori({})
+		_giocatore.visible = true
+		_giocatore.in_festa(false)
 	# In gara non si sceglie un posto lontano da tutti: si torna all'ultima bandiera
 	# toccata, ed è quello che costa il colpo (tappa 11, blocco D1).
 	var posto := _posto_in_gara(chi) if _gara else _dove_ricomparire(chi)
 	var dove: Vector3 = posto["dove"]
-	# Chi esce si gonfia e scoppia dov'era (tappa 18, passo 5), e dove riappare sale una
-	# colonna di luce nel suo colore (tappa 8, blocco G): senza, chi ricompare dall'altra
-	# parte dell'arena compare e basta, e non si capisce che cosa è successo.
-	Scintille.uscita(chi.call("corpo"))
+	# Dove riappare sale una colonna di luce nel suo colore (tappa 8, blocco G).
 	var riga := _riga_di(chi)
 	var colore := Corpo.colore_di(String(_concorrenti[riga]["nome"]) if riga >= 0 else "TU")
 	if chi == _giocatore:
@@ -2349,6 +2537,7 @@ func _bandiere_di(corpo: Object) -> int:
 func numeri_di_gioco() -> Dictionary:
 	return {"tiri": _tiri, "segno": _a_segno, "presi": _presi, "schivate": _schivate,
 			"uscite": _uscite, "pillole": _pillole_prese,
+			"eliminazioni": int(_concorrenti[0].get("eliminazioni", 0)) if not _concorrenti.is_empty() else 0,
 			"punti": int(_concorrenti[0]["punti"]) if not _concorrenti.is_empty() else 0,
 			"posto": posizione_mia()}
 
@@ -2370,7 +2559,7 @@ func _bandiera_scritta() -> String:
 		return ""
 	var fatte := _bandiere_di(_giocatore)
 	if fatte >= _bandiere.quante():
-		return "ARRIVATO"
+		return "TRAGUARDO!"
 	return "BANDIERA %d DI %d" % [fatte + 1, _bandiere.quante()]
 
 
@@ -2379,7 +2568,7 @@ func _guarda_le_bandiere(delta: float) -> void:
 	_attesa_fuori_ordine = maxf(_attesa_fuori_ordine - delta, 0.0)
 	for i in _concorrenti.size():
 		var corpo: Node3D = _concorrenti[i]["corpo"]
-		if corpo == null or not is_instance_valid(corpo):
+		if corpo == null or not is_instance_valid(corpo) or not _in_gioco(_concorrenti[i]):
 			continue
 		var prossima := int(_concorrenti[i]["bandiere"])
 		if prossima >= _bandiere.quante():
@@ -2400,7 +2589,10 @@ func _bandiera_toccata(riga: int, indice: int) -> void:
 		_bandiere.segna(indice + 1)
 		Suoni.bandiera(ultima)
 		if not ultima:
-			_comandi.annuncia("BANDIERA %d" % (indice + 1))
+			_comandi.annuncia("BANDIERA %d PRESA!" % (indice + 1))
+	if ultima:
+		_arriva(riga)
+		return
 	_dai_il_traguardo(riga)
 	# B1: chi tocca una bandiera può aver raggiunto chi inseguiva, e da lì non gli tira più.
 	# Si guarda subito, non al suo turno: altrimenti per fino a sei decimi di secondo poteva
@@ -2411,8 +2603,109 @@ func _bandiera_toccata(riga: int, indice: int) -> void:
 	if corpo is Avversario and is_instance_valid(corpo):
 		(corpo as Avversario).punta_a(_chi_attaccare(corpo as Avversario))
 	_aggiorna_la_classifica()
-	if ultima:
+
+
+## **Uno arriva in fondo.** Il primo accende gli ultimi venti secondi per tutti gli altri; arrivati tutti,
+## la gara si chiude lì. Chi arriva esce dal gioco: non lo si colpisce, non insegue nessuno, si sposta di
+## lato e festeggia — la settima bandiera deve restare libera per chi viene dopo.
+func _arriva(riga: int) -> void:
+	var r: Dictionary = _concorrenti[riga]
+	_arrivati += 1
+	r["arrivo"] = _arrivati
+	r["tempo"] = _orologio
+	var corpo: Node3D = r["corpo"]
+	var sei_tu := corpo == _giocatore
+	var manca_qualcuno := _concorrenti.any(func(altro: Dictionary) -> bool: return int(altro["arrivo"]) == 0)
+	if _arrivati == 1 and manca_qualcuno:
+		_ultimi = true
+		_tempo = ULTIMI
+		Suoni.musica("musica_finale")
+	corpo.call("proteggi", 1000.0)
+	for bot in avversari():
+		if bot.bersaglio == corpo:
+			bot.punta_a(_chi_attaccare(bot))
+	if not manca_qualcuno:
 		_finisci_la_partita(true)
+		return
+	if corpo is Avversario:
+		var bot := corpo as Avversario
+		bot.traguardo = Vector3.INF
+		bot.bersaglio = null
+		bot.in_festa(true)
+	else:
+		_ferma_chi_gioca(true)
+		_giocatore.velocity = Vector3.ZERO
+	_mettilo_da_parte(corpo, _arrivati)
+	_aggiorna_la_classifica()
+	if sei_tu:
+		_guarda_arrivare_gli_altri()
+	elif _arrivati == 1:
+		_comandi.annuncia("%s È ARRIVATO: HAI %d SECONDI" % [String(r["nome"]), int(ULTIMI)], "", -1, 3.0)
+	else:
+		_comandi.notizia("%s è arrivato %d°" % [Esito.nome(String(r["nome"])), _arrivati])
+
+
+## Il posto accanto alla settima bandiera di chi è arrivato: un cerchio fuori dal raggio in cui si tocca,
+## ognuno il suo, dove c'è posto per un corpo. Ci scivola in mezzo secondo e si gira verso chi arriva.
+const ACCANTO_AL_TRAGUARDO := 2.7
+
+
+func _mettilo_da_parte(corpo: Node3D, posto: int) -> void:
+	var ultima := _bandiere.quante() - 1
+	var asta := _bandiere.dove(ultima)
+	var arrivo := _bandiere.dove(ultima - 1) - asta
+	arrivo.y = 0.0
+	arrivo = arrivo.normalized()
+	var spazio := get_world_3d().direct_space_state
+	for k in 12:
+		# Prima ai lati dell'arrivo, uno di qua e uno di là; poi, se lì c'è un muro, più avanti.
+		var passo := posto - 1 + k
+		var verso := arrivo.rotated(Vector3.UP, deg_to_rad((80.0 + 32.0 * float(passo / 2)) \
+				* (1.0 if passo % 2 == 0 else -1.0)))
+		var dove := asta + verso * ACCANTO_AL_TRAGUARDO
+		if not _bandiere._c_e_posto(dove, spazio) or not _piano_alla_quota(Vector2(dove.x, dove.z), asta.y):
+			continue
+		var moto := create_tween().set_parallel(true)
+		moto.tween_property(corpo, "global_position", dove + Vector3(0, 0.05, 0), 0.5)
+		moto.tween_property(corpo, "rotation:y", corpo.rotation.y + angle_difference(corpo.rotation.y,
+				deg_to_rad(Bandiere.giro_verso(dove, _bandiere.dove(ultima - 1)))), 0.5)
+		return
+
+
+## Sei arrivato: la camera si mette oltre la settima bandiera, girata verso chi corre ancora. I comandi
+## si spengono; restano l'orologio, i tre in testa e la pausa. Un tocco salta l'attesa (`_input`).
+func _guarda_arrivare_gli_altri() -> void:
+	_guardo = true
+	_eta_guardo = 0.0
+	if _camera_arrivo == null:
+		_camera_arrivo = Camera3D.new()
+		_camera_arrivo.name = "camera_dell_arrivo"
+		_camera_arrivo.near = 0.05
+		_camera_arrivo.far = 270.0
+		_camera_arrivo.fov = CAMPO_FESTA
+		add_child(_camera_arrivo)
+	var ultima := _bandiere.quante() - 1
+	var asta := _bandiere.dove(ultima)
+	var dietro := asta - _bandiere.dove(ultima - 1)
+	dietro.y = 0.0
+	dietro = dietro.normalized()
+	var mira := asta + Vector3(0, 1.5, 0)
+	var spazio := get_world_3d().direct_space_state
+	var migliore := 0.0
+	var dove := asta + dietro * 3.0 + Vector3(0, 3.0, 0)
+	for k in 13:
+		var verso := dietro.rotated(Vector3.UP, deg_to_rad(12.0 * ceilf(k * 0.5) * (1.0 if k % 2 == 1 else -1.0)))
+		var voluto := asta + verso * 7.5 + Vector3(0, 3.4, 0)
+		var urto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(mira, voluto, Strati.SOLIDO))
+		var libero := mira.distance_to(urto["position"]) - 0.4 if not urto.is_empty() else mira.distance_to(voluto)
+		if libero > migliore + 0.5:
+			migliore = libero
+			dove = mira + (voluto - mira).normalized() * libero
+	_camera_arrivo.look_at_from_position(dove, mira)
+	_camera_arrivo.make_current()
+	_comandi.guarda_gli_arrivi(true)
+	_comandi.parola("TRAGUARDO!", "Gli altri hanno %d secondi" % int(ULTIMI) if _arrivati == 1
+			else "Sei arrivato %d°" % _arrivati, 2.4)
 
 
 ## Fuori ordine non conta, come nel 1999, e un avviso dice quale serve: una volta per
@@ -2451,11 +2744,12 @@ func _colpo_in_gara(chi_spara: Object, chi_incassa: Node3D) -> void:
 		_concorrenti[vittima]["colpito"] = int(_concorrenti[vittima]["colpito"]) + 1
 	if chi_incassa == _giocatore:
 		# Corto come nello scontro: dove si riparte lo dice la colonna, che si accende lì.
-		_comandi.annuncia("COLPITO DA %s" % String(_concorrenti[autore]["nome"]) if autore >= 0
-				else "COLPITO")
+		_comandi.annuncia("TI HA COLPITO %s" % String(_concorrenti[autore]["nome"]) if autore >= 0
+				else "TI HANNO COLPITO")
 		_tieni_il_cartello()
 	elif autore >= 0 and chi_spara != _giocatore:
 		Suoni.colpo_nel_mondo(chi_incassa.global_position)
+	_segna_l_eliminazione(autore)
 	_ricompari.call_deferred(chi_incassa, chi_spara)
 
 
@@ -2528,7 +2822,7 @@ func chiusa_dalla_dorata() -> bool:
 
 func _su_palla_presa(chi: Node3D, palla: Palla) -> void:
 	if chi == _giocatore:
-		_comandi.annuncia("PALLA %s · %d" % [NOMI_PALLE[palla.indice], palla.valore])
+		_comandi.annuncia("PALLA %s: %d PUNTI" % [NOMI_PALLE[palla.indice], palla.valore])
 		Suoni.bandiera(false)
 
 
@@ -2553,21 +2847,23 @@ func _su_palla_in_porta(palla: Palla, autore: Node3D) -> void:
 	if palla.indice < Palla.DORATA and not segnate.has(palla.indice):
 		segnate.append(palla.indice)
 	if autore == _giocatore:
-		_comandi.annuncia("GOL · %s +%d" % [NOMI_PALLE[palla.indice], punti])
+		_comandi.annuncia("GOL! +%d PUNTI" % punti)
 		Suoni.bandiera(true)
 	elif palla.indice == Palla.DORATA:
-		_comandi.annuncia("%s HA SEGNATO LA DORATA" % String(r["nome"]))
+		_comandi.notizia("Gol dorato di %s" % Esito.nome(String(r["nome"])))
 	_aggiorna_la_classifica()
 	if palla.indice == Palla.DORATA and aveva_le_sei:
 		_chiusa_dalla_dorata = true
+		_dorata_di = String(r["nome"])
 		_finisci_la_partita(true)
 		return
 	_palle.fai_uscire(palla, Palle.RITORNO)
 	if not _dorata_in_campo and segnate.size() >= Palla.DORATA:
 		_dorata_in_campo = true
 		_palle.fai_uscire(_palle.dorata())
-		_comandi.annuncia("HAI LE SEI · ARRIVA LA DORATA" if autore == _giocatore
-				else "%s HA LE SEI · ARRIVA LA DORATA" % String(r["nome"]))
+		# Riguarda te in tutti e due i casi: se la segna, la partita finisce.
+		_comandi.annuncia("ORA SEGNA LA DORATA!" if autore == _giocatore
+				else "%s CERCA LA DORATA" % String(r["nome"]))
 
 
 ## Il pulsante LANCIA (o T sul PC): parte la prima palla che porti fra quelle che non hai

@@ -1,0 +1,146 @@
+class_name Preferenze
+extends RefCounted
+
+## **Le impostazioni e i record, in un posto solo** (tappa 20, passo C1, 26/12/2026).
+##
+## Chi le vuole sapere chiama `leggi("mira")`, chi le cambia `scrivi("mira", 1.3)`: si salvano sul
+## telefono e valgono subito. La schermata per cambiarle le chiede qui e non tiene niente di suo.
+## Chi mostra qualcosa che dipende da loro guarda `giro`: cresce a ogni cambio, e allora si rifà.
+##
+## I valori di partenza sono il gioco com'era il giorno prima.
+
+## Il file. I collaudi ne usano uno loro: girano insieme, e quello del telefono non si tocca.
+static var file := "user://preferenze.cfg"
+
+const DI_SERIE := {
+	"mira": 1.0,                 ## quante volte la velocità di sempre, da MIRA_MINIMA a MIRA_MASSIMA
+	"mano": "destra",            ## la mano che spara: «destra» o «sinistra»
+	"bottoni": "normali",        ## «piccoli», «normali», «grandi»
+	"vibrazione": true,
+	"musica": 1.0,               ## i tre volumi, da 0 a 1
+	"effetti": 1.0,
+	"voce": 1.0,
+	"qualita": "automatica",     ## «automatica», «alta», «leggera» (`Resa`)
+	"fluidita": 60,              ## 60 o 30 fotogrammi al secondo
+}
+const MIRA_MINIMA := 0.4
+const MIRA_MASSIMA := 2.0
+## Quanto crescono i bottoni in partita.
+const MISURE := {"piccoli": 0.86, "normali": 1.0, "grandi": 1.2}
+
+## I record di ogni modalità. Il tempo è il solo che migliora scendendo; zero vuol dire «ancora niente».
+const RECORD := {
+	Modalita.SCONTRO: ["punti", "colpi", "eliminazioni"],
+	Modalita.GARA: ["tempo", "colpi", "eliminazioni"],
+	Modalita.PALLA: ["punti", "gol", "colpi", "eliminazioni"],
+}
+
+## I tre canali del suono, coi nomi delle loro voci qui sopra.
+const CANALI := {"musica": &"Musica", "effetti": &"Effetti", "voce": &"Voce"}
+
+static var giro := 0
+static var _cfg: ConfigFile = null
+
+
+static func leggi(voce: String) -> Variant:
+	var valore: Variant = _dati().get_value("impostazioni", voce, DI_SERIE[voce])
+	return valore if typeof(valore) == typeof(DI_SERIE[voce]) else DI_SERIE[voce]
+
+
+static func scrivi(voce: String, valore: Variant) -> void:
+	_dati().set_value("impostazioni", voce, valore)
+	_dati().save(file)
+	applica()
+
+
+## Quello che non sta in una schermata: volumi e fotogrammi al secondo. Si chiama anche all'apertura.
+static func applica() -> void:
+	giro += 1
+	for voce: String in CANALI:
+		var volume := clampf(float(leggi(voce)), 0.0, 1.0)
+		var quale := _canale(CANALI[voce])
+		AudioServer.set_bus_volume_db(quale, linear_to_db(maxf(volume, 0.0001)))
+		AudioServer.set_bus_mute(quale, volume <= 0.0)
+	Engine.max_fps = 30 if int(leggi("fluidita")) == 30 else 0
+
+
+## Il canale con quel nome, che nasce la prima volta che serve.
+static func _canale(nome: StringName) -> int:
+	var quale := AudioServer.get_bus_index(nome)
+	if quale < 0:
+		AudioServer.add_bus()
+		quale = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(quale, nome)
+		AudioServer.set_bus_send(quale, &"Master")
+	return quale
+
+
+static func mira() -> float:
+	return clampf(float(leggi("mira")), MIRA_MINIMA, MIRA_MASSIMA)
+
+
+static func mancino() -> bool:
+	return String(leggi("mano")) == "sinistra"
+
+
+static func misura_dei_bottoni() -> float:
+	return float(MISURE.get(String(leggi("bottoni")), 1.0))
+
+
+## Un tocco in mano, se la vibrazione è accesa.
+static func vibra(millisecondi: int) -> void:
+	if bool(leggi("vibrazione")):
+		Input.vibrate_handheld(millisecondi)
+
+
+# ------------------------------------------------------------------ i record
+
+## Il record di una modalità, o zero se non c'è ancora.
+static func record(modo: int, voce: String) -> float:
+	return float(_dati().get_value("record_%d" % modo, voce, 0.0))
+
+
+## Una partita finita: `numeri` ha le voci di `RECORD[modo]` (un tempo a zero vuol dire «non arrivato»).
+## Salva quelle migliori e rende com'era prima: `{voce: {"prima": float, "nuovo": bool}}`.
+static func segna_la_partita(modo: int, numeri: Dictionary) -> Dictionary:
+	var esito := {}
+	for voce: String in RECORD[modo]:
+		var prima := record(modo, voce)
+		var adesso := float(numeri.get(voce, 0.0))
+		var nuovo := adesso > 0.0 and (prima <= 0.0 or (adesso < prima if voce == "tempo" else adesso > prima))
+		if nuovo:
+			_dati().set_value("record_%d" % modo, voce, adesso)
+		esito[voce] = {"prima": prima, "nuovo": nuovo}
+	_dati().save(file)
+	return esito
+
+
+# ------------------------------------------------------------------ i consigli della prima volta
+
+static func visto(consiglio: String) -> bool:
+	return bool(_dati().get_value("visti", consiglio, false))
+
+
+static func segna_visto(consiglio: String) -> void:
+	_dati().set_value("visti", consiglio, true)
+	_dati().save(file)
+
+
+## «Ricomincia da capo»: impostazioni, record e consigli come il primo giorno.
+static func ricomincia() -> void:
+	_cfg = ConfigFile.new()
+	_cfg.save(file)
+	applica()
+
+
+## Un altro file (i collaudi), o lo stesso riletto da capo.
+static func usa(percorso: String) -> void:
+	file = percorso
+	_cfg = null
+
+
+static func _dati() -> ConfigFile:
+	if _cfg == null:
+		_cfg = ConfigFile.new()
+		_cfg.load(file)
+	return _cfg

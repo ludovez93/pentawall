@@ -74,6 +74,8 @@ var _folla: AudioStreamPlayer
 
 func _ready() -> void:
 	attivo = self
+	# I tre canali coi volumi scelti (`Preferenze`) nascono prima delle voci che ci suonano dentro.
+	Preferenze.applica()
 	for nome in NOMI:
 		var flusso := _leggi(String(nome))
 		if flusso == null:
@@ -88,6 +90,7 @@ func _ready() -> void:
 		voce.max_distance = 97.0
 		voce.max_db = 3.0
 		voce.attenuation_filter_cutoff_hz = 8000.0
+		voce.bus = Preferenze.CANALI["effetti"]
 		add_child(voce)
 		_voci.append(voce)
 
@@ -98,12 +101,14 @@ func _ready() -> void:
 			continue
 		var mia := AudioStreamPlayer.new()
 		mia.stream = _flussi[nome]
+		mia.bus = Preferenze.CANALI["voce" if _la_dice_qualcuno(String(nome)) else "effetti"]
 		add_child(mia)
 		_mie[nome] = mia
 
 	for i in 2:
 		var lettore := AudioStreamPlayer.new()
 		lettore.volume_db = -80.0
+		lettore.bus = Preferenze.CANALI["musica"]
 		add_child(lettore)
 		_musica.append(lettore)
 	_folla = AudioStreamPlayer.new()
@@ -112,8 +117,14 @@ func _ready() -> void:
 	_folla.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_folla.stream = _flussi.get("folla")
 	_folla.volume_db = FOLLA_DB
+	_folla.bus = Preferenze.CANALI["effetti"]
 	add_child(_folla)
 	_scalda.call_deferred()
+
+
+## I suoni dell'annunciatore: hanno il loro volume.
+static func _la_dice_qualcuno(nome: String) -> bool:
+	return nome.begins_with("voce_") or nome.begins_with("conto_") or nome == "via"
 
 
 static func _leggi(nome: String) -> AudioStream:
