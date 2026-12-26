@@ -1392,14 +1392,17 @@ func _scalda_le_schermate() -> void:
 	var casco := CascoVisiera.new()
 	casco.unita(0.005)
 	angolo.add_child(casco)
-	for come in [func() -> void: casco.mostra(mappa), func() -> void: casco.mostra_di("TORO", mappa),
+	var cose: Array[Callable] = [func() -> void: casco.mostra(mappa),
 			func() -> void:
 				var muro := TextureRect.new()
 				muro.texture = Visiera.della_mappa("stanza", mappa)
 				muro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				muro.size = Vector2(2, 2)
-				angolo.add_child(muro)]:
-		(come as Callable).call()
+				angolo.add_child(muro)]
+	for chi: String in CascoVisiera.GRANDI:
+		cose.append(func() -> void: casco.mostra_di(chi, mappa))
+	for come in cose:
+		come.call()
 		for fotogramma in 2:
 			# Si può uscire dalla partita in mezzo: dopo ogni attesa si guarda se ci si è ancora.
 			await get_tree().process_frame

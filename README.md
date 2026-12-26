@@ -14,8 +14,8 @@ accanto ci sono la modalità, la mappa e le impostazioni; da **GIOCA** si entra 
 d'inizio con l'annunciatore (3 · 2 · 1 · GO), classifica viva, palle colorate, ultimo minuto con la
 musica che cambia, e alla fine il **podio con RIGIOCA**.
 
-I sei concorrenti hanno **corpi a cartone** con la faccia, lo zaino col numero e il blaster in mano:
-corrono avanti, di lato e all'indietro con il busto sulla mira, saltano, sparano e accusano i colpi.
+I sei concorrenti sono **persone**: tuta, protezioni, numero di maglia e un casco che dice chi è ognuno (la stella, le
+corna, il fuoco, la saetta, i cristalli, la nuvola). Corrono avanti, di lato e all'indietro con il busto sulla mira, saltano, sparano e accusano i colpi.
 L'arena è **a cielo aperto**, fatta di gonfiabili con la luce cotta sul PC, con la vasca di palline nel
 catino, il cubo col tempo appeso alla sua corona, il canyon intorno e **il pubblico sulle tribune**. Suoni registrati e musica, tutti liberi
 (`assets/LICENZE.md`).

@@ -2,8 +2,8 @@ class_name VisieraFuori
 extends SchermataVisiera
 
 ## **FUORI!**: chi ti ha preso, come rientri e quanto manca (la doppia riga che si riempie). Dura il secondo di
-## `Arena.STACCO`. Il casco grande c'è per chi ce l'ha (`CascoVisiera.GRANDI`), e riflette la mappa che si gioca; se
-## no lo stesso, senza.
+## `Arena.STACCO`. Il casco grande è di chi ti ha preso (`CascoVisiera.GRANDI`) e riflette la mappa che si gioca; se non
+## si sa chi è stato, lo stesso, senza.
 
 const ENTRA := 0.15
 
@@ -32,7 +32,7 @@ func racconta(dati: Dictionary) -> void:
 
 ## Il casco entra da sinistra.
 func _entra() -> void:
-	casco_a_sinistra = 528.0 * (1.0 - smoothstep(0.0, ENTRA, eta))
+	casco_a_sinistra = 551.0 * (1.0 - smoothstep(0.0, ENTRA, eta))
 	_disponi()
 
 

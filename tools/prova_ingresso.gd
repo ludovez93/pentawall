@@ -95,9 +95,13 @@ func _i_quattro_menu() -> void:
 					return b is BottoneVisiera).size() == 1)
 			"Personaggi":
 				await _tocca(m, "Brace")
-				_conta("toccato un casco in ombra, la sua luce si accende", float(m.get("_luci")[2]) > 0.3)
+				_conta("toccato un casco, la sua luce si accende", float(m.get("_luci")[2]) > 0.3)
 				await _aspetta(0.8)
 				_conta("e si rispegne", float(m.get("_luci")[2]) == 0.0)
+				_conta("ci sono tutti e sei, nessuno in arrivo", not testi.has("In arrivo") and VisieraPersonaggi.SCHIERA.all(
+						func(chi: Array) -> bool: return testi.has(chi[1]) and Visiera.immagine("schiera_" + chi[0]) != null), str(testi))
+				_conta("e ogni avversario ha il casco grande per FUORI!", Arena.NOMI.all(func(chi: String) -> bool:
+					return CascoVisiera.GRANDI.has(chi) and Visiera.immagine(CascoVisiera.GRANDI[chi]["immagine"]) != null))
 		await _tocca(m, "Indietro")
 		await _aspetta(0.6)
 		_conta("indietro si torna alla Home, col casco al suo posto", casa.visible and not m.visible and absf(casa.casco.spostato) < 1.0,
