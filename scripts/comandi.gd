@@ -112,7 +112,7 @@ var _etichette_volanti: Array[Dictionary] = []
 ## In GARA i colpi non fanno punti (tappa 11, blocco D1): l'etichetta che sale dal colpo
 ## dice che l'hai fermato, non quanto vale.
 var senza_punti := false
-## La freccia sul bordo dello schermo: dove sta la prossima bandiera quando non la vedi.
+## La freccia attorno al mirino: dove sta la prossima bandiera quando non la vedi.
 ## `Vector3.INF`: spenta.
 var _freccia_meta := Vector3.INF
 var _freccia_colore := Color.WHITE
@@ -124,6 +124,10 @@ var _freccia_coperta := false
 var _lancia: Button
 var _colore_lancia := Color.WHITE
 const MARGINE_FRECCIA := 110.0
+## **La freccia sta attorno al mirino, non sul bordo dello schermo** (tappa 20, C1): sul bordo finiva sotto LANCIA e sotto
+## il fuoco, cioè sotto il pollice. Mezze misure del riquadro su cui corre, in punti: fra i pollici, sotto l'annuncio e
+## sopra il consiglio.
+const RIQUADRO_FRECCIA := Vector2(186, 84)
 ## Di quanti punti di schermo l'etichetta parte sopra il colpo: grande (tappa 11), la
 ## scritta coprirebbe chi l'ha preso.
 const ALZA_ETICHETTE := 70.0
@@ -1256,7 +1260,7 @@ func modalita_partita(tempo: String, posizione: int, punti: int, sotto := "", re
 
 
 ## **La freccia della GARA** (tappa 11, blocco D1): quando la prossima bandiera è fuori
-## dallo schermo, sul bordo una freccia nel suo colore dice da che parte girarsi, col
+## dallo schermo, attorno al mirino una freccia nel suo colore dice da che parte girarsi, col
 ## numero accanto. Quando è nello schermo ma dietro un muro (`coperta`), sopra il punto dove
 ## sta compare il suo numero in un tondo, che punta giù: dalla griglia la prima bandiera è
 ## dietro un muro, e senza niente non si sapeva dove andare (scatto del 23/10/2026). In
@@ -1277,12 +1281,20 @@ func dove_il_segnalino() -> Vector2:
 	if camera == null or camera.is_position_behind(_freccia_meta):
 		return Vector2.INF
 	var punto := camera.unproject_position(_freccia_meta)
+	return punto if _si_vede_li(punto) else Vector2.INF
+
+
+## Se un punto dello schermo si vede: dentro il margine, e non sotto un tasto.
+func _si_vede_li(punto: Vector2) -> bool:
 	if not Rect2(Vector2.ZERO, _disegno.size).grow(-MARGINE_FRECCIA).has_point(punto):
-		return Vector2.INF
-	return punto
+		return false
+	for tasto: Button in [_tasto_fuoco, _tasto_salta, _tasto_schivata, _lancia]:
+		if tasto != null and tasto.visible and tasto.get_global_rect().grow(24.0).has_point(punto):
+			return false
+	return true
 
 
-## Se la freccia è sul bordo in questo momento, e dove: serve al collaudo. `Vector2.INF`
+## Se la freccia si vede in questo momento, e dove: serve al collaudo. `Vector2.INF`
 ## quando non c'è (spenta, o la bandiera è sullo schermo).
 func dove_la_freccia() -> Vector2:
 	if _freccia_meta == Vector3.INF or _disegno == null:
@@ -1294,7 +1306,7 @@ func dove_la_freccia() -> Vector2:
 	var centro := misura * 0.5
 	var dietro := camera.is_position_behind(_freccia_meta)
 	var punto := camera.unproject_position(_freccia_meta)
-	if not dietro and Rect2(Vector2.ZERO, misura).grow(-MARGINE_FRECCIA).has_point(punto):
+	if not dietro and _si_vede_li(punto):
 		return Vector2.INF
 	var verso := punto - centro
 	if dietro:
@@ -1304,9 +1316,8 @@ func dove_la_freccia() -> Vector2:
 	if verso.length_squared() < 1.0:
 		verso = Vector2(0, 1)
 	verso = verso.normalized()
-	var t := minf((centro.x - MARGINE_FRECCIA) / maxf(absf(verso.x), 0.001),
-			(centro.y - MARGINE_FRECCIA) / maxf(absf(verso.y), 0.001))
-	return centro + verso * t
+	var mezzo := RIQUADRO_FRECCIA * Visiera.unita(misura)
+	return centro + verso * minf(mezzo.x / maxf(absf(verso.x), 0.001), mezzo.y / maxf(absf(verso.y), 0.001))
 
 
 func _disegna_la_freccia() -> void:

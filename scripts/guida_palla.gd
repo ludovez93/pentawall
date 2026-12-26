@@ -8,8 +8,8 @@ extends RefCounted
 ## sta, sulla stessa rete di cammino degli avversari. Dritta verso una palla dietro a un muro manderebbe nel muro.
 
 ## Quanto più vicina dev'essere un'altra per cambiare idea: due palle quasi alla stessa distanza farebbero ballare la
-## freccia.
-const FEDELTA := 7.0
+## freccia. A sette, nei primi secondi, quando le palle rotolano e gli altri le prendono, cambiava ogni secondo e mezzo.
+const FEDELTA := 14.0
 ## Chi va a prendere una palla che ha già segnato, o che ha in mano un altro, la conta tanti metri più lontana.
 const GIA_SEGNATA := 40.0
 const IN_MANO_A_UN_ALTRO := 25.0

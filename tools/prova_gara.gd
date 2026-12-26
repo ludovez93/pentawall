@@ -508,10 +508,9 @@ func _la_freccia() -> void:
 	await process_frame
 	var dove := comandi.dove_la_freccia()
 	var tela := comandi._disegno.size
-	_conta("con la bandiera alle spalle, la freccia sta sul bordo dello schermo", dove != Vector2.INF
-			and (dove.x <= Comandi.MARGINE_FRECCIA + 1.0 or dove.x >= tela.x - Comandi.MARGINE_FRECCIA - 1.0
-			or dove.y <= Comandi.MARGINE_FRECCIA + 1.0 or dove.y >= tela.y - Comandi.MARGINE_FRECCIA - 1.0),
-			"%s su %s" % [dove, tela])
+	var fuori := (dove - tela * 0.5).abs() / (Comandi.RIQUADRO_FRECCIA * Visiera.unita(tela))
+	_conta("con la bandiera alle spalle c'è la freccia, attorno al mirino e fuori dai pollici", dove != Vector2.INF
+			and absf(maxf(fuori.x, fuori.y) - 1.0) < 0.01, "%s su %s" % [dove, tela])
 	_conta("e in basso, perché è dietro", dove != Vector2.INF and dove.y > tela.y * 0.5, str(dove))
 	# Dalla griglia, girati verso la prima: nell'arena aperta i muri sono bassi e si vede. La
 	# premessa si verifica con lo stesso raggio del gioco (LEARNED.md § 19), e la prova chiede
