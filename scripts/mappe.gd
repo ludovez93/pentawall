@@ -17,6 +17,11 @@ extends RefCounted
 
 const DI_SERIE := "palestra"
 
+## **Il pomeriggio del PAESE** (tappa 19): il cielo fotografato e il sole basso, a 37 gradi, con cui è cotta la mappa. Vale
+## per i corpi e per le cose che si muovono; le altre mappe tengono la luce di `Giocattolo.illumina`.
+const LUCE_PAESE := {"cielo": "res://assets/cielo/cielo_paese.jpg", "sole": Vector3(-37.4, -40.0, 0.0),
+		"colore_sole": Color(1.0, 0.90, 0.74), "forza_sole": 0.62, "colore_ombra": Color(0.86, 0.91, 1.0), "forza_ombra": 0.74}
+
 ## `apertura`: la pianta è quella della palestra chiusa del 1999 e passa da `Apertura.apri`; le
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
 ## apre quella di serie (percorso della gara, porte e cannoni sono misurati su di lei).
@@ -28,7 +33,7 @@ static var elenco: Array[Dictionary] = [
 	{"chiave": "alta", "nome": "ALTA", "riga": "SEI POSTI, SU CINQUE PIANI", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO]},
 	{"chiave": "paese", "nome": "IL PAESE", "riga": "CASE, VICOLI E UNA FONTANA", "cartella": "res://arene",
-			"apertura": false, "modi": [Modalita.SCONTRO]},
+			"apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE},
 ]
 
 ## **La mappa finta dei collaudi**: due posti, un'apertura, una rampa, e una forma per tipo. Sta
