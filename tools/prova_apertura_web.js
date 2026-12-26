@@ -6,7 +6,7 @@
 // il caricamento, e il tempo più lungo in cui niente si è mosso.
 //
 // Uso:  node tools/prova_apertura_web.js <cartella della pagina> <dove mettere i fotogrammi> [megabit]
-//       [aperture=prima,seconda,senza_rete,...] [pubblica=<cartella nuova>]
+//       [aperture=prima,seconda,senza_rete,...] [pubblica=<cartella nuova>] [attesa=<secondi per vecchia>]
 // `aperture`, nell'ordine in cui si fanno, tutte sullo stesso telefono: prima (memoria vuota) · seconda · pubblica (sul server
 // c'è una pubblicazione nuova) · senza_rete (il server non risponde) · mai_visto (senza rete, con l'operaio e niente gioco) ·
 // vecchia (una pagina di prima del 26/12/2026, che non dice quando è pronta: si aspetta mezzo minuto) · in_piedi (telefono in
@@ -97,7 +97,7 @@ const server = http.createServer((chiesta, risposta) => {
     const inizio = Date.now();
     await pagina.goto(URL, { waitUntil: 'commit' }).catch((e) => console.log('  goto: ' + String(e).split('\n')[0]));
     let pronto = 0;
-    const limite = apertura === 'vecchia' ? 30000 : acceso ? 240000 : 40000;
+    const limite = apertura === 'vecchia' ? 1000 * Number(voce('attesa', '30')) : acceso ? 240000 : 40000;
     while (Date.now() - inizio < limite && !pronto) {
       await new Promise((r) => setTimeout(r, 250));
       pronto = await Promise.race([pagina.evaluate(() => (window.pwPronto && window.pwPronto.a) || 0).catch(() => 0), new Promise((r) => setTimeout(() => r(0), 20000))]);
