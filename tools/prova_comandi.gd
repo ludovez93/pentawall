@@ -509,6 +509,25 @@ func _il_tasto_della_schivata() -> void:
 	await process_frame
 	await process_frame
 	_conta("e non un'altra volta quando si alza", not _comandi.schivata_richiesta())
+	# Fra lo sparo e la schivata, fuori dal tondo che si vede: lì il dito che spara non deve farla scattare. E in mezzo al tondo sì.
+	var fuoco := (tondi["FUOCO"] as Button).get_global_rect()
+	var angolo := Vector2(suo.position.x if fuoco.get_center().x < suo.get_center().x else suo.end.x, suo.end.y)
+	var verso := (angolo - suo.get_center()) * 0.94
+	var bordo := (fuoco.get_center() - suo.get_center()).normalized() * suo.size.x * 0.46
+	for prova: Array in [["nell'angolo verso lo sparo, fuori dal tondo, non scatta", verso, false], ["sul bordo del tondo scatta", bordo, true]]:
+		_comandi.schivata_richiesta()
+		var tocco := giu.duplicate() as InputEventScreenTouch
+		tocco.position = (suo.get_center() + (prova[1] as Vector2)) * Vector2(root.size) / schermo
+		Input.parse_input_event(tocco)
+		await process_frame
+		await process_frame
+		_conta(prova[0], _comandi.schivata_richiesta() == prova[2], str(prova[1]))
+		var alzato := tocco.duplicate() as InputEventScreenTouch
+		alzato.pressed = false
+		Input.parse_input_event(alzato)
+		await process_frame
+		await process_frame
+	_comandi.fuoco_richiesto()
 
 	var tasto: Button = tondi["SCHIVATA"]
 	_comandi.ricarica_schivata(0.9)

@@ -1256,10 +1256,17 @@ func _pulsante(testo: String, scarto: Vector2, misura: Vector2, colore: Color,
 	return pulsante
 
 
+## **Un tasto che si tocca solo dov'è tondo.** Un bottone del motore prende il dito in tutto il suo quadrato: quello della schivata
+## arrivava con l'angolo a otto punti dallo sparo, dove non si vede niente, e sparando partiva lo scatto (Ludovico, 27/12/2026).
+class TastoTondo extends Button:
+	func _has_point(punto: Vector2) -> bool:
+		return punto.distance_to(size * 0.5) <= size.x * 0.5
+
+
 ## Un tasto della partita: si disegna da sé (`TastiVisiera`), qui c'è solo dove si tocca. Il nome lo cercano
 ## i collaudi e il pilota.
-func _tasto(nome: String, azione: Callable) -> Button:
-	var tasto := Button.new()
+func _tasto(nome: String, azione: Callable, tondo := false) -> Button:
+	var tasto: Button = TastoTondo.new() if tondo else Button.new()
 	_spoglia(tasto)
 	tasto.set_meta("nome", nome)
 	tasto.pressed.connect(azione)
@@ -1515,7 +1522,7 @@ func _accendi_la_partita() -> void:
 	_tasto_salta.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_tasto_salta.draw.connect(func() -> void:
 		TastiVisiera.quieto(_tasto_salta, _u, "SALTA", _tasto_salta.button_pressed))
-	_tasto_schivata = _si_mira_da(_tasto("SCHIVATA", func() -> void: _schivata = true))
+	_tasto_schivata = _si_mira_da(_tasto("SCHIVATA", func() -> void: _schivata = true, true))
 	_tasto_schivata.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_tasto_schivata.draw.connect(func() -> void:
 		TastiVisiera.quieto(_tasto_schivata, _u, "SCHIVATA", _tasto_schivata.button_pressed, _quota_schivata))
