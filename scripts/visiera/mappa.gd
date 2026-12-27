@@ -28,6 +28,8 @@ var _prima := 0
 var _quota := 1.0
 ## Le immagini entrano una alla volta, a schermata aperta: tutte insieme fermerebbero il passaggio.
 var _entrate := {}
+## Accanto al nome di una mappa a parte: quanto c'è da scaricare, o a che punto è (`Pacchetto.parola`).
+var _note := {}
 
 
 func _init() -> void:
@@ -131,6 +133,10 @@ func _disegna_i_nomi(p: Penna) -> void:
 			p.scritta_in_moto(String(dati["nome"]), X, base, 30.0 * k, lerpf(20.0, 30.0, cresce) / 30.0, Visiera.S_SCELTA, tinta)
 		else:
 			p.scritta(String(dati["nome"]), X, base, (30.0 if sua else 20.0) * k, Visiera.S_SCELTA if sua else Visiera.S_NOME, tinta)
+		var nota := String(_note.get(_mappe[i], ""))
+		if nota != "":
+			p.scritta(nota, X + p.larga(String(dati["nome"]), lerpf(20.0, 30.0, cresce) * k, Visiera.S_SCELTA) + 12.0, base, 12.5,
+					Visiera.S_DESCRIZIONE, Visiera.TESTO if vale else Visiera.SPENTA)
 		# I caratteri calano meno delle righe: sotto i 12 punti non si legge.
 		p.scritta(String(dati.get("riga", "")) if vale else Mappe.perche_no(_mappe[i]), X, _y(i) + lerpf(46.0, 54.0, cresce) * k,
 				maxf(13.5 * k, 12.0), Visiera.S_DESCRIZIONE,
@@ -142,6 +148,11 @@ func _a_ogni_fotogramma(delta: float) -> void:
 		_quota = minf(_quota + minf(delta, 0.05) / FilaVisiera.DURA, 1.0)
 		_nomi.queue_redraw()
 		_dietro.queue_redraw()
+	for mappa in _mappe:
+		var nota := Pacchetto.parola(mappa)
+		if nota != _note.get(mappa, ""):
+			_note[mappa] = nota
+			_nomi.queue_redraw()
 	if eta < SCORRE:
 		return
 	for mappa in _mappe:

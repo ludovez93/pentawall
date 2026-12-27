@@ -37,6 +37,7 @@ func _lavora() -> void:
 	await _la_partita_comincia()
 	await _i_palloni_ci_sono(false)
 	await _la_freccia_porta_alla_palla_e_poi_alla_porta()
+	await _il_numero_tutto_o_niente()
 	await _si_raccolgono()
 	await _in_porta()
 	await _colpito_le_perde()
@@ -233,9 +234,14 @@ func _la_freccia_porta_alla_palla_e_poi_alla_porta() -> void:
 	_arena.guida().aggiorna(_arena, 1.0)
 	var indicata := _arena.guida().palla
 	indicata.prendi(_arena.avversari()[0])
-	_arena.guida().aggiorna(_arena, 1.0)
-	_conta("se la prende un altro, la freccia passa a una palla libera", _arena.guida().palla != indicata
-			and _arena.guida().palla.libera())
+	_arena.guida().aggiorna(_arena, 0.02)
+	var subito := _arena.guida().palla
+	_arena.guida().aggiorna(_arena, 1.3)
+	var dopo := _arena.guida().palla
+	_conta("se la prende un altro, la freccia la lascia subito, e al massimo dopo un attimo passa a una palla libera",
+			subito != indicata and dopo != null and dopo != indicata and dopo.libera())
+	# Mentre la palla indicata è lì, una poco più comoda non gliela fa cambiare; una molto più comoda sì.
+	await _la_freccia_tiene_la_sua()
 	palle.lascia_tutte(_arena.avversari()[0])
 	# In mano una palla: la freccia passa alla porta più vicina, e il disco lo dice.
 	var blu := palle.palle()[0]
@@ -248,6 +254,112 @@ func _la_freccia_porta_alla_palla_e_poi_alla_porta() -> void:
 			and _arena.guida().porta == _arena._porta_vicina(tu.global_position)
 			and _arena.guida().colore == blu.colore, _arena.guida().cosa)
 	palle.lascia_tutte(tu)
+
+
+## **Il valore di una palla si legge intero o non si legge** (critico, 27/12/2026): dietro a un cannone restava «1/5».
+func _il_numero_tutto_o_niente() -> void:
+	var tu := _arena.giocatore()
+	var palla := _arena.palle().palle()[3]
+	var numero: Label3D = palla.get("_numero")
+	var camera := tu.camera()
+	await _porta(tu, Vector3(0, 0, -24))
+	# Si gira finché davanti non c'è niente: il numero di una palla a sette metri si legge, e resta.
+	for k in 12:
+		tu.punta(30.0 * k, 0.0)
+		await _attendi(func() -> bool: return false, 250)
+		var avanti := -camera.global_basis.z
+		avanti.y = 0.0
+		palla.in_campo_da(tu.global_position + avanti.normalized() * 7.0 + Vector3(0, 0.6, 0), Vector3.ZERO)
+		palla.freeze = true
+		await _attendi(func() -> bool: return false, 250)
+		if Strada.si_vede(tu.get_world_3d().direct_space_state, camera.global_position, numero.global_position) and numero.visible:
+			break
+	_conta("(la premessa: niente davanti, il numero si legge)", numero.visible and camera.is_current())
+	# Un palo largo mezzo metro davanti alla metà di destra.
+	var palo := StaticBody3D.new()
+	palo.collision_layer = Strati.OSTACOLO
+	var forma := CollisionShape3D.new()
+	var cubo := BoxShape3D.new()
+	cubo.size = Vector3(0.7, 5, 0.1)
+	forma.shape = cubo
+	palo.add_child(forma)
+	_arena.add_child(palo)
+	var dove := numero.global_position
+	palo.global_transform = Transform3D(camera.global_basis, camera.global_position.lerp(dove, 0.9)
+			+ camera.global_basis.x * (0.35 + camera.global_position.distance_to(dove) * 0.03))
+	await _attendi(func() -> bool: return not numero.visible, 2000)
+	_conta("coperto a metà, il numero non si vede affatto", not numero.visible)
+	palo.queue_free()
+	await _attendi(func() -> bool: return numero.visible, 2000)
+	_conta("e tolto il palo torna", numero.visible, "libera: %s, in %s" % [palla.libera(), palla.global_position.snappedf(0.1)])
+	palla.global_rotation = Vector3(PI * 0.9, 0.0, 0.0)
+	await _attendi(func() -> bool: return false, 200)
+	_conta("rotolata sottosopra, il numero le sta sempre sopra", numero.global_position.y > palla.global_position.y + Palla.RAGGIO,
+			"%.2f" % (numero.global_position.y - palla.global_position.y))
+	palla.freeze = false
+
+
+## **La freccia non cambia idea per poco** (27/12/2026): restano due palle sole, una lontana e una che le si avvicina.
+func _la_freccia_tiene_la_sua() -> void:
+	var palle := _arena.palle()
+	var tu := _arena.giocatore()
+	var guida := _arena.guida()
+	for p in palle.palle():
+		p.fuori_campo()
+	# Gli altri lontani: una palla a cui un altro arriva prima non vale il cambio.
+	var dov_erano := {}
+	for bot in _arena.avversari():
+		dov_erano[bot] = [bot.global_position, bot.process_mode]
+		bot.process_mode = Node.PROCESS_MODE_DISABLED
+		bot.global_position = Vector3(0, -300, 0)
+	var una := palle.palle()[1]
+	var altra := palle.palle()[2]
+	var rete := tu.get_world_3d().navigation_map
+	var metri := func(a: Vector3) -> float:
+		var punti := Strada.da_a(_arena, tu.global_position, a)
+		var somma := 0.0
+		for i in range(1, punti.size()):
+			somma += punti[i - 1].distance_to(punti[i])
+		return somma
+	# Lontano: la ricomparsa più lunga da raggiungere. Le altre due stanno su quella strada, più vicine di 22 e di 40 metri.
+	var lontano := Vector3.INF
+	var quanto := 0.0
+	for r: Dictionary in _arena.get("_rinascite"):
+		var li := NavigationServer3D.map_get_closest_point(rete, r["dove"])
+		if float(metri.call(li)) > quanto:
+			quanto = metri.call(li)
+			lontano = li
+	var strada := Strada.da_a(_arena, tu.global_position, lontano)
+	var poco := Strada.a_metri(strada, quanto - 22.0)
+	var molto := Strada.a_metri(strada, quanto - 40.0)
+	_conta("(la premessa: c'è posto per tutte e tre)", quanto > 50.0, "%.0f m" % quanto)
+	await _ferma(una, lontano + Vector3(0, 0.45, 0))
+	guida.spegni()
+	for i in 12:
+		guida.aggiorna(_arena, 0.3)
+	_conta("(la premessa: indica quella che c'è)", guida.palla == una)
+	await _ferma(altra, poco + Vector3(0, 0.45, 0))
+	for i in 12:
+		guida.aggiorna(_arena, 0.3)
+	_conta("una palla più vicina di una ventina di metri non fa girare la freccia", guida.palla == una,
+			"%.0f metri contro %.0f" % [metri.call(poco), quanto])
+	await _ferma(altra, molto + Vector3(0, 0.45, 0))
+	for i in 12:
+		guida.aggiorna(_arena, 0.3)
+	_conta("una molto più comoda sì", guida.palla == altra, "%.0f metri contro %.0f" % [metri.call(molto), quanto])
+	# Lanciata verso una porta non si indica: fra un secondo non c'è più.
+	altra.lanciata_da = _arena.avversari()[0]
+	altra.freeze = false
+	altra.linear_velocity = Vector3(12, 2, 0)
+	guida.aggiorna(_arena, 0.02)
+	_conta("una palla lanciata, finché corre, non si indica", guida.palla != altra)
+	altra.fuori_campo()
+	for bot: Avversario in dov_erano:
+		bot.global_position = dov_erano[bot][0]
+		bot.process_mode = dov_erano[bot][1]
+	for i in Palla.DORATA:
+		if palle.palle()[i] != una:
+			palle.fai_uscire(palle.palle()[i])
 
 
 ## **I consigli della prima volta** (tappa 20, C1): uno alla volta, spariscono quando la cosa è fatta, e fatti una volta

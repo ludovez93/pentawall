@@ -119,6 +119,7 @@ func _lavora() -> void:
 	await _il_tasto_della_schivata()
 	await _il_fuoco_si_riempie()
 	await _si_mira_dai_bottoni()
+	await _il_finto_mouse_non_gioca()
 	await _fuori_per_un_secondo()
 	await _la_pausa()
 	await _le_preferenze()
@@ -753,6 +754,74 @@ func _si_mira_dai_bottoni() -> void:
 	_le_parole_del_gesto()
 	await _le_scritte_fanno_posto()
 	_comandi.lancia(false)
+
+
+## Chi gioca col mouse già preso dal primo clic, come nel browser di un PC (senza schermo il motore non lo prende mai): segna quanto gira e
+## quanto spara, e non fa altro.
+class ColMousePreso extends Giocatore:
+	var girato := Vector2.ZERO
+	var colpi := 0
+
+	func _col_mouse_preso() -> bool:
+		return true
+
+	func gira(orizzontale: float, verticale: float) -> void:
+		girato += Vector2(orizzontale, verticale)
+
+	func spara() -> bool:
+		colpi += 1
+		return true
+
+
+## **Il finto mouse che accompagna ogni tocco non gioca** (27/12/2026), neanche dove il gioco non sa di essere su un telefono: un iPad si
+## presenta come un Mac, un portatile può avere lo schermo che si tocca, e così era il telefono finto di un critico. Il pollice della leva
+## girava la visuale di 115 gradi, e senza toccare il fuoco la partita finiva «0 su 59».
+func _il_finto_mouse_non_gioca() -> void:
+	var tu := ColMousePreso.new()
+	root.add_child(tu)
+	tu.set_process(false)
+	tu.set_physics_process(false)
+	var schermo := root.get_visible_rect().size
+	var leva := Vector2(schermo.x * 0.15, schermo.y * 0.72)
+	var libero := Vector2(schermo.x * 0.62, schermo.y * 0.4)
+	await process_frame
+	_conta("(la premessa: questo non si crede un telefono)", not Giocatore.a_pollice())
+	# Prima il mouse vero: deve girare e sparare, o la prova di sotto non direbbe niente.
+	var k := Vector2(root.size) / schermo
+	var mossa := InputEventMouseMotion.new()
+	mossa.position = libero * k
+	mossa.relative = Vector2(12, 5)
+	Input.parse_input_event(mossa)
+	var clic := InputEventMouseButton.new()
+	clic.button_index = MOUSE_BUTTON_LEFT
+	clic.position = libero * k
+	clic.pressed = true
+	Input.parse_input_event(clic)
+	await process_frame
+	await process_frame
+	_conta("il mouse vero gira la visuale e spara", tu.girato.length() > 0.01 and tu.colpi == 1, "%s, %d colpi" % [tu.girato, tu.colpi])
+	clic = clic.duplicate()
+	clic.pressed = false
+	Input.parse_input_event(clic)
+	await process_frame
+	tu.girato = Vector2.ZERO
+	tu.colpi = 0
+
+	_azzera_il_chiesto()
+	await _dal_motore(MotoreWeb.GIU, SINISTRO, leva)
+	await _dal_motore(MotoreWeb.MUOVE, SINISTRO, leva + Vector2(0, -60))
+	await _dal_motore(MotoreWeb.GIU, DESTRO, libero)
+	await _dal_motore(MotoreWeb.MUOVE, DESTRO, libero + Vector2(60, 0))
+	await _dal_motore(MotoreWeb.MUOVE, SINISTRO, leva + Vector2(60, 0))
+	await _dal_motore(MotoreWeb.SU, DESTRO, libero + Vector2(60, 0))
+	await _dal_motore(MotoreWeb.MUOVE, SINISTRO, leva + Vector2(0, -60))
+	_conta("(la premessa: i pollici guidano ancora la leva e la mira)", _ha_girato(Vector2(60, 0)) and _comandi.movimento().y < -0.5,
+			"%s, leva %s" % [_chiesto, _comandi.movimento()])
+	await _dal_motore(MotoreWeb.SU, SINISTRO, leva)
+	_conta("il finto mouse dei due pollici non gira la visuale", tu.girato == Vector2.ZERO, "%.0f gradi" % rad_to_deg(tu.girato.length()))
+	_conta("e non spara: nessun colpo che nessuno ha tirato", tu.colpi == 0 and _chiesto["colpi"] == 0, "%d colpi" % tu.colpi)
+	tu.queue_free()
+	await process_frame
 
 
 ## Pausa, «FUORI!» e fine col dito giù sul fuoco: il colpo in canna si perde, e la mira non resta in coda. Il dito si alza

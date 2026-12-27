@@ -371,7 +371,7 @@ func _il_consiglio(modo: int, quale: String) -> void:
 	var detto := Consigli.testo(modo, quale)
 	if Consigli.visto(modo, quale):
 		return
-	_quadro.consiglia(detto[0], detto[1])
+	_quadro.consiglia(detto[0], detto[1], detto[2])
 	_quadro.call("_disegna_il_consiglio")
 	_quadro.consiglia("")
 

@@ -7,7 +7,9 @@ extends SceneTree
 ##   lei. Si va avanti e indietro di lato in sessanta punti della mappa;
 ## - **alla rinascita** per un fotogramma stava dentro un muro. Si rinasce come fa rinascere un dardo, cioè dopo che il
 ##   passo di chi gioca è già fatto;
-## - **gli avversari** fra la camera e chi gioca coprivano mezzo schermo. Si diradano, e quelli davanti no.
+## - **gli avversari** fra la camera e chi gioca coprivano mezzo schermo. Si diradano, e quelli davanti no;
+## - **nel castello** (27/12/2026) la visuale finiva dentro tende, travi e bracieri, che non sono solidi: quello che le sta
+##   addosso si salta, ma un muro mai. Quanto resta coperto lo conta `tools/camera_dentro.gd`, che è lungo.
 ##
 ## La partita sta in un `SubViewport` della forma del telefono: senza schermo la finestra di Godot è quadrata, e la
 ## camera sceglie la spalla dalla forma dell'inquadratura.
@@ -93,6 +95,7 @@ func _lavora() -> void:
 		punti.append(NavigationServer3D.map_get_random_point(_arena.get_world_3d().navigation_map, 1, true) + Vector3(0, 0.2, 0))
 	await _di_lato(punti)
 	await _alla_rinascita(punti)
+	await _quello_addosso_si_salta(punti)
 	print("%d prove, %d errori" % [_prove, _errori])
 	quit(0 if _errori == 0 else 1)
 
@@ -242,6 +245,75 @@ func _alla_rinascita(punti: Array[Vector3]) -> void:
 	_conta("rinascendo, già dal primo fotogramma la camera non sta in un muro", guai.is_empty(),
 			"%d su %d: %s" % [guai.size(), PUNTI, ", ".join(guai.slice(0, 4))])
 	ultimo.queue_free()
+
+
+# ------------------------------------------------------------------ quello che sta addosso
+
+func _quello_addosso_si_salta(punti: Array[Vector3]) -> void:
+	var castello := AltoLivello.acceso() >= 0
+	var libere := 0
+	var salta := 0
+	var tagliati := PackedStringArray()
+	var addosso_a_me := 0
+	for dove in punti:
+		for k in 4:
+			_mettiti(dove, k * 90.0)
+			# Ci si allarga scorrendo: mezzo secondo basta ad arrivare in fondo.
+			for i in 34:
+				await physics_frame
+				await process_frame
+			var camera := _tu.camera()
+			var alto := tan(deg_to_rad(camera.fov) * 0.5)
+			var largo := alto * float(SCHERMO.x) / float(SCHERMO.y)
+			var da_solo := true
+			for x in 9:
+				for y in 5:
+					var verso := camera.global_basis * Vector3((x - 4) / 4.0 * largo, (y - 2) / 2.0 * alto, -1.0)
+					var occhio := camera.global_position
+					var fino_a := Giocatore.PIANO_VICINO + Arena.SFUMA_DA + 0.4
+					var urto := _spazio().intersect_ray(PhysicsRayQueryParameters3D.create(occhio, occhio + verso * fino_a, Strati.SOLIDO))
+					if not urto.is_empty():
+						da_solo = false
+						if camera.near - 0.001 > Giocatore.PIANO_VICINO and (urto["position"] as Vector3).distance_to(occhio) / verso.length() < camera.near:
+							tagliati.append("%s verso %d" % [_tu.global_position.snappedf(0.1), k * 90])
+			libere += 1 if da_solo else 0
+			# Nel paese la camera entra nelle case, e anche lì comincia a disegnare dal muro: è un'altra cosa.
+			salta += 1 if da_solo and camera.near > 1.0 and Arena.camera_dentro <= 0.05 else 0
+			addosso_a_me += 1 if camera.near - 0.001 > maxf((camera.global_position - Vector3(_tu.call("_casco"))).dot(camera.global_basis.z) - Giocatore.CASCO_ADDOSSO,
+					Giocatore.PIANO_VICINO) else 0
+	if not castello:
+		_conta("dove le cose si sanno diradare non si salta niente", salta == 0, str(salta))
+		return
+	_conta("(la premessa: spesso davanti alla camera non c'è un muro)", libere > punti.size(), "%d su %d" % [libere, punti.size() * 4])
+	# La piramide è un poco più larga dell'inquadratura, e conta anche i bersagli: qualcuna di quelle libere non lo è.
+	_conta("nel castello quello che sta addosso alla camera si salta", salta >= libere * 0.8, "%d su %d" % [salta, libere])
+	_conta("ma un muro che si vede mai", tagliati.is_empty(), "%d: %s" % [tagliati.size(), ", ".join(tagliati.slice(0, 4))])
+	_conta("e nemmeno chi gioca", addosso_a_me == 0, str(addosso_a_me))
+	await _dietro_un_braciere()
+
+
+## Col braciere fra le spalle e la camera, la camera gli resta davanti: la conca è più alta del suo solido.
+func _dietro_un_braciere() -> void:
+	var dentro := PackedStringArray()
+	var quanti := 0
+	for o: Dictionary in _arena.pianta()["ripari"]:
+		if String(o["tipo"]) != "braciere":
+			continue
+		var centro := Vector3(o["dove"][0], float(o["quota"]), o["dove"][1])
+		for k in 16:
+			var giro := k * 22.5
+			var via := Vector3(0, 0, -1).rotated(Vector3.UP, deg_to_rad(giro))
+			for lontano: float in [1.3, 2.0]:
+				_mettiti(centro + via * lontano + Vector3(0, 0.1, 0), giro)
+				for i in 8:
+					await physics_frame
+					await process_frame
+				quanti += 1
+				var da_li := _tu.camera().global_position - centro
+				if Vector2(da_li.x, da_li.z).length() < 0.75 and da_li.y < 2.8:
+					dentro.append("%s da %s" % [_tu.camera().global_position.snappedf(0.1), _tu.global_position.snappedf(0.1)])
+	_conta("dietro un braciere la visuale non gli finisce dentro (%d prove)" % quanti, quanti > 0 and dentro.is_empty(),
+			"%d: %s" % [dentro.size(), ", ".join(dentro.slice(0, 4))])
 
 
 # ------------------------------------------------------------------ chi copre

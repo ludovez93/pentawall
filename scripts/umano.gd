@@ -75,6 +75,24 @@ var _in_mira := 1.0
 ## lucidi, stoffa no). Una per personaggio, per tutto il gioco; `rada` è la stessa a puntini.
 static var _pelli := {}
 
+## Nel castello di prova la pelle prende il sole e l'ombra delle mura (`AltoLivello`): qui stanno i due shader di là, vuoti altrove.
+static var _altre := [null, null]
+
+
+static func cambia_pelle(piena: Shader, rada: Shader) -> void:
+	_altre = [piena, rada]
+	for chiave: String in _pelli:
+		var e_rada := chiave.ends_with("_rada")
+		var sua: Shader = _altre[int(e_rada)]
+		(_pelli[chiave] as ShaderMaterial).shader = sua if sua != null else _leggi(UMANI + ("umano_rado.gdshader" if e_rada else "umano.gdshader"))
+		if sua == null:
+			(_pelli[chiave] as ShaderMaterial).set_shader_parameter(&"pelle", _leggi(UMANI + String(CHI[chiave.trim_suffix("_rada")]) + ".png"))
+
+
+static func pelli() -> Array:
+	return _pelli.values()
+
+
 static func pelle_di(nome: String, rada := false) -> ShaderMaterial:
 	var chiave := nome + ("_rada" if rada else "")
 	if not _pelli.has(chiave):
@@ -82,6 +100,8 @@ static func pelle_di(nome: String, rada := false) -> ShaderMaterial:
 		m.shader = _leggi(UMANI + ("umano_rado.gdshader" if rada else "umano.gdshader"))
 		m.set_shader_parameter(&"pelle", _leggi(UMANI + String(CHI[nome]) + ".png"))
 		m.set_shader_parameter(&"cielo", _leggi(UMANI + "riflesso.png"))
+		if _altre[int(rada)] != null:
+			m.shader = _altre[int(rada)]
 		_pelli[chiave] = m
 	return _pelli[chiave]
 
@@ -571,3 +591,12 @@ func bocca() -> Vector3:
 	if _da_quando_non_tira < TIENE_LA_MIRA and _in_mira < 0.95 and _in_gesto <= 0.0 and is_inside_tree():
 		return _assetto.bocca_in_mira(_punta_umana)[0]
 	return _blaster.global_transform * _punta_umana
+
+
+## Dove stanno le due suole adesso, nel mondo (l'ombra al piede del castello).
+func piedi() -> PackedVector3Array:
+	var dove := PackedVector3Array()
+	for osso in ["foot_l", "foot_r"]:
+		var giunto := _scheletro.global_transform * _scheletro.get_bone_global_pose(_scheletro.find_bone(osso))
+		dove.append(giunto.origin + Vector3.DOWN * 0.08)
+	return dove

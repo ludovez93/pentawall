@@ -16,6 +16,7 @@ extends Node3D
 ## I posti delle porte e dei cannoni stanno in `arene/palestra_palla.json`, misurati da
 ## `tools/misura_porte.gd`. Le porte guardano il campo con la schiena contro un muro; i
 ## cannoni sono due per ala, senza collisione: sono piccoli, e la rete di cammino non li conosce.
+## Una mappa disegnata per la PALLA li ha nella sua pianta (`porte`, `cannoni`), con la sua forma.
 
 signal presa(chi: Node3D, palla: Palla)
 ## Una palla è entrata in porta. `autore`: chi l'ha lanciata, se qualcuno.
@@ -109,11 +110,12 @@ func prepara(percorso: Dictionary) -> void:
 		var verso := Vector3(float(p["verso"][0]), 0.0, float(p["verso"][1])).normalized()
 		var base := Transform3D(Basis.looking_at(-verso, Vector3.UP), bocca)
 		_porte.append({"bocca": bocca, "verso": verso, "base": base})
-		_porta(base)
+		_porta(base, bool(p.get("scritta", true)))
 	for c in percorso["cannoni"]:
 		var dove := Vector3(float(c["dove"][0]), float(c["quota"]), float(c["dove"][1]))
 		_cannoni.append(dove)
-	_vestito()
+	if not Posti.e_a_posti(percorso):
+		_vestito()
 	_colonna = Colonna.new()
 	add_child(_colonna)
 	for i in Palla.VALORI.size():
@@ -366,10 +368,42 @@ func _physics_process(delta: float) -> void:
 		_cerca_le_perse()
 
 
+## **Il valore di una palla si legge tutto o non si legge**: dietro a un cannone o a una balla restava «1/5», o la metà di sotto di
+## un 12 (critico, 27/12/2026). Sullo schermo è sempre largo uguale, quindi a venti metri copre quattro passi: quattro sguardi, ai
+## suoi angoli, una palla per fotogramma. Cambia al massimo ogni tanto, o dietro a una staccionata lampeggerebbe.
+const NUMERO_MEZZO := Vector2(0.08, 0.028)
+const NUMERO_RESTA := 0.35
+var _numero_di := 0
+var _numero_da := {}
+
+
+func _mostra_i_numeri() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or _palle.is_empty():
+		return
+	_numero_di = (_numero_di + 1) % _palle.size()
+	var palla := _palle[_numero_di]
+	if not palla.libera() or _orologio - float(_numero_da.get(palla, -1.0)) < NUMERO_RESTA:
+		return
+	var dove := palla.numero().global_position
+	var da := camera.global_position
+	var lato := camera.global_basis.x * (da.distance_to(dove) * NUMERO_MEZZO.x)
+	var su := camera.global_basis.y * (da.distance_to(dove) * NUMERO_MEZZO.y)
+	var spazio := get_world_3d().direct_space_state
+	var si := true
+	for scarto: Vector3 in [lato - su, -lato - su, lato + su, -lato + su]:
+		si = si and Strada.si_vede(spazio, da, dove + scarto)
+	if si != palla.numero().visible:
+		palla.mostra_il_numero(si)
+		_numero_da[palla] = _orologio
+
+
 ## Le palle portate stanno sulla schiena di chi le porta, impilate come uno zaino, e
 ## girano su sé stesse. Fino al primo scatto (23/10/2026) giravano intorno al corpo, e in
 ## terza persona passavano fra la camera e il bersaglio, coprendo anche l'arco del lancio.
 func _process(_delta: float) -> void:
+	if _attiva:
+		_mostra_i_numeri()
 	var per_chi := {}
 	for palla in _palle:
 		if palla.portata_da == null:
@@ -434,7 +468,7 @@ func _vestito() -> void:
 
 ## Una porta: il fondo, i fianchi, il tetto e il telaio della bocca. Ferma dardi e palle come un muro
 ## (`Strati.OSTACOLO`), e la bocca resta aperta.
-func _porta(base: Transform3D) -> void:
+func _porta(base: Transform3D, con_la_scritta := true) -> void:
 	var corpo := StaticBody3D.new()
 	corpo.name = "porta_%d" % _porte.size()
 	corpo.collision_layer = 0
@@ -451,7 +485,9 @@ func _porta(base: Transform3D) -> void:
 	_pezzo(corpo, Vector3(-mezzo, ALTA * 0.5 + 0.06, 0.02), Vector3(SPESSORE + 0.06, ALTA + 0.12, 0.1))
 	_pezzo(corpo, Vector3(mezzo, ALTA * 0.5 + 0.06, 0.02), Vector3(SPESSORE + 0.06, ALTA + 0.12, 0.1))
 	_pezzo(corpo, Vector3(0, ALTA + SPESSORE * 0.5 + 0.03, 0.02), Vector3(LARGA + SPESSORE * 2.0 + 0.06, SPESSORE + 0.06, 0.1))
-	# La scritta sopra la traversa.
+	# La scritta sopra la traversa: dove la porta ha un arco suo lo coprirebbe.
+	if not con_la_scritta:
+		return
 	var scritta := Label3D.new()
 	scritta.text = "PORTA"
 	scritta.font = Vestizione.carattere_insegne()

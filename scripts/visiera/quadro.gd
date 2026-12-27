@@ -30,6 +30,9 @@ const PAROLA_DEL_PODIO := 58.0
 const CONSIGLIO_Y := 330.0
 const CONSIGLIO_ALTO := 52.0
 const FATTO := 0.55
+## Il tasto di cui parla, in piccolo, a sinistra delle parole: il raggio, e quanto posto si prende.
+const CONSIGLIO_TASTO := 17.0
+const CONSIGLIO_COL_TASTO := 44.0
 
 var tempo := ""
 var resta := 1.0
@@ -169,8 +172,8 @@ func parola(testo: String, dettaglio := "", durata := 1.5, del_podio := false) -
 	_parola.queue_redraw()
 
 
-## Il consiglio che si vede: che cosa fare, e perché. Vuoto, si spegne subito.
-func consiglia(che: String, perche := "") -> void:
+## Il consiglio che si vede: che cosa fare, perché, e il tasto da mostrare se ne ha uno. Vuoto, si spegne subito.
+func consiglia(che: String, perche := "", tasto := "") -> void:
 	if che == "":
 		_consigliato = []
 		# Anche se stava uscendo: restava «in uscita» per sempre, e da lì in poi non se ne vedeva più nessuno.
@@ -179,7 +182,7 @@ func consiglia(che: String, perche := "") -> void:
 		return
 	if not _consigliato.is_empty() and _consigliato[0] == che and _vita_fatto <= 0.0:
 		return
-	_consigliato = [che, perche]
+	_consigliato = [che, perche, tasto]
 	_vita_fatto = 0.0
 	_eta_consiglio = 0.0
 	_consiglio.queue_redraw()
@@ -402,6 +405,13 @@ func _disegna_il_consiglio() -> void:
 	var forma := Visiera.sagoma(p.riquadro(m - w * 0.5, CONSIGLIO_Y, w, CONSIGLIO_ALTO))
 	p.pieno(forma, Visiera.ORO if via else Color(Visiera.GOMMA, 0.78))
 	p.bordo(forma, Visiera.GOMMA if via else Visiera.CONTORNO, 2.0)
+	var tasto := String(_consigliato[2])
+	if tasto != "":
+		var x := m - w * 0.5 + 14.0 + CONSIGLIO_TASTO
+		var y := CONSIGLIO_Y + CONSIGLIO_ALTO * 0.5
+		p.anello(x, y, CONSIGLIO_TASTO, Visiera.SULL_ORO if via else TastiVisiera.FILO, 1.6)
+		TastiVisiera.segno(p, tasto, x, y, CONSIGLIO_TASTO / float(TastiVisiera.POSTI[tasto][1]), Visiera.SULL_ORO if via else Visiera.BIANCO)
+		m += CONSIGLIO_COL_TASTO * 0.5
 	p.scritta(_consigliato[0], m, CONSIGLIO_Y + 23.0, 15 * k, Visiera.S_NOME, Visiera.SULL_ORO if via else Visiera.BIANCO, Penna.CENTRO)
 	p.scritta(_consigliato[1], m, CONSIGLIO_Y + 41.0, 13.5 * k, Visiera.S_DESCRIZIONE,
 			Visiera.SULL_ORO if via else Visiera.TESTO, Penna.CENTRO)
@@ -412,11 +422,11 @@ func _disegna_il_consiglio() -> void:
 ## se ci sta; se no in mezzo ai due pollici, e solo se serve ancora un poco più piccola (a 667 × 375 la più lunga perde due
 ## decimi di punto).
 static func posto_del_consiglio(p: Penna, detto: Array, largo: float) -> Vector3:
-	const ARIA := 52.0
+	var aria := 52.0 if detto.size() < 3 or detto[2] == "" else 52.0 - 14.0 + CONSIGLIO_COL_TASTO
 	var parole := maxf(p.larga(detto[0], 15, Visiera.S_NOME), p.larga(detto[1], 13.5, Visiera.S_DESCRIZIONE))
 	var fra := TastiVisiera.fra_i_pollici(largo)
-	var k := minf((fra.y - fra.x - ARIA) / parole, 1.0)
-	var w := parole * k + ARIA
+	var k := minf((fra.y - fra.x - aria) / parole, 1.0)
+	var w := parole * k + aria
 	return Vector3(clampf(largo * 0.5, fra.x + w * 0.5, fra.y - w * 0.5), w, k)
 
 

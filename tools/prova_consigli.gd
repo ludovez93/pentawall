@@ -4,6 +4,8 @@ extends SceneTree
 ## - «Mira al cerchio bianco» arriva quando il cerchio dell'anticipo compare la prima volta, e se ne va al primo colpo a segno;
 ## - un consiglio che nessuno segue resta dodici secondi, se ne va, torna una volta sola, e poi basta;
 ## - quelli a occasione (schivata, salto, bersagli, pannelli) la prima volta che servono, mai mentre ce n'è un altro;
+## - nella PALLA (27/12/2026): «tocca LANCIA» solo con la palla in mano, e non mentre quella lanciata vola; e di un bottone che
+##   ha solo il disegno si mostra il disegno, non si dice dove sta: con la palla in mano il più in alto è LANCIA;
 ## - rallentati dal FULMINE di un altro: i secondi sotto l'orologio, e l'anello ai piedi;
 ## - le notizie di una partita non restano all'inizio di quella dopo.
 ##
@@ -35,6 +37,7 @@ func _lavora() -> void:
 	await _dodici_secondi()
 	await _a_occasione()
 	await _il_muretto()
+	await _la_palla()
 	await _rallentato()
 	await _le_notizie_vecchie()
 	_conta("le prove sono arrivate in fondo", true)
@@ -186,6 +189,51 @@ func _spingi(quanto: float) -> void:
 	_comandi.set("_movimento", Vector2.ZERO)
 
 
+func _la_palla() -> void:
+	Preferenze.ricomincia()
+	for quale: String in ["prendi", "porta"]:
+		Preferenze.segna_visto(Consigli.chiave(Modalita.PALLA, quale))
+	_visti(["salta", "bersaglio", "sponda"])
+	await _parti(Modalita.PALLA)
+	var palle := _arena.palle()
+	var porta: Dictionary = palle.porte()[0]
+	var davanti := palle.davanti_alla_porta(0, 7.0)
+	_tu.global_position = NavigationServer3D.map_get_closest_point(_tu.get_world_3d().navigation_map, davanti) + Vector3(0, 0.1, 0)
+	_tu.ferma()
+	# Di spalle alla porta: la palla lanciata non fa gol, e il consiglio serve ancora.
+	_tu.punta(Strada.giro_verso(Vector3.ZERO, porta["verso"]), 5.0)
+	palle.palle()[0].prendi(_tu)
+	await _secondi(0.5)
+	_conta("con la palla in mano, davanti alla porta: «tocca LANCIA»", _comandi.testo_del_consiglio().contains("LANCIA"), _comandi.testo_del_consiglio())
+	_conta("(la premessa: il tasto c'è)", (_comandi.get("_lancia") as Button).visible)
+	_arena.call("_lancia_la_tua")
+	var letto := 0
+	for i in 60:
+		await process_frame
+		if i >= 2 and _comandi.testo_del_consiglio().contains("LANCIA"):
+			letto += 1
+	_conta("(la premessa: lanciata, vola e non ha fatto gol)", int(_arena._righe_di(_tu).get("gol", 0)) == 0 and palle.portate_da(_tu).is_empty())
+	_conta("lanciata, non si dice più di toccare un tasto che non c'è", letto == 0, "per %d fotogrammi su 60" % letto)
+	palle.palle()[0].prendi(_tu)
+	await _secondi(0.5)
+	_conta("ripresa, torna", _comandi.testo_del_consiglio().contains("LANCIA"), _comandi.testo_del_consiglio())
+	var a_parole := PackedStringArray()
+	var senza_disegno := PackedStringArray()
+	for modo in Modalita.NOMI.size():
+		for quale in Consigli.di(modo):
+			var detto := Consigli.testo(modo, quale)
+			for dove: String in ["in alto", "in basso", "a destra", "a sinistra", "frecce"]:
+				if String(detto[1]).contains(dove):
+					a_parole.append(quale)
+			if quale in ["schiva", "salta"] and not TastiVisiera.POSTI.has(detto[2] if detto.size() > 2 else ""):
+				senza_disegno.append(quale)
+	_conta("nessun consiglio dice dove sta un bottone", a_parole.is_empty(), ", ".join(a_parole))
+	_conta("schivata e salto si mostrano col loro disegno", senza_disegno.is_empty(), ", ".join(senza_disegno))
+	_conta("e la dorata chiude con tutti e sei i colori, come nel gioco",
+			String(Consigli.testo(Modalita.PALLA, "lancia")[1]) == "Con tutti e sei i colori, la dorata chiude la partita.")
+	palle.lascia_tutte(_tu)
+
+
 func _rallentato() -> void:
 	_visti(_le_occasioni())
 	await _parti()
@@ -224,9 +272,9 @@ func _effetti() -> String:
 	return ", ".join((_comandi.get("_quadro") as QuadroVisiera).effetti.map(func(v: Dictionary) -> String: return v["testo"]))
 
 
-## Uno scontro nuovo, già cominciato, con gli avversari via.
-func _parti() -> void:
-	_arena.imposta_modalita(Modalita.SCONTRO)
+## Uno scontro nuovo (o un'altra modalità), già cominciato, con gli avversari via.
+func _parti(modo := Modalita.SCONTRO) -> void:
+	_arena.imposta_modalita(modo)
 	_arena.set("_consigli", Consigli.new())
 	_arena.rigioca()
 	_arena.set("_conto", 0.05)

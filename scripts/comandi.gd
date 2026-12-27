@@ -793,9 +793,9 @@ func testo_della_notizia() -> String:
 	return _quadro.testo_della_notizia()
 
 
-## Il consiglio della prima volta (`Consigli`): che cosa fare, e perché. Vuoto, si spegne.
-func consiglia(che: String, perche := "") -> void:
-	_quadro.consiglia(che, perche)
+## Il consiglio della prima volta (`Consigli`): che cosa fare, perché, e il tasto da mostrare. Vuoto, si spegne.
+func consiglia(che: String, perche := "", tasto := "") -> void:
+	_quadro.consiglia(che, perche, tasto)
 
 
 func consiglio_fatto() -> void:

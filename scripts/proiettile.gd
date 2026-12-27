@@ -286,6 +286,9 @@ static var _pelle_filo: StandardMaterial3D = null
 static var _pelle_guscio: StandardMaterial3D = null
 static var _pelle_nucleo: StandardMaterial3D = null
 static var _pelle_scia: StandardMaterial3D = null
+## **Uno di casa, che non muore mai.** Godot butta uno shader insieme all'ultimo materiale che lo usa: ogni dardo ha il suo lampo, e quando
+## in volo non ce n'era nessuno il colpo dopo lo ricompilava (cinque programmi ogni volta, 27/12/2026: fino ad allora lo teneva vivo per caso il punto della mira).
+static var _lampo_di_casa: StandardMaterial3D = null
 
 
 ## Prepara il corredo condiviso, se non c'è già, e gli rimette il colore riservato
@@ -337,6 +340,8 @@ static func scalda(genitore: Node, camera: Camera3D) -> void:
 	if camera == null:
 		return
 	_corredo()
+	if _lampo_di_casa == null:
+		_lampo_di_casa = _pelle_lampo()
 	var finto := Node3D.new()
 	genitore.add_child(finto)
 	finto.global_position = camera.global_position - camera.global_transform.basis.z * 0.4
@@ -353,7 +358,7 @@ static func scalda(genitore: Node, camera: Camera3D) -> void:
 		{"mesh": _forma_guscio, "pelle": _pelle_guscio},
 		{"mesh": _forma_nucleo, "pelle": _pelle_nucleo},
 		{"mesh": _forma_scia, "pelle": _pelle_scia},
-		{"mesh": _forma_lampo, "pelle": _pelle_lampo()},
+		{"mesh": _forma_lampo, "pelle": _lampo_di_casa},
 	]:
 		var parte := MeshInstance3D.new()
 		parte.mesh = pezzo["mesh"]

@@ -133,6 +133,10 @@ static func fermato(corpo: Object, dove: Vector3, normale: Vector3) -> void:
 	if normale.y > 0.5 and attivo.nella_vasca(dove):
 		attivo._accendi("palline", dove, Vector3.UP, Color.WHITE)
 		return
+	if Schegge.attivo != null and not (corpo is Node and (corpo as Node).is_in_group(Muratura.GRUPPO_SPONDE)):
+		# Sulla roba vera del castello (tappa 23) non salta gomma.
+		Schegge.attivo.colpo(corpo, dove, normale, attivo._pianta)
+		return
 	var colori := attivo._colori_della_superficie(corpo, dove)
 	attivo._accendi("gomma", dove, normale, Color.WHITE, colori)
 	attivo._imprimi(dove, normale, colori[0])
@@ -167,7 +171,8 @@ static func ricomparsa(dove: Vector3, colore: Color) -> void:
 
 static func presa(dove: Vector3, colore: Color) -> void:
 	if attivo != null:
-		attivo._accendi("presa", dove, Vector3.UP, colore)
+		# A ventaglio di faccia: quelli che partivano verso la camera riempivano lo schermo. E addosso a chi gioca più piccoli.
+		attivo._di_faccia(attivo._accendi("presa", dove, Vector3.UP, colore, PackedColorArray(), attivo._crescita(dove, 0.75)))
 
 
 ## **Scalda tutto** all'apertura della scena: la prima volta che una cosa si disegna il motore
@@ -184,6 +189,8 @@ func scalda(camera: Camera3D) -> void:
 		pezzo.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.0005), dove)
 		pezzo.visible = true
 	_da_spegnere = 4
+	if Schegge.attivo != null:
+		Schegge.attivo.scalda(camera)
 
 
 ## Quante particelle sono accese adesso: serve al collaudo, che deve poter dire se
@@ -502,12 +509,13 @@ static func _foglio() -> QuadMesh:
 	return _quadro_del_foglio
 
 
-## Un granello: un quadratino sempre girato verso la camera, del colore della
-## particella, che sfuma verso la fine. Una forma e un materiale per tipo.
+## Un granello: un tondo sempre girato verso la camera, del colore della
+## particella, che sfuma verso la fine. Una forma e un materiale per tipo. `morbido`: tutto sfumato, come una luce; se no
+## pieno col bordo morbido (`bollo`).
 func _granello(misura: float, morbido: bool) -> QuadMesh:
 	var forma := QuadMesh.new()
 	forma.size = Vector2(misura, misura)
-	forma.material = _pelle_di_particella(_disco() if morbido else null)
+	forma.material = _pelle_di_particella(_disco() if morbido else bollo())
 	return forma
 
 
@@ -529,22 +537,39 @@ static func _pelle_di_particella(trama: Texture2D) -> StandardMaterial3D:
 
 
 static var _tondo: GradientTexture2D = null
+static var _pieno: GradientTexture2D = null
 
 
 static func _disco() -> GradientTexture2D:
-	if _tondo != null:
-		return _tondo
+	if _tondo == null:
+		_tondo = _sfumato(0.0, 32)
+	return _tondo
+
+
+## Un tondo pieno col bordo morbido: i coriandoli di una presa, e il punto dove batte il colpo (`LineaMira`). Fino al
+## 27/12/2026 erano quadrati senza immagine, e da vicino sembravano un effetto non finito.
+static func bollo() -> GradientTexture2D:
+	if _pieno == null:
+		_pieno = _sfumato(0.62, 64)
+	return _pieno
+
+
+## Pieno fino a `nocciolo` (da zero a uno), poi sfuma fino al bordo.
+static func _sfumato(nocciolo: float, punti: int) -> GradientTexture2D:
 	var sfumatura := Gradient.new()
 	sfumatura.set_color(0, Color(1, 1, 1, 1))
 	sfumatura.set_color(1, Color(1, 1, 1, 0))
-	_tondo = GradientTexture2D.new()
-	_tondo.width = 32
-	_tondo.height = 32
-	_tondo.fill = GradientTexture2D.FILL_RADIAL
-	_tondo.fill_from = Vector2(0.5, 0.5)
-	_tondo.fill_to = Vector2(1.0, 0.5)
-	_tondo.gradient = sfumatura
-	return _tondo
+	if nocciolo > 0.0:
+		sfumatura.add_point(nocciolo, Color(1, 1, 1, 1))
+		sfumatura.set_offset(sfumatura.get_point_count() - 1, 0.96)
+	var fatto := GradientTexture2D.new()
+	fatto.width = punti
+	fatto.height = punti
+	fatto.fill = GradientTexture2D.FILL_RADIAL
+	fatto.fill_from = Vector2(0.5, 0.5)
+	fatto.fill_to = Vector2(1.0, 0.5)
+	fatto.gradient = sfumatura
+	return fatto
 
 
 ## La sfumatura nel tempo: piena per i primi due terzi, poi sparisce.
@@ -734,10 +759,9 @@ func _fai_ricomparsa() -> CPUParticles3D:
 
 
 func _fai_presa() -> CPUParticles3D:
-	# Venti coriandoli nel colore del potenziamento (tappa 14: erano ventiquattro granelli
-	# morbidi che salivano): quadretti netti che schizzano in su e ricadono, in meno di
-	# mezzo secondo.
-	var p := _base(20, 0.48, _granello(0.17, false))
+	# Venti coriandoli nel colore del potenziamento: tondi che schizzano in su e ricadono, in meno di mezzo secondo. Calano
+	# mentre sfumano, e si aprono a ventaglio di faccia (`presa`).
+	var p := _base(20, 0.48, _granello(0.24, false))
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.3
 	p.direction = Vector3.UP
@@ -745,8 +769,13 @@ func _fai_presa() -> CPUParticles3D:
 	p.initial_velocity_min = 3.5
 	p.initial_velocity_max = 6.0
 	p.gravity = Vector3(0, -9.0, 0)
-	p.angular_velocity_min = -360.0
-	p.angular_velocity_max = 360.0
+	p.flatness = 0.8
 	p.damping_min = 2.0
 	p.damping_max = 3.0
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.15
+	var andamento := Curve.new()
+	for punto: Vector2 in [Vector2(0, 0.7), Vector2(0.15, 1.0), Vector2(1, 0.35)]:
+		andamento.add_point(punto)
+	p.scale_amount_curve = andamento
 	return p

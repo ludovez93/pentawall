@@ -1,0 +1,14 @@
+{
+  "cotta_il": "2026-12-26",
+  "cotta_per": {
+    "altezza": 1.8,
+    "cella": 0.25,
+    "pendenza_massima": 47.0,
+    "raggio": 0.5,
+    "scalino": 0.4
+  },
+  "impronta": "c5695e7baa0b447d4e8f79e52babb17fb187e4512e159de179dc1abc48b63ae6",
+  "pianta": "res://arene/castello.json",
+  "poligoni": 1192,
+  "vertici": 1305
+}

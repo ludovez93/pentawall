@@ -21,6 +21,7 @@ const DI_SERIE := {
 	"effetti": 1.0,
 	"voce": 1.0,
 	"qualita": "automatica",     ## «automatica», «alta», «leggera» (`Resa`)
+	"dettagli": "tutti",         ## nel castello: «tutti» o «pochi» (`AltoLivello`)
 	"fluidita": 60,              ## 60 o 30 fotogrammi al secondo
 }
 ## **La velocità di partenza della mira** (tappa 20, «il girare è un po’ lento»). Le guide di Call of Duty Mobile e di PUBG

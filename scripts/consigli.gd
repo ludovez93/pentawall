@@ -14,7 +14,9 @@ const RIPOSO := 25.0
 ## Quanto si respira prima di uno `A_OCCASIONE`.
 const FRA_DUE := 4.0
 
-## Per ogni modalità che cosa fare, e perché: `[la chiave, che cosa, perché]`.
+## Per ogni modalità che cosa fare, e perché: `[la chiave, che cosa, perché, il tasto]`. **Un tasto che ha solo il disegno si
+## mostra col suo disegno** (`TastiVisiera.segno`), non si descrive: «il bottone più in alto», con la palla in mano, era LANCIA,
+## e chi schivava la buttava via (critico, 27/12/2026).
 const TESTI := {
 	Modalita.SCONTRO: [
 		["corri", "Corri e guardati intorno", "Pollice %s per correre, %s per girarti."],
@@ -28,11 +30,11 @@ const TESTI := {
 	Modalita.PALLA: [
 		["prendi", "Prendi una palla: segui la freccia", "Basta passarci sopra."],
 		["porta", "Portala verso la porta", "Adesso la freccia ti porta lì."],
-		["lancia", "Guarda la porta e tocca LANCIA", "Segna tutti e sei i colori: poi arriva la dorata."]],
+		["lancia", "Guarda la porta e tocca LANCIA", "Con tutti e sei i colori, la dorata chiude la partita."]],
 }
 const A_OCCASIONE := [
-	["schiva", "Schiva i dardi", "Il bottone più in alto: un balzo dalla parte dove corri."],
-	["salta", "Qui si salta", "Il bottone con le due frecce in su."],
+	["schiva", "Schiva i dardi", "Questo bottone: un balzo dalla parte dove corri.", "SCHIVATA"],
+	["salta", "Qui si salta", "Questo bottone, correndo avanti.", "SALTA"],
 	["bersaglio", "Colpisci il bersaglio", "Quelli accesi valgono 100, 200 o 400 punti."],
 	["sponda", "Tira sul pannello turchese", "Il dardo rimbalza: di sponda un colpo vale il doppio."],
 ]
@@ -72,15 +74,15 @@ static func di(modo_: int) -> Array[String]:
 	return fuori
 
 
-## `[che cosa, perché]`.
+## `[che cosa, perché, il tasto da mostrare o niente]`.
 static func testo(modo_: int, quale: String) -> Array:
 	for uno: Array in TESTI[modo_] + A_OCCASIONE:
 		if uno[0] == quale:
 			var riga := String(uno[2])
 			if riga.contains("%s"):
 				riga = riga % (["destro", "sinistro"] if Preferenze.mancino() else ["sinistro", "destro"])
-			return [uno[1], riga]
-	return ["", ""]
+			return [uno[1], riga, uno[3] if uno.size() > 3 else ""]
+	return ["", "", ""]
 
 
 ## Una partita nuova: niente in mostra, ma quello che si è già visto troppo non ricomincia.

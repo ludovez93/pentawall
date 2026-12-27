@@ -150,6 +150,27 @@ jobs:
           done
           exit $rosse
 
+      - name: Collauda IL CASTELLO
+        run: |
+          set -euo pipefail
+          # La tappa 23: la mappa della PALLA, coi suoi solidi, le sue due porte e il vestito a isolati. E la prova della mappa in
+          # un file a parte, dall'elenco alla partita: non parte da solo, la barra avanza, se la rete cade si legge e si riprova.
+          # Tre alla volta, come il paese.
+          mkdir -p build/castello
+          prova() {
+            local nome=$1; shift
+            if XDG_DATA_HOME="$HOME/castello/$nome" "$GODOT" --headless "$@" --path . -s "tools/prova_$nome.gd" -- mappa=castello > "build/castello/$nome.txt" 2>&1
+            then echo 0; else echo 1; fi > "build/castello/$nome.esito"
+          }
+          (prova gradini --fixed-fps 60; prova camera --fixed-fps 60) & (prova pacchetto; prova resa_castello; prova partenze --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe) & wait
+          rosse=0
+          for nome in gradini camera pacchetto resa_castello partenze freccia arena mappe; do
+            echo "== $nome"
+            cat "build/castello/$nome.txt"
+            [ "$(cat "build/castello/$nome.esito")" = 0 ] || { echo "ROSSA: $nome"; rosse=1; }
+          done
+          exit $rosse
+
       - name: Collauda il gioco vivo
         run: |
           set -euo pipefail
@@ -228,6 +249,19 @@ jobs:
           test -f build/web/index.html
           test -f build/web/index.wasm
           test -f build/web/index.pck
+
+      - name: Il castello, nei suoi file a parte
+        run: |
+          set -euo pipefail
+          # Il nome di ogni file porta la sua impronta: se dentro non e' cambiato niente resta quello, e il telefono non lo
+          # riscarica. L'attrezzo si ferma se uno pesa piu' di 60 MB (GitHub ne accetta 100 per file).
+          "$GODOT" --headless --path . -s tools/pacchetto.gd -- mappa=castello in="$PWD/build/web"
+          # Poi le due meta' insieme, come sul telefono: nella pagina il castello non c'e', aggiunti i suoi file c'e' tutto
+          # e l'arena si apre vestita. Fuori dalla cartella del progetto, o si leggerebbero i file di qui.
+          castello=$(ls "$PWD"/build/web/castello-*.pck | paste -sd, -)
+          prova="$PWD/tools/prova_meta.gd"; pagina="$PWD/build/web/index.pck"
+          (cd "$(mktemp -d)" && "$GODOT" --headless --main-pack "$pagina" -s "$prova" -- pacchetto="$castello")
+          ls -la build/web/*.pck
 
       - name: La pianta e la rete sono dentro il pacchetto
         run: |

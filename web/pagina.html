@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="it">
 <!--
-	La pagina di PENTAWALL nel browser (tappa 20, 26/12/2026): prende il posto di quella di Godot. Tre cose sue:
+	La pagina di PENTAWALL nel browser (tappa 20, 26/12/2026): prende il posto di quella di Godot. Quattro cose sue:
 	1. la schermata di caricamento, uguale a quella del gioco (`VisieraCaricamento`): si vede in un attimo, la barra segue
 	   lo scaricamento vero e poi l'accensione del gioco, e se ne va quando il gioco dice che la Home si vede (`pwPronto`);
 	2. i messaggi in italiano, anche quando la rete non c'e' o si ferma;
-	3. un rimedio agli shader che Godot compila senza usarli mai («Le varianti di serie», in fondo).
+	3. un rimedio agli shader che Godot compila senza usarli mai («Le varianti di serie», in fondo);
+	4. le mappe pesanti, che stanno in un file a parte e arrivano quando si scelgono («Le mappe a parte», in fondo).
 	Le parole con il dollaro le mette Godot quando esporta. Le immagini accanto le mette `tools/prepara_web.py`.
 -->
 <head>
@@ -99,7 +100,7 @@ const memoria = {
 	scrivi(voce, valore) { try { localStorage.setItem(voce, valore); } catch (e) { /* senza memoria si va lo stesso */ } },
 };
 // La mappa dell'ultima volta: la dice il gioco, cosi' la Home che arriva ha lo stesso riflesso.
-const MAPPE = ['palestra', 'piana', 'alta', 'paese'];
+const MAPPE = ['palestra', 'piana', 'alta', 'paese', 'castello'];
 const mappa = MAPPE.includes(memoria.leggi('pw_mappa')) ? memoria.leggi('pw_mappa') : 'palestra';
 cerca('muro').src = 'stanza_' + mappa + '.webp';
 cerca('guscio').src = 'casco_' + mappa + '.webp';
@@ -191,7 +192,9 @@ window.pwPronto = function () {
 // All'operaio l'elenco dei file di adesso: la prima volta li ha scaricati la pagina, e senza rete non li avrebbe nessuno.
 function tieni() {
 	if (!('serviceWorker' in navigator)) return;
-	const file = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.startsWith(location.origin));
+	// Le mappe a parte no: hanno il loro deposito.
+	const file = performance.getEntriesByType('resource').map((r) => r.name)
+		.filter((n) => n.startsWith(location.origin) && !Object.values(PACCHETTI).flat().some((q) => n.endsWith('/' + q.file)));
 	navigator.serviceWorker.ready.then((r) => r.active.postMessage({ tieni: [...new Set([location.pathname, 'index.html', ...file])] }));
 }
 
@@ -213,17 +216,159 @@ if (window.WebGL2RenderingContext) {
 		return prima.call(this, shader, testo);
 	};
 }
+
+// ------------------------------------------------------------------ le mappe a parte
+// Una mappa pesante sta in file suoi: si scaricano quando il gioco la chiede (`scripts/pacchetto.gd`), restano sul telefono, e
+// si riscaricano solo quelli cambiati, perche' il nome di ognuno porta la sua impronta. L'elenco lo scrive `tools/prepara_web.py`.
+// Sta in un deposito suo, che l'operaio di servizio non tocca: lui prima chiede alla rete, e qui non c'e' niente da chiedere.
+const PACCHETTI = {};
+const DEPOSITO = 'pentawall-mappe';
+const MUTA = 15000;  // da tanti millesimi non arriva piu' niente: la rete si e' fermata
+let motore = null;
+// Una mappa sono piu' file, scaricati di fila con una barra sola; ognuno, appena arrivato, e' al sicuro nel deposito.
+const pacchetti = {};
+for (const nome in PACCHETTI) {
+	pacchetti[nome] = { come: 'cerca', perche: '', giro: 0, stop: null, tutto: 0, finiti: 0, adesso: null,
+		parti: PACCHETTI[nome].map((q) => ({ ...q, qui: false, messa: false, fatti: 0, dati: null })) };
+}
+
+const alPosto = (q) => '/pacchetti/' + q.file;
+const deposito = () => (window.caches ? caches.open(DEPOSITO) : Promise.reject(new Error('senza deposito')));
+// Quanto c'e' ancora da scaricare.
+function conta(p) {
+	p.finiti = 0;
+	p.tutto = p.parti.reduce((a, q) => a + (q.qui || q.messa ? 0 : q.peso), 0);
+	p.come = p.tutto ? 'manca' : 'qui';
+}
+
+// All'apertura: che cosa c'e' gia', e via le versioni di prima.
+async function guardaIlDeposito() {
+	const tutte = Object.values(pacchetti).flatMap((p) => p.parti);
+	try {
+		const d = await deposito();
+		for (const r of await d.keys()) {
+			const sua = tutte.find((q) => q.file === r.url.split('/').pop());
+			if (sua) sua.qui = true; else await d.delete(r);
+		}
+	} catch (e) { /* senza deposito si scarica ogni volta */ }
+	Object.values(pacchetti).forEach(conta);
+}
+if (Object.keys(PACCHETTI).length) guardaIlDeposito();
+
+async function porta(p) {
+	const giro = ++p.giro, mio = () => p.giro === giro;
+	p.come = p.tutto ? 'arriva' : 'cerca';
+	try {
+		for (const q of p.parti) {
+			if (q.messa) continue;
+			let dati = null;
+			if (q.qui) {
+				const copia = await (await deposito()).match(q.file);
+				dati = copia ? new Uint8Array(await copia.arrayBuffer()) : null;
+				if (!mio()) return;
+				// Il telefono puo' averlo buttato per farsi posto: allora e' da scaricare, e lo si dice prima di farlo.
+				if (!dati || !(await intero(q, dati))) { q.qui = false; if (mio()) conta(p); return; }
+			} else {
+				p.adesso = q;
+				dati = await scarica(p, q, mio);
+				if (!mio()) return;
+				p.finiti += q.peso;
+				p.adesso = null;
+			}
+			if (!mio()) return;
+			motore.copyToFS(alPosto(q), dati.buffer);
+			q.messa = true;
+			q.dati = null;
+			// Nel deposito ci va mentre il gioco va avanti. Se non c'e' posto si gioca lo stesso, e la prossima volta si riscarica.
+			if (!q.qui) {
+				const messo = deposito().then((d) => d.put(q.file, new Response(dati, { headers: { 'Content-Type': 'application/octet-stream' } })))
+					.then(() => { q.qui = true; }, () => {});
+				if (q !== p.parti[p.parti.length - 1]) await messo;
+			}
+			if (!mio()) return;
+		}
+		p.come = 'pronto';
+	} catch (errore) {
+		if (!mio()) return;
+		console.warn('la mappa a parte non e\' arrivata: ' + errore);
+		p.perche = errore.message === 'rovinato' || errore.message === 'server' ? errore.message : 'rete';
+		p.come = 'fermo';
+	}
+}
+
+// Quello che c'e' dentro e' quello che dice il nome.
+async function intero(p, dati) {
+	if (dati.length !== p.peso) return false;
+	const impronta = new Uint8Array(await crypto.subtle.digest('SHA-256', dati));
+	return [...impronta].map((b) => b.toString(16).padStart(2, '0')).join('').startsWith(p.impronta);
+}
+
+async function scarica(p, q, mio) {
+	const stop = p.stop = new AbortController();
+	if (!q.dati) { q.dati = new Uint8Array(q.peso); q.fatti = 0; }
+	const da = q.fatti;
+	let ultimo = performance.now();
+	const guardia = setInterval(() => { if (performance.now() - ultimo > MUTA) stop.abort(); }, 1000);
+	try {
+		if (da < q.peso) {
+			// Quello che e' gia' arrivato non si riscarica: si chiede il resto.
+			const risposta = await fetch(q.file, { signal: stop.signal, cache: 'no-store', headers: da ? { Range: 'bytes=' + da + '-' } : {} });
+			if (!risposta.ok) throw new Error('server');
+			if (risposta.status !== 206) q.fatti = 0;
+			else if (!(risposta.headers.get('Content-Range') || '').startsWith('bytes ' + da + '-')) throw new Error('server');
+			const lettore = risposta.body.getReader();
+			for (;;) {
+				const { done, value } = await lettore.read();
+				if (!mio()) { stop.abort(); return null; }
+				if (done) break;
+				if (q.fatti + value.length > q.peso) { q.dati = null; throw new Error('rovinato'); }
+				q.dati.set(value, q.fatti);
+				q.fatti += value.length;
+				ultimo = performance.now();
+			}
+			if (q.fatti < q.peso) throw new Error('a meta\'');
+		}
+		const dati = q.dati;
+		if (!(await intero(q, dati)) && mio()) { q.dati = null; q.fatti = 0; throw new Error('rovinato'); }
+		return dati;
+	} finally {
+		clearInterval(guardia);
+	}
+}
+
+// Quello che chiede il gioco. `stato`: «come|MB arrivati|MB da scaricare in tutto|perche' e' fermo».
+window.pwPacchetti = {
+	percorso: (nome) => (pacchetti[nome] ? pacchetti[nome].parti.map(alPosto).join('|') : ''),
+	stato: (nome) => { const p = pacchetti[nome]; return [p.come, ((p.finiti + (p.adesso ? p.adesso.fatti : 0)) / 1e6).toFixed(2), (p.tutto / 1e6).toFixed(2), p.perche].join('|'); },
+	prendi: (nome) => { const p = pacchetti[nome]; if (p.come === 'manca' || p.come === 'qui' || p.come === 'fermo') { p.perche = ''; porta(p); } },
+	lascia: (nome) => {
+		const p = pacchetti[nome];
+		if (p.come !== 'arriva' && p.come !== 'fermo') return;
+		p.giro++;
+		if (p.stop) p.stop.abort();
+		if (p.adesso) { p.adesso.dati = null; p.adesso.fatti = 0; p.adesso = null; }
+		conta(p);
+	},
+};
 </script>
 <script src="$GODOT_URL" onerror="avviso(...SENZA_RETE)"></script>
 <script>
 (function () {
 	if (typeof Engine === 'undefined') return;
+	// Finito il 3D, Godot 4.7.2 ricopia sullo schermo anche la profondità («Copy depth buffer», `rasterizer_scene_gles3.cpp`), che qui non legge nessuno:
+	// a nitidezza meno di uno va anche rimpicciolita, e nel castello costava 13 millesimi su 27 (Intel, 27/12/2026). Si copia solo il colore, anche quando si
+	// chiudono i bordi morbidi: altri 2-4 millesimi, in tutte le mappe.
+	// Il giorno che uno shader legge `hint_depth_texture`, questa riga va tolta.
+	if (typeof WebGL2RenderingContext !== 'undefined') {
+		const copia = WebGL2RenderingContext.prototype.blitFramebuffer;
+		WebGL2RenderingContext.prototype.blitFramebuffer = function (...a) { if (a[8] & this.COLOR_BUFFER_BIT) { a[8] = this.COLOR_BUFFER_BIT; copia.apply(this, a); } };
+	}
 	if ('serviceWorker' in navigator && CONFIG.serviceWorker) {
 		window.addEventListener('load', () => navigator.serviceWorker.register(CONFIG.serviceWorker));
 	}
 	const manca = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 	if (manca.length) { avviso('Questo browser non apre il gioco.', 'Serve una versione più recente. Manca: ' + manca.join(', ') + '.'); return; }
-	const motore = new Engine(CONFIG);
+	motore = new Engine(CONFIG);
 	function parti() {
 		partito = ultimo = performance.now();
 		requestAnimationFrame(passo);

@@ -302,7 +302,8 @@ func _la_scelta_della_mappa() -> void:
 	_conta("e la Home si è fatta da parte", not casa.visible)
 	var testi := await _testi(scelta)
 	_conta("con tutte le mappe insieme, ognuna con la sua riga", Mappe.pronte().all(func(m: String) -> bool:
-		return testi.has(String(Mappe.dati(m)["nome"])) and testi.has(String(Mappe.dati(m)["riga"]))), str(testi))
+		return testi.has(String(Mappe.dati(m)["nome"])) and testi.has(String(Mappe.dati(m)["riga"])
+				if Mappe.ci_si_gioca(m, Modalita.SCONTRO) else Mappe.perche_no(m))), str(testi))
 	_conta("e la sua immagine", Mappe.pronte().all(func(m: String) -> bool: return Visiera._immagini.get("riflesso_" + m) != null)
 			and (scelta.get("_entrate") as Dictionary).values().all(func(q: float) -> bool: return q >= 1.0))
 	await _tocca(scelta, "Indietro")
@@ -338,14 +339,17 @@ func _la_scelta_della_mappa() -> void:
 			and (arene[0] as Arena).mappa_aperta() == "alta", str(arene.size()))
 	_conta("la Home è sempre la stessa, non si è ricaricata", current_scene == porta)
 
-	# In GARA e nella PALLA si gioca sulla mappa di serie: la Home la mostra, e «Cambia» non c'è (tappa 20, passo D: apriva un
-	# elenco con tre mappe spente su quattro).
-	for modo: String in ["Gara", "Palla"]:
+	# In GARA e nella PALLA si parte dalla mappa di serie. Per la GARA c'è solo lei: la Home la mostra, e «Cambia» non c'è (tappa 20,
+	# passo D: apriva un elenco con tre mappe spente su quattro). Per la PALLA c'è anche il castello (tappa 23).
+	for modo: String in ["Palla", "Gara"]:
 		await _tocca(casa, modo)
 		await _aspetta(0.6)
 		_conta("con la %s si va su L’arena, e si vede" % modo, casa.casco.mappa_mostrata() == "palestra" and Arena.mappa == "palestra"
 				and (await _testi(casa)).has(Modalita.RIGHE[Modalita.scelta()]) and Modalita.nome() == modo.to_upper())
 		testi = await _testi(casa)
+		if modo == "Palla":
+			_conta("e si può cambiare", casa.bottone("Mappa") != null and testi.has("Cambia"), str(testi))
+			continue
 		_conta("la mappa è una sola, e «Cambia» non c'è", casa.bottone("Mappa") == null and not testi.has("Cambia") and testi.has("L’arena"), str(testi))
 		await _tocca_qui(Vector2(700, 200))
 		await _tocca_qui(Vector2(210, 215))
@@ -356,7 +360,8 @@ func _la_scelta_della_mappa() -> void:
 	scelta.apri()
 	await _aspetta(1.0)
 	testi = await _testi(scelta)
-	_conta("nella scelta, dove non si gioca c'è scritto perché", testi.count("Per ora qui si gioca solo lo Scontro.") == Mappe.pronte().size() - 1, str(testi))
+	_conta("nella scelta, dove non si gioca c'è scritto perché", testi.count("Per ora qui si gioca solo lo Scontro.") == Mappe.pronte().size() - 2
+			and testi.has("Per ora qui si gioca solo la Palla."), str(testi))
 	await _tocca(scelta, "La fiera")
 	_conta("e toccate non rispondono", scelta.mappa_scelta() == "palestra" and Mappe.scelta() == "alta", Mappe.scelta())
 	scelta.chiudi()
@@ -364,6 +369,23 @@ func _la_scelta_della_mappa() -> void:
 	await _tocca(casa, "Scontro")
 	await _aspetta(0.6)
 	_conta("e tornando allo Scontro si ritrova", casa.mappa_mostrata() == "alta" and Arena.mappa == "alta")
+
+	# Il castello per la PALLA non porta via le terrazze allo SCONTRO, e viceversa: ogni modalità ricorda la sua.
+	await _tocca(casa, "Palla")
+	await _aspetta(0.6)
+	await _tocca(casa, "Mappa")
+	await _aspetta(0.6)
+	await _tocca(scelta, "Il castello")
+	await _tocca(scelta, "Indietro")
+	_conta("la PALLA si gioca anche al castello", casa.mappa_mostrata() == "castello" and Arena.mappa == "castello", Arena.mappa)
+	await _aspetta(0.6)
+	await _tocca(casa, "Scontro")
+	await _aspetta(0.6)
+	_conta("lo SCONTRO ha ancora Le terrazze", casa.mappa_mostrata() == "alta" and Arena.mappa == "alta", Arena.mappa)
+	Mappe._scelta = ""
+	_conta("e tutte e due restano sul telefono", Mappe.per(Modalita.PALLA) == "castello" and Mappe.per(Modalita.SCONTRO) == "alta"
+			and Mappe.per(Modalita.GARA) == "palestra")
+	Mappe.scegli("alta")
 
 	# Si gioca, si esce, si ritrova.
 	await _pronta(porta)
@@ -530,22 +552,22 @@ func _guarda(schermata: SchermataVisiera, schermo: Vector2i, chi: String) -> voi
 ## chiavi: `./palestra` per i file è la stessa, per l'elenco no.
 func _fino_a_sei_mappe() -> void:
 	var vere := Mappe.elenco.duplicate()
-	var finte := [["Il bosco", "Sette bandiere fra gli alberi giganti."], ["Il castello", "Il cortile, le torri e le sue porte."]]
+	var finte := [["Il bosco", "Sette bandiere fra gli alberi giganti."]]
 	var tela := Control.new()
 	tela.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(tela)
 	var finta := "palestra"
-	for quante in [5, 6]:
+	for quante in [6]:
 		finta = "./" + finta
 		var dati: Dictionary = (vere[0] as Dictionary).duplicate()
-		dati.merge({"chiave": finta, "nome": finte[quante - 5][0], "riga": finte[quante - 5][1]}, true)
+		dati.merge({"chiave": finta, "nome": finte[quante - 6][0], "riga": finte[quante - 6][1]}, true)
 		Mappe.elenco.append(dati)
 		var scelta := VisieraMappa.new()
 		tela.add_child(scelta)
 		scelta.prepara("piana", Modalita.SCONTRO)
 		scelta.apri()
 		await _aspetta(0.6)
-		_conta("con %d mappe ci sono tutte" % quante, (await _testi(scelta)).has(finte[quante - 5][0]))
+		_conta("con %d mappe ci sono tutte" % quante, (await _testi(scelta)).has(finte[quante - 6][0]))
 		await _guarda(scelta, SCHERMO, "la scelta con %d mappe" % quante)
 		scelta.queue_free()
 		await process_frame

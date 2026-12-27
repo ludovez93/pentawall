@@ -278,7 +278,7 @@ static func cuneo(r: Dictionary) -> PackedVector3Array:
 				[a - lato, r["quota_a"]], [da - lato, r["quota_da"]]]:
 			var y := float(v[1])
 			if sotto:
-				y = float(r["base"]) if bool(r.get("piena", false)) else y - SPESSORE_RAMPA
+				y = float(r["base"]) if bool(r.get("piena", false)) else y - float(r.get("spessore", SPESSORE_RAMPA))
 			fuori.append(Vector3((v[0] as Vector2).x, y, (v[0] as Vector2).y))
 	return fuori
 
@@ -562,6 +562,9 @@ const VOCI_PER_FOTOGRAMMA := 30
 
 static func veste(arena: Arena) -> void:
 	var pianta := arena.pianta()
+	if AltoLivello.c_e(arena.mappa_aperta()) and not grezzo:
+		await AltoLivello.veste(arena)
+		return
 	var c := Cantiere.new(pianta)
 	if registra:
 		elementi.clear()

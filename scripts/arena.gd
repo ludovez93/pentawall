@@ -399,7 +399,7 @@ func _ready() -> void:
 	# E le palle con le porte e i cannoni, per lo stesso motivo.
 	_palle = Palle.new()
 	add_child(_palle)
-	_palle.prepara(Palle.carica())
+	_palle.prepara(_pianta if _pianta.has("porte") else Palle.carica())
 	_palle.concorrenti = _corpi_in_campo
 	_palle.presa.connect(_su_palla_presa)
 	_palle.in_porta.connect(_su_palla_in_porta)
@@ -497,6 +497,9 @@ static var case_vuote: Array[AABB] = []
 static var camera_passa: Array[RID] = []
 ## Di quanti metri ci è entrata adesso: chi guarda dalla camera parte da qui in avanti (`Vista`).
 static var camera_dentro := 0.0
+## Dove le forme non si sanno diradare (il castello: `AltoLivello`) quello che sta addosso alla camera si salta: si comincia a disegnare da qui, in
+## metri, se davanti non c'è un muro (`Giocatore._salta_quello_addosso`). Zero, dappertutto altrove.
+static var salta_fino_a := 0.0
 ## Nelle mappe a posti un pezzo è un posto intero: si diradano i suoi elementi (`Posti.Tratti`).
 static var _a_tratti: Array[Posti.Tratti] = []
 static var _pieni: Array[Material] = []
@@ -1180,6 +1183,7 @@ func _scrivi_il_dardo() -> void:
 
 
 func _process(delta: float) -> void:
+	_sordina.passa(delta)
 	_aggiorna_righe()
 	_respiro_degli_anelli(delta)
 	# Quello che si muove sempre (tappa 14): i palloni appesi, i festoni e il tifo.
@@ -1213,8 +1217,6 @@ func _process(delta: float) -> void:
 					_rientra(_giocatore)
 				elif not _gara:
 					_cerca_un_verso()
-			if _guardo:
-				_sordina.passa(delta)
 			_scegli_i_bersagli(delta)
 			if _gara:
 				_guarda_le_bandiere(delta)
@@ -1523,6 +1525,7 @@ func avvia_sfida() -> void:
 	_chiusa_dalla_dorata = false
 	_tempo = _durata
 	_conto = CONTO_INIZIALE
+	AltoLivello.completa()
 	_avvisi_dati = 0
 	_posizione_annunciata = 0
 	_attesa_annuncio = 0.0
@@ -1579,7 +1582,7 @@ func avvia_sfida() -> void:
 	_palle.mostra(_palla)
 	if _palloni != null:
 		_palloni.togli(_palla)
-	_guida.spegni()
+	_guida.riparti()
 	_strada.spegni()
 	_consigli.riparti(_modalita)
 	_saltato = false
@@ -1702,7 +1705,8 @@ func chiudi_sfida() -> void:
 	if _palla:
 		_palla = false
 		_palle.mostra(false)
-		_palloni.togli(false)
+		if _palloni != null:
+			_palloni.togli(false)
 		_comandi.lancia(false)
 		_arco.nascondi()
 	_comandi.spegni_la_classifica()
@@ -2261,7 +2265,6 @@ func _muovi_la_festa(delta: float) -> void:
 	var in_corso := _festa > 0.0
 	if in_corso:
 		_eta_festa += delta
-		_sordina.passa(delta)
 		_festa = maxf(_festa - delta, 0.0)
 		_metti_la_camera_della_festa(_eta_festa)
 		while _scoppi_fatti < SCOPPI_FESTA.size() \
@@ -2350,13 +2353,15 @@ func _sciogli_la_festa() -> void:
 func _input(evento: InputEvent) -> void:
 	if not (evento is InputEventScreenTouch or evento is InputEventMouseButton):
 		return
+	# Prima di tutto: con che passo battono le dita si impara mentre si gioca.
+	var suo := _sordina.tocco(evento)
 	var agli_arrivi := _guardo and not _finita and not get_tree().paused \
 			and not _comandi.sul_tasto_di_pausa(evento.position)
 	if _festa <= 0.0 and _momento <= 0.0 and not agli_arrivi:
 		return
 	if evento.pressed:
 		get_viewport().set_input_as_handled()
-	if _momento > 0.0 or not _sordina.tocco(evento):
+	if _momento > 0.0 or not suo:
 		return
 	if agli_arrivi:
 		_finisci_la_partita(true)
@@ -3147,7 +3152,7 @@ func _segui_i_consigli(delta: float) -> void:
 		_comandi.consiglio_fatto()
 		return
 	var detto := Consigli.testo(_modalita, _consigli.in_mostra())
-	_comandi.consiglia(detto[0], detto[1])
+	_comandi.consiglia(detto[0], detto[1], detto[2])
 
 
 ## Le cose fatte in questa partita che spengono un consiglio e non stanno già in un altro conto.
@@ -3204,12 +3209,10 @@ func _e_il_momento(quale: String, gia_detto: bool) -> bool:
 		"traguardo":
 			return _bandiere_di(_giocatore) >= 5
 		"porta", "lancia":
-			# Persa la palla si torna a cercarne una: «portala verso la porta» con la freccia che va a una palla confonde. Mentre
-			# quella lanciata vola, il consiglio resta.
-			# «Tocca LANCIA» solo davanti alla porta: da lontano la palla finirebbe in mezzo al campo.
-			var ce_l_hai := not _palle.portate_da(_giocatore).is_empty() if quale == "porta" else _davanti_a_una_porta()
-			return ce_l_hai or _palle.palle().any(
-					func(p: Palla) -> bool: return p.libera() and p.lanciata_da == _giocatore and p.ferma_da < 1.5)
+			# Solo con la palla in mano: persa o lanciata, il tasto LANCIA non c'è più e la freccia torna alle palle. Fino al 27/12/2026
+			# restava mentre quella lanciata volava, e lo si leggeva davanti a un muro. E «tocca LANCIA» solo davanti alla porta: da
+			# lontano la palla finirebbe in mezzo al campo.
+			return not _palle.portate_da(_giocatore).is_empty() if quale == "porta" else _davanti_a_una_porta()
 		"schiva":
 			return gia_detto or _cartello_del_colpo > 0.0
 		"salta":
@@ -3328,7 +3331,7 @@ func _gioca_la_palla(bot: Avversario) -> void:
 				if sue.size() <= 1:
 					meta = Vector3.INF
 	else:
-		var palla := _palla_da_prendere(bot)
+		var palla := palla_da_prendere(bot)
 		if palla != null:
 			meta = palla.global_position
 	if meta == Vector3.INF:
@@ -3367,7 +3370,8 @@ func _sbaglia_il_lancio(bot: Avversario, velocita: Vector3) -> Vector3:
 	return giro.rotated(asse.normalized(), randf_range(-apertura, apertura))
 
 
-func _palla_da_prendere(bot: Avversario) -> Palla:
+## Pubblica: la freccia non indica una palla a cui un altro arriva prima (`GuidaPalla`).
+func palla_da_prendere(bot: Avversario) -> Palla:
 	var segnate := segnate_da(bot)
 	var mancante: Palla = null
 	var qualunque: Palla = null

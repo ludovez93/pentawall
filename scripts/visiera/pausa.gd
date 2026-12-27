@@ -13,6 +13,8 @@ var _conto := ""
 var _uscire := false
 var _primi: Array[BottoneVisiera] = []
 var _secondi: Array[BottoneVisiera] = []
+## Solo nel castello (tappa 23): quanti dettagli si vedono, e si cambia senza uscire dalla partita.
+var _dettagli: BottoneVisiera
 
 
 func _init() -> void:
@@ -24,6 +26,10 @@ func _init() -> void:
 			posa(BottoneVisiera.oro("RIPRENDI", 37), 440, 299, 372, 82)]
 	_secondi = [posa(BottoneVisiera.contorno("Esci dalla partita"), 440, 200, 232, 56),
 			posa(BottoneVisiera.oro("RESTA", 41), 440, 299, 372, 82)]
+	_dettagli = posa(BottoneVisiera.contorno("Dettagli"), 660, 58, 152, 52)
+	_dettagli.pressed.connect(func() -> void:
+		AltoLivello.prossimo()
+		_scrivi_i_dettagli())
 	_primi[0].pressed.connect(func() -> void: impostazioni.emit())
 	_primi[1].pressed.connect(func() -> void: _chiedi(true))
 	_primi[2].pressed.connect(func() -> void: ripresa.emit())
@@ -35,6 +41,7 @@ func _init() -> void:
 func ferma(mappa: String, tempo: String, conto: String) -> void:
 	_tempo = tempo
 	_conto = conto
+	AltoLivello.completa()
 	col_casco(mappa)
 	_chiedi(false)
 	apri()
@@ -52,7 +59,15 @@ func _chiedi(uscire: bool) -> void:
 		b.visible = not uscire
 	for b in _secondi:
 		b.visible = uscire
+	_dettagli.visible = not uscire and AltoLivello.acceso() >= 0
+	_scrivi_i_dettagli()
 	ridisegna()
+
+
+func _scrivi_i_dettagli() -> void:
+	if AltoLivello.acceso() >= 0:
+		_dettagli.scritta = "Dettagli: %s" % AltoLivello.DETTAGLI[AltoLivello.acceso()]
+		_dettagli.queue_redraw()
 
 
 func _righe(p: Penna) -> void:

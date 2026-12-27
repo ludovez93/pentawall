@@ -649,6 +649,8 @@ func _l_arena() -> void:
 	Scintille.colpo(giocatore.global_position + Vector3(0, 1, -2), Vector3.UP, Color.WHITE)
 	_conta("un colpo fa schizzare le particelle", scintille.accese("colpo") > prima_colpo)
 	await _i_colpi_di_gomma(scintille, giocatore, bots)
+	await _niente_quadrati(scintille, giocatore)
+	await _chi_cade_su_una_rampa(arena as Arena, scintille, bots)
 
 	arena.queue_free()
 	await process_frame
@@ -676,6 +678,71 @@ func _i_colpi_di_gomma(scintille: Scintille, giocatore: Giocatore, bots: Array) 
 	_conta("la vasca di palline è il catino, a filo del fondo", scintille.nella_vasca(Vector3(7.0, -2.0, 0.0))
 			and not scintille.nella_vasca(Vector3(7.0, 0.0, 0.0)) and not scintille.nella_vasca(Vector3(30.0, -2.0, 0.0)))
 	_conta("e in tutto questo non è nato niente", scintille.get_child_count() == nodi_prima)
+
+
+## **Niente quadrati piatti** (critico, 27/12/2026): ogni particella ha la sua immagine, e il punto dove batte il colpo pure; e
+## contro un muro vicino non copre il mirino.
+func _niente_quadrati(scintille: Scintille, giocatore: Giocatore) -> void:
+	var nudi := {}
+	for nodo in scintille.find_children("*", "CPUParticles3D", true, false):
+		var forma := (nodo as CPUParticles3D).mesh as QuadMesh
+		if forma != null and (forma.material as StandardMaterial3D).albedo_texture == null:
+			nudi[String(nodo.name).get_slice("_", 0)] = true
+	_conta("nessuna particella è un quadrato senza immagine", nudi.is_empty(), ", ".join(PackedStringArray(nudi.keys())))
+	var punto: MeshInstance3D = (giocatore.get("_linea") as LineaMira).get("_marcatore")
+	_conta("e il punto della mira nemmeno", (punto.material_override as StandardMaterial3D).albedo_texture != null)
+	var muro := StaticBody3D.new()
+	muro.collision_layer = Strati.OSTACOLO
+	var forma_muro := CollisionShape3D.new()
+	var cubo := BoxShape3D.new()
+	cubo.size = Vector3(8, 6, 0.2)
+	forma_muro.shape = cubo
+	muro.add_child(forma_muro)
+	giocatore.get_parent().add_child(muro)
+	muro.global_transform = Transform3D(giocatore.global_basis, giocatore.global_position - giocatore.global_basis.z * 1.2)
+	await _aspetta(0.4)
+	var camera := giocatore.camera()
+	var distanza := camera.global_position.distance_to(punto.global_position)
+	var largo := (punto.mesh as QuadMesh).size.y * punto.global_basis.y.length() / (2.0 * distanza * tan(deg_to_rad(camera.fov) * 0.5))
+	_conta("(la premessa: il muro è vicino, e il punto si vede)", punto.visible and distanza < 5.5, "%.1f m" % distanza)
+	_conta("contro un muro vicino resta un punto: il %.1f %% dello schermo" % (largo * 100.0), largo < 0.035)
+	muro.queue_free()
+	await process_frame
+
+
+## **Chi esce su una rampa ci si adagia** (critico, 27/12/2026): restava steso a mezz'aria, orizzontale, e sporgeva dal muretto.
+func _chi_cade_su_una_rampa(arena: Arena, scintille: Scintille, bots: Array) -> void:
+	var bot := bots[1] as Avversario
+	var caduto := (scintille.get("_caduti") as Dictionary)[bot.personaggio] as Caduto
+	var ossa: Skeleton3D = (caduto.get("_corpo") as Umano).get("_scheletro")
+	var spazio := arena.get_world_3d().direct_space_state
+	var alti := PackedStringArray()
+	var massimo := 0.0
+	var provate := 0
+	for r: Dictionary in (arena.pianta()["rampe"] as Array).slice(0, 4):
+		var da := Vector3(float(r["da"][0]), float(r["quota_da"]), float(r["da"][1]))
+		var a := Vector3(float(r["a"][0]), float(r["quota_a"]), float(r["a"][1]))
+		var mezzo := da.lerp(a, 0.5)
+		var giu := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(mezzo + Vector3(0, 1, 0), mezzo + Vector3(0, -2, 0), Strati.SOLIDO))
+		if giu.is_empty() or (giu["normal"] as Vector3).y > 0.985:
+			continue
+		for giro: float in [0.0, 90.0, 200.0]:
+			provate += 1
+			var prima := bot.global_transform
+			bot.global_position = giu["position"]
+			bot.rotation.y = deg_to_rad(giro)
+			Scintille.uscita(bot.corpo())
+			bot.global_transform = prima
+			await _aspetta(0.85)
+			for osso: String in ["head", "pelvis", "foot_l", "foot_r"]:
+				var dove := (ossa.global_transform * ossa.get_bone_global_pose(ossa.find_bone(osso))).origin
+				var sotto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(dove + Vector3(0, 0.5, 0), dove + Vector3(0, -9, 0), Strati.SOLIDO))
+				var alto := dove.y - (sotto["position"] as Vector3).y if not sotto.is_empty() else 9.0
+				massimo = maxf(massimo, alto)
+				if alto > 0.55:
+					alti.append("%s a %.2f m" % [osso, alto])
+			await _aspetta(0.35)
+	_conta("chi esce su una rampa resta per terra, non a mezz'aria (%d cadute, al massimo a %.2f m)" % [provate, massimo], provate >= 6 and alti.is_empty(), ", ".join(alti))
 
 
 ## **I quattro potenziamenti nuovi** (tappa 11, blocco B): ognuno si prende passandoci

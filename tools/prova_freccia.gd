@@ -5,6 +5,8 @@ extends SceneTree
 ## sono i muri. Quando la freccia non c'è, la meta è davanti e si vede: le va addosso.
 ## - in GARA, da solo: sette bandiere su sette;
 ## - nella PALLA, con una palla in mano: alla porta, da ogni ricomparsa;
+## - nella PALLA, **fermi alla partenza con gli altri che giocano** (27/12/2026): in dieci secondi la palla indicata cambia in
+##   media una volta sola, perché l'ha presa un altro, e mai per una poco più comoda;
 ## - sulle mappe dove GARA e PALLA non si giocano: da ogni ricomparsa a un'altra, con la stessa freccia.
 ## E mai fermo contro un muro per più di mezzo secondo. In fondo: quanto costa il calcolo, e quanto gira la freccia.
 ##
@@ -63,6 +65,7 @@ func _lavora() -> void:
 		await _la_gara()
 	if Mappe.ci_si_gioca(Arena.mappa, Modalita.PALLA):
 		await _la_palla()
+		await _fermi_alla_partenza()
 		await _fuori_dalla_porta()
 	else:
 		await _da_un_posto_all_altro()
@@ -134,6 +137,69 @@ func _la_palla() -> void:
 	_conta("PALLA: da ognuna delle %d ricomparse la freccia porta alla porta" % posti.size(), perse.is_empty(), "; ".join(perse))
 
 
+func _fermi_alla_partenza() -> void:
+	const GIRI := 12
+	var cambi := 0
+	var peggio := 0
+	var per_poco := PackedStringArray()
+	var senza := 0.0
+	for g in GIRI:
+		seed(1000 + g)
+		# Il conto alla rovescia intero: le palle escono dai cannoni e gli altri entrano mentre passa.
+		await _parti(Modalita.PALLA, false, Arena.CONTO_INIZIALE)
+		var suoi := 0
+		var prima: Palla = null
+		# Quando la freccia la lascia, se è ancora lì: presa da un altro, poi può anche tornare libera.
+		var c_era := false
+		var persa := false
+		var passati := 0.0
+		while passati < 10.0:
+			passati += root.get_process_delta_time()
+			await process_frame
+			if float(_arena.get("_fuori")) > 0.0:
+				prima = null
+				continue
+			var ora := _arena.guida().palla
+			senza += root.get_process_delta_time() if ora == null and _arena.guida().cosa == "" else 0.0
+			if ora == prima and prima != null:
+				persa = false
+				continue
+			if not persa:
+				persa = true
+				c_era = prima != null and prima.libera() and prima.lanciata_da == null
+			if ora == null:
+				continue
+			if prima != null:
+				suoi += 1
+				_dici("giro %d, %.1f s: dalla %d alla %d%s" % [g, passati, prima.indice, ora.indice, "" if c_era else ", presa"])
+				# Lasciata lì, libera e ferma: solo per una molto più comoda, o se non ci si arriva.
+				if c_era:
+					if _metri_fino_a(prima) - _metri_fino_a(ora) < 24.0:
+						per_poco.append("giro %d a %.1f s: dalla %d in %s (%.0f m) alla %d in %s (%.0f m)" % [g, passati, prima.indice,
+								prima.global_position.snappedf(0.1), _metri_fino_a(prima), ora.indice, ora.global_position.snappedf(0.1), _metri_fino_a(ora)])
+			prima = ora
+			persa = false
+		cambi += suoi
+		peggio = maxi(peggio, suoi)
+	_conta("PALLA: fermi alla partenza, in dieci secondi la freccia cambia palla in media una volta (%.1f, al massimo %d)" % [
+			float(cambi) / GIRI, peggio], float(cambi) / GIRI <= 2.0 and peggio <= 4)
+	_conta("e mai per una poco più comoda", per_poco.is_empty(), "; ".join(per_poco))
+	_conta("e intanto resta senza freccia per poco (%.1f s ogni dieci)" % (senza / GIRI), senza / GIRI < 2.0)
+	_arena.comandi().set("_movimento", Vector2.ZERO)
+
+
+## La strada fino a una palla, camminando; quella a cui non si arriva è lontanissima.
+func _metri_fino_a(p: Palla) -> float:
+	var punti := Strada.da_a(_arena, _tu.global_position, p.global_position)
+	var metri := 0.0
+	for i in range(1, punti.size()):
+		metri += punti[i - 1].distance_to(punti[i])
+	if punti.size() < 2:
+		return 100.0
+	var li := p.global_position - punti[punti.size() - 1]
+	return metri + (0.0 if Vector2(li.x, li.z).length() < Palle.RAGGIO_PRESA and li.y < Palle.ALTEZZA_PRESA else 100.0)
+
+
 ## **Dopo il gol si esce dalla porta** (26/12/2026): la rete di cammino è cotta senza le porte, che ci sono solo nella PALLA, e la
 ## freccia mandava contro il fianco chi ci era appena entrato (pilota, partita filmata). Da dentro la porta e da davanti ai
 ## pali, verso otto punti intorno, dietro alla porta compresi.
@@ -197,15 +263,16 @@ func _da_un_posto_all_altro() -> void:
 
 # ------------------------------------------------------------------ chi segue la freccia
 
-func _parti(modo: int) -> void:
+func _parti(modo: int, da_solo := true, conto := 0.05) -> void:
 	_arena.imposta_modalita(modo)
 	_arena.rigioca()
-	_arena.set("_conto", 0.05)
+	_arena.set("_conto", conto)
 	while _arena.avversari().size() < 5 or _arena.conto_alla_rovescia() > 0.0:
 		await process_frame
-	for chi in _arena.avversari():
-		chi.process_mode = Node.PROCESS_MODE_DISABLED
-		chi.global_position = Vector3(0, -80, 0)
+	if da_solo:
+		for chi in _arena.avversari():
+			chi.process_mode = Node.PROCESS_MODE_DISABLED
+			chi.global_position = Vector3(0, -80, 0)
 	await process_frame
 
 

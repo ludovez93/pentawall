@@ -13,6 +13,8 @@ extends Node
 ##
 ## **Si parte da uno** (26/12/2026): con la luce cotta l'iPhone tiene 58-60 fotogrammi a nitidezza piena,
 ## tre minuti filati sull'ALTA (sonda, `?scala=1`). Se una mappa pesa di piu' si scende da soli, come sotto.
+## **Una mappa può partire da una nitidezza sua** (`Mappe`, «nitidezza», 27/12/2026): il castello costa alla scheda 1,4 volte il paese, che
+## sull'iPhone ne tiene 52. E al secondo gradino perso calano anche i suoi dettagli (`AltoLivello.alleggerisci`).
 ## Prima si partiva da 0,65 (04/10/2026): a tre quarti, con i materiali veri della
 ## tappa 8, il telefono faceva 21-27 fotogrammi nei tratti pesanti, a 0,65 28-33.
 ##
@@ -55,6 +57,9 @@ const ATTESA := 3.0
 
 var _attesa := ATTESA
 var _ferma := false
+## Quanti gradini si sono persi in questa partita, e quando si tocca il resto.
+var _scesi := 0
+const GRADINI_PRIMA_DEI_DETTAGLI := 2
 var _giro_preferenze := -1
 var _qualita := ""
 var _ultimo := 0
@@ -83,11 +88,12 @@ static func regola(viewport: Viewport) -> void:
 
 
 ## La scala da cui parte la scena: quella chiesta dall'indirizzo, fra la minima e uno, quella scelta
-## nelle impostazioni («leggera»), o quella del telefono.
+## nelle impostazioni («leggera»), o quella del telefono. Mai più di quella della mappa: vale anche per chi ha scelto «alta».
 static func scala_di_partenza() -> float:
 	if scala_chiesta > 0.0:
 		return clampf(scala_chiesta, SCALA_MINIMA, 1.0)
-	return SCALA_LEGGERA if String(Preferenze.leggi("qualita")) == "leggera" else SCALA_TELEFONO
+	return minf(SCALA_LEGGERA if String(Preferenze.leggi("qualita")) == "leggera" else SCALA_TELEFONO,
+			float(Mappe.dati(Arena.mappa).get("nitidezza", SCALA_TELEFONO)))
 
 
 ## La scala in uso, per la riga della sonda.
@@ -130,6 +136,9 @@ func _process(delta: float) -> void:
 	_segui_la_scelta()
 	# Scende da sola solo in «automatica»: chi ha scelto la qualità se la tiene.
 	if _ferma or not Giocatore.a_pollice() or String(Preferenze.leggi("qualita")) != "automatica":
+		return
+	# Nell'esportazione di prova la scala chiesta resta quella: è una misura.
+	if scala_chiesta > 0.0 and OS.has_feature("banco"):
 		return
 	var adesso := Time.get_ticks_usec()
 	var ms := float(adesso - _ultimo) / 1000.0
@@ -185,6 +194,9 @@ func _decidi(al_secondo: float, lavoro_ms: float, peggiore_ms := 0.0) -> void:
 	var viewport := get_viewport()
 	viewport.scaling_3d_scale = maxf(viewport.scaling_3d_scale - GRADINO, SCALA_MINIMA)
 	_ferma = viewport.scaling_3d_scale <= SCALA_MINIMA + 0.001
+	_scesi += 1
+	if _scesi == GRADINI_PRIMA_DEI_DETTAGLI:
+		AltoLivello.alleggerisci()
 
 
 ## Se è arrivata in fondo: serve al collaudo.

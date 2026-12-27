@@ -55,19 +55,24 @@ static func quieto(tasto: Control, u: float, nome: String, giu: bool, quota := 0
 	if quota > 0.0:
 		p.anello(c, c, r, Visiera.BIANCO, 2.5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - quota))
 		p.alfa = 0.45
+	segno(p, nome, c, c, k)
+	p.posa()
+
+
+## Il disegno di un tasto e basta, col centro in `cx`, `cy`: lo mostra anche il consiglio che ne parla (`QuadroVisiera`).
+static func segno(p: Penna, nome: String, cx: float, cy: float, k: float, colore := Visiera.BIANCO) -> void:
 	if nome == "SALTA":
 		for y in [1.0, 10.0]:
-			p.linea(PackedVector2Array([p.punto(c - 9 * k, c + y * k), p.punto(c, c + (y - 9) * k),
-					p.punto(c + 9 * k, c + y * k)]), Visiera.BIANCO, 3.4 * k)
+			p.linea(PackedVector2Array([p.punto(cx - 9 * k, cy + y * k), p.punto(cx, cy + (y - 9) * k),
+					p.punto(cx + 9 * k, cy + y * k)]), colore, 3.4 * k)
 	else:
 		# Chi salta di lato: il posto di prima, tratteggiato, tre righe di vento e il corpo.
 		for i in 5:
-			p.anello(c - 11 * k, c, 5 * k, Visiera.BIANCO, 2.0 * k, TAU * i / 5.0, TAU * (i + 0.55) / 5.0)
+			p.anello(cx - 11 * k, cy, 5 * k, colore, 2.0 * k, TAU * i / 5.0, TAU * (i + 0.55) / 5.0)
 		for riga in [[-3.0, 2.0, -4.0], [-4.0, 3.0, 0.0], [-3.0, 2.0, 4.0]]:
-			p.linea(PackedVector2Array([p.punto(c + riga[0] * k, c + riga[2] * k), p.punto(c + riga[1] * k, c + riga[2] * k)]),
-					Visiera.BIANCO, 2.4 * k)
-		p.tondo(c + 11 * k, c, 6 * k, Visiera.BIANCO)
-	p.posa()
+			p.linea(PackedVector2Array([p.punto(cx + riga[0] * k, cy + riga[2] * k), p.punto(cx + riga[1] * k, cy + riga[2] * k)]),
+					colore, 2.4 * k)
+		p.tondo(cx + 11 * k, cy, 6 * k, colore)
 
 
 ## Il fuoco: vuoto con l'anello d'oro; tenendo premuto si riempie dal basso (`carica`), e il dardo parte quando

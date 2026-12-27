@@ -1,0 +1,9292 @@
+{
+ "nome": "mappa_castello",
+ "titolo": "PENTAWALL - IL CORTILE DEL CASTELLO",
+ "nota": "Generata da fai_castello.py insieme alla scena: solidi e forme escono dallo stesso elenco. Porte e cannoni come in scripts/palle.gd.",
+ "aperta": true,
+ "vestito": "paese",
+ "misura": {
+  "larghezza": 94.0,
+  "profondita": 77.5,
+  "quote": [
+   0,
+   3.6,
+   5,
+   9
+  ]
+ },
+ "posti": [
+  {
+   "nome": "LIZZA",
+   "colore": "#8DB255",
+   "quota": 0,
+   "segno": "lo steccato della giostra",
+   "luce": "sole del mattino",
+   "etichetta": [
+    0.0,
+    2.0
+   ],
+   "poligono": [
+    [
+     -24.0,
+     -4.0
+    ],
+    [
+     -6.0,
+     -4.0
+    ],
+    [
+     -6.0,
+     -20.4
+    ],
+    [
+     13.0,
+     -20.4
+    ],
+    [
+     13.0,
+     -6.0
+    ],
+    [
+     21.0,
+     -6.0
+    ],
+    [
+     21.0,
+     36.0
+    ],
+    [
+     -16.4,
+     36.0
+    ],
+    [
+     -16.4,
+     40.0
+    ],
+    [
+     -33.2,
+     40.0
+    ],
+    [
+     -33.2,
+     36.0
+    ],
+    [
+     -43.0,
+     36.0
+    ],
+    [
+     -43.0,
+     14.0
+    ],
+    [
+     -24.0,
+     14.0
+    ]
+   ]
+  },
+  {
+   "nome": "PONTE",
+   "colore": "#D9A441",
+   "quota": 0,
+   "segno": "le due torri tonde",
+   "luce": "sole del mattino",
+   "etichetta": [
+    -30.0,
+    4.0
+   ],
+   "poligono": [
+    [
+     -43.0,
+     -10.0
+    ],
+    [
+     -24.0,
+     -10.0
+    ],
+    [
+     -24.0,
+     14.0
+    ],
+    [
+     -43.0,
+     14.0
+    ]
+   ]
+  },
+  {
+   "nome": "MASTIO",
+   "colore": "#C9675A",
+   "quota": 0,
+   "segno": "il torrione",
+   "luce": "sole del mattino",
+   "etichetta": [
+    28.0,
+    -11.0
+   ],
+   "poligono": [
+    [
+     13.0,
+     -34.0
+    ],
+    [
+     18.0,
+     -34.0
+    ],
+    [
+     18.0,
+     -26.0
+    ],
+    [
+     32.0,
+     -26.0
+    ],
+    [
+     32.0,
+     -34.0
+    ],
+    [
+     47.0,
+     -34.0
+    ],
+    [
+     47.0,
+     -21.0
+    ],
+    [
+     43.0,
+     -21.0
+    ],
+    [
+     43.0,
+     -6.0
+    ],
+    [
+     13.0,
+     -6.0
+    ]
+   ]
+  },
+  {
+   "nome": "RONDA",
+   "colore": "#8E9BB3",
+   "quota": 5,
+   "segno": "i merli",
+   "luce": "sole del mattino",
+   "etichetta": [
+    0.0,
+    38.0
+   ],
+   "poligono": [
+    [
+     13.0,
+     -34.0
+    ],
+    [
+     13.0,
+     -30.0
+    ],
+    [
+     -9.735,
+     -30.0
+    ],
+    [
+     -21.735,
+     -10.0
+    ],
+    [
+     -21.75,
+     -7.0
+    ],
+    [
+     -26.3,
+     -7.0
+    ],
+    [
+     -26.3,
+     -10.0
+    ],
+    [
+     -37.0,
+     -10.0
+    ],
+    [
+     -37.0,
+     -3.2
+    ],
+    [
+     -40.0,
+     -3.2
+    ],
+    [
+     -40.0,
+     0.3
+    ],
+    [
+     -37.9,
+     0.3
+    ],
+    [
+     -37.9,
+     7.7
+    ],
+    [
+     -40.0,
+     7.7
+    ],
+    [
+     -40.0,
+     14.8
+    ],
+    [
+     -43.0,
+     14.8
+    ],
+    [
+     -43.0,
+     27.8
+    ],
+    [
+     -34.8,
+     27.8
+    ],
+    [
+     -34.8,
+     36.0
+    ],
+    [
+     25.2,
+     36.0
+    ],
+    [
+     25.2,
+     33.0
+    ],
+    [
+     34.8,
+     33.0
+    ],
+    [
+     34.8,
+     27.8
+    ],
+    [
+     43.0,
+     27.8
+    ],
+    [
+     43.0,
+     -21.0
+    ],
+    [
+     47.0,
+     -21.0
+    ],
+    [
+     47.0,
+     40.0
+    ],
+    [
+     -47.0,
+     40.0
+    ],
+    [
+     -47.0,
+     -14.0
+    ],
+    [
+     -24.0,
+     -14.0
+    ],
+    [
+     -12.0,
+     -34.0
+    ]
+   ]
+  },
+  {
+   "nome": "GIARDINO",
+   "colore": "#4F9A6B",
+   "quota": 0,
+   "segno": "il tiglio",
+   "luce": "sole del mattino",
+   "etichetta": [
+    -13.0,
+    -8.0
+   ],
+   "poligono": [
+    [
+     -24.0,
+     -4.0
+    ],
+    [
+     -6.0,
+     -4.0
+    ],
+    [
+     -6.0,
+     -20.4
+    ],
+    [
+     -15.495,
+     -20.4
+    ],
+    [
+     -21.735,
+     -10.0
+    ],
+    [
+     -24.0,
+     -10.0
+    ]
+   ]
+  },
+  {
+   "nome": "SCUDERIE",
+   "colore": "#B07A4A",
+   "quota": 0,
+   "segno": "il tetto d'ardesia",
+   "luce": "sole del mattino",
+   "etichetta": [
+    0.0,
+    -22.6
+   ],
+   "poligono": [
+    [
+     -15.495,
+     -20.4
+    ],
+    [
+     13.0,
+     -20.4
+    ],
+    [
+     13.0,
+     -30.0
+    ],
+    [
+     10.2,
+     -30.0
+    ],
+    [
+     10.2,
+     -34.0
+    ],
+    [
+     -7.6,
+     -34.0
+    ],
+    [
+     -7.6,
+     -30.0
+    ],
+    [
+     -9.735,
+     -30.0
+    ]
+   ]
+  },
+  {
+   "nome": "CAPPELLA",
+   "colore": "#9A86B8",
+   "quota": 0,
+   "segno": "l'arco rotto",
+   "luce": "sole del mattino",
+   "etichetta": [
+    32.0,
+    4.0
+   ],
+   "poligono": [
+    [
+     21.0,
+     -6.0
+    ],
+    [
+     43.0,
+     -6.0
+    ],
+    [
+     43.0,
+     -14.4
+    ],
+    [
+     47.0,
+     -14.4
+    ],
+    [
+     47.0,
+     6.2
+    ],
+    [
+     43.0,
+     6.2
+    ],
+    [
+     43.0,
+     36.0
+    ],
+    [
+     21.0,
+     36.0
+    ]
+   ]
+  }
+ ],
+ "zone": [
+  {
+   "nome": "il piazzale del ponte",
+   "posto": "PONTE",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -43.0,
+     -10.0
+    ],
+    [
+     -24.0,
+     -10.0
+    ],
+    [
+     -24.0,
+     14.0
+    ],
+    [
+     -43.0,
+     14.0
+    ]
+   ],
+   "tinta": "ponte"
+  },
+  {
+   "nome": "la lizza",
+   "posto": "LIZZA",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -24.0,
+     -4.0
+    ],
+    [
+     21.0,
+     -4.0
+    ],
+    [
+     21.0,
+     36.0
+    ],
+    [
+     -24.0,
+     36.0
+    ]
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la lizza, i padiglioni",
+   "posto": "LIZZA",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -43.0,
+     14.0
+    ],
+    [
+     -24.0,
+     14.0
+    ],
+    [
+     -24.0,
+     36.0
+    ],
+    [
+     -43.0,
+     36.0
+    ]
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la lizza, a tramontana",
+   "posto": "LIZZA",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -6.0,
+     -20.4
+    ],
+    [
+     13.0,
+     -20.4
+    ],
+    [
+     13.0,
+     -4.0
+    ],
+    [
+     -6.0,
+     -4.0
+    ]
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il giardino",
+   "posto": "GIARDINO",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -24.0,
+     -4.0
+    ],
+    [
+     -6.0,
+     -4.0
+    ],
+    [
+     -6.0,
+     -20.4
+    ],
+    [
+     -15.495,
+     -20.4
+    ],
+    [
+     -21.735,
+     -10.0
+    ],
+    [
+     -24.0,
+     -10.0
+    ]
+   ],
+   "tinta": "giardino"
+  },
+  {
+   "nome": "le scuderie",
+   "posto": "SCUDERIE",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -15.495,
+     -20.4
+    ],
+    [
+     13.0,
+     -20.4
+    ],
+    [
+     13.0,
+     -30.0
+    ],
+    [
+     -9.735,
+     -30.0
+    ]
+   ],
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "il piazzale del mastio",
+   "posto": "MASTIO",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     13.0,
+     -21.0
+    ],
+    [
+     43.0,
+     -21.0
+    ],
+    [
+     43.0,
+     -6.0
+    ],
+    [
+     13.0,
+     -6.0
+    ]
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il piazzale del mastio, a ponente",
+   "posto": "LIZZA",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     13.0,
+     -6.0
+    ],
+    [
+     21.0,
+     -6.0
+    ],
+    [
+     21.0,
+     -4.0
+    ],
+    [
+     13.0,
+     -4.0
+    ]
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la cappella",
+   "posto": "CAPPELLA",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     21.0,
+     -6.0
+    ],
+    [
+     43.0,
+     -6.0
+    ],
+    [
+     43.0,
+     36.0
+    ],
+    [
+     21.0,
+     36.0
+    ]
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "il passaggio sotto il mastio",
+   "posto": "MASTIO",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     13.0,
+     -26.0
+    ],
+    [
+     43.0,
+     -26.0
+    ],
+    [
+     43.0,
+     -21.0
+    ],
+    [
+     13.0,
+     -21.0
+    ]
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la ronda, ponente",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -47.0,
+     -14.0
+    ],
+    [
+     -43.0,
+     -14.0
+    ],
+    [
+     -43.0,
+     40.0
+    ],
+    [
+     -47.0,
+     40.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, la cortina del ponte",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -43.0,
+     -14.0
+    ],
+    [
+     -24.0,
+     -14.0
+    ],
+    [
+     -21.735,
+     -10.0
+    ],
+    [
+     -43.0,
+     -10.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, la cortina di traverso",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -24.0,
+     -14.0
+    ],
+    [
+     -12.0,
+     -34.0
+    ],
+    [
+     -9.735,
+     -30.0
+    ],
+    [
+     -21.735,
+     -10.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, tramontana",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -12.0,
+     -34.0
+    ],
+    [
+     -7.6,
+     -34.0
+    ],
+    [
+     -7.6,
+     -30.0
+    ],
+    [
+     -9.735,
+     -30.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, levante",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     43.0,
+     -18.2
+    ],
+    [
+     47.0,
+     -18.2
+    ],
+    [
+     47.0,
+     -14.4
+    ],
+    [
+     43.0,
+     -14.4
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, levante",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     43.0,
+     6.2
+    ],
+    [
+     47.0,
+     6.2
+    ],
+    [
+     47.0,
+     40.0
+    ],
+    [
+     43.0,
+     40.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, mezzogiorno",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -43.0,
+     36.0
+    ],
+    [
+     -33.2,
+     36.0
+    ],
+    [
+     -33.2,
+     40.0
+    ],
+    [
+     -43.0,
+     40.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, mezzogiorno",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -16.4,
+     36.0
+    ],
+    [
+     43.0,
+     36.0
+    ],
+    [
+     43.0,
+     40.0
+    ],
+    [
+     -16.4,
+     40.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, il bastione",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -43.0,
+     -10.0
+    ],
+    [
+     -37.0,
+     -10.0
+    ],
+    [
+     -37.0,
+     -3.2
+    ],
+    [
+     -43.0,
+     -3.2
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, il bastione",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -43.0,
+     -3.2
+    ],
+    [
+     -40.0,
+     -3.2
+    ],
+    [
+     -40.0,
+     0.4
+    ],
+    [
+     -43.0,
+     0.4
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, dietro la torre",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -43.0,
+     7.6
+    ],
+    [
+     -40.0,
+     7.6
+    ],
+    [
+     -40.0,
+     14.8
+    ],
+    [
+     -43.0,
+     14.8
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, tramontana",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": 4.6,
+   "poligono": [
+    [
+     -7.6,
+     -34.0
+    ],
+    [
+     10.2,
+     -34.0
+    ],
+    [
+     10.2,
+     -30.0
+    ],
+    [
+     -7.6,
+     -30.0
+    ]
+   ],
+   "sospesa": true,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la casamatta di tramontana",
+   "posto": "SCUDERIE",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -7.6,
+     -34.0
+    ],
+    [
+     10.2,
+     -34.0
+    ],
+    [
+     10.2,
+     -30.0
+    ],
+    [
+     -7.6,
+     -30.0
+    ]
+   ],
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "la ronda, levante",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": 4.6,
+   "poligono": [
+    [
+     43.0,
+     -14.4
+    ],
+    [
+     47.0,
+     -14.4
+    ],
+    [
+     47.0,
+     6.2
+    ],
+    [
+     43.0,
+     6.2
+    ]
+   ],
+   "sospesa": true,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la casamatta di levante",
+   "posto": "CAPPELLA",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     43.0,
+     -14.4
+    ],
+    [
+     47.0,
+     -14.4
+    ],
+    [
+     47.0,
+     6.2
+    ],
+    [
+     43.0,
+     6.2
+    ]
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la ronda, mezzogiorno",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": 4.6,
+   "poligono": [
+    [
+     -33.2,
+     36.0
+    ],
+    [
+     -16.4,
+     36.0
+    ],
+    [
+     -16.4,
+     40.0
+    ],
+    [
+     -33.2,
+     40.0
+    ]
+   ],
+   "sospesa": true,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la casamatta di mezzogiorno",
+   "posto": "LIZZA",
+   "quota": 0.0,
+   "base": -0.6,
+   "poligono": [
+    [
+     -33.2,
+     36.0
+    ],
+    [
+     -16.4,
+     36.0
+    ],
+    [
+     -16.4,
+     40.0
+    ],
+    [
+     -33.2,
+     40.0
+    ]
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la terrazza sopra la porta",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": 4.4,
+   "poligono": [
+    [
+     -43.0,
+     0.3
+    ],
+    [
+     -37.9,
+     0.3
+    ],
+    [
+     -37.9,
+     7.7
+    ],
+    [
+     -43.0,
+     7.7
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala del ponte, in cima",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -26.3,
+     -10.0
+    ],
+    [
+     -21.735,
+     -10.0
+    ],
+    [
+     -21.735,
+     -7.0
+    ],
+    [
+     -26.3,
+     -7.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la terrazza del mastio",
+   "posto": "MASTIO",
+   "quota": 3.6,
+   "base": 3.42,
+   "poligono": [
+    [
+     13.0,
+     -26.0
+    ],
+    [
+     43.0,
+     -26.0
+    ],
+    [
+     43.0,
+     -21.0
+    ],
+    [
+     13.0,
+     -21.0
+    ]
+   ],
+   "sospesa": true,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la terrazza del mastio, a ponente",
+   "posto": "MASTIO",
+   "quota": 3.6,
+   "base": -0.3,
+   "poligono": [
+    [
+     13.0,
+     -34.0
+    ],
+    [
+     18.0,
+     -34.0
+    ],
+    [
+     18.0,
+     -26.0
+    ],
+    [
+     13.0,
+     -26.0
+    ]
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la terrazza del mastio, a levante",
+   "posto": "MASTIO",
+   "quota": 3.6,
+   "base": -0.3,
+   "poligono": [
+    [
+     32.0,
+     -34.0
+    ],
+    [
+     47.0,
+     -34.0
+    ],
+    [
+     47.0,
+     -26.0
+    ],
+    [
+     32.0,
+     -26.0
+    ]
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la terrazza del mastio, verso la ronda",
+   "posto": "MASTIO",
+   "quota": 3.6,
+   "base": -0.3,
+   "poligono": [
+    [
+     43.0,
+     -26.0
+    ],
+    [
+     47.0,
+     -26.0
+    ],
+    [
+     47.0,
+     -21.0
+    ],
+    [
+     43.0,
+     -21.0
+    ]
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la gronda delle scuderie",
+   "posto": "SCUDERIE",
+   "quota": 3.72,
+   "base": 3.54,
+   "poligono": [
+    [
+     -12.3,
+     -21.8
+    ],
+    [
+     13.0,
+     -21.8
+    ],
+    [
+     13.0,
+     -20.4
+    ],
+    [
+     -12.3,
+     -20.4
+    ]
+   ],
+   "sospesa": true,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "la torre del vento, la cima",
+   "posto": "RONDA",
+   "quota": 9.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     43.2,
+     32.0
+    ],
+    [
+     42.994,
+     33.298
+    ],
+    [
+     42.398,
+     34.469
+    ],
+    [
+     41.469,
+     35.398
+    ],
+    [
+     40.298,
+     35.994
+    ],
+    [
+     39.0,
+     36.2
+    ],
+    [
+     37.702,
+     35.994
+    ],
+    [
+     36.531,
+     35.398
+    ],
+    [
+     35.602,
+     34.469
+    ],
+    [
+     35.006,
+     33.298
+    ],
+    [
+     34.8,
+     32.0
+    ],
+    [
+     35.006,
+     30.702
+    ],
+    [
+     35.602,
+     29.531
+    ],
+    [
+     36.531,
+     28.602
+    ],
+    [
+     37.702,
+     28.006
+    ],
+    [
+     39.0,
+     27.8
+    ],
+    [
+     40.298,
+     28.006
+    ],
+    [
+     41.469,
+     28.602
+    ],
+    [
+     42.398,
+     29.531
+    ],
+    [
+     42.994,
+     30.702
+    ]
+   ],
+   "tondo": [
+    39.0,
+    32.0,
+    4.2
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, il piede della torre del vento",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     40.5,
+     28.1
+    ],
+    [
+     43.0,
+     28.1
+    ],
+    [
+     43.0,
+     36.0
+    ],
+    [
+     40.5,
+     36.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, il piede della torre del vento",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     35.1,
+     33.5
+    ],
+    [
+     40.5,
+     33.5
+    ],
+    [
+     40.5,
+     36.0
+    ],
+    [
+     35.1,
+     36.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala di mezzogiorno, in cima",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     25.2,
+     33.0
+    ],
+    [
+     29.0,
+     33.0
+    ],
+    [
+     29.0,
+     36.0
+    ],
+    [
+     25.2,
+     36.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la guardiola",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -34.8,
+     32.0
+    ],
+    [
+     -35.006,
+     33.298
+    ],
+    [
+     -35.602,
+     34.469
+    ],
+    [
+     -36.531,
+     35.398
+    ],
+    [
+     -37.702,
+     35.994
+    ],
+    [
+     -39.0,
+     36.2
+    ],
+    [
+     -40.298,
+     35.994
+    ],
+    [
+     -41.469,
+     35.398
+    ],
+    [
+     -42.398,
+     34.469
+    ],
+    [
+     -42.994,
+     33.298
+    ],
+    [
+     -43.2,
+     32.0
+    ],
+    [
+     -42.994,
+     30.702
+    ],
+    [
+     -42.398,
+     29.531
+    ],
+    [
+     -41.469,
+     28.602
+    ],
+    [
+     -40.298,
+     28.006
+    ],
+    [
+     -39.0,
+     27.8
+    ],
+    [
+     -37.702,
+     28.006
+    ],
+    [
+     -36.531,
+     28.602
+    ],
+    [
+     -35.602,
+     29.531
+    ],
+    [
+     -35.006,
+     30.702
+    ]
+   ],
+   "tondo": [
+    -39.0,
+    32.0,
+    4.2
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, il piede della guardiola",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -43.0,
+     28.6
+    ],
+    [
+     -40.5,
+     28.6
+    ],
+    [
+     -40.5,
+     36.0
+    ],
+    [
+     -43.0,
+     36.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la ronda, il piede della guardiola",
+   "posto": "RONDA",
+   "quota": 5.0,
+   "base": -0.3,
+   "poligono": [
+    [
+     -40.5,
+     33.5
+    ],
+    [
+     -35.1,
+     33.5
+    ],
+    [
+     -35.1,
+     36.0
+    ],
+    [
+     -40.5,
+     36.0
+    ]
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la tribuna",
+   "posto": "LIZZA",
+   "quota": 1.2,
+   "base": -0.3,
+   "poligono": [
+    [
+     -13.0,
+     30.9
+    ],
+    [
+     8.0,
+     30.9
+    ],
+    [
+     8.0,
+     36.0
+    ],
+    [
+     -13.0,
+     36.0
+    ]
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il palco dei giudici",
+   "posto": "LIZZA",
+   "quota": 0.9,
+   "base": -0.3,
+   "poligono": [
+    [
+     -0.5,
+     3.6
+    ],
+    [
+     5.9,
+     3.6
+    ],
+    [
+     5.9,
+     6.6
+    ],
+    [
+     -0.5,
+     6.6
+    ]
+   ],
+   "tinta": "lizza"
+  }
+ ],
+ "rampe": [
+  {
+   "nome": "la scala fra ronda e mastio, a ponente",
+   "posto": "MASTIO",
+   "da": [
+    13,
+    -32.0
+   ],
+   "a": [
+    10.2,
+    -32.0
+   ],
+   "larghezza": 4.0,
+   "quota_da": 3.6,
+   "quota_a": 5.0,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scala fra ronda e mastio, a levante",
+   "posto": "MASTIO",
+   "da": [
+    45.0,
+    -21
+   ],
+   "a": [
+    45.0,
+    -18.2
+   ],
+   "larghezza": 4.0,
+   "quota_da": 3.6,
+   "quota_a": 5.0,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scala del ponte",
+   "posto": "PONTE",
+   "da": [
+    -35.4,
+    -8.5
+   ],
+   "a": [
+    -26.3,
+    -8.5
+   ],
+   "larghezza": 3.0,
+   "quota_da": 0,
+   "quota_a": 5.0,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "la scalinata del mastio",
+   "posto": "MASTIO",
+   "da": [
+    25.0,
+    -15.6
+   ],
+   "a": [
+    25.0,
+    -21
+   ],
+   "larghezza": 12.0,
+   "quota_da": 0,
+   "quota_a": 3.6,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il tetto della loggia",
+   "posto": "CAPPELLA",
+   "da": [
+    37.4,
+    -4.1
+   ],
+   "a": [
+    43.0,
+    -4.1
+   ],
+   "larghezza": 20.6,
+   "quota_da": 3.75,
+   "quota_a": 5.0,
+   "piena": false,
+   "base": 3.57,
+   "gronda": true,
+   "spessore": 0.18,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "il tetto delle scuderie",
+   "posto": "SCUDERIE",
+   "da": [
+    1.632,
+    -30.0
+   ],
+   "a": [
+    1.632,
+    -21.8
+   ],
+   "larghezza": 22.735,
+   "quota_da": 5.0,
+   "quota_a": 3.72,
+   "piena": false,
+   "base": 3.54,
+   "gronda": true,
+   "spessore": 0.18,
+   "ci_si_va": true,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "il tetto delle scuderie, la punta",
+   "posto": "SCUDERIE",
+   "da": [
+    -11.018,
+    -25.0
+   ],
+   "a": [
+    -11.018,
+    -21.8
+   ],
+   "larghezza": 2.565,
+   "quota_da": 4.22,
+   "quota_a": 3.72,
+   "piena": false,
+   "base": 3.54,
+   "gronda": true,
+   "spessore": 0.18,
+   "ci_si_va": true,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "la scala di mezzogiorno",
+   "posto": "LIZZA",
+   "da": [
+    16.0,
+    34.5
+   ],
+   "a": [
+    25.2,
+    34.5
+   ],
+   "larghezza": 3.0,
+   "quota_da": 0,
+   "quota_a": 5.0,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la scala della torre",
+   "posto": "RONDA",
+   "da": [
+    29.0,
+    34.75
+   ],
+   "a": [
+    35.8,
+    34.75
+   ],
+   "larghezza": 2.4,
+   "quota_da": 5.0,
+   "quota_a": 9.0,
+   "piena": false,
+   "base": 4.7,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala di ponente",
+   "posto": "LIZZA",
+   "da": [
+    -41.5,
+    19.2
+   ],
+   "a": [
+    -41.5,
+    28.6
+   ],
+   "larghezza": 3.0,
+   "quota_da": 0,
+   "quota_a": 5.0,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, i gradini di ponente",
+   "posto": "LIZZA",
+   "da": [
+    -15.6,
+    33.6
+   ],
+   "a": [
+    -13.0,
+    33.6
+   ],
+   "larghezza": 4.6,
+   "quota_da": 0,
+   "quota_a": 1.2,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, i gradini di levante",
+   "posto": "LIZZA",
+   "da": [
+    10.6,
+    33.6
+   ],
+   "a": [
+    8.0,
+    33.6
+   ],
+   "larghezza": 4.6,
+   "quota_da": 0,
+   "quota_a": 1.2,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il telo della tribuna",
+   "posto": "LIZZA",
+   "da": [
+    -2.5,
+    30.4
+   ],
+   "a": [
+    -2.5,
+    36.0
+   ],
+   "larghezza": 22.0,
+   "quota_da": 4.75,
+   "quota_a": 6.0,
+   "piena": false,
+   "base": 4.69,
+   "gronda": true,
+   "spessore": 0.06,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tettoia dei carri",
+   "posto": "LIZZA",
+   "da": [
+    -24.8,
+    31.2
+   ],
+   "a": [
+    -24.8,
+    36.0
+   ],
+   "larghezza": 16.8,
+   "quota_da": 3.72,
+   "quota_a": 5.0,
+   "piena": false,
+   "base": 3.54,
+   "gronda": true,
+   "spessore": 0.18,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il palco dei giudici, i gradini",
+   "posto": "LIZZA",
+   "da": [
+    2.7,
+    8.8
+   ],
+   "a": [
+    2.7,
+    6.6
+   ],
+   "larghezza": 6.4,
+   "quota_da": 0,
+   "quota_a": 0.9,
+   "piena": true,
+   "base": -0.3,
+   "tinta": "lizza"
+  }
+ ],
+ "scivoli": [],
+ "muri": [
+  {
+   "nome": "dietro la torre, il muretto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -41.5,
+    13.6
+   ],
+   "misura": [
+    3.0,
+    2.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la casamatta, il muro di fuori",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    1.3,
+    -33.6
+   ],
+   "misura": [
+    17.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "la casamatta, il muro di fuori 2",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    46.6,
+    -4.1
+   ],
+   "misura": [
+    0.8,
+    20.6
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la casamatta, il muro di fuori 3",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -24.8,
+    39.6
+   ],
+   "misura": [
+    16.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "merli",
+   "posto": "RONDA",
+   "tipo": "merli",
+   "centro": [
+    -46.7,
+    13.0
+   ],
+   "misura": [
+    54.0,
+    0.6
+   ],
+   "quota": 5.0,
+   "alto": 1.95,
+   "giro": 90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "merli 2",
+   "posto": "RONDA",
+   "tipo": "merli",
+   "centro": [
+    -35.4,
+    -13.7
+   ],
+   "misura": [
+    23.2,
+    0.6
+   ],
+   "quota": 5.0,
+   "alto": 1.95,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "merli 3",
+   "posto": "RONDA",
+   "tipo": "merli",
+   "centro": [
+    -17.743,
+    -23.846
+   ],
+   "misura": [
+    23.524,
+    0.6
+   ],
+   "quota": 5.0,
+   "alto": 1.95,
+   "giro": 59.036,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "merli 4",
+   "posto": "RONDA",
+   "tipo": "merli",
+   "centro": [
+    0.5,
+    -33.7
+   ],
+   "misura": [
+    25.0,
+    0.6
+   ],
+   "quota": 5.0,
+   "alto": 1.95,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "merli 5",
+   "posto": "RONDA",
+   "tipo": "merli",
+   "centro": [
+    46.7,
+    9.5
+   ],
+   "misura": [
+    61.0,
+    0.6
+   ],
+   "quota": 5.0,
+   "alto": 1.95,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "merli 6",
+   "posto": "RONDA",
+   "tipo": "merli",
+   "centro": [
+    0.0,
+    39.7
+   ],
+   "misura": [
+    94.0,
+    0.6
+   ],
+   "quota": 5.0,
+   "alto": 1.95,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -43.2,
+    21.6
+   ],
+   "misura": [
+    13.6,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 2",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -31.6,
+    -10.2
+   ],
+   "misura": [
+    10.8,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 3",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -19.912,
+    -13.427
+   ],
+   "misura": [
+    7.753,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": 59.036,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 4",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -13.14,
+    -24.713
+   ],
+   "misura": [
+    12.57,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": 59.036,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 5",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -7.968,
+    -30.2
+   ],
+   "misura": [
+    3.535,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 6",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    5.6,
+    -30.2
+   ],
+   "misura": [
+    14.8,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 7",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    43.2,
+    -5.65
+   ],
+   "misura": [
+    25.1,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 8",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    43.2,
+    14.1
+   ],
+   "misura": [
+    8.4,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 9",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    43.2,
+    24.5
+   ],
+   "misura": [
+    7.2,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 10",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -11.9,
+    36.2
+   ],
+   "misura": [
+    46.4,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 11",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    19.65,
+    36.2
+   ],
+   "misura": [
+    11.5,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "ronda, parapetto 12",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    31.95,
+    36.2
+   ],
+   "misura": [
+    6.3,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "bastione, parapetto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -37.2,
+    -9.85
+   ],
+   "misura": [
+    0.3,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "bastione, parapetto 2",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -37.2,
+    -6.25
+   ],
+   "misura": [
+    1.7,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la torre del ponte, a tramontana",
+   "posto": "PONTE",
+   "tipo": "pilone",
+   "centro": [
+    -40.0,
+    -3.2
+   ],
+   "misura": [
+    7.2,
+    7.2
+   ],
+   "quota": -0.3,
+   "alto": 13.6,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "la torre del ponte, a mezzogiorno",
+   "posto": "PONTE",
+   "tipo": "pilone",
+   "centro": [
+    -40.0,
+    11.2
+   ],
+   "misura": [
+    7.2,
+    7.2
+   ],
+   "quota": -0.3,
+   "alto": 13.6,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "la porta del ponte, la porta",
+   "posto": "PONTE",
+   "tipo": "porta",
+   "centro": [
+    -40.43,
+    4.0
+   ],
+   "misura": [
+    0.14,
+    4.28
+   ],
+   "quota": 0.0,
+   "alto": 2.5,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "la porta del ponte, la porta 2",
+   "posto": "PONTE",
+   "tipo": "porta",
+   "centro": [
+    -39.665,
+    1.93
+   ],
+   "misura": [
+    1.67,
+    0.14
+   ],
+   "quota": 0.0,
+   "alto": 2.6,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "la porta del ponte, la porta 3",
+   "posto": "PONTE",
+   "tipo": "porta",
+   "centro": [
+    -39.665,
+    6.07
+   ],
+   "misura": [
+    1.67,
+    0.14
+   ],
+   "quota": 0.0,
+   "alto": 2.6,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "la porta del ponte, la porta 4",
+   "posto": "PONTE",
+   "tipo": "porta",
+   "centro": [
+    -39.665,
+    4.0
+   ],
+   "misura": [
+    1.67,
+    4.28
+   ],
+   "quota": 2.5,
+   "alto": 0.2,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "il corpo del ponte",
+   "posto": "PONTE",
+   "tipo": "parete",
+   "centro": [
+    -41.75,
+    4.0
+   ],
+   "misura": [
+    2.5,
+    7.2
+   ],
+   "quota": 0.0,
+   "alto": 5.0,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il corpo del ponte 2",
+   "posto": "PONTE",
+   "tipo": "parete",
+   "centro": [
+    -39.7,
+    1.08
+   ],
+   "misura": [
+    1.6,
+    1.56
+   ],
+   "quota": 0.0,
+   "alto": 5.0,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il corpo del ponte 3",
+   "posto": "PONTE",
+   "tipo": "parete",
+   "centro": [
+    -39.7,
+    6.92
+   ],
+   "misura": [
+    1.6,
+    1.56
+   ],
+   "quota": 0.0,
+   "alto": 5.0,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il corpo del ponte, sopra l'arco",
+   "posto": "PONTE",
+   "tipo": "parete",
+   "centro": [
+    -39.7,
+    4.0
+   ],
+   "misura": [
+    1.6,
+    4.28
+   ],
+   "quota": 2.7,
+   "alto": 2.3,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il corpo del ponte, la spalla dell'arco",
+   "posto": "PONTE",
+   "tipo": "parete",
+   "centro": [
+    -38.4,
+    0.75
+   ],
+   "misura": [
+    1.0,
+    1.1
+   ],
+   "quota": 0.0,
+   "alto": 5.0,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il corpo del ponte, la spalla dell'arco 2",
+   "posto": "PONTE",
+   "tipo": "parete",
+   "centro": [
+    -38.4,
+    7.25
+   ],
+   "misura": [
+    1.0,
+    1.1
+   ],
+   "quota": 0.0,
+   "alto": 5.0,
+   "giro": 0.0,
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il corpo del ponte, l'arco",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    -38.4,
+    4.0
+   ],
+   "misura": [
+    1.0,
+    5.4
+   ],
+   "quota": 3.9,
+   "alto": 1.1,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "sopra la porta, parapetto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -38.1,
+    4.0
+   ],
+   "misura": [
+    7.4,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "scala del ponte, parapetto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -21.95,
+    -8.5
+   ],
+   "misura": [
+    3.0,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "scala del ponte, parapetto 2",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -24.025,
+    -7.2
+   ],
+   "misura": [
+    4.55,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "il mastio",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    25.0,
+    -32.55
+   ],
+   "misura": [
+    14.0,
+    9.9
+   ],
+   "quota": -0.3,
+   "alto": 20.3,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il mastio 2",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    20.43,
+    -26.8
+   ],
+   "misura": [
+    4.86,
+    1.6
+   ],
+   "quota": -0.3,
+   "alto": 20.3,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il mastio 3",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    29.57,
+    -26.8
+   ],
+   "misura": [
+    4.86,
+    1.6
+   ],
+   "quota": -0.3,
+   "alto": 20.3,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il mastio, sopra l'arco",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    25.0,
+    -26.8
+   ],
+   "misura": [
+    4.28,
+    1.6
+   ],
+   "quota": 6.3,
+   "alto": 13.7,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "il mastio, sotto la porta",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    25.0,
+    -26.8
+   ],
+   "misura": [
+    14.0,
+    1.6
+   ],
+   "quota": -0.3,
+   "alto": 3.9,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il portale del mastio",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    21.8,
+    -25.5
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 3.6,
+   "alto": 9.6,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il portale del mastio 2",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    28.2,
+    -25.5
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 3.6,
+   "alto": 9.6,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il portale del mastio, l'arco",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    25.0,
+    -25.5
+   ],
+   "misura": [
+    5.4,
+    1.0
+   ],
+   "quota": 11.0,
+   "alto": 2.4,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la porta del mastio, la porta",
+   "posto": "MASTIO",
+   "tipo": "porta",
+   "centro": [
+    25.0,
+    -27.53
+   ],
+   "misura": [
+    4.28,
+    0.14
+   ],
+   "quota": 3.6,
+   "alto": 2.5,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "la porta del mastio, la porta 2",
+   "posto": "MASTIO",
+   "tipo": "porta",
+   "centro": [
+    22.93,
+    -26.765
+   ],
+   "misura": [
+    0.14,
+    1.67
+   ],
+   "quota": 3.6,
+   "alto": 2.6,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "la porta del mastio, la porta 3",
+   "posto": "MASTIO",
+   "tipo": "porta",
+   "centro": [
+    27.07,
+    -26.765
+   ],
+   "misura": [
+    0.14,
+    1.67
+   ],
+   "quota": 3.6,
+   "alto": 2.6,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "la porta del mastio, la porta 4",
+   "posto": "RONDA",
+   "tipo": "porta",
+   "centro": [
+    25.0,
+    -26.765
+   ],
+   "misura": [
+    4.28,
+    1.67
+   ],
+   "quota": 6.1,
+   "alto": 0.2,
+   "giro": 0.0,
+   "tinta": "bianco"
+  },
+  {
+   "nome": "il muro del mastio",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    13.35,
+    -21.3
+   ],
+   "misura": [
+    0.7,
+    0.6
+   ],
+   "quota": 0.0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il muro del mastio 2",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    18.66,
+    -21.3
+   ],
+   "misura": [
+    0.72,
+    0.6
+   ],
+   "quota": 0.0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il muro del mastio 3",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    25.0,
+    -21.3
+   ],
+   "misura": [
+    12.0,
+    0.6
+   ],
+   "quota": 0.0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il muro del mastio 4",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    32.19,
+    -21.3
+   ],
+   "misura": [
+    2.42,
+    0.6
+   ],
+   "quota": 0.0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il muro del mastio 5",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    41.0,
+    -21.3
+   ],
+   "misura": [
+    4.0,
+    0.6
+   ],
+   "quota": 0.0,
+   "alto": 3.42,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    18.865,
+    -15.865
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 1.129,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 2",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    18.865,
+    -16.795
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 1.688,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 3",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    18.865,
+    -17.725
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 2.246,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 4",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    18.865,
+    -18.655
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 2.804,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 5",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    18.865,
+    -19.585
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 3.363,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 6",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    18.865,
+    -20.515
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 3.921,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 7",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    31.135,
+    -15.865
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 1.129,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 8",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    31.135,
+    -16.795
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 1.688,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 9",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    31.135,
+    -17.725
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 2.246,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 10",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    31.135,
+    -18.655
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 2.804,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 11",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    31.135,
+    -19.585
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 3.363,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la scalinata, la spalla 12",
+   "posto": "MASTIO",
+   "tipo": "spalla",
+   "centro": [
+    31.135,
+    -20.515
+   ],
+   "misura": [
+    0.37,
+    0.93
+   ],
+   "quota": 0.0,
+   "alto": 3.921,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, parapetto",
+   "posto": "MASTIO",
+   "tipo": "parapetto",
+   "centro": [
+    14.0,
+    -21.2
+   ],
+   "misura": [
+    2.0,
+    0.4
+   ],
+   "quota": 3.6,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, parapetto 2",
+   "posto": "MASTIO",
+   "tipo": "parapetto",
+   "centro": [
+    18.4,
+    -21.2
+   ],
+   "misura": [
+    1.2,
+    0.4
+   ],
+   "quota": 3.6,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, parapetto 3",
+   "posto": "MASTIO",
+   "tipo": "parapetto",
+   "centro": [
+    32.75,
+    -21.2
+   ],
+   "misura": [
+    3.5,
+    0.4
+   ],
+   "quota": 3.6,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, parapetto 4",
+   "posto": "MASTIO",
+   "tipo": "parapetto",
+   "centro": [
+    40.35,
+    -21.2
+   ],
+   "misura": [
+    5.7,
+    0.4
+   ],
+   "quota": 3.6,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, parapetto 5",
+   "posto": "MASTIO",
+   "tipo": "parapetto",
+   "centro": [
+    13.2,
+    -26.75
+   ],
+   "misura": [
+    6.5,
+    0.4
+   ],
+   "quota": 3.6,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, merli",
+   "posto": "MASTIO",
+   "tipo": "merli",
+   "centro": [
+    15.5,
+    -33.7
+   ],
+   "misura": [
+    5.0,
+    0.6
+   ],
+   "quota": 3.6,
+   "alto": 1.95,
+   "giro": -0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, merli 2",
+   "posto": "MASTIO",
+   "tipo": "merli",
+   "centro": [
+    39.5,
+    -33.7
+   ],
+   "misura": [
+    15.0,
+    0.6
+   ],
+   "quota": 3.6,
+   "alto": 1.95,
+   "giro": -0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "terrazza del mastio, merli 3",
+   "posto": "MASTIO",
+   "tipo": "merli",
+   "centro": [
+    46.7,
+    -27.5
+   ],
+   "misura": [
+    13.0,
+    0.6
+   ],
+   "quota": 3.6,
+   "alto": 1.95,
+   "giro": -90.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la loggia, pilastro",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    37.85,
+    -14.0
+   ],
+   "misura": [
+    0.7,
+    0.7
+   ],
+   "quota": 0.0,
+   "alto": 3.57,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la loggia, pilastro 2",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    37.85,
+    -7.4
+   ],
+   "misura": [
+    0.7,
+    0.7
+   ],
+   "quota": 0.0,
+   "alto": 3.57,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la loggia, pilastro 3",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    37.85,
+    -0.8
+   ],
+   "misura": [
+    0.7,
+    0.7
+   ],
+   "quota": 0.0,
+   "alto": 3.57,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la loggia, pilastro 4",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    37.85,
+    5.8
+   ],
+   "misura": [
+    0.7,
+    0.7
+   ],
+   "quota": 0.0,
+   "alto": 3.57,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la loggia, pilastro della ronda",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    43.4,
+    -14.0
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la loggia, pilastro della ronda 2",
+   "posto": "MASTIO",
+   "tipo": "parete",
+   "centro": [
+    43.4,
+    -7.4
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "mastio"
+  },
+  {
+   "nome": "la loggia, pilastro della ronda 3",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    43.4,
+    -0.8
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la loggia, pilastro della ronda 4",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    43.4,
+    5.8
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "scuderie, palo",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    -9.435,
+    -20.65
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.54,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 2",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    -9.435,
+    -25.2
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 4.05,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 3",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    -3.9,
+    -20.65
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.54,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 4",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    -3.9,
+    -25.2
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 4.05,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 5",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    1.7,
+    -20.65
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.54,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 6",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    1.7,
+    -25.2
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 4.05,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 7",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    7.3,
+    -20.65
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.54,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 8",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    7.3,
+    -25.2
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 4.05,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 9",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    12.8,
+    -20.65
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.54,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, palo 10",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    12.8,
+    -25.2
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 4.05,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, pilastro della ronda",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    -7.55,
+    -30.4
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, pilastro della ronda 2",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    -1.67,
+    -30.4
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, pilastro della ronda 3",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    4.27,
+    -30.4
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, pilastro della ronda 4",
+   "posto": "SCUDERIE",
+   "tipo": "parete",
+   "centro": [
+    10.15,
+    -30.4
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, divisorio",
+   "posto": "SCUDERIE",
+   "tipo": "divisorio",
+   "centro": [
+    -3.9,
+    -29.275
+   ],
+   "misura": [
+    0.16,
+    7.85
+   ],
+   "quota": 0.0,
+   "alto": 1.55,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, divisorio 2",
+   "posto": "SCUDERIE",
+   "tipo": "divisorio",
+   "centro": [
+    1.7,
+    -29.275
+   ],
+   "misura": [
+    0.16,
+    7.85
+   ],
+   "quota": 0.0,
+   "alto": 1.55,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "scuderie, divisorio 3",
+   "posto": "SCUDERIE",
+   "tipo": "divisorio",
+   "centro": [
+    7.3,
+    -29.275
+   ],
+   "misura": [
+    0.16,
+    7.85
+   ],
+   "quota": 0.0,
+   "alto": 1.55,
+   "giro": 0.0,
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "la cappella, muro",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    25.45,
+    11.1
+   ],
+   "misura": [
+    0.9,
+    4.2
+   ],
+   "quota": 0.0,
+   "alto": 6.4,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 2",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    25.45,
+    20.3
+   ],
+   "misura": [
+    0.9,
+    4.2
+   ],
+   "quota": 0.0,
+   "alto": 6.4,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 3",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    26.75,
+    9.45
+   ],
+   "misura": [
+    1.7,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 4",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    28.4,
+    9.45
+   ],
+   "misura": [
+    1.6,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 1.5,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 5",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    30.1,
+    9.45
+   ],
+   "misura": [
+    1.8,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 3.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 6",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    37.6,
+    9.45
+   ],
+   "misura": [
+    2.8,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 2.4,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 7",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    27.95,
+    21.95
+   ],
+   "misura": [
+    4.1,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 8",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    30.8,
+    21.95
+   ],
+   "misura": [
+    1.6,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 1.5,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 9",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    32.0,
+    21.95
+   ],
+   "misura": [
+    0.8,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 3.4,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, muro 10",
+   "posto": "CAPPELLA",
+   "tipo": "parete",
+   "centro": [
+    38.8,
+    21.95
+   ],
+   "misura": [
+    2.4,
+    0.9
+   ],
+   "quota": 0.0,
+   "alto": 2.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, sopra il portale",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    25.45,
+    15.7
+   ],
+   "misura": [
+    0.9,
+    5.0
+   ],
+   "quota": 4.6,
+   "alto": 1.8,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la cappella, colonna",
+   "posto": "CAPPELLA",
+   "tipo": "pilone",
+   "centro": [
+    29.8,
+    12.6
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 0.0,
+   "alto": 3.6,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, colonna 2",
+   "posto": "CAPPELLA",
+   "tipo": "pilone",
+   "centro": [
+    29.8,
+    18.9
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 0.0,
+   "alto": 2.4,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, colonna 3",
+   "posto": "CAPPELLA",
+   "tipo": "pilone",
+   "centro": [
+    34.6,
+    12.6
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 0.0,
+   "alto": 1.2,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, colonna 4",
+   "posto": "CAPPELLA",
+   "tipo": "pilone",
+   "centro": [
+    34.6,
+    18.9
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 0.0,
+   "alto": 3.4,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, colonna 5",
+   "posto": "CAPPELLA",
+   "tipo": "pilone",
+   "centro": [
+    39.2,
+    12.6
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 0.0,
+   "alto": 2.4,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la cappella, colonna 6",
+   "posto": "CAPPELLA",
+   "tipo": "pilone",
+   "centro": [
+    39.2,
+    18.9
+   ],
+   "misura": [
+    1.0,
+    1.0
+   ],
+   "quota": 0.0,
+   "alto": 1.2,
+   "giro": 0.0,
+   "tinta": "cappella"
+  },
+  {
+   "nome": "scala di mezzogiorno, parapetto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    27.1,
+    33.2
+   ],
+   "misura": [
+    3.8,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "scala di mezzogiorno, parapetto 2",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    28.8,
+    33.25
+   ],
+   "misura": [
+    0.5,
+    0.4
+   ],
+   "quota": 5.0,
+   "alto": 1.2,
+   "giro": -90.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    35.088,
+    31.485
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": 82.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 2",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    35.354,
+    30.49
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": 67.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 3",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    35.869,
+    29.598
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": 52.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 4",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    36.242,
+    29.143
+   ],
+   "misura": [
+    0.142,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": 37.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 5",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    38.833,
+    28.042
+   ],
+   "misura": [
+    0.336,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": 7.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 6",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    39.515,
+    28.088
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -7.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 7",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    40.51,
+    28.354
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -22.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 8",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    41.402,
+    28.869
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -37.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 9",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    42.131,
+    29.598
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -52.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 10",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    42.646,
+    30.49
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -67.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 11",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    42.912,
+    31.485
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -82.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 12",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    42.912,
+    32.515
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -97.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 13",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    42.646,
+    33.51
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -112.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 14",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    42.131,
+    34.402
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -127.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 15",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    41.402,
+    35.131
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -142.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 16",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    40.51,
+    35.646
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -157.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 17",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    39.515,
+    35.912
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": -172.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 18",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    38.485,
+    35.912
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": 172.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "torre del vento, parapetto 19",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    37.49,
+    35.646
+   ],
+   "misura": [
+    1.039,
+    0.45
+   ],
+   "quota": 9.0,
+   "alto": 1.25,
+   "giro": 157.5,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    29.34,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 4.85,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 2",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    30.02,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 5.25,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 3",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    30.7,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 5.65,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 4",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    31.38,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 6.05,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 5",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    32.06,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 6.45,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 6",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    32.74,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 6.85,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 7",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    33.42,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 7.25,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 8",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    34.1,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 7.65,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 9",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    34.78,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 8.05,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 10",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    35.46,
+    33.63
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 8.45,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 11",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    29.34,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 4.85,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 12",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    30.02,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 5.25,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 13",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    30.7,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 5.65,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 14",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    31.38,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 6.05,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 15",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    32.06,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 6.45,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 16",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    32.74,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 6.85,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 17",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    33.42,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 7.25,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 18",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    34.1,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 7.65,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 19",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    34.78,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 8.05,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la scala della torre, ringhiera 20",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    35.46,
+    35.87
+   ],
+   "misura": [
+    0.68,
+    0.26
+   ],
+   "quota": 8.45,
+   "alto": 1.47,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, parapetto",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -39.283,
+    28.078
+   ],
+   "misura": [
+    1.228,
+    0.45
+   ],
+   "quota": 5.0,
+   "alto": 1.25,
+   "giro": 4.125,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, parapetto 2",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -38.074,
+    28.178
+   ],
+   "misura": [
+    1.228,
+    0.45
+   ],
+   "quota": 5.0,
+   "alto": 1.25,
+   "giro": -13.625,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, parapetto 3",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -36.953,
+    28.643
+   ],
+   "misura": [
+    1.228,
+    0.45
+   ],
+   "quota": 5.0,
+   "alto": 1.25,
+   "giro": -31.375,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, parapetto 4",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -36.152,
+    29.282
+   ],
+   "misura": [
+    0.845,
+    0.45
+   ],
+   "quota": 5.0,
+   "alto": 1.25,
+   "giro": -49.125,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, parapetto 5",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -35.194,
+    33.0
+   ],
+   "misura": [
+    0.905,
+    0.45
+   ],
+   "quota": 5.0,
+   "alto": 1.25,
+   "giro": -102.375,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, parapetto 6",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -35.599,
+    33.974
+   ],
+   "misura": [
+    1.228,
+    0.45
+   ],
+   "quota": 5.0,
+   "alto": 1.25,
+   "giro": -120.125,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, parapetto 7",
+   "posto": "RONDA",
+   "tipo": "parapetto",
+   "centro": [
+    -36.362,
+    34.917
+   ],
+   "misura": [
+    1.228,
+    0.45
+   ],
+   "quota": 5.0,
+   "alto": 1.25,
+   "giro": -137.875,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, palo",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    -37.15,
+    28.796
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 5.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, palo 2",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    -35.3,
+    32.0
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 5.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, palo 3",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    -37.15,
+    35.204
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 5.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, palo 4",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    -40.85,
+    35.204
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 5.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, palo 5",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    -42.7,
+    32.0
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 5.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "guardiola, palo 6",
+   "posto": "RONDA",
+   "tipo": "parete",
+   "centro": [
+    -40.85,
+    28.796
+   ],
+   "misura": [
+    0.26,
+    0.26
+   ],
+   "quota": 5.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "la tribuna, balaustra",
+   "posto": "LIZZA",
+   "tipo": "parapetto",
+   "centro": [
+    -8.8,
+    31.0
+   ],
+   "misura": [
+    8.4,
+    0.16
+   ],
+   "quota": 1.2,
+   "alto": 0.95,
+   "giro": -0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, balaustra 2",
+   "posto": "LIZZA",
+   "tipo": "parapetto",
+   "centro": [
+    3.8,
+    31.0
+   ],
+   "misura": [
+    8.4,
+    0.16
+   ],
+   "quota": 1.2,
+   "alto": 0.95,
+   "giro": -0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, palo",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -12.9,
+    31.0
+   ],
+   "misura": [
+    0.16,
+    0.16
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, palo 2",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -7.7,
+    31.0
+   ],
+   "misura": [
+    0.16,
+    0.16
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, palo 3",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -2.5,
+    31.0
+   ],
+   "misura": [
+    0.16,
+    0.16
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, palo 4",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    2.7,
+    31.0
+   ],
+   "misura": [
+    0.16,
+    0.16
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la tribuna, palo 5",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    7.9,
+    31.0
+   ],
+   "misura": [
+    0.16,
+    0.16
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "lo steccato della giostra",
+   "posto": "LIZZA",
+   "tipo": "steccato",
+   "centro": [
+    -14.3,
+    11.6
+   ],
+   "misura": [
+    7.4,
+    0.28
+   ],
+   "quota": 0.0,
+   "alto": 1.3,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "lo steccato della giostra 2",
+   "posto": "LIZZA",
+   "tipo": "steccato",
+   "centro": [
+    -2.7,
+    11.6
+   ],
+   "misura": [
+    9.0,
+    0.28
+   ],
+   "quota": 0.0,
+   "alto": 1.3,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "lo steccato della giostra 3",
+   "posto": "LIZZA",
+   "tipo": "steccato",
+   "centro": [
+    8.9,
+    11.6
+   ],
+   "misura": [
+    7.4,
+    0.28
+   ],
+   "quota": 0.0,
+   "alto": 1.3,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, palo",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -32.9,
+    31.45
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, palo 2",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -27.5,
+    31.45
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, palo 3",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -22.1,
+    31.45
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, palo 4",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -16.7,
+    31.45
+   ],
+   "misura": [
+    0.3,
+    0.3
+   ],
+   "quota": 0.0,
+   "alto": 3.55,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, pilastro della ronda",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -32.85,
+    36.4
+   ],
+   "misura": [
+    0.7,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, pilastro della ronda 2",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -27.5,
+    36.4
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, pilastro della ronda 3",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -22.1,
+    36.4
+   ],
+   "misura": [
+    0.8,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "tettoia, pilastro della ronda 4",
+   "posto": "LIZZA",
+   "tipo": "parete",
+   "centro": [
+    -16.75,
+    36.4
+   ],
+   "misura": [
+    0.7,
+    0.8
+   ],
+   "quota": 0.0,
+   "alto": 4.6,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la siepe",
+   "posto": "LIZZA",
+   "tipo": "siepe",
+   "centro": [
+    -16.9,
+    -4.0
+   ],
+   "misura": [
+    7.4,
+    1.0
+   ],
+   "quota": 0.0,
+   "alto": 2.3,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la siepe 2",
+   "posto": "GIARDINO",
+   "tipo": "siepe",
+   "centro": [
+    -6.7,
+    -10.2
+   ],
+   "misura": [
+    1.0,
+    6.4
+   ],
+   "quota": 0.0,
+   "alto": 2.3,
+   "giro": 0.0,
+   "tinta": "giardino"
+  },
+  {
+   "nome": "la siepe 3",
+   "posto": "GIARDINO",
+   "tipo": "siepe",
+   "centro": [
+    -15.1,
+    -13.0
+   ],
+   "misura": [
+    1.0,
+    5.2
+   ],
+   "quota": 0.0,
+   "alto": 2.3,
+   "giro": 0.0,
+   "tinta": "giardino"
+  },
+  {
+   "nome": "il palco dei giudici, il fondale",
+   "posto": "LIZZA",
+   "tipo": "steccato",
+   "centro": [
+    2.7,
+    3.75
+   ],
+   "misura": [
+    6.4,
+    0.3
+   ],
+   "quota": 0.9,
+   "alto": 2.2,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il palco dei giudici, il fianco",
+   "posto": "LIZZA",
+   "tipo": "steccato",
+   "centro": [
+    -0.35,
+    5.05
+   ],
+   "misura": [
+    0.3,
+    2.3
+   ],
+   "quota": 0.9,
+   "alto": 2.2,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il palco dei giudici, il fianco 2",
+   "posto": "LIZZA",
+   "tipo": "steccato",
+   "centro": [
+    5.75,
+    5.05
+   ],
+   "misura": [
+    0.3,
+    2.3
+   ],
+   "quota": 0.9,
+   "alto": 2.2,
+   "giro": 0.0,
+   "tinta": "lizza"
+  },
+  {
+   "nome": "muro d'aria di ponente",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    -46.7,
+    13.0
+   ],
+   "misura": [
+    0.6,
+    54.0
+   ],
+   "quota": 6.95,
+   "alto": 9.05,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria del ponte",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    -35.5,
+    -13.7
+   ],
+   "misura": [
+    23.0,
+    0.6
+   ],
+   "quota": 6.95,
+   "alto": 9.05,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria di tramontana",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    0.5,
+    -33.7
+   ],
+   "misura": [
+    25.0,
+    0.6
+   ],
+   "quota": 6.95,
+   "alto": 9.05,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria del mastio, a ponente",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    15.5,
+    -33.7
+   ],
+   "misura": [
+    5.0,
+    0.6
+   ],
+   "quota": 5.55,
+   "alto": 10.45,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria del mastio, a levante",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    39.5,
+    -33.7
+   ],
+   "misura": [
+    15.0,
+    0.6
+   ],
+   "quota": 5.55,
+   "alto": 10.45,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria del mastio, verso levante",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    46.7,
+    -27.5
+   ],
+   "misura": [
+    0.6,
+    13.0
+   ],
+   "quota": 5.55,
+   "alto": 10.45,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria di levante",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    46.7,
+    9.5
+   ],
+   "misura": [
+    0.6,
+    61.0
+   ],
+   "quota": 6.95,
+   "alto": 9.05,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria di mezzogiorno",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    0.0,
+    39.7
+   ],
+   "misura": [
+    94.0,
+    0.6
+   ],
+   "quota": 6.95,
+   "alto": 9.05,
+   "giro": 0.0,
+   "tinta": "ronda"
+  },
+  {
+   "nome": "muro d'aria di traverso",
+   "posto": "RONDA",
+   "tipo": "aria",
+   "centro": [
+    -17.743,
+    -23.846
+   ],
+   "misura": [
+    23.524,
+    0.6
+   ],
+   "quota": 6.95,
+   "alto": 9.05,
+   "giro": 59.036,
+   "tinta": "ronda"
+  }
+ ],
+ "rocce": [],
+ "soffitti": [
+  {
+   "nome": "il tetto della guardiola",
+   "posto": "RONDA",
+   "poligono": [
+    [
+     -34.5,
+     32.0
+    ],
+    [
+     -34.72,
+     33.391
+    ],
+    [
+     -35.359,
+     34.645
+    ],
+    [
+     -36.355,
+     35.641
+    ],
+    [
+     -37.609,
+     36.28
+    ],
+    [
+     -39.0,
+     36.5
+    ],
+    [
+     -40.391,
+     36.28
+    ],
+    [
+     -41.645,
+     35.641
+    ],
+    [
+     -42.641,
+     34.645
+    ],
+    [
+     -43.28,
+     33.391
+    ],
+    [
+     -43.5,
+     32.0
+    ],
+    [
+     -43.28,
+     30.609
+    ],
+    [
+     -42.641,
+     29.355
+    ],
+    [
+     -41.645,
+     28.359
+    ],
+    [
+     -40.391,
+     27.72
+    ],
+    [
+     -39.0,
+     27.5
+    ],
+    [
+     -37.609,
+     27.72
+    ],
+    [
+     -36.355,
+     28.359
+    ],
+    [
+     -35.359,
+     29.355
+    ],
+    [
+     -34.72,
+     30.609
+    ]
+   ],
+   "quota": 8.45,
+   "cima": 9.4
+  }
+ ],
+ "aperture": [
+  {
+   "nome": "dal ponte alla lizza",
+   "fra": [
+    "PONTE",
+    "LIZZA"
+   ],
+   "da": [
+    -24.5,
+    0.2
+   ],
+   "a": [
+    -24.5,
+    8.6
+   ],
+   "larghezza": 8.4,
+   "quota": 0
+  },
+  {
+   "nome": "fra la siepe e la scala del ponte",
+   "fra": [
+    "PONTE",
+    "GIARDINO"
+   ],
+   "da": [
+    -20.6,
+    -9.2
+   ],
+   "a": [
+    -20.6,
+    -4.5
+   ],
+   "larghezza": 4.7,
+   "quota": 0
+  },
+  {
+   "nome": "fra le due siepi, dal giardino alla lizza",
+   "fra": [
+    "GIARDINO",
+    "LIZZA"
+   ],
+   "da": [
+    -13.2,
+    -4.0
+   ],
+   "a": [
+    -7.0,
+    -7.0
+   ],
+   "larghezza": 6.89,
+   "quota": 0
+  },
+  {
+   "nome": "dal giardino alle scuderie",
+   "fra": [
+    "GIARDINO",
+    "SCUDERIE"
+   ],
+   "da": [
+    -15.3,
+    -20.4
+   ],
+   "a": [
+    -9.6,
+    -20.6
+   ],
+   "larghezza": 5.7,
+   "quota": 0
+  },
+  {
+   "nome": "la corsia delle scuderie",
+   "fra": [
+    "SCUDERIE",
+    "MASTIO"
+   ],
+   "da": [
+    11.6,
+    -25.2
+   ],
+   "a": [
+    11.6,
+    -20.8
+   ],
+   "larghezza": 4.4,
+   "quota": 0
+  },
+  {
+   "nome": "sotto il mastio, da ponente",
+   "fra": [
+    "SCUDERIE",
+    "MASTIO"
+   ],
+   "da": [
+    13.4,
+    -26
+   ],
+   "a": [
+    13.4,
+    -21.6
+   ],
+   "larghezza": 4.4,
+   "quota": 0
+  },
+  {
+   "nome": "l'arco sotto la terrazza, a ponente",
+   "fra": [
+    "MASTIO",
+    "LIZZA"
+   ],
+   "da": [
+    13.7,
+    -21.3
+   ],
+   "a": [
+    18.3,
+    -21.3
+   ],
+   "larghezza": 4.6,
+   "quota": 0
+  },
+  {
+   "nome": "l'arco sotto la terrazza, a levante",
+   "fra": [
+    "MASTIO",
+    "MASTIO"
+   ],
+   "da": [
+    33.4,
+    -21.3
+   ],
+   "a": [
+    39,
+    -21.3
+   ],
+   "larghezza": 5.6,
+   "quota": 0
+  },
+  {
+   "nome": "fra il mastio e la cappella",
+   "fra": [
+    "MASTIO",
+    "CAPPELLA"
+   ],
+   "da": [
+    24.0,
+    0
+   ],
+   "a": [
+    37.4,
+    0
+   ],
+   "larghezza": 13.4,
+   "quota": 0
+  },
+  {
+   "nome": "il portale della cappella",
+   "fra": [
+    "LIZZA",
+    "CAPPELLA"
+   ],
+   "da": [
+    25.4,
+    13.2
+   ],
+   "a": [
+    25.4,
+    18.2
+   ],
+   "larghezza": 5.0,
+   "quota": 0
+  },
+  {
+   "nome": "la breccia di tramontana",
+   "fra": [
+    "CAPPELLA",
+    "MASTIO"
+   ],
+   "da": [
+    31.0,
+    9.4
+   ],
+   "a": [
+    36.2,
+    9.4
+   ],
+   "larghezza": 5.2,
+   "quota": 0
+  },
+  {
+   "nome": "la breccia di mezzogiorno",
+   "fra": [
+    "CAPPELLA",
+    "CAPPELLA"
+   ],
+   "da": [
+    32.4,
+    22
+   ],
+   "a": [
+    37.6,
+    22
+   ],
+   "larghezza": 5.2,
+   "quota": 0
+  },
+  {
+   "nome": "fra la cappella e la torre del vento",
+   "fra": [
+    "CAPPELLA",
+    "LIZZA"
+   ],
+   "da": [
+    30.6,
+    22.4
+   ],
+   "a": [
+    30.6,
+    33.0
+   ],
+   "larghezza": 10.6,
+   "quota": 0
+  },
+  {
+   "nome": "dalla lizza ai padiglioni",
+   "fra": [
+    "LIZZA",
+    "PONTE"
+   ],
+   "da": [
+    -24.0,
+    11.4
+   ],
+   "a": [
+    -24.0,
+    16.6
+   ],
+   "larghezza": 5.2,
+   "quota": 0
+  },
+  {
+   "nome": "la ronda di tramontana",
+   "fra": [
+    "RONDA",
+    "RONDA"
+   ],
+   "da": [
+    -1,
+    -33.4
+   ],
+   "a": [
+    -1,
+    -30.4
+   ],
+   "larghezza": 3.0,
+   "quota": 5.0
+  },
+  {
+   "nome": "la ronda di ponente, dietro la torre",
+   "fra": [
+    "RONDA",
+    "RONDA"
+   ],
+   "da": [
+    -46.4,
+    11.2
+   ],
+   "a": [
+    -43.0,
+    11.2
+   ],
+   "larghezza": 3.4,
+   "quota": 5.0
+  },
+  {
+   "nome": "la ronda di levante",
+   "fra": [
+    "RONDA",
+    "RONDA"
+   ],
+   "da": [
+    43.4,
+    -10
+   ],
+   "a": [
+    46.4,
+    -10
+   ],
+   "larghezza": 3.0,
+   "quota": 5.0
+  }
+ ],
+ "ponti": [],
+ "cadute": [
+  {
+   "nome": "la ronda, la cortina di traverso, orlo 1",
+   "da": [
+    -16.42,
+    -18.85
+   ],
+   "a": [
+    -17.58,
+    -16.92
+   ],
+   "quota": 5.0,
+   "atterra_a": 0.0
+  },
+  {
+   "nome": "la ronda, levante, orlo 1",
+   "da": [
+    43.0,
+    20.75
+   ],
+   "a": [
+    43.0,
+    18.5
+   ],
+   "quota": 5.0,
+   "atterra_a": 0.0
+  },
+  {
+   "nome": "la ronda, levante, orlo 2",
+   "da": [
+    43.0,
+    9.75
+   ],
+   "a": [
+    43.0,
+    7.25
+   ],
+   "quota": 5.0,
+   "atterra_a": 0.0
+  },
+  {
+   "nome": "la ronda, mezzogiorno, orlo 1",
+   "da": [
+    11.6,
+    36.0
+   ],
+   "a": [
+    13.85,
+    36.0
+   ],
+   "quota": 5.0,
+   "atterra_a": 0.0
+  },
+  {
+   "nome": "la ronda, il bastione, orlo 1",
+   "da": [
+    -37.0,
+    -9.5
+   ],
+   "a": [
+    -37.0,
+    -7.5
+   ],
+   "quota": 5.0,
+   "atterra_a": 0.0
+  },
+  {
+   "nome": "la terrazza del mastio, orlo 1",
+   "da": [
+    37.0,
+    -21.0
+   ],
+   "a": [
+    34.75,
+    -21.0
+   ],
+   "quota": 3.6,
+   "atterra_a": 0.0
+  },
+  {
+   "nome": "la terrazza del mastio, orlo 2",
+   "da": [
+    17.5,
+    -21.0
+   ],
+   "a": [
+    15.25,
+    -21.0
+   ],
+   "quota": 3.6,
+   "atterra_a": 0.0
+  },
+  {
+   "nome": "la gronda delle scuderie, orlo 1",
+   "da": [
+    12.5,
+    -20.4
+   ],
+   "a": [
+    -12.25,
+    -20.4
+   ],
+   "quota": 3.72,
+   "atterra_a": 0.0
+  }
+ ],
+ "ripari": [
+  {
+   "nome": "il braciere",
+   "posto": "MASTIO",
+   "tipo": "braciere",
+   "dove": [
+    18.0,
+    -15.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.3,
+      1.25,
+      1.3
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il braciere 2",
+   "posto": "MASTIO",
+   "tipo": "braciere",
+   "dove": [
+    32.0,
+    -15.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.3,
+      1.25,
+      1.3
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "l'altare",
+   "posto": "CAPPELLA",
+   "tipo": "altare",
+   "dove": [
+    41.4,
+    15.7
+   ],
+   "quota": 0.0,
+   "giro": 90,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.8,
+      1.2,
+      1.1
+     ],
+     "centro": [
+      0,
+      0.6,
+      0
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "le panche",
+   "posto": "LIZZA",
+   "tipo": "panche",
+   "dove": [
+    -2.5,
+    35.7
+   ],
+   "quota": 1.2,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      18.0,
+      0.6,
+      0.5
+     ],
+     "centro": [
+      0,
+      0.3,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il tiglio",
+   "posto": "GIARDINO",
+   "tipo": "tiglio",
+   "dove": [
+    -10.9,
+    -15.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 1.7,
+     "alto": 0.62,
+     "centro": [
+      0,
+      0.31,
+      0
+     ]
+    },
+    {
+     "forma": "cilindro",
+     "raggio": 0.62,
+     "alto": 5.5,
+     "centro": [
+      0,
+      2.75,
+      0
+     ]
+    }
+   ],
+   "tinta": "giardino"
+  },
+  {
+   "nome": "il pozzo",
+   "posto": "GIARDINO",
+   "tipo": "pozzo",
+   "dove": [
+    -18.4,
+    -8.0
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 1.25,
+     "alto": 1.1,
+     "centro": [
+      0,
+      0.55,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      0.16,
+      2.5,
+      0.16
+     ],
+     "centro": [
+      -1.2,
+      1.25,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      0.16,
+      2.5,
+      0.16
+     ],
+     "centro": [
+      1.2,
+      1.25,
+      0
+     ]
+    }
+   ],
+   "tinta": "giardino"
+  },
+  {
+   "nome": "l'orto",
+   "posto": "GIARDINO",
+   "tipo": "orto",
+   "dove": [
+    -11.2,
+    -6.4
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      4.2,
+      0.6,
+      1.5
+     ],
+     "centro": [
+      0,
+      0.3,
+      0
+     ]
+    }
+   ],
+   "tinta": "giardino"
+  },
+  {
+   "nome": "la bombarda",
+   "posto": "LIZZA",
+   "tipo": "bombarda",
+   "dove": [
+    -25.6,
+    29.0
+   ],
+   "quota": 0,
+   "giro": -40,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la bombarda 2",
+   "posto": "LIZZA",
+   "tipo": "bombarda",
+   "dove": [
+    -9.6,
+    20.4
+   ],
+   "quota": 0,
+   "giro": -20,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la bombarda 3",
+   "posto": "LIZZA",
+   "tipo": "bombarda",
+   "dove": [
+    6.0,
+    28.1
+   ],
+   "quota": 0,
+   "giro": 10,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la bombarda 4",
+   "posto": "LIZZA",
+   "tipo": "bombarda",
+   "dove": [
+    15.6,
+    18.4
+   ],
+   "quota": 0,
+   "giro": 40,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la bombarda 5",
+   "posto": "LIZZA",
+   "tipo": "bombarda",
+   "dove": [
+    10.6,
+    2.0
+   ],
+   "quota": 0,
+   "giro": 120,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la bombarda 6",
+   "posto": "GIARDINO",
+   "tipo": "bombarda",
+   "dove": [
+    -10.6,
+    -10.2
+   ],
+   "quota": 0,
+   "giro": 160,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "giardino"
+  },
+  {
+   "nome": "la bombarda 7",
+   "posto": "CAPPELLA",
+   "tipo": "bombarda",
+   "dove": [
+    32.2,
+    15.7
+   ],
+   "quota": 0,
+   "giro": 90,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la bombarda 8",
+   "posto": "RONDA",
+   "tipo": "bombarda",
+   "dove": [
+    -39.0,
+    32.0
+   ],
+   "quota": 5.0,
+   "giro": -120,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.0,
+      0.86,
+      1.9
+     ],
+     "centro": [
+      0,
+      0.43,
+      0.1
+     ]
+    }
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "il mantelletto",
+   "posto": "PONTE",
+   "tipo": "mantelletto",
+   "dove": [
+    -29.6,
+    -1.5
+   ],
+   "quota": 0.0,
+   "giro": 62,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      2.4,
+      0.34
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      0.6,
+      1.1
+     ],
+     "centro": [
+      0,
+      0.3,
+      -0.6
+     ]
+    }
+   ],
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il mantelletto 2",
+   "posto": "PONTE",
+   "tipo": "mantelletto",
+   "dove": [
+    -29.0,
+    9.7
+   ],
+   "quota": 0.0,
+   "giro": 118,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      2.4,
+      0.34
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      0.6,
+      1.1
+     ],
+     "centro": [
+      0,
+      0.3,
+      -0.6
+     ]
+    }
+   ],
+   "tinta": "ponte"
+  },
+  {
+   "nome": "il mantelletto 3",
+   "posto": "MASTIO",
+   "tipo": "mantelletto",
+   "dove": [
+    17.0,
+    -11.6
+   ],
+   "quota": 0.0,
+   "giro": 8,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      2.4,
+      0.34
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      0.6,
+      1.1
+     ],
+     "centro": [
+      0,
+      0.3,
+      -0.6
+     ]
+    }
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il mantelletto 4",
+   "posto": "MASTIO",
+   "tipo": "mantelletto",
+   "dove": [
+    33.4,
+    -14.6
+   ],
+   "quota": 0.0,
+   "giro": -12,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      2.4,
+      0.34
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      0.6,
+      1.1
+     ],
+     "centro": [
+      0,
+      0.3,
+      -0.6
+     ]
+    }
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "il mantelletto 5",
+   "posto": "LIZZA",
+   "tipo": "mantelletto",
+   "dove": [
+    -3.4,
+    -8.0
+   ],
+   "quota": 0.0,
+   "giro": 96,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      2.4,
+      0.34
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      0.6,
+      1.1
+     ],
+     "centro": [
+      0,
+      0.3,
+      -0.6
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il mantelletto 6",
+   "posto": "LIZZA",
+   "tipo": "mantelletto",
+   "dove": [
+    11.6,
+    -13.4
+   ],
+   "quota": 0.0,
+   "giro": 100,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      2.4,
+      0.34
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      0.6,
+      1.1
+     ],
+     "centro": [
+      0,
+      0.3,
+      -0.6
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "le balle di fieno",
+   "posto": "LIZZA",
+   "tipo": "balle",
+   "dove": [
+    -3.6,
+    0.4
+   ],
+   "quota": 0.0,
+   "giro": 24,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "le balle di fieno 2",
+   "posto": "LIZZA",
+   "tipo": "balle",
+   "dove": [
+    -3.0,
+    18.6
+   ],
+   "quota": 0.0,
+   "giro": -12,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      4.5,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "le balle di fieno 3",
+   "posto": "LIZZA",
+   "tipo": "balle",
+   "dove": [
+    8.8,
+    23.6
+   ],
+   "quota": 0.0,
+   "giro": 8,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "le balle di fieno 4",
+   "posto": "LIZZA",
+   "tipo": "balle",
+   "dove": [
+    10.0,
+    7.2
+   ],
+   "quota": 0.0,
+   "giro": 76,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "le balle di fieno 5",
+   "posto": "LIZZA",
+   "tipo": "balle",
+   "dove": [
+    -27.4,
+    17.6
+   ],
+   "quota": 0.0,
+   "giro": 40,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "le balle di fieno 6",
+   "posto": "LIZZA",
+   "tipo": "balle",
+   "dove": [
+    -14.6,
+    -1.4
+   ],
+   "quota": 0.0,
+   "giro": 100,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la mangiatoia",
+   "posto": "SCUDERIE",
+   "tipo": "mangiatoia",
+   "dove": [
+    -4.9,
+    -32.95
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.8,
+      1.25,
+      0.5
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "le balle di fieno 7",
+   "posto": "SCUDERIE",
+   "tipo": "balle",
+   "dove": [
+    4.5,
+    -32.68
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "le balle di fieno 8",
+   "posto": "SCUDERIE",
+   "tipo": "balle",
+   "dove": [
+    -1.2,
+    -32.68
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "scuderie"
+  },
+  {
+   "nome": "le balle di fieno 9",
+   "posto": "CAPPELLA",
+   "tipo": "balle",
+   "dove": [
+    24.6,
+    27.8
+   ],
+   "quota": 0.0,
+   "giro": 12,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.0,
+      1.25,
+      1.0
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "le casse",
+   "posto": "MASTIO",
+   "tipo": "casse",
+   "dove": [
+    15.4,
+    -24.6
+   ],
+   "quota": 3.6,
+   "giro": 6,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "le casse 2",
+   "posto": "MASTIO",
+   "tipo": "casse",
+   "dove": [
+    35.2,
+    -23.6
+   ],
+   "quota": 3.6,
+   "giro": -8,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "le casse 3",
+   "posto": "MASTIO",
+   "tipo": "casse",
+   "dove": [
+    39.6,
+    -29.8
+   ],
+   "quota": 3.6,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "mastio"
+  },
+  {
+   "nome": "le casse 4",
+   "posto": "CAPPELLA",
+   "tipo": "casse",
+   "dove": [
+    22.4,
+    3.4
+   ],
+   "quota": 0.0,
+   "giro": 20,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "le casse 5",
+   "posto": "RONDA",
+   "tipo": "casse",
+   "dove": [
+    -45.78,
+    21.0
+   ],
+   "quota": 5.0,
+   "giro": 90,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "le casse 6",
+   "posto": "RONDA",
+   "tipo": "casse",
+   "dove": [
+    2.0,
+    -32.78
+   ],
+   "quota": 5.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "le casse 7",
+   "posto": "RONDA",
+   "tipo": "casse",
+   "dove": [
+    45.78,
+    0.0
+   ],
+   "quota": 5.0,
+   "giro": 90,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "le casse 8",
+   "posto": "RONDA",
+   "tipo": "casse",
+   "dove": [
+    -14.0,
+    38.78
+   ],
+   "quota": 5.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "le casse 9",
+   "posto": "RONDA",
+   "tipo": "casse",
+   "dove": [
+    12.0,
+    38.78
+   ],
+   "quota": 5.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "ronda"
+  },
+  {
+   "nome": "le casse 10",
+   "posto": "CAPPELLA",
+   "tipo": "casse",
+   "dove": [
+    45.55,
+    3.2
+   ],
+   "quota": 0.0,
+   "giro": 90,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.25,
+      1.25
+     ],
+     "centro": [
+      0,
+      0.625,
+      0
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "il carro del fieno",
+   "posto": "LIZZA",
+   "tipo": "fieno",
+   "dove": [
+    -9.0,
+    26.0
+   ],
+   "quota": 0.0,
+   "giro": 78,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.2,
+      2.1,
+      3.6
+     ],
+     "centro": [
+      0,
+      1.05,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il carro",
+   "posto": "LIZZA",
+   "tipo": "carro",
+   "dove": [
+    -25.0,
+    38.22
+   ],
+   "quota": 0.0,
+   "giro": 90,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      1.9,
+      1.45,
+      3.0
+     ],
+     "centro": [
+      0,
+      0.725,
+      -0.1
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il pennone",
+   "posto": "LIZZA",
+   "tipo": "pennone",
+   "dove": [
+    -19.4,
+    11.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.34,
+      8.0,
+      0.34
+     ],
+     "centro": [
+      0,
+      4.0,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il pennone 2",
+   "posto": "LIZZA",
+   "tipo": "pennone",
+   "dove": [
+    14.0,
+    11.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.34,
+      8.0,
+      0.34
+     ],
+     "centro": [
+      0,
+      4.0,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il pennone 3",
+   "posto": "LIZZA",
+   "tipo": "pennone",
+   "dove": [
+    -17.4,
+    28.4
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.34,
+      8.0,
+      0.34
+     ],
+     "centro": [
+      0,
+      4.0,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il pennone 4",
+   "posto": "LIZZA",
+   "tipo": "pennone",
+   "dove": [
+    12.6,
+    28.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.34,
+      8.0,
+      0.34
+     ],
+     "centro": [
+      0,
+      4.0,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il pennone 5",
+   "posto": "LIZZA",
+   "tipo": "pennone",
+   "dove": [
+    20.6,
+    -5.8
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.34,
+      8.0,
+      0.34
+     ],
+     "centro": [
+      0,
+      4.0,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il pennone 6",
+   "posto": "LIZZA",
+   "tipo": "pennone",
+   "dove": [
+    -23.4,
+    14.8
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.34,
+      8.0,
+      0.34
+     ],
+     "centro": [
+      0,
+      4.0,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il pennone 7",
+   "posto": "CAPPELLA",
+   "tipo": "pennone",
+   "dove": [
+    22.6,
+    21.4
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      0.34,
+      8.0,
+      0.34
+     ],
+     "centro": [
+      0,
+      4.0,
+      0
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "il padiglione",
+   "posto": "LIZZA",
+   "tipo": "padiglione",
+   "dove": [
+    -31.0,
+    23.6
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 2.05,
+     "alto": 2.7,
+     "centro": [
+      0,
+      1.35,
+      0
+     ]
+    },
+    {
+     "forma": "cilindro",
+     "raggio": 1.1,
+     "alto": 1.5,
+     "centro": [
+      0,
+      3.4,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il padiglione 2",
+   "posto": "LIZZA",
+   "tipo": "padiglione",
+   "dove": [
+    -21.4,
+    25.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 2.05,
+     "alto": 2.7,
+     "centro": [
+      0,
+      1.35,
+      0
+     ]
+    },
+    {
+     "forma": "cilindro",
+     "raggio": 1.1,
+     "alto": 1.5,
+     "centro": [
+      0,
+      3.4,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la rastrelliera delle lance",
+   "posto": "LIZZA",
+   "tipo": "rastrelliera",
+   "dove": [
+    -26.2,
+    21.6
+   ],
+   "quota": 0.0,
+   "giro": 28,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      3.2,
+      1.5,
+      0.7
+     ],
+     "centro": [
+      0,
+      0.75,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la quintana",
+   "posto": "LIZZA",
+   "tipo": "quintana",
+   "dove": [
+    -15.8,
+    8.0
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 0.16,
+     "alto": 2.6,
+     "centro": [
+      0,
+      1.3,
+      0
+     ]
+    },
+    {
+     "forma": "scatola",
+     "misura": [
+      1.5,
+      0.3,
+      1.5
+     ],
+     "centro": [
+      0,
+      0.15,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "le pietre cadute",
+   "posto": "CAPPELLA",
+   "tipo": "macerie",
+   "dove": [
+    33.8,
+    6.6
+   ],
+   "quota": 0.0,
+   "giro": 12,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.6,
+      1.2,
+      1.3
+     ],
+     "centro": [
+      0,
+      0.6,
+      0
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "le pietre cadute 2",
+   "posto": "CAPPELLA",
+   "tipo": "macerie",
+   "dove": [
+    35.0,
+    25.0
+   ],
+   "quota": 0.0,
+   "giro": -16,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      1.2,
+      1.3
+     ],
+     "centro": [
+      0,
+      0.6,
+      0
+     ]
+    }
+   ],
+   "tinta": "cappella"
+  },
+  {
+   "nome": "la rastrelliera delle lance 2",
+   "posto": "LIZZA",
+   "tipo": "lance",
+   "dove": [
+    3.4,
+    17.6
+   ],
+   "quota": 0.0,
+   "giro": 105,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      4.4,
+      2.4,
+      0.8
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "la rastrelliera delle lance 3",
+   "posto": "LIZZA",
+   "tipo": "lance",
+   "dove": [
+    1.1,
+    -2.9
+   ],
+   "quota": 0.0,
+   "giro": 97.5,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      4.4,
+      2.4,
+      0.8
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il carro del fieno, carico",
+   "posto": "LIZZA",
+   "tipo": "carro_alto",
+   "dove": [
+    15.8,
+    6.6
+   ],
+   "quota": 0.0,
+   "giro": 60,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      2.4,
+      2.6,
+      4.0
+     ],
+     "centro": [
+      0,
+      1.3,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "lo steccato di sbieco",
+   "posto": "LIZZA",
+   "tipo": "tavolato",
+   "dove": [
+    -14.6,
+    17.3
+   ],
+   "quota": 0.0,
+   "giro": 125,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      6.0,
+      2.4,
+      0.5
+     ],
+     "centro": [
+      0,
+      1.2,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "il padiglione dell'araldo",
+   "posto": "LIZZA",
+   "tipo": "padiglione",
+   "dove": [
+    -1.0,
+    24.8
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "cilindro",
+     "raggio": 2.05,
+     "alto": 2.7,
+     "centro": [
+      0,
+      1.35,
+      0
+     ]
+    },
+    {
+     "forma": "cilindro",
+     "raggio": 1.1,
+     "alto": 1.5,
+     "centro": [
+      0,
+      3.4,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  },
+  {
+   "nome": "l'abbeveratoio",
+   "posto": "LIZZA",
+   "tipo": "vasca",
+   "dove": [
+    -1.6,
+    -17.2
+   ],
+   "quota": 0.0,
+   "giro": 0,
+   "scala": 1.0,
+   "solidi": [
+    {
+     "forma": "scatola",
+     "misura": [
+      5.2,
+      1.0,
+      1.7
+     ],
+     "centro": [
+      0,
+      0.5,
+      0
+     ]
+    }
+   ],
+   "tinta": "lizza"
+  }
+ ],
+ "segni": [],
+ "sponde": [
+  {
+   "nome": "sponda sulla scala del ponte",
+   "centro": [
+    -28.2,
+    -6.84
+   ],
+   "quota": 1.5,
+   "faccia": [
+    3.0,
+    2.0
+   ],
+   "giro": 0
+  },
+  {
+   "nome": "sponda sulla scala di ponente",
+   "centro": [
+    -39.84,
+    26.0
+   ],
+   "quota": 1.5,
+   "faccia": [
+    3.2,
+    2.0
+   ],
+   "giro": 90
+  },
+  {
+   "nome": "sponda nel giardino",
+   "centro": [
+    -16.626,
+    -18.205
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 59.03624346792648
+  },
+  {
+   "nome": "sponda in fondo alle scuderie",
+   "centro": [
+    -14.156,
+    -22.321
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 59.03624346792648
+  },
+  {
+   "nome": "sponda contro la siepe",
+   "centro": [
+    -7.36,
+    -12.0
+   ],
+   "quota": 1.3,
+   "faccia": [
+    2.4,
+    1.9
+   ],
+   "giro": -90
+  },
+  {
+   "nome": "sponda sulla ronda di levante",
+   "centro": [
+    46.24,
+    8.4
+   ],
+   "quota": 5.95,
+   "faccia": [
+    2.6,
+    1.5
+   ],
+   "giro": -90
+  },
+  {
+   "nome": "sponda sulla cortina di traverso",
+   "centro": [
+    -19.747,
+    -19.611
+   ],
+   "quota": 5.95,
+   "faccia": [
+    2.6,
+    1.5
+   ],
+   "giro": 59.03624346792648
+  },
+  {
+   "nome": "sponda della loggia",
+   "centro": [
+    46.04,
+    -4.0
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": -90
+  },
+  {
+   "nome": "sponda sulla facciata della cappella",
+   "centro": [
+    24.84,
+    11.1
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.0,
+    2.2
+   ],
+   "giro": -90
+  },
+  {
+   "nome": "sponda dentro la cappella",
+   "centro": [
+    27.9,
+    21.34
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 180
+  },
+  {
+   "nome": "sponda sotto la torre del vento",
+   "centro": [
+    32.0,
+    35.84
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 180
+  },
+  {
+   "nome": "sponda nelle scuderie",
+   "centro": [
+    12.84,
+    -28.2
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.0,
+    2.2
+   ],
+   "giro": -90
+  },
+  {
+   "nome": "sponda nel passaggio",
+   "centro": [
+    25.0,
+    -25.84
+   ],
+   "quota": 1.75,
+   "faccia": [
+    4.0,
+    2.2
+   ],
+   "giro": 0
+  },
+  {
+   "nome": "sponda sulla terrazza del mastio",
+   "centro": [
+    32.16,
+    -30.4
+   ],
+   "quota": 5.35,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 90
+  },
+  {
+   "nome": "sponda a tramontana della lizza",
+   "centro": [
+    0.4,
+    -12.4
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 62
+  },
+  {
+   "nome": "sponda a levante della lizza",
+   "centro": [
+    18.2,
+    23.6
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": -112
+  },
+  {
+   "nome": "sponda a ponente della lizza",
+   "centro": [
+    -29.4,
+    13.6
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 128
+  },
+  {
+   "nome": "sponda del piazzale",
+   "centro": [
+    22.6,
+    -4.4
+   ],
+   "quota": 1.75,
+   "faccia": [
+    3.6,
+    2.4
+   ],
+   "giro": 200
+  }
+ ],
+ "partenze": [
+  {
+   "nome": "partenza 1",
+   "dove": [
+    -16.2,
+    2.8
+   ],
+   "quota": 0,
+   "giro": -65.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "partenza 2",
+   "dove": [
+    15.2,
+    28.2
+   ],
+   "quota": 0,
+   "giro": -10.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "partenza 3",
+   "dove": [
+    -29.8,
+    29.8
+   ],
+   "quota": 0,
+   "giro": -44.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "partenza 4",
+   "dove": [
+    3.2,
+    -16.8
+   ],
+   "quota": 0,
+   "giro": 126.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "partenza 5",
+   "dove": [
+    19.8,
+    10.2
+   ],
+   "quota": 0,
+   "giro": 94.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "partenza 6",
+   "dove": [
+    16.8,
+    -3.2
+   ],
+   "quota": 0,
+   "giro": 87.0,
+   "posto": "LIZZA"
+  }
+ ],
+ "ricomparse": [
+  {
+   "nome": "ricomparsa 1",
+   "dove": [
+    -16.2,
+    2.8
+   ],
+   "quota": 0,
+   "giro": -65.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 2",
+   "dove": [
+    15.2,
+    28.2
+   ],
+   "quota": 0,
+   "giro": -10.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 3",
+   "dove": [
+    -29.8,
+    29.8
+   ],
+   "quota": 0,
+   "giro": -44.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 4",
+   "dove": [
+    3.2,
+    -16.8
+   ],
+   "quota": 0,
+   "giro": 126.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 5",
+   "dove": [
+    19.8,
+    10.2
+   ],
+   "quota": 0,
+   "giro": 94.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 6",
+   "dove": [
+    16.8,
+    -3.2
+   ],
+   "quota": 0,
+   "giro": 87.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 7",
+   "dove": [
+    19.6,
+    0.6
+   ],
+   "quota": 0,
+   "giro": 10.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 8",
+   "dove": [
+    -35.6,
+    16.4
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 9",
+   "dove": [
+    -20.6,
+    18.4
+   ],
+   "quota": 0,
+   "giro": -46.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 10",
+   "dove": [
+    3.4,
+    24.6
+   ],
+   "quota": 0,
+   "giro": -20.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 11",
+   "dove": [
+    -12.2,
+    -12.6
+   ],
+   "quota": 0,
+   "giro": 130.0,
+   "posto": "GIARDINO"
+  },
+  {
+   "nome": "ricomparsa 12",
+   "dove": [
+    -19.0,
+    -10.8
+   ],
+   "quota": 0,
+   "giro": 160.0,
+   "posto": "GIARDINO"
+  },
+  {
+   "nome": "ricomparsa 13",
+   "dove": [
+    -6.6,
+    -23.0
+   ],
+   "quota": 0,
+   "giro": -90.0,
+   "posto": "SCUDERIE"
+  },
+  {
+   "nome": "ricomparsa 14",
+   "dove": [
+    40.6,
+    -18.0
+   ],
+   "quota": 0,
+   "giro": 60.0,
+   "posto": "MASTIO"
+  },
+  {
+   "nome": "ricomparsa 15",
+   "dove": [
+    40.6,
+    1.8
+   ],
+   "quota": 0,
+   "giro": 90.0,
+   "posto": "CAPPELLA"
+  },
+  {
+   "nome": "ricomparsa 16",
+   "dove": [
+    27.8,
+    15.8
+   ],
+   "quota": 0,
+   "giro": 90.0,
+   "posto": "CAPPELLA"
+  },
+  {
+   "nome": "ricomparsa 17",
+   "dove": [
+    37.0,
+    15.8
+   ],
+   "quota": 0,
+   "giro": 90.0,
+   "posto": "CAPPELLA"
+  },
+  {
+   "nome": "ricomparsa 18",
+   "dove": [
+    31.0,
+    28.6
+   ],
+   "quota": 0,
+   "giro": 60.0,
+   "posto": "CAPPELLA"
+  },
+  {
+   "nome": "ricomparsa 19",
+   "dove": [
+    -2.6,
+    33.8
+   ],
+   "quota": 1.2,
+   "giro": 0.0,
+   "posto": "LIZZA"
+  },
+  {
+   "nome": "ricomparsa 20",
+   "dove": [
+    -45.0,
+    31.0
+   ],
+   "quota": 5.0,
+   "giro": 0.0,
+   "posto": "RONDA"
+  },
+  {
+   "nome": "ricomparsa 21",
+   "dove": [
+    -16.19681437601585,
+    -23.31237317323823
+   ],
+   "quota": 5.0,
+   "giro": 200.0,
+   "posto": "RONDA"
+  },
+  {
+   "nome": "ricomparsa 22",
+   "dove": [
+    45.0,
+    22.0
+   ],
+   "quota": 5.0,
+   "giro": 0.0,
+   "posto": "RONDA"
+  },
+  {
+   "nome": "ricomparsa 23",
+   "dove": [
+    45.0,
+    -9.0
+   ],
+   "quota": 5.0,
+   "giro": 90.0,
+   "posto": "RONDA"
+  },
+  {
+   "nome": "ricomparsa 24",
+   "dove": [
+    2.0,
+    37.4
+   ],
+   "quota": 5.0,
+   "giro": 0.0,
+   "posto": "RONDA"
+  }
+ ],
+ "bersagli": [
+  {
+   "nome": "bersaglio 1",
+   "dove": [
+    10.4,
+    15.0
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "LIZZA",
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "bersaglio 2",
+   "dove": [
+    -35.6,
+    22.8
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "LIZZA",
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "bersaglio 3",
+   "dove": [
+    40.4,
+    -8.0
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "MASTIO",
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "bersaglio 4",
+   "dove": [
+    27.4,
+    5.2
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "CAPPELLA",
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "bersaglio 5",
+   "dove": [
+    -20.0,
+    -5.9
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "GIARDINO",
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "bersaglio 6",
+   "dove": [
+    -45.0,
+    17.6
+   ],
+   "quota": 5.0,
+   "giro": 0.0,
+   "posto": "RONDA",
+   "solo_di_sponda": true
+  },
+  {
+   "nome": "bersaglio 7",
+   "dove": [
+    36.6,
+    -30.0
+   ],
+   "quota": 3.6,
+   "giro": 0.0,
+   "posto": "MASTIO",
+   "solo_di_sponda": true
+  }
+ ],
+ "sfere": [
+  {
+   "nome": "sfera 1",
+   "dove": [
+    -28.6,
+    12.0
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "PONTE",
+   "tipo": "turbo"
+  },
+  {
+   "nome": "sfera 2",
+   "dove": [
+    -13.0,
+    -18.6
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "GIARDINO",
+   "tipo": "fantasma"
+  },
+  {
+   "nome": "sfera 3",
+   "dove": [
+    4.4,
+    -23.0
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "SCUDERIE",
+   "tipo": "fulmine"
+  },
+  {
+   "nome": "sfera 4",
+   "dove": [
+    37.0,
+    -23.4
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "MASTIO",
+   "tipo": "turbo"
+  },
+  {
+   "nome": "sfera 5",
+   "dove": [
+    32.2,
+    20.0
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "CAPPELLA",
+   "tipo": "ladro"
+  },
+  {
+   "nome": "sfera 6",
+   "dove": [
+    -6.4,
+    8.6
+   ],
+   "quota": 0,
+   "giro": 0.0,
+   "posto": "LIZZA",
+   "tipo": "radar"
+  },
+  {
+   "nome": "sfera 7",
+   "dove": [
+    39.0,
+    32.0
+   ],
+   "quota": 9.0,
+   "giro": 0.0,
+   "posto": "RONDA",
+   "tipo": "doppio"
+  },
+  {
+   "nome": "sfera 8",
+   "dove": [
+    -13.024090550879436,
+    -28.40588115197074
+   ],
+   "quota": 5.0,
+   "giro": 0.0,
+   "posto": "RONDA",
+   "tipo": "fulmine"
+  },
+  {
+   "nome": "sfera 9",
+   "dove": [
+    -8.0,
+    37.4
+   ],
+   "quota": 5.0,
+   "giro": 0.0,
+   "posto": "RONDA",
+   "tipo": "radar"
+  },
+  {
+   "nome": "sfera 10",
+   "dove": [
+    45.0,
+    12.0
+   ],
+   "quota": 5.0,
+   "giro": 0.0,
+   "posto": "RONDA",
+   "tipo": "fantasma"
+  }
+ ],
+ "bonus": [
+  {
+   "nome": "bonus 1",
+   "dove": [
+    -36.3,
+    -3.2
+   ],
+   "quota": 6.6,
+   "giro": 90.0,
+   "posto": "RONDA",
+   "valore": 200,
+   "spento": 90
+  },
+  {
+   "nome": "bonus 2",
+   "dove": [
+    35.96,
+    28.96
+   ],
+   "quota": 6.8,
+   "giro": 225.0,
+   "posto": "RONDA",
+   "valore": 200,
+   "spento": 90
+  },
+  {
+   "nome": "bonus 3",
+   "dove": [
+    41.0,
+    -20.9
+   ],
+   "quota": 2.4,
+   "giro": 0.0,
+   "posto": "MASTIO",
+   "valore": 100,
+   "spento": 60
+  },
+  {
+   "nome": "bonus 4",
+   "dove": [
+    42.9,
+    20.4
+   ],
+   "quota": 3.5,
+   "giro": -90.0,
+   "posto": "CAPPELLA",
+   "valore": 100,
+   "spento": 60
+  },
+  {
+   "nome": "bonus 5",
+   "dove": [
+    12.0,
+    35.9
+   ],
+   "quota": 3.2,
+   "giro": 180.0,
+   "posto": "RONDA",
+   "valore": 100,
+   "spento": 60
+  },
+  {
+   "nome": "bonus 6",
+   "dove": [
+    26.0,
+    20.0
+   ],
+   "quota": 3.4,
+   "giro": 90.0,
+   "posto": "CAPPELLA",
+   "valore": 100,
+   "spento": 60
+  },
+  {
+   "nome": "bonus 7",
+   "dove": [
+    -19.66108579589453,
+    -13.262556083887212
+   ],
+   "quota": 3.2,
+   "giro": 59.0,
+   "posto": "RONDA",
+   "valore": 100,
+   "spento": 60
+  }
+ ],
+ "insegne": [],
+ "porte": [
+  {
+   "zona": "la porta del ponte",
+   "bocca": [
+    -38.9,
+    4.0
+   ],
+   "quota": 0.0,
+   "verso": [
+    1,
+    0
+   ],
+   "segno": "arco basso fra due torri tonde",
+   "scritta": false
+  },
+  {
+   "zona": "la porta del mastio",
+   "bocca": [
+    25.0,
+    -26.0
+   ],
+   "quota": 3.6,
+   "verso": [
+    0,
+    1
+   ],
+   "segno": "arco alto in cima alla scalinata",
+   "scritta": false
+  }
+ ],
+ "cannoni": [
+  {
+   "zona": "la lizza, i padiglioni",
+   "dove": [
+    -25.6,
+    29.0
+   ],
+   "quota": 0
+  },
+  {
+   "zona": "la lizza",
+   "dove": [
+    -9.6,
+    20.4
+   ],
+   "quota": 0
+  },
+  {
+   "zona": "la lizza, davanti alla tribuna",
+   "dove": [
+    6.0,
+    28.1
+   ],
+   "quota": 0
+  },
+  {
+   "zona": "la lizza",
+   "dove": [
+    15.6,
+    18.4
+   ],
+   "quota": 0
+  },
+  {
+   "zona": "la lizza, davanti al palco",
+   "dove": [
+    10.6,
+    2.0
+   ],
+   "quota": 0
+  },
+  {
+   "zona": "il giardino",
+   "dove": [
+    -10.6,
+    -10.2
+   ],
+   "quota": 0
+  },
+  {
+   "zona": "la cappella",
+   "dove": [
+    32.2,
+    15.7
+   ],
+   "quota": 0
+  },
+  {
+   "zona": "la guardiola",
+   "dove": [
+    -39.0,
+    32.0
+   ],
+   "quota": 5.0
+  }
+ ],
+ "falde": [
+  {
+   "nome": "il tetto della loggia",
+   "posto": "CAPPELLA",
+   "x0": 37.4,
+   "z0": -14.4,
+   "x1": 43.0,
+   "z1": 6.2,
+   "lungo": "x",
+   "ya": 3.75,
+   "yb": 5.0,
+   "sp": 0.18
+  },
+  {
+   "nome": "il tetto delle scuderie",
+   "posto": "SCUDERIE",
+   "x0": -9.735238484123759,
+   "z0": -30.0,
+   "x1": 13,
+   "z1": -21.8,
+   "lungo": "z",
+   "ya": 5.0,
+   "yb": 3.72,
+   "sp": 0.18
+  },
+  {
+   "nome": "il tetto delle scuderie, la punta",
+   "posto": "SCUDERIE",
+   "x0": -12.3,
+   "z0": -25.0,
+   "x1": -9.735238484123759,
+   "z1": -21.8,
+   "lungo": "z",
+   "ya": 4.22,
+   "yb": 3.72,
+   "sp": 0.18
+  },
+  {
+   "nome": "il telo della tribuna",
+   "posto": "LIZZA",
+   "x0": -13.5,
+   "z0": 30.4,
+   "x1": 8.5,
+   "z1": 36.0,
+   "lungo": "z",
+   "ya": 4.75,
+   "yb": 6.0,
+   "sp": 0.06
+  },
+  {
+   "nome": "la tettoia dei carri",
+   "posto": "LIZZA",
+   "x0": -33.2,
+   "z0": 31.2,
+   "x1": -16.4,
+   "z1": 36.0,
+   "lungo": "z",
+   "ya": 3.72,
+   "yb": 5.0,
+   "sp": 0.18
+  }
+ ],
+ "mire": {
+  "ponte": {
+   "stendardi": [
+    [
+     -36.1,
+     4.4,
+     -3.8000000000000003
+    ],
+    [
+     -36.1,
+     4.4,
+     -2.6
+    ],
+    [
+     -36.1,
+     6.8,
+     -3.8000000000000003
+    ],
+    [
+     -36.1,
+     6.8,
+     -2.6
+    ],
+    [
+     -36.1,
+     9.2,
+     -3.8000000000000003
+    ],
+    [
+     -36.1,
+     9.2,
+     -2.6
+    ],
+    [
+     -36.1,
+     11.4,
+     -3.8000000000000003
+    ],
+    [
+     -36.1,
+     11.4,
+     -2.6
+    ],
+    [
+     -36.1,
+     4.4,
+     10.6
+    ],
+    [
+     -36.1,
+     4.4,
+     11.799999999999999
+    ],
+    [
+     -36.1,
+     6.8,
+     10.6
+    ],
+    [
+     -36.1,
+     6.8,
+     11.799999999999999
+    ],
+    [
+     -36.1,
+     9.2,
+     10.6
+    ],
+    [
+     -36.1,
+     9.2,
+     11.799999999999999
+    ],
+    [
+     -36.1,
+     11.4,
+     10.6
+    ],
+    [
+     -36.1,
+     11.4,
+     11.799999999999999
+    ],
+    [
+     -43.9,
+     7.0,
+     -3.8000000000000003
+    ],
+    [
+     -43.9,
+     7.0,
+     -2.6
+    ],
+    [
+     -43.9,
+     9.2,
+     -3.8000000000000003
+    ],
+    [
+     -43.9,
+     9.2,
+     -2.6
+    ],
+    [
+     -43.9,
+     11.4,
+     -3.8000000000000003
+    ],
+    [
+     -43.9,
+     11.4,
+     -2.6
+    ],
+    [
+     -43.9,
+     7.0,
+     10.6
+    ],
+    [
+     -43.9,
+     7.0,
+     11.799999999999999
+    ],
+    [
+     -43.9,
+     9.2,
+     10.6
+    ],
+    [
+     -43.9,
+     9.2,
+     11.799999999999999
+    ],
+    [
+     -43.9,
+     11.4,
+     10.6
+    ],
+    [
+     -43.9,
+     11.4,
+     11.799999999999999
+    ]
+   ],
+   "arco": [
+    [
+     -37.6,
+     4.3,
+     2.4
+    ],
+    [
+     -37.6,
+     4.3,
+     4.0
+    ],
+    [
+     -37.6,
+     4.3,
+     5.6
+    ],
+    [
+     -37.6,
+     0.8,
+     1.0
+    ],
+    [
+     -37.6,
+     0.8,
+     7.0
+    ],
+    [
+     -37.6,
+     2.3,
+     1.0
+    ],
+    [
+     -37.6,
+     2.3,
+     7.0
+    ]
+   ],
+   "bocca": [
+    [
+     -39.3,
+     0.5,
+     2.6
+    ],
+    [
+     -39.3,
+     0.5,
+     4.0
+    ],
+    [
+     -39.3,
+     0.5,
+     5.4
+    ],
+    [
+     -39.3,
+     1.3,
+     2.6
+    ],
+    [
+     -39.3,
+     1.3,
+     4.0
+    ],
+    [
+     -39.3,
+     1.3,
+     5.4
+    ],
+    [
+     -39.3,
+     2.1,
+     2.6
+    ],
+    [
+     -39.3,
+     2.1,
+     4.0
+    ],
+    [
+     -39.3,
+     2.1,
+     5.4
+    ]
+   ]
+  },
+  "mastio": {
+   "stendardi": [
+    [
+     19.3,
+     8.2,
+     -25.65
+    ],
+    [
+     20.7,
+     8.2,
+     -25.65
+    ],
+    [
+     19.3,
+     11.0,
+     -25.65
+    ],
+    [
+     20.7,
+     11.0,
+     -25.65
+    ],
+    [
+     19.3,
+     13.8,
+     -25.65
+    ],
+    [
+     20.7,
+     13.8,
+     -25.65
+    ],
+    [
+     19.3,
+     16.2,
+     -25.65
+    ],
+    [
+     20.7,
+     16.2,
+     -25.65
+    ],
+    [
+     29.3,
+     8.2,
+     -25.65
+    ],
+    [
+     30.7,
+     8.2,
+     -25.65
+    ],
+    [
+     29.3,
+     11.0,
+     -25.65
+    ],
+    [
+     30.7,
+     11.0,
+     -25.65
+    ],
+    [
+     29.3,
+     13.8,
+     -25.65
+    ],
+    [
+     30.7,
+     13.8,
+     -25.65
+    ],
+    [
+     29.3,
+     16.2,
+     -25.65
+    ],
+    [
+     30.7,
+     16.2,
+     -25.65
+    ],
+    [
+     17.65,
+     8.2,
+     -31.099999999999998
+    ],
+    [
+     17.65,
+     8.2,
+     -29.7
+    ],
+    [
+     17.65,
+     11.0,
+     -31.099999999999998
+    ],
+    [
+     17.65,
+     11.0,
+     -29.7
+    ],
+    [
+     17.65,
+     13.8,
+     -31.099999999999998
+    ],
+    [
+     17.65,
+     13.8,
+     -29.7
+    ],
+    [
+     17.65,
+     16.2,
+     -31.099999999999998
+    ],
+    [
+     17.65,
+     16.2,
+     -29.7
+    ],
+    [
+     32.35,
+     8.2,
+     -31.099999999999998
+    ],
+    [
+     32.35,
+     8.2,
+     -29.7
+    ],
+    [
+     32.35,
+     11.0,
+     -31.099999999999998
+    ],
+    [
+     32.35,
+     11.0,
+     -29.7
+    ],
+    [
+     32.35,
+     13.8,
+     -31.099999999999998
+    ],
+    [
+     32.35,
+     13.8,
+     -29.7
+    ],
+    [
+     32.35,
+     16.2,
+     -31.099999999999998
+    ],
+    [
+     32.35,
+     16.2,
+     -29.7
+    ]
+   ],
+   "arco": [
+    [
+     23.2,
+     7.0,
+     -25.5
+    ],
+    [
+     25.0,
+     7.0,
+     -25.5
+    ],
+    [
+     26.8,
+     7.0,
+     -25.5
+    ],
+    [
+     23.8,
+     9.0,
+     -25.5
+    ],
+    [
+     26.2,
+     9.0,
+     -25.5
+    ],
+    [
+     25.0,
+     10.6,
+     -25.5
+    ],
+    [
+     21.9,
+     4.6,
+     -24.7
+    ],
+    [
+     28.1,
+     4.6,
+     -24.7
+    ],
+    [
+     21.9,
+     8.6,
+     -24.7
+    ],
+    [
+     28.1,
+     8.6,
+     -24.7
+    ],
+    [
+     25.0,
+     12.4,
+     -24.7
+    ]
+   ],
+   "bocca": [
+    [
+     23.6,
+     4.1,
+     -26.4
+    ],
+    [
+     23.6,
+     4.9,
+     -26.4
+    ],
+    [
+     23.6,
+     5.7,
+     -26.4
+    ],
+    [
+     25.0,
+     4.1,
+     -26.4
+    ],
+    [
+     25.0,
+     4.9,
+     -26.4
+    ],
+    [
+     25.0,
+     5.7,
+     -26.4
+    ],
+    [
+     26.4,
+     4.1,
+     -26.4
+    ],
+    [
+     26.4,
+     4.9,
+     -26.4
+    ],
+    [
+     26.4,
+     5.7,
+     -26.4
+    ]
+   ]
+  }
+ }
+}

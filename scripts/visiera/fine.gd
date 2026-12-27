@@ -52,9 +52,14 @@ func sorda() -> bool:
 	return not _sordina.sveglia
 
 
+## Anche da chiusa: con che passo battono le dita si impara mentre si gioca (`Sordina`).
 func _input(evento: InputEvent) -> void:
-	if visible:
-		_sordina.tocco(evento)
+	_sordina.tocco(evento)
+
+
+func _process(delta: float) -> void:
+	_sordina.passa(delta)
+	super(delta)
 
 
 func racconta(dati: Dictionary) -> void:
@@ -115,7 +120,6 @@ func _disegna(p: Penna) -> void:
 
 
 func _a_ogni_fotogramma(delta: float) -> void:
-	_sordina.passa(delta)
 	for figlio in get_children():
 		if figlio is BottoneVisiera:
 			var quanto := ADDORMENTATO if sorda() else 1.0

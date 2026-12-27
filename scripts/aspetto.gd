@@ -17,6 +17,12 @@ const NOME := "GONFIABILE"
 ## e resta, così le partite già misurate si confrontano con quelle nuove.
 const NUMERO := 5
 
+
+## Nel castello (tappa 23) lo stesso campo dice quale dei due livelli era acceso: 51 base, 52 alto.
+static func numero() -> int:
+	return NUMERO if AltoLivello.acceso() < 0 else 51 + AltoLivello.acceso()
+
+
 static var _ombra: StandardMaterial3D = null
 
 

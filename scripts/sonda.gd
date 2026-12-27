@@ -349,7 +349,9 @@ func riga(motivo := "") -> String:
 		testo += "&disegno=" + RenderingServer.get_current_rendering_method()
 	# L'aspetto: uno solo dalla tappa 17, col numero che aveva fra le varianti, perché le
 	# partite di prima si confrontino con quelle di adesso.
-	testo += "&aspetto=%d" % Aspetto.NUMERO
+	testo += "&aspetto=%d" % Aspetto.numero()
+	# La qualità scelta: con «alta» la nitidezza non scende, e senza saperlo sembra un guasto (partita del 27/12/2026).
+	testo += "&qualita=%s" % String(Preferenze.leggi("qualita"))
 	# La modalità (tappa 11, blocco D): una gara e uno scontro non pesano uguale.
 	if arena != null and arena.has_method("modalita"):
 		testo += "&modo=%s" % Modalita.NOMI[int(arena.call("modalita"))].to_lower()

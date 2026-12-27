@@ -28,6 +28,10 @@ var _vetrina: SubViewport
 var _arena_pronta: Node = null
 var _gioca_chiesto := false
 var _quota := 0.0
+## La mappa toccata nell'elenco: se sta in un file a parte (`Pacchetto`) comincia ad arrivare appena la si sceglie.
+var _chiesta := ""
+## Dove comincia sulla barra la preparazione dell'arena: più avanti dell'inizio se prima c'è stato da scaricare.
+var _inizio := 0.0
 ## Quale preparazione è in corso: cambiando mappa se ne comincia un'altra, e quella di prima, al suo
 ## passo seguente, vede che il numero è cambiato e si ferma.
 var _giro := 0
@@ -147,7 +151,9 @@ func _scegli_la_mappa() -> void:
 	if _scelta == null:
 		_scelta = VisieraMappa.new()
 		add_child(_scelta)
-		_scelta.scelta.connect(func(chiave: String) -> void: Mappe.scegli(chiave))
+		_scelta.scelta.connect(func(chiave: String) -> void:
+			_chiesta = chiave
+			Mappe.scegli(chiave))
 		_scelta.chiusa.connect(_chiudi_la_mappa)
 	_scelta.prepara(Arena.mappa, Modalita.scelta())
 	_home.vai_a(_scelta)
@@ -199,6 +205,7 @@ func _vai_alla_novita(da: SchermataVisiera, mappa: String) -> void:
 		return
 	if not Mappe.ci_si_gioca(mappa, Modalita.scelta()):
 		Modalita.scegli(int(Mappe.dati(mappa)["modi"][0]))
+	_chiesta = mappa
 	Mappe.scegli(mappa)
 	_home.chiudi()
 	_apri_la_mappa()
@@ -243,12 +250,24 @@ func _comincia() -> void:
 	# L'arena si sta ancora preparando: si vede a che punto è, e si entra appena è pronta.
 	_gioca_chiesto = true
 	VestitoStampi.in_fretta = true
-	LettereVisiera.sospendi()
+	if Mappe.pronta(Arena.mappa):
+		LettereVisiera.sospendi()
+	elif Pacchetto.c_e(Arena.mappa) and Pacchetto.stato(Arena.mappa)[0] == Pacchetto.FERMO:
+		Pacchetto.prendi(Arena.mappa)
 	if _caricamento == null:
 		_caricamento = VisieraCaricamento.new()
 		add_child(_caricamento)
+		_caricamento.riprova.connect(func() -> void: Pacchetto.prendi(Arena.mappa))
+		_caricamento.indietro.connect(_torna_alla_home)
 	_caricamento.racconta(Arena.mappa, _quota)
 	(_benvenuto if _benvenuto != null and _benvenuto.visible else _home).vai_a(_caricamento)
+
+
+## Mentre si scarica una mappa si può tornare indietro: continua ad arrivare, e la Home dice a che punto è.
+func _torna_alla_home() -> void:
+	_gioca_chiesto = false
+	VestitoStampi.in_fretta = false
+	_caricamento.vai_a(_home, true)
 
 
 ## **Si entra nell'arena già pronta**: la si porta dalla vetrina allo schermo, la
@@ -282,9 +301,56 @@ func _segui_la_costruzione(arena: Node, giro: int) -> void:
 
 
 func _avanti(quota: float) -> void:
-	_quota = quota
+	_quota = lerpf(_inizio, 1.0, quota)
 	if _caricamento != null and _caricamento.visible:
-		_caricamento.avanti(quota)
+		_caricamento.avanti(_quota)
+
+
+## Quanto dura all'incirca preparare l'arena dopo lo scaricamento, in secondi: serve solo a dividere la barra.
+const PREPARARLA := 6.0
+
+
+## **Una mappa a parte prima si va a prendere** (`Pacchetto`). Da sola non parte: aspetta che la si tocchi nell'elenco, o GIOCA;
+## se è già sul telefono si apre e basta. La barra è una per tutto: lo scaricamento ne prende quanto dura, misurato mentre va.
+## Dice se la mappa c'è; se intanto se n'è scelta un'altra, quello che stava arrivando si butta.
+func _porta_la_mappa(giro: int) -> bool:
+	var mappa := Arena.mappa
+	if Mappe.pronta(mappa):
+		return true
+	# Mentre arriva non c'è altro da fare: le lettere della partita si preparano adesso.
+	LettereVisiera.prepara(self)
+	var secondi := 0.0
+	while giro == _giro:
+		var s := Pacchetto.stato(mappa)
+		match s[0]:
+			Pacchetto.QUI:
+				Pacchetto.prendi(mappa)
+			Pacchetto.MANCA:
+				if _gioca_chiesto or _chiesta == mappa:
+					Pacchetto.prendi(mappa)
+			Pacchetto.ARRIVA:
+				secondi += get_process_delta_time()
+				if s[1] > 0.0:
+					_quota = maxf(_quota, secondi / (secondi * s[2] / s[1] + PREPARARLA))
+			Pacchetto.PRONTO:
+				if Pacchetto.monta(mappa):
+					break
+				s = [Pacchetto.FERMO, 0.0, 0.0, "rovinato"]
+		_home.nota(Pacchetto.parola(mappa))
+		if _caricamento != null and _caricamento.visible:
+			_caricamento.scarica(s, String(Mappe.dati(mappa)["nome"]).to_lower())
+			_caricamento.avanti(_quota)
+		await _un_fotogramma()
+	if giro != _giro:
+		Pacchetto.lascia(mappa)
+		return false
+	_inizio = _quota
+	_home.nota("")
+	if _caricamento != null:
+		_caricamento.scarica([], "")
+	if _gioca_chiesto:
+		LettereVisiera.sospendi()
+	return true
 
 
 # ------------------------------------------------------------------ la vetrina
@@ -304,13 +370,14 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	_giro += 1
 	var giro := _giro
 	_arena_pronta = null
+	_inizio = 0.0
 	_avanti(0.0)
 	_butta_la_vetrina()
 	var da := Time.get_ticks_msec()
 	await _un_fotogramma()
 	while giro == _giro and Time.get_ticks_msec() - da < dopo * 1000.0:
 		await _un_fotogramma()
-	if giro != _giro:
+	if giro != _giro or not await _porta_la_mappa(giro):
 		return
 	_vetrina = SubViewport.new()
 	_vetrina.size = MISURA_VETRINA

@@ -45,6 +45,8 @@ const SPINTA_TURBO := 1.6
 const FRENO_FULMINE := 0.5
 const RICOMPARSA := 40.0
 const RAGGIO_PRESA := 1.25
+## Fin dove si legge il nome sopra una sfera.
+const SI_LEGGE := 8.0
 const ALTEZZA := 1.15
 
 ## Dove sono le sfere disponibili in questo momento: gli avversari le guardano per
@@ -332,5 +334,7 @@ func _sfera(tipo: String) -> Node3D:
 	nome.shaded = false
 	nome.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	nome.position = Vector3(0, ALTEZZA + 0.75, 0)
+	# Da più lontano è alto quattro punti: uno sgorbio. Che cos'è lo dicono il colore e il segno.
+	nome.visibility_range_end = SI_LEGGE
 	radice.add_child(nome)
 	return radice

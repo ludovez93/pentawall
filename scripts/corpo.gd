@@ -98,6 +98,10 @@ var _coperto := true
 ## Le copie a puntini dei materiali, e quelli messi da parte mentre si usano (`dirada`).
 var _radi := {}
 var _pieni := {}
+## Le copie di una pelle comune (`Umano.pelle_di`) che ha solo questo corpo, e di quale: chi cambia quella (`AltoLivello`: il sole, le ombre,
+## lo shader) deve cambiare anche loro, o restano com'erano il giorno della copia. `_copie_piene` sono quelle non a puntini.
+var _copie := {}
+var _copie_piene := {}
 ## Il FANTASMA: i materiali veri dei pezzi, messi da parte finché il corpo è un velo.
 var _materiali_veri := {}
 ## Da quanto non tira.
@@ -374,13 +378,26 @@ func prepara_a_diradarsi(coi_gemelli := false) -> void:
 		var pezzo := nodo as MeshInstance3D
 		if pezzo != null:
 			# Solo di questo corpo: quanto è rado lo decide la camera che ha addosso lui.
-			_radi[pezzo] = Umano.pelle_di("TU" if _e_blaster(pezzo) else chi, true).duplicate()
+			_radi[pezzo] = _una_copia(Umano.pelle_di("TU" if _e_blaster(pezzo) else chi, true), true)
 	for pezzo: MeshInstance3D in _radi if coi_gemelli else {}:
 		var gemello := MeshInstance3D.new()
 		gemello.mesh = pezzo.mesh
 		gemello.material_override = _radi[pezzo]
 		gemello.visible = false
 		add_child(gemello)
+
+
+func _una_copia(pelle: Material, rada := false) -> Material:
+	var sua := pelle.duplicate() as Material
+	_copie[sua] = pelle
+	if not rada:
+		_copie_piene[sua] = pelle
+	return sua
+
+
+## Le sue copie, ognuna con la pelle da cui viene; con `addosso` solo quelle che servono adesso.
+func copie(addosso := false) -> Dictionary:
+	return _copie_piene if addosso and _pieni.is_empty() else _copie
 
 
 func e_fantasma() -> bool:
@@ -409,7 +426,7 @@ func _pezzi_di_pelle() -> Array[MeshInstance3D]:
 		if _e_blaster(pezzo):
 			continue
 		if pezzo.material_override == null:
-			pezzo.material_override = pezzo.get_active_material(0).duplicate()
+			pezzo.material_override = _una_copia(pezzo.get_active_material(0))
 		pezzi.append(pezzo)
 	return pezzi
 

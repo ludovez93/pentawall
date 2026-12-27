@@ -5,6 +5,8 @@ extends SceneTree
 ## - **Quattro dita che battono** dove stanno fuoco, salto, schivata e levetta, da due secondi prima della fine a tre dopo,
 ##   venti volte per modalità: mai una partita nuova, mai la Home, e il podio si vede. Poi un dito nuovo, appoggiato e
 ##   alzato su RIGIOCA, la fa partire.
+## - **Un pollice solo che salta adagio** (27/12/2026), una volta ogni sette decimi, ogni secondo, ogni secondo e sette: il
+##   salto sta esattamente su RIGIOCA. Fino a tre secondi dopo che la classifica è arrivata non parte niente; fermo quello, un tocco sì.
 ## - Un dito già appoggiato dove compare RIGIOCA, alzato dopo, non la fa partire.
 ## - **Lo SCONTRO dove non c'è il podio** (IL PAESE): due secondi di campo con la parola grande e chi ha vinto, poi la
 ##   classifica; e le dita che battono, anche lì.
@@ -45,6 +47,8 @@ func _lavora() -> void:
 	await _apri(Mappe.DI_SERIE)
 	for modo in [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]:
 		await _quattro_dita(modo)
+	await _chi_salta_adagio(Modalita.PALLA)
+	await _chi_salta_adagio(Modalita.SCONTRO)
 	await _dito_gia_giu()
 	await _appena_arrivati()
 	_arena.queue_free()
@@ -121,6 +125,40 @@ func _quattro_dita(modo: int, dove := "") -> void:
 	if modo == Modalita.SCONTRO and dove == "":
 		_conta("%s: il podio si vede anche mentre si batte" % nome, senza_podio == 0, "saltato %d volte su %d" % [senza_podio, _volte])
 	_conta("%s: dopo, un tocco su RIGIOCA la fa partire" % nome, non_riparte == 0, "%d volte su %d non è partita" % [non_riparte, _volte])
+
+
+func _chi_salta_adagio(modo: int) -> void:
+	var nome: String = Modalita.NOMI[modo]
+	var ripartite := PackedStringArray()
+	var saltate := PackedStringArray()
+	var non_riparte := PackedStringArray()
+	var salto := ((_comandi.get("_tasto_salta") as Button).get_global_rect()).get_center()
+	for passo: float in [0.7, 1.0, 1.3, 1.7]:
+		await _alla_fine_fra(modo, 3.0)
+		_nuove = 0
+		_uscite = 0
+		var dopo := 0.0
+		while dopo < 3.0 and _nuove == 0:
+			var festa := _arena.in_festa()
+			await _tocca(salto)
+			if festa and not _arena.in_festa() and float(_arena.get("_eta_festa")) < Arena.FESTA:
+				saltate.append("%.1f" % passo)
+			var fino_a := passo * _caso.randf_range(0.9, 1.1) - 0.14
+			await _secondi(fino_a)
+			if _comandi.fine_aperta():
+				dopo += passo
+		if _nuove > 0 or _uscite > 0:
+			ripartite.append("%.1f" % passo)
+			continue
+		await _attendi(func() -> bool: return not _comandi.get("_fine").sorda(), 8.0)
+		await _tocca(_centro("RIGIOCA"))
+		if _nuove != 1:
+			non_riparte.append("%.1f" % passo)
+	_conta("%s: (la premessa: il salto sta dove compare RIGIOCA)" % nome, _rettangolo("RIGIOCA").has_point(salto))
+	_conta("%s: chi salta adagio non fa ripartire la partita" % nome, ripartite.is_empty(), "col passo di %s s" % ", ".join(ripartite))
+	if modo == Modalita.SCONTRO:
+		_conta("%s: e il podio lo vede fino in fondo" % nome, saltate.is_empty(), "saltato col passo di %s s" % ", ".join(saltate))
+	_conta("%s: fermo il pollice, un tocco su RIGIOCA la fa partire" % nome, non_riparte.is_empty(), "no col passo di %s s" % ", ".join(non_riparte))
 
 
 ## Il pollice che teneva giù il fuoco sta fermo dove compare RIGIOCA, e si alza quando il bottone è già sveglio.
@@ -215,10 +253,14 @@ func _tocca(dove: Vector2) -> void:
 
 
 func _centro(nome: String) -> Vector2:
+	return _rettangolo(nome).get_center()
+
+
+func _rettangolo(nome: String) -> Rect2:
 	for figlio in (_comandi.get("_fine") as Node).get_children():
 		if figlio is Button and String(figlio.get_meta("nome", "")) == nome:
-			return (figlio as Button).get_global_rect().get_center()
-	return Vector2.ZERO
+			return (figlio as Button).get_global_rect()
+	return Rect2()
 
 
 func _secondi(quanti: float) -> void:

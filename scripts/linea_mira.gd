@@ -16,6 +16,10 @@ extends Node3D
 const TRATTI_MOSTRATI := 2
 
 const SPESSORE := 0.035
+## Il punto dove batte: tanti metri, ma **mai più grande di una certa parte dello schermo**: contro un muro vicino copriva il
+## mirino e quello che ci sta dietro (critico, 27/12/2026).
+const PUNTO := 0.24
+const PUNTO_SULLO_SCHERMO := 0.03
 
 var _segmenti: Array[MeshInstance3D] = []
 var _marcatore: MeshInstance3D
@@ -37,12 +41,10 @@ func _ready() -> void:
 		_segmenti.append(segmento)
 
 	_marcatore = MeshInstance3D.new()
-	var mesh_marcatore := QuadMesh.new()
-	# Piccolo: deve segnare il punto d'urto, non coprire il mirino.
-	mesh_marcatore.size = Vector2(0.24, 0.24)
-	_marcatore.mesh = mesh_marcatore
+	# Un tondo girato verso la camera da chi lo mette al suo posto (`_metti_il_punto`): così ha lo stesso shader dei tratti.
+	_marcatore.mesh = QuadMesh.new()
 	var materiale := _materiale(0.9)
-	materiale.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	materiale.albedo_texture = Scintille.bollo()
 	_marcatore.material_override = materiale
 	_marcatore.visible = false
 	_marcatore.set_as_top_level(true)
@@ -111,10 +113,23 @@ func aggiorna(tratti: Array, dalla_bocca := Vector3.INF) -> void:
 	# Il segno sul punto d'impatto: è quello che il pollice insegue.
 	var primo = tratti[0]
 	if primo.muro or primo.bersaglio:
-		_marcatore.visible = true
-		_marcatore.global_position = primo.a + primo.normale * 0.03
+		_metti_il_punto(primo.a + primo.normale * 0.03)
 	else:
 		_marcatore.visible = false
+
+
+func _metti_il_punto(dove: Vector3) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		_marcatore.visible = false
+		return
+	var verso := camera.global_position - dove
+	var distanza := maxf(verso.length(), 0.1)
+	var largo := minf(PUNTO, PUNTO_SULLO_SCHERMO * 2.0 * distanza * tan(deg_to_rad(camera.fov) * 0.5))
+	_marcatore.visible = true
+	# Mezzo punto verso chi guarda: se no il muro di sbieco se ne mangia metà.
+	_marcatore.global_transform = Transform3D(camera.global_basis.orthonormalized().scaled(Vector3.ONE * largo),
+			dove + verso / distanza * largo * 0.5)
 
 
 func nascondi() -> void:

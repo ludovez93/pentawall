@@ -280,8 +280,11 @@ func _i_pezzi_uniti(arena: Arena) -> void:
 	for g in per_gruppo:
 		if int(per_gruppo[g]) > 6:
 			troppi.append("%s %d" % [g, per_gruppo[g]])
-	_conta("al massimo sei pezzi per posto: muri, tre fasce di pavimenti, sponde, cornici", troppi.is_empty()
-			and per_gruppo.size() >= 2, str(per_gruppo))
+	if AltoLivello.c_e(arena.mappa_aperta()):
+		_i_pezzi_del_castello(arena, per_gruppo)
+	else:
+		_conta("al massimo sei pezzi per posto: muri, tre fasce di pavimenti, sponde, cornici", troppi.is_empty()
+				and per_gruppo.size() >= 2, str(per_gruppo))
 	var con_la_mesh := 0
 	for gruppo in [Muratura.GRUPPO_MURI, Muratura.GRUPPO_SPONDE, Apertura.GRUPPO_OGGETTI]:
 		for corpo in get_nodes_in_group(gruppo):
@@ -310,6 +313,48 @@ func _i_pezzi_uniti(arena: Arena) -> void:
 			and toccate.size() == (pianta["sponde"] as Array).size(), ", ".join(storte))
 	await process_frame
 	_in_fondo += 1
+
+
+## **Il castello non è a posti ma a isolati** (`AltoLivello`): i pezzi grezzi non ci sono più, e quelli suoi si contano dove si gioca.
+## Il telefono ne regge 200 in tutto: qui si contano i suoi, senza chi corre, guardando in otto direzioni da ogni partenza, da ogni porta e dalle mura.
+const PEZZI_DAVANTI := 170
+
+func _i_pezzi_del_castello(arena: Arena, grezzi: Dictionary) -> void:
+	_conta("vestito il castello, di grezzo non resta un pezzo", grezzi.is_empty(), str(grezzi))
+	var alto := arena.get_node("alto livello") as AltoLivello
+	var pezzi: Array = (alto._fisse + alto._sparse).filter(func(p: GeometryInstance3D) -> bool: return p.visible)
+	var camera := Camera3D.new()
+	camera.fov = arena.giocatore().camera().fov
+	camera.far = arena.giocatore().camera().far
+	root.add_child(camera)
+	var occhi: Array[Vector3] = []
+	for i in (arena.pianta()["partenze"] as Array).size():
+		occhi.append(arena._dove_partenza(i) + Vector3.UP * 2.2)
+	for porta: Dictionary in arena.pianta()["porte"]:
+		var davanti := Posti._punto2(porta["bocca"]) + Posti._punto2(porta["verso"]) * 3.0
+		occhi.append(Vector3(davanti.x, float(porta["quota"]) + 2.2, davanti.y))
+	# E da lassù: in cima a ogni scala che porta sulle mura.
+	for r: Dictionary in arena.pianta()["rampe"]:
+		var cima := maxf(float(r["quota_da"]), float(r["quota_a"]))
+		if cima > 4.0 and not bool(r.get("gronda", false)):
+			var su := Posti._punto2(r["da"] if float(r["quota_da"]) > float(r["quota_a"]) else r["a"])
+			occhi.append(Vector3(su.x, cima + 2.2, su.y))
+	var peggio := [0, ""]
+	for occhio in occhi:
+		for giro in 8:
+			camera.global_transform = Transform3D(Basis(Vector3.UP, giro * PI / 4.0), occhio)
+			var piani := camera.get_frustum()
+			var quanti := 0
+			for p: GeometryInstance3D in pezzi:
+				var scatola := p.global_transform * p.get_aabb()
+				if p.visibility_range_end > 0.0 and scatola.get_center().distance_to(occhio) > p.visibility_range_end:
+					continue
+				quanti += int(piani.all(func(piano: Plane) -> bool: return not piano.is_point_over(scatola.get_support(-piano.normal))))
+			if quanti > peggio[0]:
+				peggio = [quanti, "da %s, giro %d" % [occhio, giro * 45]]
+	camera.queue_free()
+	_conta("da dove si gioca non più di %d pezzi del castello davanti" % PEZZI_DAVANTI, peggio[0] > 20 and peggio[0] <= PEZZI_DAVANTI, str(peggio))
+	print("         il castello: %d pezzi in tutto, al massimo %d davanti (%s)" % [pezzi.size(), peggio[0], peggio[1]])
 
 
 ## **I posti col vestito cotto** (`Vestito`, tappa 18): c'è tutto, non resta niente di grezzo sotto, e dove
@@ -499,16 +544,22 @@ func _la_tabella(arena: Arena) -> void:
 	var noti: Array = []
 	for parte: Dictionary in parti:
 		noti.append_array(parte["gruppi"])
-	_conta("conosce tutti i gruppi della scena, e solo quelli", noti.size() == gruppi.size()
-			and gruppi.keys().all(func(g: String) -> bool: return noti.has(g)), "%d su %d" % [noti.size(), gruppi.size()])
+	# Al castello i posti li veste `AltoLivello`, che si disegna tutto (il cortile è aperto): nella scena restano i gruppi delle cose.
+	var posti: Array = arena.pianta()["posti"].map(func(p: Dictionary) -> String: return p["nome"])
+	var vestito := AltoLivello.c_e(arena.mappa_aperta())
+	var in_piu := noti.filter(func(g: String) -> bool: return not gruppi.has(g) and not (vestito and (posti.has(g) or g.begins_with("tetto "))))
+	_conta("conosce tutti i gruppi della scena, e solo quelli", in_piu.is_empty() and noti.size() > 0
+			and gruppi.keys().all(func(g: String) -> bool: return noti.has(g)), "%d su %d, in più %s" % [noti.size(), gruppi.size(), in_piu])
 
 	# Altri tiri a caso da quelli di chi cuoce, o si rivedrebbero le stesse camere.
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 25
 	var occhi := Cuoco.camere_a_caso(arena, OCCHI, caso)
 	# In una mappa a isolati un posto non è un gruppo: valgono i primi isolati.
-	var chi_si_spegne: Array = arena.pianta()["posti"].map(func(p: Dictionary) -> String: return p["nome"])
-	if not parti[0]["gruppi"].has(chi_si_spegne[0]):
+	var chi_si_spegne := posti
+	if vestito:
+		chi_si_spegne = gruppi.keys()
+	elif not parti[0]["gruppi"].has(chi_si_spegne[0]):
 		chi_si_spegne = (parti[0]["gruppi"] as Array).slice(0, 8)
 	# Una mappa a stampi si controlla a immagini (sotto): qui resta la controprova, e per quella bastano le camere più vicine
 	# agli isolati che si spengono. Guardarle tutte, duecento isolati alla volta, erano cinque minuti.
@@ -561,12 +612,14 @@ func _la_tabella(arena: Arena) -> void:
 		vista.aggiorna(spenti[chi])
 		var suoi := arena.get_children().filter(func(n: Node) -> bool:
 				return n is MeshInstance3D and String(n.get_meta(Posti.GRUPPO, "")) == chi)
+		if vestito:
+			suoi = vista._pezzi[(parti[0]["gruppi"] as Array).find(chi)]
 		_conta("i suoi pezzi sono fuori dal disegno, senza toccare «visible»", suoi.size() > 0
-				and suoi.all(func(m: MeshInstance3D) -> bool: return m.layers == 0 and m.visible))
+				and suoi.all(func(m: VisualInstance3D) -> bool: return m.layers == 0 and (m.visible or vestito)))
 		var corpi := arena.giocatore().find_children("*", "VisualInstance3D", true, false)
 		_conta("chi gioca c'è tutto", corpi.all(func(v: VisualInstance3D) -> bool: return v.layers != 0))
 		vista.aggiorna(Vector3(0, 500, 0))
-		_conta("fuori dalle celle si disegna tutto", suoi.all(func(m: MeshInstance3D) -> bool: return m.layers == 1))
+		_conta("fuori dalle celle si disegna tutto", suoi.all(func(m: VisualInstance3D) -> bool: return m.layers == 1))
 
 	# La controprova: una tabella che si dimentica un posto, lo stesso controllo la boccia.
 	var buoni := vista._insiemi.duplicate()

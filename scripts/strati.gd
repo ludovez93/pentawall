@@ -19,6 +19,9 @@ const OSTACOLO := 1 << 3
 ## attraversano e i corpi ci passano sopra: si prendono passandoci, non spingendole.
 const PALLE := 1 << 4
 
+## 32 — solo per la visuale: cose alte più del loro solido, come un braciere acceso. Corpi e dardi non le sentono.
+const VISUALE := 1 << 5
+
 ## Chi ferma il dardo invece di rifletterlo. È la distinzione che regge tutto il
 ## gioco: un avversario non è un muro, e un muro non fa punti.
 const ASSORBE := BERSAGLIO | COMBATTENTI | OSTACOLO

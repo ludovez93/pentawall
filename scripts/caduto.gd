@@ -11,6 +11,10 @@ const DURATA := 1.0
 ## Quanto posto serve per cadere sulla schiena, e a che altezza si guarda se c'è.
 const DISTESO := 1.7
 const GUARDA_A := 0.45
+## Sdraiato su una scala il corpo sporgeva a mezz'aria, o di là dal muretto (critico, 27/12/2026): si cade dove il pavimento è più
+## in piano, e fino a tanti metri di dislivello ci si appoggia. In piano sono `IN_PIANO` metri.
+const IN_PIANO := 0.12
+const SI_APPOGGIA := 1.1
 const GIRI: Array[float] = [0.0, 40.0, -40.0, 80.0, -80.0, 130.0, -130.0, 180.0]
 
 signal finito(dove: Vector3)
@@ -18,6 +22,9 @@ signal finito(dove: Vector3)
 var _corpo: Umano
 var _vita := 0.0
 var _cade := 0.0
+## Quanto pende il corpo steso, in radianti, e da che posa ci arriva.
+var _pende := 0.0
+var _dritto := Basis.IDENTITY
 var _terra := 0.0
 
 
@@ -42,22 +49,40 @@ func cadi(vivo: Umano) -> void:
 	# Chi gioca cade **in avanti**: la camera gli sta dietro, e all'indietro il corpo le finiva sotto. Gli altri sulla schiena.
 	var avanti := vivo.tiene_la_canna_in_su()
 	var verso := -1.0 if avanti else 1.0
-	# Col muro addosso non si cade dentro il muro: ci si gira dove c'è posto.
+	# Chi esce a mezz'aria cade anche in giù.
+	_terra = _pavimento(spazio, vivo.global_position + Vector3(0, 0.3, 0), 8.0, vivo.global_position.y)
+	# Col muro addosso non si cade dentro il muro: ci si gira dove c'è posto. E dove è in piano, o quasi.
+	var meno := INF
+	_pende = 0.0
 	for gradi in GIRI:
 		var prova := base * Basis(Vector3.UP, deg_to_rad(gradi))
-		var da := vivo.global_position + Vector3(0.0, GUARDA_A, 0.0)
-		if spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + prova.z * verso * DISTESO, Strati.SOLIDO)).is_empty():
+		var da := Vector3(vivo.global_position.x, _terra + GUARDA_A, vivo.global_position.z)
+		var la := da + prova.z * verso * DISTESO
+		var urto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, la, Strati.SOLIDO))
+		# Una scala che sale non è un muro: si guarda anche più in alto, dove finirebbe la testa.
+		if not urto.is_empty() and not spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da + Vector3(0, SI_APPOGGIA, 0),
+				la + Vector3(0, SI_APPOGGIA, 0), Strati.SOLIDO)).is_empty():
+			continue
+		var gradino := _pavimento(spazio, la + Vector3(0, SI_APPOGGIA, 0), 9.0, _terra - 9.0) - _terra
+		if not urto.is_empty() and gradino < GUARDA_A:
+			continue
+		if absf(gradino) < meno - 0.05:
+			meno = absf(gradino)
 			global_transform.basis = prova
+			_pende = -atan2(gradino, DISTESO) * verso if absf(gradino) <= SI_APPOGGIA else 0.0
+		if meno <= IN_PIANO:
 			break
-	# Chi esce a mezz'aria cade anche in giù.
-	var sotto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(vivo.global_position + Vector3(0, 0.3, 0),
-			vivo.global_position + Vector3(0, -8.0, 0), Strati.SOLIDO))
-	_terra = (sotto["position"] as Vector3).y if not sotto.is_empty() else vivo.global_position.y
+	_dritto = global_transform.basis
 	_cade = 0.0
 	_vita = DURATA
 	_corpo.prendi_la_posa_di(vivo, avanti)
 	visible = true
 	process_mode = Node.PROCESS_MODE_INHERIT
+
+
+static func _pavimento(spazio: PhysicsDirectSpaceState3D, da: Vector3, quanto: float, se_no: float) -> float:
+	var sotto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + Vector3(0, -quanto, 0), Strati.SOLIDO))
+	return (sotto["position"] as Vector3).y if not sotto.is_empty() else se_no
 
 
 func a_terra() -> bool:
@@ -74,6 +99,9 @@ func _process(delta: float) -> void:
 	if global_position.y > _terra:
 		_cade += Giocatore.GRAVITA * delta
 		global_position.y = maxf(global_position.y - _cade * delta, _terra)
+	if _pende != 0.0:
+		# Mentre cade si adagia sulla scala.
+		global_basis = _dritto * Basis(Vector3.RIGHT, _pende * smoothstep(0.15, 0.6, DURATA - _vita))
 	_corpo.aggiorna(Vector3.ZERO, true, 0.0, delta)
 
 

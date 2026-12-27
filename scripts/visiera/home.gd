@@ -24,6 +24,8 @@ var _bottone_mappa: BottoneVisiera
 var _visiera: BottoneVisiera
 var _bottone_regola: BottoneVisiera
 var _mappa := ""
+## Due parole accanto al nome della mappa: quanto c'è da scaricare, o a che punto è (`Pacchetto.parola`).
+var _nota := ""
 
 
 func _init() -> void:
@@ -56,11 +58,18 @@ func mostra(quale: String) -> void:
 	else:
 		cambia_mappa(quale)
 	_mappa = quale
+	_nota = Pacchetto.parola(quale)
 	# Dove la mappa è una sola (GARA e PALLA) non c'è niente da cambiare: apriva un elenco con tre mappe spente su quattro.
 	for b: BottoneVisiera in [_bottone_mappa, _visiera]:
 		b.visible = Mappe.da_scegliere(Modalita.scelta())
 	_disponi()
 	ridisegna()
+
+
+func nota(testo: String) -> void:
+	if testo != _nota:
+		_nota = testo
+		ridisegna()
 
 
 func mappa_mostrata() -> String:
@@ -101,6 +110,8 @@ func _disegna(p: Penna) -> void:
 	if _mappa != "":
 		var dati := Mappe.dati(_mappa)
 		p.scritta(String(dati["nome"]), X, 199, 20, Visiera.S_NOME)
+		if _nota != "":
+			p.scritta(_nota, X + p.larga(String(dati["nome"]), 20, Visiera.S_NOME) + 12.0, 199, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO)
 		p.scritta(String(dati.get("riga", "")), X, 216, 13.5, Visiera.S_DESCRIZIONE, Visiera.SPENTA)
 	var tinta := _bottone_mappa.tinta()
 	if _bottone_mappa.visible:

@@ -209,6 +209,9 @@ func _nessun_pavimento_sopra(arena: Node3D, pianta: Dictionary) -> void:
 ## asse a un metro e mezzo dal piede: è la pianta, e conta come muro.
 func _le_rampe_si_salgono(arena: Node3D, pianta: Dictionary) -> void:
 	var g: Giocatore = arena.call("giocatore")
+	# Appena la rete di cammino c'è, l'arena gira chi gioca verso la strada: se succede durante la prima corsa si corre da un'altra parte.
+	for i in 60:
+		await physics_frame
 	g.comandi = _avanti()
 	var spazio := arena.get_world_3d().direct_space_state
 	for r in pianta["rampe"]:

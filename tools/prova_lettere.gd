@@ -131,7 +131,7 @@ func _la_partita(modo: int) -> void:
 	_comandi.process_mode = Node.PROCESS_MODE_ALWAYS
 	for quale in Consigli.di(modo):
 		var detto := Consigli.testo(modo, quale)
-		_comandi.consiglia(detto[0], detto[1])
+		_comandi.consiglia(detto[0], detto[1], detto[2])
 		await _passano(2)
 		_comandi.consiglia("")
 	_arena.process_mode = Node.PROCESS_MODE_INHERIT
@@ -404,7 +404,7 @@ func _le_frasi_del_codice() -> void:
 	var consigli := []
 	for modo in Modalita.NOMI.size():
 		for quale in Consigli.di(modo):
-			consigli.append_array(Consigli.testo(modo, quale))
+			consigli.append_array(Consigli.testo(modo, quale).slice(0, 2))
 	_si_sono_viste("i consigli", consigli)
 
 

@@ -57,6 +57,8 @@ var ferma_da := 0.0
 var _intoccabile_per: Node3D = null
 var _intoccabile_fino := 0.0
 var _numero: Label3D
+## Quanto sta il numero sopra il mezzo della palla.
+const SOPRA := RAGGIO + 0.55
 var _globo: MeshInstance3D
 var _in_campo := false
 
@@ -105,6 +107,19 @@ func in_campo() -> bool:
 ## Si può prendere adesso, da `chi`? Chi l'ha appena lanciata no, per un secondo.
 func si_prende(chi: Node3D, adesso: float) -> bool:
 	return libera() and not (chi == _intoccabile_per and adesso < _intoccabile_fino)
+
+
+func _process(_delta: float) -> void:
+	_numero.global_position = global_position + Vector3(0, SOPRA, 0)
+
+
+## Se il suo valore si legge: tutto o niente, lo decide `Palle._mostra_i_numeri`.
+func mostra_il_numero(si: bool) -> void:
+	_numero.visible = si
+
+
+func numero() -> Label3D:
+	return _numero
 
 
 ## Fuori dal campo: né si vede né si tocca. È la dorata prima del suo momento, e una palla
@@ -178,7 +193,8 @@ func _costruisci() -> void:
 	else:
 		_numero.pixel_size = 0.005
 	_numero.modulate = Color(colore.r, colore.g, colore.b, 0.98).lightened(0.25)
-	_numero.position = Vector3(0, RAGGIO + 0.55, 0)
+	# Per conto suo: figlio della palla, che rotola, le girava intorno, e si fermava di fianco, dietro o mezzo sotto terra.
+	_numero.top_level = true
 	add_child(_numero)
 
 

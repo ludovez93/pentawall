@@ -29,13 +29,17 @@
 // la Home è sullo schermo la pagina manda l'elenco dei suoi file («tieni»), e l'operaio copia quelli che il browser ha
 // appena scaricato, senza chiederli di nuovo al server.
 //
+// **Le mappe a parte** (27/12/2026) non passano di qui: il nome del loro file porta l'impronta di quello che c'è dentro,
+// quindi alla rete non c'è niente da chiedere, e pesano. Le tiene la pagina in un deposito suo (`web/pagina.html`).
+//
 // Questo file non cambia da una pubblicazione all'altra, ed è voluto: un operaio
 // di servizio che resta identico non ha versioni vecchie da smaltire. Quando
-// cambia (l'ultima volta il 26/12/2026), la prima apertura lo installa mentre il
+// cambia (l'ultima volta il 27/12/2026), la prima apertura lo installa mentre il
 // vecchio serve ancora quella pagina, e dalla seconda lavora il nuovo.
 
 const CACHE = 'pentawall';
 const SENZA_RETE = 'index.offline.html';
+const MAPPA_A_PARTE = /-[0-9a-f]{12}\.pck$/;
 
 // Il nuovo operaio entra in servizio subito, senza aspettare che si chiudano le
 // schede aperte, e prende in carico anche la pagina già a video.
@@ -43,7 +47,16 @@ self.addEventListener('install', (evento) => {
 	self.skipWaiting();
 	evento.waitUntil(caches.open(CACHE).then((cache) => cache.add(new Request(SENZA_RETE, { cache: 'no-cache' }))).catch(() => {}));
 });
-self.addEventListener('activate', (evento) => evento.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (evento) => evento.waitUntil((async () => {
+	await self.clients.claim();
+	// Un operaio di prima, se ha visto passare una mappa a parte, ne ha tenuta una copia: sono decine di MB in più.
+	const cache = await caches.open(CACHE);
+	for (const richiesta of await cache.keys()) {
+		if (MAPPA_A_PARTE.test(richiesta.url)) {
+			await cache.delete(richiesta);
+		}
+	}
+})()));
 
 self.addEventListener('fetch', (evento) => {
 	const richiesta = evento.request;
@@ -51,7 +64,7 @@ self.addEventListener('fetch', (evento) => {
 		return;
 	}
 	// Solo roba nostra: quello che sta su altri domini passa senza essere toccato.
-	if (new URL(richiesta.url).origin !== self.location.origin) {
+	if (new URL(richiesta.url).origin !== self.location.origin || MAPPA_A_PARTE.test(richiesta.url)) {
 		return;
 	}
 

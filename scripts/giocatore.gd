@@ -245,12 +245,14 @@ func _ready() -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
-	# Sul telefono ogni tocco genera anche un finto evento del mouse: se non lo
-	# si scarta, un colpo solo ne fa partire due.
-	if a_pollice() and (evento is InputEventMouse):
+	# Ogni tocco genera anche un finto evento del mouse: se non lo si scarta, un colpo solo ne fa partire due. **Lo dice
+	# l'evento, non il telefono**: un iPad si presenta come un Mac, e un portatile può avere lo schermo che si tocca. Lì
+	# `a_pollice` è falso, e il pollice della leva girava la visuale di mezzo giro (il finto mouse porta lo scarto sbagliato del
+	# browser, vedi `Comandi`) e ogni dito appoggiato era un colpo (27/12/2026).
+	if evento is InputEventMouse and (evento.device == InputEvent.DEVICE_ID_EMULATION or a_pollice()):
 		return
 
-	if evento is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if evento is InputEventMouseMotion and _col_mouse_preso():
 		var scala := _camera.fov / CAMPO_TERZA
 		gira(-evento.relative.x * _sensibilita_mouse * scala,
 				-evento.relative.y * _sensibilita_mouse * scala)
@@ -261,10 +263,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 			KEY_ESCAPE:
 				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	elif evento is InputEventMouseButton and evento.pressed:
-		if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED and not a_pollice():
+		if not _col_mouse_preso():
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 		elif evento.button_index == MOUSE_BUTTON_LEFT:
 			spara()
+
+
+## Il primo clic prende il mouse, da lì in poi il mouse mira e spara. Senza schermo non si prende mai: il collaudo lo dice lui.
+func _col_mouse_preso() -> bool:
+	return Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
 
 
 func _physics_process(delta: float) -> void:
@@ -698,6 +705,8 @@ func _aggiorna_camera(delta: float) -> void:
 	_metti_la_spalla()
 	# Quello che la camera ha scavalcato — un davanzale, il telaio di una sponda — non si disegna: comincia dal filo del muro.
 	_camera.near = _comincia_da if quota == 0.0 else PIANO_VICINO
+	if quota == 0.0 and Arena.salta_fino_a > 0.0 and _camera.current:
+		_camera.near = _salta_quello_addosso(delta)
 	# Il campo si allarga di qualche grado in corsa e torna fermo da fermi: è il
 	# segnale di velocità che costa meno di tutti.
 	_camera.fov = lerpf(CAMPO_TERZA, CAMPO_PRIMA, quota) + CAMPO_CORSA * _corsa
@@ -794,6 +803,46 @@ func _pavimento_in_vista() -> float:
 				break
 			partenza = (urto["position"] as Vector3) + verso * 0.02
 	return minimo
+
+
+## **Quello che sta addosso alla camera si salta** (27/12/2026). Nel castello tende, bandierine, catene, bracieri e travi non sono solidi, e il
+## braccio ci passa in mezzo: la camera finiva dentro, e in un caso su trenta non si vedeva più niente. Nelle altre mappe si diradano; qui
+## si comincia a disegnare più in là, che alla scheda non costa niente. **Mai oltre un solido che si vede** (o un bersaglio): un muro
+## tagliato mostrerebbe che dentro è vuoto. Si guarda con una piramide, la parte di mondo che sta nell'inquadratura fino a lì: di solito è
+## libera, ed è una domanda sola. Se no si prova una più corta. Ci si ritira subito, e ci si allarga scorrendo.
+const SALTA_PRIMA := 0.35        ## metri: le pietre sporgono dal loro solido
+const SALTA_PASSI := 6
+const SALTA_AL_SECONDO := 4.0    ## m/s
+var _saltato := PIANO_VICINO
+var _piramidi: Array[ConvexPolygonShape3D] = []
+var _forma_vista := 0.0
+var _nella_piramide := PhysicsShapeQueryParameters3D.new()
+
+func _salta_quello_addosso(delta: float) -> float:
+	var vista := get_viewport().get_visible_rect().size
+	if not is_equal_approx(_forma_vista, vista.x / vista.y):
+		_forma_vista = vista.x / vista.y
+		_piramidi.clear()
+		var alto := tan(deg_to_rad(CAMPO_TERZA + CAMPO_CORSA) * 0.5)
+		for k in SALTA_PASSI:
+			var lungo := lerpf(SALTA_PRIMA, Arena.salta_fino_a + SALTA_PRIMA, (k + 1.0) / SALTA_PASSI)
+			var forma := ConvexPolygonShape3D.new()
+			forma.points = [Vector3.ZERO, Vector3(-_forma_vista * alto, -alto, -1) * lungo, Vector3(_forma_vista * alto, -alto, -1) * lungo,
+					Vector3(_forma_vista * alto, alto, -1) * lungo, Vector3(-_forma_vista * alto, alto, -1) * lungo]
+			_piramidi.append(forma)
+		_nella_piramide.collision_mask = Strati.SOLIDO | Strati.BERSAGLIO
+		_nella_piramide.exclude = [get_rid()]
+	_nella_piramide.transform = Transform3D(_camera.global_basis.orthonormalized(), _camera.global_position)
+	var fino_a := PIANO_VICINO
+	for k in range(SALTA_PASSI - 1, -1, -1):
+		_nella_piramide.shape = _piramidi[k]
+		if get_world_3d().direct_space_state.intersect_shape(_nella_piramide, 1).is_empty():
+			fino_a = Arena.salta_fino_a * (k + 1.0) / SALTA_PASSI
+			break
+	# Mai fin dove si vede il personaggio.
+	fino_a = maxf(minf(fino_a, (_camera.global_position - _casco()).dot(_camera.global_basis.z) - CASCO_ADDOSSO - 0.1), PIANO_VICINO)
+	_saltato = minf(fino_a, _saltato + SALTA_AL_SECONDO * delta) if _camera_nuova <= 0.0 else fino_a
+	return _saltato
 
 
 ## La spalla da cui parte il braccio della camera, in terza o in prima persona. Si rimette dopo ogni
@@ -1045,7 +1094,7 @@ func _casco() -> Vector3:
 
 
 func _qualcosa_in_mezzo(da: Vector3, a: Vector3) -> bool:
-	var raggio := PhysicsRayQueryParameters3D.create(da, a, Strati.SOLIDO, [get_rid()] + Arena.camera_passa)
+	var raggio := PhysicsRayQueryParameters3D.create(da, a, Strati.SOLIDO | Strati.VISUALE, [get_rid()] + Arena.camera_passa)
 	return not get_world_3d().direct_space_state.intersect_ray(raggio).is_empty()
 
 
@@ -1295,7 +1344,7 @@ func _costruisci() -> void:
 	# degli occhi, in terza persona il proprio corpo si mangia il centro dello
 	# schermo, che è esattamente dove si mira.
 	_braccio.position = Vector3(SPALLA_TERZA, SOPRA_TERZA, 0)
-	_braccio.collision_mask = Strati.SOLIDO
+	_braccio.collision_mask = Strati.SOLIDO | Strati.VISUALE
 	# **Una sfera, non la camera.** Senza forma, il braccio fa scorrere la piramide
 	# della camera e la lascia **toccare** il muro: il margine vale solo per il raggio
 	# di un braccio senza camera (sorgente di 4.7.2, `spring_arm_3d.cpp`). In diagonale
@@ -1304,7 +1353,7 @@ func _costruisci() -> void:
 	var sfera := SphereShape3D.new()
 	sfera.radius = RAGGIO_CAMERA
 	_sfera_spalla.radius = RAGGIO_CAMERA + MARGINE_SPALLA
-	_corsa_libera.collision_mask = Strati.SOLIDO
+	_corsa_libera.collision_mask = Strati.SOLIDO | Strati.VISUALE
 	_corsa_libera.exclude = [get_rid()]
 	_braccio.shape = sfera
 	_testa.add_child(_braccio)
