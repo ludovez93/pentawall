@@ -13,6 +13,8 @@ extends Resource
 @export var semi := {}
 @export var sparse: Array[Dictionary] = []
 @export var quadri := {}
+## Da ogni zona, quale elenco di ogni pezzo si disegna (`AltoLivelloVista`).
+@export var zone := {}
 
 
 static func stringi(cosa: Variant) -> PackedByteArray:

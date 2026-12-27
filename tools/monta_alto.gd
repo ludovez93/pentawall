@@ -48,6 +48,17 @@ func _arrays(nome: String, onda: bool, luce: bool) -> Array:
 	return a
 
 
+## Gli indici come li vuole la scheda: due byte l'uno finché i vertici ci stanno.
+func _stretti(b: PackedByteArray, vertici: int) -> PackedByteArray:
+	if vertici > 65536:
+		return b
+	var fuori := PackedByteArray()
+	fuori.resize(b.size() / 2)
+	for i in b.size() / 4:
+		fuori.encode_u16(2 * i, b.decode_u32(4 * i))
+	return fuori
+
+
 func _terne(b: PackedByteArray) -> PackedVector3Array:
 	return b.to_vector3_array()
 
@@ -60,26 +71,39 @@ func _forme() -> void:
 	for i in (elenco["pezzi"] as Array).size():
 		var p: Dictionary = elenco["pezzi"][i]
 		var nome := "%02d" % i
-		var lod := {}
-		var t: Array = p["triangoli"]
-		if t[1] < t[0] * 0.9:
-			lod[0.010] = _leggi(nome + ".i1").to_int32_array()
-		if t[2] < t[1] * 0.9:
-			lod[0.050] = _leggi(nome + ".i2").to_int32_array()
+		# Gli elenchi di quello che si vede, uno per gruppo di zone, e in fondo le due finezze intere: `AltoLivelloVista` dice come si sceglie.
+		# Si scrivono nella superficie già fatta: `add_surface_from_arrays` butta via una finezza che non ha meno triangoli dell'intero, e i numeri si spostano.
+		var lod := []
+		var elenchi: Array = elenco["elenchi"].get(str(i), [])
+		var file := range(elenchi.size()).map(func(k: int) -> String: return ".l%d" % k)
+		if not elenchi.is_empty():
+			file.append_array([".i1", ".i2"])
+		for k in file.size():
+			lod.append_array([AltoLivelloVista.lungo(k), _stretti(_leggi(nome + file[k]), int(p["vertici"]))])
 		var m := ArrayMesh.new()
 		# Compresse, un vertice pesa la metà; il mondo fuori dalle mura no, che in 16 bit un chilometro si sgrana.
 		var stretto := 0 if String(p["nome"]).contains("fuori") else Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(nome, p["pelle"] == "fronde", true), [], lod, custom | stretto)
-		f.mesh.append(AltoLivelloForme.stringi(m.get("_surfaces")))
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(nome, p["pelle"] == "fronde", true), [], {}, custom | stretto)
+		var superficie: Array = m.get("_surfaces")
+		if not lod.is_empty():
+			superficie[0]["lods"] = lod
+		f.mesh.append(AltoLivelloForme.stringi(superficie))
 		f.nomi.append(p["nome"])
 		f.fronde.append(p["pelle"] == "fronde")
 	for s: String in elenco["semi"]:
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays("s_" + s, true, false))
+		var lontano := {}
+		for k in (elenco["finezze"].get(s, []) as Array).size():
+			lontano[float(elenco["finezze"][s][k])] = _leggi("s_%s.i%d" % [s, k + 1]).to_int32_array()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays("s_" + s, true, false), [], lontano)
 		f.semi[s] = m
 	for s: Dictionary in elenco["sparse"]:
-		f.sparse.append({"seme": s["seme"], "tipo": s["tipo"], "quanti": int(s["quanti"]), "fronde": s["pelle"] == "fronde", "dati": _leggi(s["file"] + ".m").to_float32_array()})
+		f.sparse.append({"seme": s["seme"], "tipo": s["tipo"], "quanti": int(s["quanti"]), "pochi": int(s["pochi"]), "fronde": s["pelle"] == "fronde", "dati": _leggi(s["file"] + ".m").to_float32_array()})
 	f.quadri = elenco["quadri"]
+	f.zone = elenco["zone"]
+	f.zone["celle"] = _leggi("celle.bin").to_int32_array()
+	f.zone["tabella"] = _leggi("tabella.bin")
+	f.zone["scatole"] = _leggi("scatole.bin").to_float32_array()
 	# Già strette una per una: la compressione dei file di Godot lavora a blocchi di quattro KB, e le forme pesavano un decimo in più, il sole il
 	# doppio. A blocchi da trenta MB in file loro: nessun file del castello deve avvicinarsi al limite di GitHub.
 	for vecchio in DirAccess.get_files_at(DOVE):

@@ -134,8 +134,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	_apri_il_giro()
 	_segui_la_scelta()
-	# Scende da sola solo in «automatica»: chi ha scelto la qualità se la tiene.
-	if _ferma or not Giocatore.a_pollice() or String(Preferenze.leggi("qualita")) != "automatica":
+	if _ferma or not Giocatore.a_pollice() or not scende():
 		return
 	# Nell'esportazione di prova la scala chiesta resta quella: è una misura.
 	if scala_chiesta > 0.0 and OS.has_feature("banco"):
@@ -148,6 +147,13 @@ func _process(delta: float) -> void:
 		_azzera()
 		return
 	_segna(ms)
+
+
+## Scende da sola solo in «automatica»: chi ha scelto la qualità se la tiene. **Nel castello scende anche con «Alta»**: la partita del
+## 27/12/2026 è rimasta a 0,80 e a 26-34 fotogrammi per un minuto e mezzo, perché la qualità era scelta a mano.
+static func scende() -> bool:
+	var scelta := String(Preferenze.leggi("qualita"))
+	return scelta == "automatica" or (scelta == "alta" and AltoLivello.acceso() >= 0)
 
 
 ## Un fotogramma in più nel giro; a giro finito si decide. Il collaudo le dà i tempi, senza telefono.
@@ -195,7 +201,8 @@ func _decidi(al_secondo: float, lavoro_ms: float, peggiore_ms := 0.0) -> void:
 	viewport.scaling_3d_scale = maxf(viewport.scaling_3d_scale - GRADINO, SCALA_MINIMA)
 	_ferma = viewport.scaling_3d_scale <= SCALA_MINIMA + 0.001
 	_scesi += 1
-	if _scesi == GRADINI_PRIMA_DEI_DETTAGLI:
+	# Chi ha scelto «Alta» perde un filo di nitidezza, non i dettagli.
+	if _scesi == GRADINI_PRIMA_DEI_DETTAGLI and String(Preferenze.leggi("qualita")) != "alta":
 		AltoLivello.alleggerisci()
 
 

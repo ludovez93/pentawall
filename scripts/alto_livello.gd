@@ -13,10 +13,10 @@ const CARTELLA := "res://assets/castello/"
 const NOMI: Array[String] = ["BASE", "ALTO"]
 ## Gli stessi due, come si salvano e come si leggono nella pausa.
 const DETTAGLI: Array[String] = ["pochi", "tutti"]
-## Per ogni livello: quanta erba e quanti ciottoli, quanto presto una forma si semplifica, i punti dell'ombra di chi corre, i campioni per punto.
+## Per ogni livello: se l'erba e i ciottoli ci sono tutti, i punti dell'ombra di chi corre, i campioni per punto.
 const LIVELLI: Array[Dictionary] = [
-	{"sparse": 0.28, "finezza": 0.45, "ombra": 512, "fin_qui": 18.0, "campioni": Viewport.MSAA_2X},
-	{"sparse": 0.62, "finezza": 1.0, "ombra": 1024, "fin_qui": 29.0, "campioni": Viewport.MSAA_2X}]
+	{"tutta": false, "ombra": 512, "fin_qui": 20.0, "campioni": Viewport.MSAA_2X},
+	{"tutta": true, "ombra": 1024, "fin_qui": 32.0, "campioni": Viewport.MSAA_2X}]
 const SOLE := Vector3(0.45485528, 0.65808848, 0.60002185)
 const SOLE_X := Vector3(0.79690463, 0.0, -0.60410513)
 const SOLE_Y := Vector3(-0.39755463, 0.7529406, -0.52443376)
@@ -35,6 +35,9 @@ var _fronde := ShaderMaterial.new()
 var _cuoio := ShaderMaterial.new()
 var _fisse: Array[MeshInstance3D] = []
 var _sparse: Array[MultiMeshInstance3D] = []
+var _erba: Array[bool] = [] ## quali quadri sono ciuffi: si vedono un po' più da lontano di ciottoli e paglia
+var _pochi := PackedInt32Array() ## di ogni quadro d'erba, quanti ciuffi restano nel livello BASE
+var _elenchi := AltoLivelloVista.new()
 var _viste: Array[SubViewport] = []
 var _vista: SubViewport          ## quella che si disegna in questo fotogramma
 var _occhio: Camera3D
@@ -64,7 +67,7 @@ static func prossimo() -> void:
 
 
 ## **Se il telefono fatica i dettagli calano da soli** (`Resa`, al secondo gradino di nitidezza perso), una volta sola: chi li rimette a mano se
-## li tiene. A partita in corso cambia solo quello che non fa compilare niente (erba, finezza, ombra di chi corre); gli shader più leggeri
+## li tiene. A partita in corso cambia solo quello che non fa compilare niente (erba, ombra di chi corre); gli shader più leggeri
 ## arrivano alla prima pausa o alla partita dopo (`completa`).
 static func alleggerisci() -> void:
 	if not is_instance_valid(_acceso) or livello == 0 or Preferenze.visto("dettagli_calati"):
@@ -164,6 +167,11 @@ func _costruisci() -> void:
 		p.material_override = _fronde if s["fronde"] else _pietra
 		add_child(p)
 		_sparse.append(p)
+		_pochi.append(s["pochi"])
+		_erba.append(s["tipo"] == "erba")
+	_elenchi.name = "vista"
+	add_child(_elenchi)
+	_elenchi.prepara(forme, _fisse, _sparse)
 	_vesti(_cuoio, "palle")
 	_cuoio.set_shader_parameter("cielo", load(Umano.UMANI + "riflesso.png"))
 	_tieni_caldi(forme)
@@ -222,7 +230,7 @@ func _immagine(nome: String) -> ImageTexture:
 # ------------------------------------------------------------------ i due livelli
 
 ## **Una variante sola, per pesarla** (`tappa19/attrezzi-alto-livello`): i nomi delle tecniche da spegnere, separati da un più. «RILIEVO», «GRANA»,
-## «LUCIDO», «SPORCO», «OMBRA», «MORBIDA», «VIVA», «POLVERE», «TERRE», «PELLICOLA» stanno negli shader; «sparse», «conci», «fronde», «nitido» qui.
+## «LUCIDO», «SPORCO», «OMBRA», «MORBIDA», «VIVA», «POLVERE», «TERRE», «PELLICOLA» stanno negli shader; «sparse», «elenchi», «fronde» qui.
 func varia(senza: String) -> void:
 	var righe := ""
 	var da_se := senza.split("+", false)
@@ -233,11 +241,24 @@ func varia(senza: String) -> void:
 	_fronde.shader = _variante("castello_fronde.gdshader", livello, righe)
 	for p in _sparse:
 		p.visible = not "sparse" in da_se
+	_elenchi.accesa = not "elenchi" in da_se
 	for p in _fisse:
-		p.lod_bias = 0.02 if "conci" in da_se else float(LIVELLI[livello]["finezza"])
 		if p.material_override == _fronde:
 			p.visible = not "fronde" in da_se
 	_ombre_ferme = "VIVA" in da_se
+
+
+## Una cosa sola in meno, per il banco della scheda (`BancoScheda`), senza far compilare niente.
+func togli(che: String, via: bool) -> void:
+	match che:
+		"intero":
+			_elenchi.accesa = not via
+		"erba":
+			for p in _sparse:
+				p.visible = not via
+		"pietra":
+			for p in _fisse:
+				p.visible = not via
 
 
 ## Cambia livello mentre si gioca. Le fotografie sono le stesse nei due livelli: a 2048 punti, e coi rilievi meno compressi, sullo schermo
@@ -261,11 +282,9 @@ func metti(quale: int) -> void:
 ## Quello che cambia fra i livelli senza far compilare niente.
 func _quantita() -> void:
 	var l := LIVELLI[livello]
-	for p in _fisse:
-		p.lod_bias = l["finezza"]
-	for p in _sparse:
-		p.multimesh.visible_instance_count = ceili(p.multimesh.instance_count * float(l["sparse"]))
-		p.visibility_range_end = l["fin_qui"]
+	for i in _sparse.size():
+		_sparse[i].multimesh.visible_instance_count = -1 if l["tutta"] else _pochi[i]
+		_sparse[i].visibility_range_end = l["fin_qui"] * (1.0 if _erba[i] else 0.9)
 	for v in _viste:
 		v.size = Vector2i(l["ombra"], l["ombra"])
 

@@ -52,6 +52,21 @@ func _lavora() -> void:
 	_conta("al secondo gradino calano i dettagli, e la sonda lo dice", AltoLivello.acceso() == 0 and Aspetto.numero() == 51)
 	_conta("a partita in corso nessuno shader cambia", alto._pietra.shader == shader)
 	_conta("e non si scrive niente sul telefono", String(Preferenze.leggi("dettagli")) == "tutti")
+	# Con «Alta»: nel castello la nitidezza scende lo stesso, i dettagli no; nelle altre mappe non si muove niente.
+	Preferenze.scrivi("qualita", "alta")
+	_conta("con «alta» nel castello la nitidezza scende da sola", Resa.scende())
+	AltoLivello._acceso = null
+	_conta("con «alta» nelle altre mappe no", not Resa.scende())
+	AltoLivello._acceso = alto
+	AltoLivello.livello = 1
+	var altra := Resa.new()
+	root.add_child(altra)
+	for i in Resa.GRADINI_PRIMA_DEI_DETTAGLI + 1:
+		altra._decidi(30.0, 4.0)
+	_conta("e i dettagli restano tutti", AltoLivello.acceso() == 1)
+	altra.queue_free()
+	AltoLivello.livello = 0
+	Preferenze.scrivi("qualita", "automatica")
 	AltoLivello.completa()
 	await process_frame
 	_conta("alla pausa arrivano gli shader più leggeri, e la scelta resta", alto._pietra.shader != shader
@@ -63,7 +78,7 @@ func _lavora() -> void:
 	await _le_ombre(arena, alto)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Preferenze.file))
 	print("\nNITIDEZZA DEL CASTELLO: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
-	quit(1 if _errori > 0 or _prove != 15 else 0)
+	quit(1 if _errori > 0 or _prove != 18 else 0)
 
 
 ## Chi arriva dopo gli altri: dopo tutti, vede la scena com'è quando la si disegna.

@@ -3,7 +3,7 @@ shader_type spatial;
 // e la paglia (5, sparsi a istanze). Il sole ci passa attraverso.
 // Il fuoco (2) è fatto di lamine incrociate: `UV` va da 0 a 1 di traverso e da 0 alla base a 1 in punta, `UV2.y` è la fase. Le lingue le disegna
 // lo shader con le macchie che scorrono in su; luce non ne prende, ne fa. La tinta lo colora (bianca: fuoco di legna).
-render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled, world_vertex_coords;
 
 #include "res://assets/castello/castello.gdshaderinc"
 
@@ -21,8 +21,8 @@ void vertex() {
 	float numero = floor(COLOR.a * 255.0 + 0.5);
 	cosa = vec2(floor(numero / 8.0), 0.0);
 	cosa.y = numero - cosa.x * 8.0;
-	mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	forma = mat3(MODEL_MATRIX) * NORMAL;
+	mondo = VERTEX;
+	forma = NORMAL;
 	tinta = vec4(COLOR.rgb * COLOR.rgb * 1.5625, 0.0);
 	cielo = cotto(CUSTOM0.xy).rgb;
 	cielo = all_ombra(cielo * cielo * LUCE_MASSIMA);
@@ -31,7 +31,7 @@ void vertex() {
 		cielo = all_ombra(INSTANCE_CUSTOM.rgb * INSTANCE_CUSTOM.rgb * LUCE_MASSIMA);
 		vec3 piede = MODEL_MATRIX[3].xyz;
 		float libero = UV2.x * UV2.x;
-		float soffio = sin(TIME * 1.7 + piede.x * 0.55 + piede.z * 0.35) + 0.5 * sin(TIME * 4.3 + piede.x * 2.1 + VERTEX.x * 30.0);
+		float soffio = sin(TIME * 1.7 + piede.x * 0.55 + piede.z * 0.35) + 0.5 * sin(TIME * 4.3 + piede.x * 2.1 + (mondo.x - piede.x) * 30.0);
 		mondo.xz += vec2(0.030, 0.018) * soffio * libero;
 		tinta.rgb *= 0.70 + 0.6 * INSTANCE_CUSTOM.a;
 		sole_li = sole_in(mondo + vec3(0.0, 0.05, 0.0), vec3(0.0, 1.0, 0.0), 8.0) * vivo_in(mondo);
@@ -53,7 +53,7 @@ void vertex() {
 		mondo.xz += vec2(0.055, 0.040) * libero * (sin(TIME * 3.1 + UV2.y) + 0.6 * sin(TIME * 7.3 + UV2.y * 2.7));
 		cielo = vec3(fract(TIME * 0.42 + UV2.y * 0.159), fract(TIME * 0.93 + UV2.y * 0.271), UV2.y * 0.413);
 	}
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(mondo, 1.0)).xyz;
+	VERTEX = mondo;
 }
 
 // A puntini, un disegno che l'occhio non raccoglie: chi è mezzo trasparente non ha bisogno di essere messo in fila.
