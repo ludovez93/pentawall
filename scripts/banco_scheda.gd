@@ -45,9 +45,10 @@ extends Node
 ## 04/10/2026 (`Arena._luce_per_vertice`): dice quanto vale ancora quella scelta. Nel
 ## banco di quel giorno, alla seconda velocità del telefono, la luce per vertice ha
 ## portato il fotogramma da 46 a 11 ms.
-## **Le voci del castello** (27/12/2026): «intero» disegna tutto il castello, com'era prima degli elenchi (`AltoLivelloVista`); «erba» toglie
-## ciuffi e ciottoli; «pietra» toglie le mura e la terra. Per esempio `?mappa=castello&modo=palla&scheda=intero,risoluzione,erba&caldo=40`.
-const VOCI := ["intero", "erba", "pietra", "bagliore", "antialias", "pixel", "animazioni", "pieno", "corpi", "contorni",
+## **Le voci del castello** (27/12/2026): «erba» toglie ciuffi e ciottoli; «pietra» toglie le mura e la terra; «semplici» semplifica le forme
+## lontane; «ombra», «terre», «lucido» e «rilievo» tolgono alla pietra un conto solo (`AltoLivello.varia`), e dicono quale pesa. Per esempio
+## `?mappa=castello&modo=palla&scheda=semplici,ombra,terre,risoluzione,pietra&caldo=40`.
+const VOCI := ["erba", "pietra", "semplici", "ombra", "terre", "lucido", "rilievo", "bagliore", "antialias", "pixel", "animazioni", "pieno", "corpi", "contorni",
 		"pubblico", "interfaccia", "risoluzione", "vuota"]
 ## Quanto si scalda, in secondi, prima delle coppie.
 const RISCALDA := 90.0
@@ -209,7 +210,7 @@ func _spegni(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
 	match voce:
-		"intero", "erba", "pietra":
+		"erba", "pietra", "semplici", "ombra", "terre", "lucido", "rilievo":
 			if alto != null:
 				alto.togli(voce, true)
 		"bagliore":
@@ -262,7 +263,7 @@ func _riaccendi(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
 	match voce:
-		"intero", "erba", "pietra":
+		"erba", "pietra", "semplici", "ombra", "terre", "lucido", "rilievo":
 			if alto != null:
 				alto.togli(voce, false)
 		"bagliore":

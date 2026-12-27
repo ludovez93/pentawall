@@ -10,6 +10,7 @@ uniform sampler2DArray rilievi : filter_linear_mipmap_anisotropic, repeat_enable
 uniform sampler2D macchie : filter_linear_mipmap, repeat_enable;
 uniform float rilievo = 1.0;
 uniform vec4 piedi[8]; // dove qualcosa tocca terra: punto e raggio (`AltoLivello._segna_i_piedi`)
+uniform vec4 coppie[4]; // la palla che tiene dentro due di loro, col raggio al quadrato: fuori di lì quei due non si contano
 varying vec3 mondo;
 varying vec3 forma; // la normale della forma, nel mondo
 varying vec4 lungo; // la tangente, e il verso dell'altra
@@ -22,6 +23,9 @@ void vertex() {
 	float strato = floor(numero / 8.0);
 	float codice = numero - strato * 8.0;
 	cosa = vec2(strato, codice);
+	if (codice > 4.5 && codice < 5.5) {
+		VERTEX *= cresce(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD, 0.9);
+	}
 	mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	forma = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	lungo = vec4(normalize(mat3(MODEL_MATRIX) * TANGENT), 1.0);
@@ -43,10 +47,15 @@ vec3 sporca(vec3 c, float sporco, vec4 m, float fuga, float su) {
 // Sotto una suola il cielo non si vede: scuro stretto attorno al piede, che si perde in due palmi.
 float appoggio(vec3 p) {
 	float resta = 1.0;
-	for (int i = 0; i < 8; i++) {
-		vec3 d = p - piedi[i].xyz;
-		float q = 1.0 + (dot(d.xz, d.xz) + 4.0 * d.y * d.y) / (piedi[i].w * piedi[i].w + 0.0001);
-		resta *= 1.0 - 0.78 * step(0.01, piedi[i].w) / (q * q);
+	for (int k = 0; k < 4; k++) {
+		vec3 a = p - coppie[k].xyz;
+		if (dot(a, a) < coppie[k].w) {
+			for (int i = 2 * k; i < 2 * k + 2; i++) {
+				vec3 d = p - piedi[i].xyz;
+				float q = 1.0 + (dot(d.xz, d.xz) + 4.0 * d.y * d.y) / (piedi[i].w * piedi[i].w + 0.0001);
+				resta *= 1.0 - 0.78 * step(0.01, piedi[i].w) / (q * q);
+			}
+		}
 	}
 	return resta;
 }
@@ -78,24 +87,56 @@ void fragment() {
 		float secca = smoothstep(0.35, 0.65, m.r);
 		float terra = clamp(tinta.r + (m.b - 0.5) * 0.35, 0.0, 1.0);
 		float sassi = clamp(tinta.g + (m.g - 0.5) * 0.5, 0.0, 1.0);
-		vec4 rp = texture(rilievi, vec3(u * 0.62, 7.0));
-		vec3 cp = texture(colori, vec3(u * 0.62, 7.0)).rgb;
+		// **Si leggono solo le materie che qui hanno un peso** (passo E6): erano quattro fotografie e quattro rilievi per ogni punto, e quasi dappertutto
+		// se ne vede una o due. I margini tengono conto del punto accanto (`fwidth`), che per scegliere la grandezza della fotografia legge le stesse.
+		float t = terra * 2.0 - 1.0;
+		float orlo = fwidth(t);
+		bool serve_prato = t - orlo < 0.56;
+		bool serve_terra = t + orlo > -0.56;
+		vec4 rp = vec4(0.5, 0.5, 0.8, 0.45);
+		vec3 cp = vec3(0.0);
+		vec4 rt = rp;
+		vec3 ct = vec3(0.0);
 #ifdef QUATTRO_TERRE
-		rp = mix(rp, texture(rilievi, vec3(u.yx * 0.55, 6.0)), 1.0 - secca);
-		cp = mix(cp, texture(colori, vec3(u.yx * 0.55, 6.0)).rgb, 1.0 - secca);
+		orlo = fwidth(m.r);
+		bool serve_secca = m.r + orlo > 0.35;
+		bool serve_verde = m.r - orlo < 0.65;
+		if (serve_prato && serve_secca) {
+			rp = texture(rilievi, vec3(u * 0.62, 7.0));
+			cp = texture(colori, vec3(u * 0.62, 7.0)).rgb;
+		}
+		if (serve_prato && serve_verde) {
+			vec4 rv = texture(rilievi, vec3(u.yx * 0.55, 6.0));
+			vec3 cv = texture(colori, vec3(u.yx * 0.55, 6.0)).rgb;
+			rp = serve_secca ? mix(rp, rv, 1.0 - secca) : rv;
+			cp = serve_secca ? mix(cp, cv, 1.0 - secca) : cv;
+		}
+		float s = sassi * 1.5 - 0.75;
+		orlo = fwidth(s);
+		bool serve_battuta = s - orlo < 0.57;
+		bool serve_ghiaia = s + orlo > -0.57;
+		if (serve_terra && serve_battuta) {
+			rt = texture(rilievi, vec3(u * 0.53, 4.0));
+			ct = texture(colori, vec3(u * 0.53, 4.0)).rgb;
+		}
+		if (serve_terra && serve_ghiaia) {
+			vec4 rg = texture(rilievi, vec3(u.yx * 0.71, 5.0));
+			vec3 cg = texture(colori, vec3(u.yx * 0.71, 5.0)).rgb;
+			float kg = serve_battuta ? smoothstep(-0.12, 0.12, s + (rg.a - rt.a) * 0.6) : 1.0;
+			rt = mix(rt, rg, kg);
+			ct = mix(ct, cg, kg);
+		}
 #else
-		cp *= mix(vec3(0.72, 0.86, 0.60), vec3(1.0), secca);
+		if (serve_prato) {
+			rp = texture(rilievi, vec3(u * 0.62, 7.0));
+			cp = texture(colori, vec3(u * 0.62, 7.0)).rgb * mix(vec3(0.72, 0.86, 0.60), vec3(1.0), secca);
+		}
+		if (serve_terra) {
+			rt = texture(rilievi, vec3(u * 0.53, 4.0));
+			ct = texture(colori, vec3(u * 0.53, 4.0)).rgb;
+		}
 #endif
-		vec4 rt = texture(rilievi, vec3(u * 0.53, 4.0));
-		vec3 ct = texture(colori, vec3(u * 0.53, 4.0)).rgb;
-#ifdef QUATTRO_TERRE
-		vec4 rg = texture(rilievi, vec3(u.yx * 0.71, 5.0));
-		vec3 cg = texture(colori, vec3(u.yx * 0.71, 5.0)).rgb;
-		float kg = smoothstep(-0.12, 0.12, sassi * 1.5 - 0.75 + (rg.a - rt.a) * 0.6);
-		rt = mix(rt, rg, kg);
-		ct = mix(ct, cg, kg);
-#endif
-		float kt = smoothstep(-0.14, 0.14, terra * 2.0 - 1.0 + (rt.a - rp.a) * 0.55);
+		float kt = !serve_terra ? 0.0 : (!serve_prato ? 1.0 : smoothstep(-0.14, 0.14, t + (rt.a - rp.a) * 0.55));
 		r = mix(rp, rt, kt);
 		c = mix(cp, ct, kt);
 		c *= c;
@@ -165,8 +206,11 @@ void fragment() {
 #ifdef LUCIDO
 	vec3 mezzo = normalize(SOLE + verso);
 	float a2 = ruvido * ruvido * ruvido * ruvido + 0.002;
-	float d = dot(n, mezzo) * dot(n, mezzo) * (a2 - 1.0) + 1.0;
-	float taglio = pow(1.0 - max(dot(n, verso), 0.0), 5.0);
+	float nm = dot(n, mezzo);
+	float d = nm * nm * (a2 - 1.0) + 1.0;
+	float obliquo = 1.0 - max(dot(n, verso), 0.0);
+	float taglio = obliquo * obliquo;
+	taglio *= taglio * obliquo;
 	esce += dal_sole * (lucido + (1.0 - lucido) * taglio * 0.4) * a2 / (d * d) * 0.25;
 	vec3 spec = reflect(-verso, n);
 	esce += dal_cielo * (lucido + (vec3(1.0 - ruvido) - lucido * 0.5) * taglio) * mix(vec3(0.45, 0.42, 0.38), vec3(1.5, 1.7, 2.0), smoothstep(-0.15, 0.45, spec.y)) * (1.0 - ruvido * 0.6);
