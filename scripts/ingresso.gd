@@ -85,7 +85,7 @@ func _leggi_l_indirizzo() -> void:
 	var cerca: Variant = JavaScriptBridge.eval("String(window.location.search || '')", true)
 	Arena.banco_scheda = cerca is String and (cerca as String).contains("scheda")
 	for voce in _dall_indirizzo("scheda").split(",", false):
-		if BancoScheda.VOCI.has(voce):
+		if BancoScheda.VOCI.has(voce) or voce == BancoScheda.FERMI:
 			Arena.voci_banco.append(voce)
 	# La scala della scena (`?scala=0.8`, tappa 14): la prova della risoluzione sul telefono. Senza, non cambia niente.
 	var scala := _dall_indirizzo("scala")

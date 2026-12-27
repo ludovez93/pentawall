@@ -73,13 +73,48 @@ const DOVE_AL_CASTELLO := Vector3(11.4, 0.05, 3.0)
 const GIRO_AL_CASTELLO := -22.0
 const AL_CASTELLO := [Vector3(1.5, 0.0, -5.0), Vector3(4.0, 0.0, -7.0), Vector3(-1.0, 0.0, -8.0), Vector3(6.0, 0.0, -10.0), Vector3(2.0, 0.0, -11.0)]
 
+## **La prova dei fermi** (`?scheda=fermi`, tappa 23, E7, 27/12/2026). Da lento il telefono è tornato veloce dopo una pausa di
+## due o tre secondi: qui si cerca il fermo più corto che basta, e quanto dura l'effetto. È un giro solo: si misura finché il
+## telefono è lento per due misure di fila, si ferma tutto (nessun calcolo, nessun disegno: sullo schermo resta l'ultima
+## immagine) per il tempo seguente della fila, e si rimisura finché torna lento. Finita la fila si ricomincia, fino a
+## `DURA_LA_PROVA`. L'ultimo è la controprova: lungo come la pausa che si sa che basta. Le righe dicono `fermo=` quanto era lungo
+## l'ultimo, `vero=` quanto è durato davvero, `da=` i secondi passati da allora.
+const FERMI := "fermi"
+## In millesimi.
+const FILA_DEI_FERMI := [100, 250, 500, 1000, 2500]
+## Il costo di un fotogramma oltre il quale il telefono è lento: da veloce il castello ne costa 12, da lento 37.
+const LENTO := 30.0
+## Nessun fermo prima di questi secondi dal tocco: la scritta e le prime cifre dell'orologio mandano alla scheda le loro lettere.
+const PRIMA_DEL_PRIMO := 15.0
+## Dopo questi secondi si finisce il fermo in corso e si chiude; `dura=` nell'indirizzo la accorcia.
+const DURA_LA_PROVA := 240.0
+## Quanto si aspetta al massimo, oltre a quelli, che l'ultimo effetto passi.
+const CODA_DELLA_PROVA := 60.0
+## Si comincia con un tocco: senza, il browser non lascia tenere acceso lo schermo, e in cinque minuti il telefono si blocca da
+## solo. Il tocco si ferma qui, al gioco non arriva.
+const TOCCO_JS := """
+	(function () {
+		var B = window.__pw_banco, nomi = ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup'];
+		function tocco(e) {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			if (e.type !== 'touchend' && e.type !== 'mouseup') return;
+			nomi.forEach(function (n) { window.removeEventListener(n, tocco, true); });
+			B.toccato = true;
+			try { navigator.wakeLock.request('screen').then(function (s) { B.veglia = s; }).catch(function () {}); } catch (x) {}
+		}
+		nomi.forEach(function (n) { window.addEventListener(n, tocco, { capture: true, passive: false }); });
+		B.pronto = true;
+	})();
+"""
+
 ## La pesa, in JavaScript. Prima di ogni fotogramma si aspetta che la scheda abbia
 ## finito il precedente; alla fine si aspetta che abbia finito questo. Si aspetta
 ## chiedendo un pixel dello schermo: il browser non può rispondere prima.
 const PESA_JS := """
 	(function () {
 		if (window.__pw_banco) return;
-		var B = window.__pw_banco = { sincro: false, t0: 0, costi: [] };
+		var B = window.__pw_banco = { sincro: false, t0: 0, costi: [], fermo: 0 };
 		var tela = document.getElementById('canvas');
 		var gl = tela && tela.getContext('webgl2');
 		var pixel = new Uint8Array(4);
@@ -95,6 +130,12 @@ const PESA_JS := """
 		};
 		var raf = window.requestAnimationFrame.bind(window);
 		window.requestAnimationFrame = function (cb) {
+			// Un fermo: il fotogramma seguente si chiede solo dopo. Intanto non gira niente.
+			if (B.fermo > 0) {
+				var quanto = B.fermo;
+				B.fermo = 0;
+				return setTimeout(function () { window.requestAnimationFrame(cb); }, quanto);
+			}
 			return raf(function (ts) {
 				if (B.sincro) B.aspetta();
 				B.t0 = performance.now();
@@ -117,6 +158,8 @@ var sonda: Sonda
 var voci: Array = VOCI
 ## I secondi di riscaldamento di questo giro: `RISCALDA`, o `caldo=` nell'indirizzo.
 var riscaldamento := RISCALDA
+## I secondi della prova dei fermi: `DURA_LA_PROVA`, o `dura=` nell'indirizzo.
+var durata := DURA_LA_PROVA
 var _pesando := false
 var _scritta: Label
 ## Com'era ogni cosa spenta, per rimetterla esattamente com'era.
@@ -132,6 +175,10 @@ func _ready() -> void:
 				"String(new URLSearchParams(window.location.search).get('caldo') || '')", true)
 		if caldo is String and (caldo as String).is_valid_float():
 			riscaldamento = maxf(float(caldo), 0.0)
+		var dura: Variant = JavaScriptBridge.eval(
+				"String(new URLSearchParams(window.location.search).get('dura') || '')", true)
+		if dura is String and (dura as String).is_valid_float():
+			durata = maxf(float(dura), 0.0)
 	RenderingServer.frame_post_draw.connect(_dopo_il_disegno)
 	_cartello()
 	_lavora()
@@ -157,6 +204,9 @@ func _lavora() -> void:
 		sonda.fermati("banco")
 	_metti_in_posa()
 	await _fotogrammi(90)
+	if voci.has(FERMI):
+		await _prova_dei_fermi()
+		return
 	var n := 0
 	var inizio := Time.get_ticks_msec()
 	while float(Time.get_ticks_msec() - inizio) / 1000.0 < riscaldamento:
@@ -173,6 +223,65 @@ func _lavora() -> void:
 	n += 1
 	await _misura(n, "base", true)
 	_scrivi("FATTO · PUOI CHIUDERE")
+
+
+func _prova_dei_fermi() -> void:
+	# La partita non deve finire a metà prova, né annunciare l'ultimo minuto.
+	arena.set("_tempo", 3600.0)
+	# Questa scritta va letta prima di toccare: sotto l'orologio, e più grande.
+	_scritta.offset_top = 128.0
+	_scritta.add_theme_font_size_override("font_size", 32)
+	_scrivi("TOCCA LO SCHERMO, POI NON TOCCARE PIÙ PER 5 MINUTI")
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(TOCCO_JS)
+		while not bool(JavaScriptBridge.eval("!!window.__pw_banco.toccato", true)):
+			await get_tree().process_frame
+	# Da qui alla fine la scritta non cambia: una lettera nuova si manda alla scheda, e quello è già un fermo.
+	_scrivi("PROVA DEI FERMI · NON TOCCARE")
+	var inizio := Time.get_ticks_msec()
+	var dal_fermo := inizio
+	var n := 0
+	var fatti := 0
+	var lente := 0
+	var fermo := 0
+	var vero := 0
+	while true:
+		var da := float(Time.get_ticks_msec() - dal_fermo) / 1000.0
+		var conto: Array = await _conta()
+		var pesata: Array = await _pesa()
+		n += 1
+		lente = lente + 1 if _mediano(pesata[1]) > LENTO else 0
+		var passati := float(Time.get_ticks_msec() - inizio) / 1000.0
+		var finita := passati > durata + CODA_DELLA_PROVA or (passati > durata and lente >= 2)
+		_manda(n, FERMI, conto, pesata[0], pesata[1], finita,
+				"&fermo=%d&vero=%d&da=%.1f&fatti=%d&veglia=%d" % [fermo, vero, da, fatti, _veglia()])
+		if finita:
+			break
+		if lente >= 2 and passati > PRIMA_DEL_PRIMO:
+			fermo = FILA_DEI_FERMI[fatti % FILA_DEI_FERMI.size()]
+			vero = await _ferma_tutto(fermo)
+			dal_fermo = Time.get_ticks_msec()
+			fatti += 1
+			lente = 0
+	_scrivi("FATTO · PUOI CHIUDERE")
+
+
+## Ferma tutto per `quanto` millesimi, e torna quanti ne sono passati davvero.
+func _ferma_tutto(quanto: int) -> int:
+	var prima := Time.get_ticks_msec()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__pw_banco.fermo = %d" % quanto)
+	else:
+		OS.delay_msec(quanto)
+	await get_tree().process_frame
+	return Time.get_ticks_msec() - prima
+
+
+## Uno se il browser sta tenendo acceso lo schermo.
+func _veglia() -> int:
+	if not OS.has_feature("web"):
+		return 0
+	return int(bool(JavaScriptBridge.eval("!!(window.__pw_banco.veglia && !window.__pw_banco.veglia.released)", true)))
 
 
 ## Una misura: si spegne la voce («base» e «caldo» non spengono niente), si aspetta
@@ -371,7 +480,7 @@ func _pesa() -> Array:
 
 
 func _manda(n: int, voce: String, conto: Array, lavori: PackedFloat64Array,
-		costi: PackedFloat64Array, ultima := false) -> void:
+		costi: PackedFloat64Array, ultima := false, altro := "") -> void:
 	var ordinati := costi.duplicate()
 	ordinati.sort()
 	var massimo := ordinati[ordinati.size() - 1] if not ordinati.is_empty() else -1.0
@@ -380,7 +489,7 @@ func _manda(n: int, voce: String, conto: Array, lavori: PackedFloat64Array,
 			+ "&pesati=%d&chiamate=%d&gpu=%.1f&scala=%.2f&msaa=%d") % [
 		voce, n, float(conto[0]), _mediano(costi), _mediano(lavori), massimo, ordinati.size(),
 		int(round(float(conto[1]))), float(conto[2]), vp.scaling_3d_scale, vp.msaa_3d]
-	testo += "&triangoli=%d&mappa=%s" % [int(conto[3]), String(arena.call("mappa_aperta"))]
+	testo += "&triangoli=%d&mappa=%s" % [int(conto[3]), String(arena.call("mappa_aperta"))] + altro
 	if ultima:
 		testo += "&ultima=1"
 	if sonda != null:
