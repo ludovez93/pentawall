@@ -248,11 +248,23 @@ func varia(senza: String) -> void:
 	_ombre_ferme = "VIVA" in da_se
 
 
+var _visibili := BancoVisibili.new()
+
+
+## Prima della prova delle cadute, a camera ferma.
+func prepara_i_visibili() -> void:
+	await _visibili.prepara(_elenchi, get_viewport().get_camera_3d(), get_tree())
+
+
 ## Una cosa sola in meno, per il banco della scheda (`BancoScheda`), senza far compilare niente.
 func togli(che: String, via: bool) -> void:
 	match che:
 		"intero":
 			_elenchi.accesa = not via
+		"visibili": # i triangoli che dalla vista del banco servono davvero: le forme si preparano prima
+			_visibili.metti(via)
+		"disegno": # questa sì, fa compilare
+			varia("RILIEVO+GRANA+LUCIDO+SPORCO+MORBIDA+VIVA+POLVERE" if via else "")
 		"erba":
 			for p in _sparse:
 				p.visible = not via

@@ -73,24 +73,20 @@ const DOVE_AL_CASTELLO := Vector3(11.4, 0.05, 3.0)
 const GIRO_AL_CASTELLO := -22.0
 const AL_CASTELLO := [Vector3(1.5, 0.0, -5.0), Vector3(4.0, 0.0, -7.0), Vector3(-1.0, 0.0, -8.0), Vector3(6.0, 0.0, -10.0), Vector3(2.0, 0.0, -11.0)]
 
-## **La prova dei fermi** (`?scheda=fermi`, tappa 23, E7, 27/12/2026). Da lento il telefono è tornato veloce dopo una pausa di
-## due o tre secondi: qui si cerca il fermo più corto che basta, e quanto dura l'effetto. È un giro solo: si misura finché il
-## telefono è lento per due misure di fila, si ferma tutto (nessun calcolo, nessun disegno: sullo schermo resta l'ultima
-## immagine) per il tempo seguente della fila, e si rimisura finché torna lento. Finita la fila si ricomincia, fino a
-## `DURA_LA_PROVA`. L'ultimo è la controprova: lungo come la pausa che si sa che basta. Le righe dicono `fermo=` quanto era lungo
-## l'ultimo, `vero=` quanto è durato davvero, `da=` i secondi passati da allora.
-const FERMI := "fermi"
-## In millesimi.
-const FILA_DEI_FERMI := [100, 250, 500, 1000, 2500]
-## Il costo di un fotogramma oltre il quale il telefono è lento: da veloce il castello ne costa 12, da lento 37.
-const LENTO := 30.0
-## Nessun fermo prima di questi secondi dal tocco: la scritta e le prime cifre dell'orologio mandano alla scheda le loro lettere.
-const PRIMA_DEL_PRIMO := 15.0
-## Dopo questi secondi si finisce il fermo in corso e si chiude; `dura=` nell'indirizzo la accorcia.
-const DURA_LA_PROVA := 240.0
-## Quanto si aspetta al massimo, oltre a quelli, che l'ultimo effetto passi.
-const CODA_DELLA_PROVA := 60.0
-## Si comincia con un tocco: senza, il browser non lascia tenere acceso lo schermo, e in cinque minuti il telefono si blocca da
+## **La prova delle cadute** (`?scheda=cadute`, tappa 23, E8, 27/12/2026). Nel castello il telefono passa alla velocità lenta dopo una
+## ventina di secondi, nelle altre mappe mai: qui si cerca che cosa ce lo porta. Un fermo completo di mezzo secondo lo rimette veloce, e
+## senza cambiare niente ricade dopo 18 (la prova dei fermi, 27/12/2026: 0,25 secondi non bastano, 2,5 non durano di più). Quindi per ogni voce si
+## cambia una cosa, si dà un fermo e si contano i secondi prima della caduta, fino a `ASPETTA_LA_CADUTA`. Le righe: `voce=`, `da=` i secondi
+## dal fermo, `cade=1` se è lento. I fermi stanno solo qui dentro: nel gioco Ludovico non ne vuole.
+const CADUTE := "cadute"
+## Che cosa cambia in ogni voce, oltre a quello che c'è scritto. «snello» sono gli sprechi della pagina (`web/pagina.html`); le altre partono da lì.
+const FILA_DELLE_CADUTE := [["snello"], [], ["snello", "erba"], ["snello", "visibili"], ["snello", "erba", "visibili"], ["snello", "disegno"],
+		["snello", "fermi"], ["snello", "risoluzione"]]
+const ASPETTA_LA_CADUTA := 38.0
+const FERMO := 600
+## È caduto quando un fotogramma costa tanto più che appena ripartito: da 12 a 34 nel castello intero, da 12 a 27 a nitidezza dimezzata.
+const CADUTO := 1.7
+## Si comincia con un tocco: senza, il browser non lascia tenere acceso lo schermo, e in cinque minuti il telefono può bloccarsi da
 ## solo. Il tocco si ferma qui, al gioco non arriva.
 const TOCCO_JS := """
 	(function () {
@@ -158,8 +154,8 @@ var sonda: Sonda
 var voci: Array = VOCI
 ## I secondi di riscaldamento di questo giro: `RISCALDA`, o `caldo=` nell'indirizzo.
 var riscaldamento := RISCALDA
-## I secondi della prova dei fermi: `DURA_LA_PROVA`, o `dura=` nell'indirizzo.
-var durata := DURA_LA_PROVA
+## I secondi che si aspetta una caduta: `ASPETTA_LA_CADUTA`, o `aspetta=` nell'indirizzo.
+var aspetta := ASPETTA_LA_CADUTA
 var _pesando := false
 var _scritta: Label
 ## Com'era ogni cosa spenta, per rimetterla esattamente com'era.
@@ -175,10 +171,10 @@ func _ready() -> void:
 				"String(new URLSearchParams(window.location.search).get('caldo') || '')", true)
 		if caldo is String and (caldo as String).is_valid_float():
 			riscaldamento = maxf(float(caldo), 0.0)
-		var dura: Variant = JavaScriptBridge.eval(
-				"String(new URLSearchParams(window.location.search).get('dura') || '')", true)
-		if dura is String and (dura as String).is_valid_float():
-			durata = maxf(float(dura), 0.0)
+		var quanto: Variant = JavaScriptBridge.eval(
+				"String(new URLSearchParams(window.location.search).get('aspetta') || '')", true)
+		if quanto is String and (quanto as String).is_valid_float():
+			aspetta = maxf(float(quanto), 0.0)
 	RenderingServer.frame_post_draw.connect(_dopo_il_disegno)
 	_cartello()
 	_lavora()
@@ -204,8 +200,8 @@ func _lavora() -> void:
 		sonda.fermati("banco")
 	_metti_in_posa()
 	await _fotogrammi(90)
-	if voci.has(FERMI):
-		await _prova_dei_fermi()
+	if voci.has(CADUTE):
+		await _prova_delle_cadute()
 		return
 	var n := 0
 	var inizio := Time.get_ticks_msec()
@@ -225,44 +221,52 @@ func _lavora() -> void:
 	_scrivi("FATTO · PUOI CHIUDERE")
 
 
-func _prova_dei_fermi() -> void:
-	# La partita non deve finire a metà prova, né annunciare l'ultimo minuto.
+func _prova_delle_cadute() -> void:
+	# La partita non deve finire a metà prova, né annunciare l'ultimo minuto; e con tutti fermi il banco va avanti.
 	arena.set("_tempo", 3600.0)
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Questa scritta va letta prima di toccare: sotto l'orologio, e più grande.
 	_scritta.offset_top = 128.0
 	_scritta.add_theme_font_size_override("font_size", 32)
-	_scrivi("TOCCA LO SCHERMO, POI NON TOCCARE PIÙ PER 5 MINUTI")
+	_scrivi("TOCCA LO SCHERMO, POI NON TOCCARE PIÙ PER 6 MINUTI")
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(TOCCO_JS)
 		while not bool(JavaScriptBridge.eval("!!window.__pw_banco.toccato", true)):
 			await get_tree().process_frame
-	# Da qui alla fine la scritta non cambia: una lettera nuova si manda alla scheda, e quello è già un fermo.
-	_scrivi("PROVA DEI FERMI · NON TOCCARE")
-	var inizio := Time.get_ticks_msec()
-	var dal_fermo := inizio
+	_scrivi("CERCO CHE COSA RALLENTA · NON TOCCARE")
+	# Le lettere della scritta e le prime cifre dell'orologio vanno alla scheda adesso.
+	await _fotogrammi(480)
+	var alto := arena.get_node_or_null("alto livello") as AltoLivello
+	if alto != null:
+		await alto.prepara_i_visibili()
 	var n := 0
-	var fatti := 0
-	var lente := 0
-	var fermo := 0
-	var vero := 0
-	while true:
-		var da := float(Time.get_ticks_msec() - dal_fermo) / 1000.0
-		var conto: Array = await _conta()
-		var pesata: Array = await _pesa()
-		n += 1
-		lente = lente + 1 if _mediano(pesata[1]) > LENTO else 0
-		var passati := float(Time.get_ticks_msec() - inizio) / 1000.0
-		var finita := passati > durata + CODA_DELLA_PROVA or (passati > durata and lente >= 2)
-		_manda(n, FERMI, conto, pesata[0], pesata[1], finita,
-				"&fermo=%d&vero=%d&da=%.1f&fatti=%d&veglia=%d" % [fermo, vero, da, fatti, _veglia()])
-		if finita:
-			break
-		if lente >= 2 and passati > PRIMA_DEL_PRIMO:
-			fermo = FILA_DEI_FERMI[fatti % FILA_DEI_FERMI.size()]
-			vero = await _ferma_tutto(fermo)
-			dal_fermo = Time.get_ticks_msec()
-			fatti += 1
-			lente = 0
+	for i in FILA_DELLE_CADUTE.size():
+		var voci_insieme: Array = FILA_DELLE_CADUTE[i]
+		var nome := "+".join(voci_insieme) if not voci_insieme.is_empty() else "base"
+		for voce: String in voci_insieme:
+			_spegni(voce)
+		# Quello che compila, compila adesso.
+		await _fotogrammi(60)
+		await _ferma_tutto(FERMO)
+		var dal_fermo := Time.get_ticks_msec()
+		var da_veloce := INF
+		while true:
+			var da := float(Time.get_ticks_msec() - dal_fermo) / 1000.0
+			var conto: Array = await _conta()
+			var pesata: Array = await _pesa()
+			var costo := _mediano(pesata[1])
+			da_veloce = minf(da_veloce, costo)
+			var cade := costo > da_veloce * CADUTO
+			var finita := cade or da > aspetta
+			n += 1
+			_manda(n, nome, conto, pesata[0], pesata[1], finita and i == FILA_DELLE_CADUTE.size() - 1,
+					"&prova=cadute&da=%.1f&cade=%d&veglia=%d" % [da, int(cade), _veglia()])
+			if finita:
+				break
+		voci_insieme = voci_insieme.duplicate()
+		voci_insieme.reverse()
+		for voce: String in voci_insieme:
+			_riaccendi(voce)
 	_scrivi("FATTO · PUOI CHIUDERE")
 
 
@@ -318,9 +322,13 @@ func _spegni(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
 	match voce:
-		"intero", "erba", "pietra":
+		"intero", "erba", "pietra", "visibili", "disegno":
 			if alto != null:
 				alto.togli(voce, true)
+		"snello":
+			_snello(true)
+		"fermi":
+			get_tree().paused = true
 		"bagliore":
 			_ambiente().glow_enabled = false
 		"antialias":
@@ -371,9 +379,13 @@ func _riaccendi(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
 	match voce:
-		"intero", "erba", "pietra":
+		"intero", "erba", "pietra", "visibili", "disegno":
 			if alto != null:
 				alto.togli(voce, false)
+		"snello":
+			_snello(false)
+		"fermi":
+			get_tree().paused = false
 		"bagliore":
 			_ambiente().glow_enabled = true
 		"antialias":
@@ -407,6 +419,12 @@ func _riaccendi(voce: String) -> void:
 		"vuota":
 			vp.get_camera_3d().cull_mask = _salvati["maschera"]
 	_salvati.clear()
+
+
+## Gli sprechi di ogni fotogramma, tolti o rimessi (`web/pagina.html`).
+func _snello(si: bool) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (window.__pw_snello) window.__pw_snello.acceso = %s" % str(si))
 
 
 ## I sei corpi: il tuo e quelli degli avversari.

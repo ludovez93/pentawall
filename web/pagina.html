@@ -363,6 +363,39 @@ window.pwPacchetti = {
 		const copia = WebGL2RenderingContext.prototype.blitFramebuffer;
 		WebGL2RenderingContext.prototype.blitFramebuffer = function (...a) { if (a[8] & this.COLOR_BUFFER_BIT) { a[8] = this.COLOR_BUFFER_BIT; copia.apply(this, a); } };
 	}
+	// **Gli sprechi di ogni fotogramma** (tappa 23, E8, 27/12/2026), letti nel sorgente di Safari (ANGLE su Metal) e contati con `traccia.js`:
+	// - la profondita' di ogni cornice si conserva in memoria, e si rilegge, anche se dopo non la guarda nessuno: qui si dichiara buttata;
+	// - la cornice finale si rilegge prima di coprirla tutta;
+	// - Emscripten fa disegnare Godot in uno schermo di scorta e poi lo ricopia: qui si disegna subito in quello vero;
+	// - lo schermo vero ha una profondita' sua e si conserva da un fotogramma all'altro, che per Safari e' un'altra copia intera.
+	// L'immagine non cambia. Per ora solo nella prova delle cadute (`BancoScheda`), che li accende e li spegne con `__pw_snello`.
+	if (typeof WebGL2RenderingContext !== 'undefined' && /[?&]scheda=cadute/.test(window.location.search)) {
+		const P = WebGL2RenderingContext.prototype, S = window.__pw_snello = { acceso: false, buttate: 0, saltate: 0 }, FONDO = 0x821A, COLORE = 0x8CE0;
+		const apri = HTMLCanvasElement.prototype.getContext, crea = P.createFramebuffer, lega = P.bindFramebuffer, copia = P.blitFramebuffer;
+		// Lo schermo di scorta e' la prima cornice che nasce. `profonde`: quelle con la profondita' di una scena; le ombre di Godot ne attaccano un altro tipo.
+		let scorta = null, scrive = null, legge = null;
+		const profonde = new WeakSet(), aperte = new Set();
+		HTMLCanvasElement.prototype.getContext = function (tipo, come) {
+			return apri.call(this, tipo, tipo === 'webgl2' && this.id === 'canvas' && come ? { ...come, preserveDrawingBuffer: false, depth: false } : come);
+		};
+		P.createFramebuffer = function () { const f = crea.call(this); scorta = scorta || f; return f; };
+		for (const nome of ['framebufferTexture2D', 'framebufferRenderbuffer']) {
+			const attacca = P[nome];
+			P[nome] = function (...a) { if (a[1] === FONDO && scrive) profonde.add(scrive); attacca.apply(this, a); };
+		}
+		P.bindFramebuffer = function (dove, f) {
+			const per_scrivere = dove !== this.READ_FRAMEBUFFER;
+			if (S.acceso && per_scrivere && f !== scrive && profonde.has(scrive)) { this.invalidateFramebuffer(this.DRAW_FRAMEBUFFER, [FONDO]); S.buttate++; }
+			lega.call(this, dove, S.acceso && f === scorta ? null : f);
+			if (per_scrivere) scrive = f;
+			if (dove !== this.DRAW_FRAMEBUFFER) legge = f;
+			if (S.acceso && per_scrivere && profonde.has(f) && !aperte.has(f)) { aperte.add(f); this.invalidateFramebuffer(this.DRAW_FRAMEBUFFER, [COLORE, FONDO]); }
+		};
+		P.blitFramebuffer = function (...a) {
+			if (legge === scorta && scrive === null) { aperte.clear(); if (S.acceso) { S.saltate++; return; } }
+			copia.apply(this, a);
+		};
+	}
 	if ('serviceWorker' in navigator && CONFIG.serviceWorker) {
 		window.addEventListener('load', () => navigator.serviceWorker.register(CONFIG.serviceWorker));
 	}

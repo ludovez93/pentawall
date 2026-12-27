@@ -10,9 +10,9 @@
 // Con PW_ANGLE=gl il browser usa OpenGL invece di Direct3D: compila più in fretta, ma
 // sulla scheda di questo PC l'immagine esce blu (LEARNED.md § 48).
 //
-// Con PW_VOCI=fermi si fa la prova dei fermi: il tocco che la comincia lo dà l'attrezzo, e PW_DURA=20 la accorcia. Il PC è
-// sempre veloce: con PW_FINTO=1 la pagina fa il telefono a due velocità (lento, finché un fermo di almeno 200 ms non lo
-// rimette veloce per cinque volte la sua durata, al massimo otto secondi), e la prova deve ritrovare proprio questi numeri.
+// Con PW_VOCI=cadute si fa la prova delle cadute: il tocco che la comincia lo dà l'attrezzo, e PW_ASPETTA=2 la accorcia. Il PC non cade
+// mai: con PW_FINTO=1 la pagina fa il telefono a due velocità (lento, finché un fermo di almeno 200 ms non lo rimette veloce per cinque
+// volte la sua durata, al massimo otto secondi).
 // Con PW_SENZA_FINESTRA=1 non si apre nessuna finestra: per vedere se funziona, non per i fotogrammi.
 //
 // Playwright non sta in questo repository: lo prende dalla cartella di NOXBOX.
@@ -23,7 +23,7 @@ const ETICHETTA = process.argv[3] || 'banco';
 const BASE = DOVE.startsWith('http') ? DOVE : `http://127.0.0.1:${DOVE}/index.html`;
 const VOCI = process.env.PW_VOCI || '';
 const URL = BASE + (BASE.includes('?') ? '&' : '?') + 'scheda' + (VOCI ? '=' + VOCI : '')
-  + (process.env.PW_CALDO ? '&caldo=' + process.env.PW_CALDO : '') + (process.env.PW_DURA ? '&dura=' + process.env.PW_DURA : '');
+  + (process.env.PW_CALDO ? '&caldo=' + process.env.PW_CALDO : '') + (process.env.PW_ASPETTA ? '&aspetta=' + process.env.PW_ASPETTA : '');
 // Quello che arriva alla scheda dopo il tocco (programmi, immagini grandi), coi secondi: solo nel primo, quando
 // cambia la scritta, o sarebbe un fermo che non abbiamo chiesto noi. E i tocchi che arrivano al gioco: zero.
 const CONTA = () => {
@@ -57,8 +57,8 @@ const FINTO = () => {
   if (process.env.PW_ANGLE) argomenti.push('--use-angle=' + process.env.PW_ANGLE);
   const nascosto = !!process.env.PW_SENZA_FINESTRA;
   const browser = await chromium.launch(nascosto ? { headless: true, channel: 'chromium', args: ['--ignore-gpu-blocklist', '--mute-audio'] } : { headless: false, args: argomenti });
-  const pagina = await browser.newPage({ viewport: { width: 854, height: 390 }, hasTouch: VOCI === 'fermi' });
-  if (VOCI === 'fermi') await pagina.addInitScript(CONTA);
+  const pagina = await browser.newPage({ viewport: { width: 854, height: 390 }, hasTouch: VOCI === 'cadute' });
+  if (VOCI === 'cadute') await pagina.addInitScript(CONTA);
   if (process.env.PW_FINTO) await pagina.addInitScript(FINTO);
   const righe = [];
   // Con PW_SPEDISCI=1 le righe arrivano anche al Server 2: è la prova che il banco
@@ -77,7 +77,7 @@ const FINTO = () => {
   while (Date.now() - t0 < 900000) {
     await pagina.waitForTimeout(2000);
     // Il tocco va sullo sparo, il posto peggiore: se passasse al gioco si vedrebbe.
-    if (VOCI === 'fermi' && !toccato && await pagina.evaluate(() => !!(window.__pw_banco && window.__pw_banco.pronto))) {
+    if (VOCI === 'cadute' && !toccato && await pagina.evaluate(() => !!(window.__pw_banco && window.__pw_banco.pronto))) {
       await pagina.screenshot({ path: `${ETICHETTA}-tocca.png` });
       await pagina.evaluate(() => { window.__conta.tocchi = 0; window.__conta.da = performance.now(); });
       await pagina.touchscreen.tap(760, 300);
@@ -86,7 +86,7 @@ const FINTO = () => {
     if (righe.some((r) => /scena=banco/.test(r) && /&ultima=1/.test(r))) break;
   }
   await pagina.screenshot({ path: `${ETICHETTA}-fine.png` });
-  const conta = VOCI === 'fermi' ? await pagina.evaluate(() => window.__conta) : null;
+  const conta = VOCI === 'cadute' ? await pagina.evaluate(() => window.__conta) : null;
   await browser.close();
   if (conta) console.log('dopo il tocco:', JSON.stringify(conta));
   console.log(`[${ETICHETTA}] ${((Date.now() - t0) / 1000).toFixed(0)} s`);
@@ -98,7 +98,7 @@ const FINTO = () => {
     const delta = (v.voce !== 'base' && v.voce !== 'caldo' && base !== null) ? `  risparmio ${(base - Number(v.costo)).toFixed(1)} ms` : '';
     if (v.voce === 'base') base = Number(v.costo);
     console.log(`  ${v.n.padStart(2)} ${v.voce.padEnd(12)} fps ${v.fps.padStart(5)}  costo ${v.costo.padStart(5)} ms (lavoro ${v.lavoro}, max ${v.costo_max}, ${v.pesati} pesati)  chiamate ${v.chiamate}  scala ${v.scala}  msaa ${v.msaa}${delta}`
-      + (v.fermo !== undefined ? `  fermo ${v.fermo} (vero ${v.vero}) da ${v.da} s, il ${v.fatti}°, veglia ${v.veglia}` : ''));
+      + (v.prova ? `  da ${v.da} s, cade ${v.cade}, triangoli ${v.triangoli}, veglia ${v.veglia}` : ''));
   }
   const errori = consolle.filter((t) => /error|ERROR|Errore|WARNING/.test(t)).slice(0, 12);
   if (errori.length) { console.log('console:'); for (const e of errori) console.log('  ' + e.slice(0, 200)); }
