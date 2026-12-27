@@ -322,6 +322,7 @@ const PEZZI_DAVANTI := 170
 func _i_pezzi_del_castello(arena: Arena, grezzi: Dictionary) -> void:
 	_conta("vestito il castello, di grezzo non resta un pezzo", grezzi.is_empty(), str(grezzi))
 	var alto := arena.get_node("alto livello") as AltoLivello
+	var vista := alto.get_node("vista") as AltoLivelloVista
 	var pezzi: Array = (alto._fisse + alto._sparse).filter(func(p: GeometryInstance3D) -> bool: return p.visible)
 	var camera := Camera3D.new()
 	camera.fov = arena.giocatore().camera().fov
@@ -345,8 +346,12 @@ func _i_pezzi_del_castello(arena: Arena, grezzi: Dictionary) -> void:
 			camera.global_transform = Transform3D(Basis(Vector3.UP, giro * PI / 4.0), occhio)
 			var piani := camera.get_frustum()
 			var quanti := 0
+			# Solo gli accesi da qui, con la scatola che portano adesso (`AltoLivelloVista`).
+			vista.aggiorna(camera)
 			for p: GeometryInstance3D in pezzi:
-				var scatola := p.global_transform * p.get_aabb()
+				if p.layers == 0:
+					continue
+				var scatola := p.global_transform * (p.custom_aabb if p.custom_aabb.has_volume() else p.get_aabb())
 				if p.visibility_range_end > 0.0 and scatola.get_center().distance_to(occhio) > p.visibility_range_end:
 					continue
 				quanti += int(piani.all(func(piano: Plane) -> bool: return not piano.is_point_over(scatola.get_support(-piano.normal))))

@@ -3,8 +3,6 @@ shader_type spatial;
 // e la paglia (5, sparsi a istanze). Il sole ci passa attraverso.
 // Il fuoco (2) è fatto di lamine incrociate: `UV` va da 0 a 1 di traverso e da 0 alla base a 1 in punta, `UV2.y` è la fase. Le lingue le disegna
 // lo shader con le macchie che scorrono in su; luce non ne prende, ne fa. La tinta lo colora (bianca: fuoco di legna).
-// **`SOLO_ERBA`** (passo E6): i ciuffi non hanno ritaglio, e un programma che può buttare via un punto toglie alla scheda dell'iPhone il modo di saltare
-// quelli coperti. Così l'erba ha il suo, senza `discard`; l'immagine è la stessa.
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled, world_vertex_coords;
 
 #include "res://assets/castello/castello.gdshaderinc"
@@ -32,7 +30,6 @@ void vertex() {
 	if (cosa.y > 4.5) {
 		cielo = all_ombra(INSTANCE_CUSTOM.rgb * INSTANCE_CUSTOM.rgb * LUCE_MASSIMA);
 		vec3 piede = MODEL_MATRIX[3].xyz;
-		mondo = piede + (mondo - piede) * cresce(piede, CAMERA_POSITION_WORLD, 1.0);
 		float libero = UV2.x * UV2.x;
 		float soffio = sin(TIME * 1.7 + piede.x * 0.55 + piede.z * 0.35) + 0.5 * sin(TIME * 4.3 + piede.x * 2.1 + (mondo.x - piede.x) * 30.0);
 		mondo.xz += vec2(0.030, 0.018) * soffio * libero;
@@ -70,7 +67,6 @@ void fragment() {
 	verso /= lontano;
 	vec3 n = normalize(forma);
 	vec3 c = tinta.rgb;
-#ifndef SOLO_ERBA
 	if (cosa.y < 2.5) {
 		float su = UV.y;
 		float lingue = texture(macchie, vec2(UV.x * 0.34 + cielo.z, su * 0.24 - cielo.x)).g - 0.5;
@@ -92,12 +88,9 @@ void fragment() {
 		fuoco = mix(fuoco, vec3(1.0, 0.77, 0.31), smoothstep(0.38, 0.78, caldo));
 		fuoco = mix(fuoco, vec3(1.16, 1.06, 0.74), smoothstep(0.80, 1.05, caldo)); // il cuore passa l'uno di poco, e fa un filo d'alone
 		ALBEDO = COME_SI_VEDE(mix(fuoco * sqrt(tinta.rgb), COLORE_ARIA, 0.4 * (1.0 - exp(-max(lontano - 14.0, 0.0) / 330.0))));
-	} else
-#endif
-	{
+	} else {
 		float passa = 0.55;
 		float sole = sole_li;
-#ifndef SOLO_ERBA
 		if (cosa.y < 4.5) {
 			vec3 dove = vec3(UV, cosa.x);
 			vec4 r = texture(rilievi, dove);
@@ -120,7 +113,6 @@ void fragment() {
 			// Il telo si muove e la sua ombra cotta no: si stacca di più, o si macchia da solo.
 			sole = sole_in(mondo + SOLE * (cosa.y > 3.5 ? 0.30 : 0.05), vec3(0.0), lontano) * vivo_in(mondo);
 		}
-#endif
 		c = smorza(c);
 		if (dot(n, verso) < 0.0 && cosa.y < 4.5) {
 			n = -n;

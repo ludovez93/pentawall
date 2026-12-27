@@ -61,24 +61,6 @@ vec3 all_ombra(vec3 l) {
 	return l + rischiara * vec3(0.94, 0.99, 1.10) * manca;
 }
 
-// **Le cose sparse non compaiono, crescono**: ognuna ha una distanza sua, e in tre metri va da niente a intera. Oltre `fin_qui` il quadro si spegne.
-uniform float fin_qui = 32.0;
-float cresce(vec3 piede, vec3 occhio, float quanto) {
-	float sua = fin_qui * quanto - 6.0 * fract(sin(dot(piede.xz, vec2(12.9898, 78.233))) * 43758.5453);
-	return clamp((sua - distance(piede, occhio)) / 3.0, 0.0, 1.0);
-}
-
-// **Nel bit più basso dell'altezza la mappa dice se lì attorno è liscio** (`liscio.py`): le otto altezze vicine si scostano da questa meno di quattro
-// centimetri e mezzo. Chi sta più su o più giù di così ha la stessa risposta da tutte e nove, e ne basta una; gli altri le contano. Il risultato è lo
-// stesso, e quasi dappertutto la lettura è una.
-const float LISCIO = 0.045 / (SOLE_ALTO - SOLE_BASSO);
-bool uguale_attorno(sampler2D mappa, ivec2 dove, float qui, out float luce) {
-	vec2 c = texelFetch(mappa, dove, 0).rg;
-	float sopra = qui - (c.r * 0.99609375 + c.g * 0.00390625);
-	luce = step(0.0, sopra);
-	return abs(sopra) > LISCIO && fract(c.g * 127.5) > 0.25;
-}
-
 float alto_li(sampler2D mappa, ivec2 dove, float qui) {
 	vec2 c = texelFetch(mappa, dove, 0).rg;
 	return step(c.r * 0.99609375 + c.g * 0.00390625, qui);
@@ -97,26 +79,23 @@ float sole_in(vec3 p, vec3 n, float lontano) {
 	float luce;
 	if (all(greaterThan(a, vec2(0.002))) && all(lessThan(a, vec2(0.998)))) {
 		vec2 t = a * vec2(textureSize(sole_vicino, 0));
-		ivec2 i = ivec2(t);
-		if (uguale_attorno(sole_vicino, i, qui, luce)) {
-			return luce;
-		}
 #ifdef OMBRA_MORBIDA
-		// Da venti metri un punto dello schermo è largo quanto uno della mappa, e il bordo morbido non si distingue da quello di quattro letture.
-		if (lontano < 20.0) {
-			vec2 f = fract(t) - 0.5;
-			vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
-			vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
-			return wy.x * (wx.x * alto_li(sole_vicino, i + ivec2(-1, -1), qui) + wx.y * alto_li(sole_vicino, i + ivec2(0, -1), qui) + wx.z * alto_li(sole_vicino, i + ivec2(1, -1), qui))
-					+ wy.y * (wx.x * alto_li(sole_vicino, i + ivec2(-1, 0), qui) + wx.y * luce + wx.z * alto_li(sole_vicino, i + ivec2(1, 0), qui))
-					+ wy.z * (wx.x * alto_li(sole_vicino, i + ivec2(-1, 1), qui) + wx.y * alto_li(sole_vicino, i + ivec2(0, 1), qui) + wx.z * alto_li(sole_vicino, i + ivec2(1, 1), qui));
+		ivec2 i = ivec2(t);
+		vec2 f = fract(t) - 0.5;
+		vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
+		vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+		luce = 0.0;
+		for (int y = 0; y < 3; y++) {
+			luce += wy[y] * (wx.x * alto_li(sole_vicino, i + ivec2(-1, y - 1), qui) + wx.y * alto_li(sole_vicino, i + ivec2(0, y - 1), qui)
+					+ wx.z * alto_li(sole_vicino, i + ivec2(1, y - 1), qui));
 		}
-#endif
+#else
 		t -= 0.5;
-		i = ivec2(t);
+		ivec2 i = ivec2(t);
 		vec2 f = fract(t);
 		luce = mix(mix(alto_li(sole_vicino, i, qui), alto_li(sole_vicino, i + ivec2(1, 0), qui), f.x),
 				mix(alto_li(sole_vicino, i + ivec2(0, 1), qui), alto_li(sole_vicino, i + ivec2(1, 1), qui), f.x), f.y);
+#endif
 	} else {
 		vec2 t = clamp((piano - quadro_tutto.xy) * quadro_tutto.zw, vec2(0.001), vec2(0.999)) * vec2(textureSize(sole_tutto, 0)) - 0.5;
 		ivec2 i = ivec2(t);
