@@ -1,6 +1,6 @@
-# Prova su un Mac Apple in cloud: il gioco che disegna subito nello schermo si vede dritto e intero, anche girando il telefono? WebKit di Playwright e Safari vero.
-# Parte solo da un push sul ramo `misura-mac`, e non pubblica niente.
-name: Rotazione sul Mac
+# Il singhiozzo della prima partita (tappa 23): quanto si ferma il gioco dopo GIOCA su un Mac mai usato, con la pagina online e con quella corretta.
+# Parte solo da un push sul ramo `misura-mac`, e non pubblica niente. Una misura per Mac: la seconda troverebbe gli shader pronti.
+name: Misura Mac
 on:
   push:
     branches: [misura-mac]
@@ -30,28 +30,35 @@ jobs:
           "$G" --headless --path . --import || true; "$G" --headless --path . --import
           mkdir -p build/web; "$G" --headless --path . --export-release "Web" "$PWD/build/web/index.html"
           "$G" --headless --path . -s tools/pacchetto.gd -- mappa=castello in="$PWD/build/web"; python3 tools/prepara_web.py build/web
+      - name: La pagina online, per confronto
+        run: |
+          set -euo pipefail
+          mkdir -p build/online; cp -r build/web/. build/online/; rm -f build/*/castello-*.pck
+          for f in index.html index.js index.wasm index.pck index.audio.worklet.js index.audio.position.worklet.js; do curl -fsSL --retry 4 --compressed -o build/online/$f https://ludovez93.github.io/pentawall/$f; done
+      - uses: actions/upload-artifact@v5
+        with: { name: online, path: build/online, retention-days: 3 }
       - uses: actions/upload-artifact@v5
         with: { name: web, path: build/web, retention-days: 3 }
-  gira:
+  misura:
     needs: pagina
     strategy:
       fail-fast: false
-      matrix: { chi: [webkit] }
+      matrix: { chi: [webkit, safari], pagina: [online, web], giro: [1, 2] }
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: misura }
       - uses: actions/download-artifact@v5
-        with: { name: web, path: web }
+        with: { name: "${{ matrix.pagina }}", path: "${{ matrix.pagina }}" }
       - name: Playwright
         if: matrix.chi == 'webkit'
         run: cd misura && npm init -y >/dev/null && npm i playwright@1.60.0 >/dev/null && npx playwright install webkit
       - name: Safari
         if: matrix.chi == 'safari'
         run: sudo safaridriver --enable
-      - name: Gira
-        run: node misura/prova_orizzontale.js ${{ matrix.chi }} web 8792
+      - name: Misura
+        run: node misura/misura_avvio.js ${{ matrix.chi }} ${{ matrix.pagina }}
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: "gira-${{ matrix.chi }}", path: misura/esiti, retention-days: 14 }
+        with: { name: "esito-${{ matrix.chi }}-${{ matrix.pagina }}-${{ matrix.giro }}", path: misura/esiti, retention-days: 14 }

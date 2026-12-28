@@ -1,0 +1,16 @@
+// spia_stati.js: si mette in pagina prima del gioco. Conta le «combinazioni» shader + superficie (formati e campioni) + fusione: su Metal ognuna, la prima volta che disegna, si prepara daccapo.
+(() => { const G = WebGL2RenderingContext.prototype, S = window.__st = { f: [], nuove: [], n: 0 }; const viste = new Set(), id = new WeakMap(), tex = new WeakMap(), rb = new WeakMap(), fb = new WeakMap(); let quanti = 0;
+const num = (o) => { if (!o) return 0; if (!id.has(o)) id.set(o, ++quanti); return id.get(o); }; const st = new WeakMap(), di = (g) => { if (!st.has(g)) st.set(g, { t: {}, u: 0, r: null, f: null, p: null, b: false, bf: '', cm: 15, cu: false }); return st.get(g); };
+const dopo = (nome, fa) => { const v = G[nome]; if (!v) return; G[nome] = function (...a) { const x = v.apply(this, a); fa(this, di(this), a, x); return x; }; };
+dopo('activeTexture', (g, s, a) => { s.u = a[0]; }); dopo('bindTexture', (g, s, a) => { s.t[s.u + ':' + a[0]] = a[1]; });
+const mia = (s, t) => s.t[s.u + ':' + (t >= 0x8515 && t <= 0x851A ? 0x8513 : t)];
+for (const [n, i] of [['texImage2D', 2], ['texImage3D', 2], ['texStorage2D', 2], ['texStorage3D', 2]]) dopo(n, (g, s, a) => { const t = mia(s, a[0]); if (t) tex.set(t, a[i].toString(16)); });
+dopo('bindRenderbuffer', (g, s, a) => { s.r = a[1]; }); dopo('renderbufferStorage', (g, s, a) => { rb.set(s.r, a[1].toString(16)); }); dopo('renderbufferStorageMultisample', (g, s, a) => { rb.set(s.r, a[2].toString(16) + 'x' + a[1]); });
+dopo('bindFramebuffer', (g, s, a) => { if (a[0] !== 0x8CA8) s.f = a[1]; }); const att = (s, dove, cosa) => { if (!s.f) return; const m = fb.get(s.f) || {}; m[dove.toString(16)] = cosa; fb.set(s.f, m); };
+dopo('framebufferTexture2D', (g, s, a) => att(s, a[1], () => a[3] ? tex.get(a[3]) : '')); dopo('framebufferTextureLayer', (g, s, a) => att(s, a[1], () => a[2] ? tex.get(a[2]) : '')); dopo('framebufferRenderbuffer', (g, s, a) => att(s, a[1], () => a[3] ? rb.get(a[3]) : ''));
+dopo('useProgram', (g, s, a) => { s.p = a[0]; }); dopo('enable', (g, s, a) => { if (a[0] === 0xBE2) s.b = true; }); dopo('disable', (g, s, a) => { if (a[0] === 0xBE2) s.b = false; });
+dopo('blendFuncSeparate', (g, s, a) => { s.bf = a.join(); }); dopo('blendFunc', (g, s, a) => { s.bf = a.join(); }); dopo('colorMask', (g, s, a) => { s.cm = a.map(Number).join(''); });
+const sup = (g, s) => s.f ? Object.entries(fb.get(s.f) || {}).map(([k, v]) => k + '=' + v()).filter((x) => !x.endsWith('=')).sort().join(' ') : 'SCHERMO' + (g.getContextAttributes().antialias ? ' aa' : '');
+let ora = null; const conta = (g, s) => { S.n++; const f = sup(g, s), k = num(s.p) + '|' + f + '|' + (s.b ? s.bf : '-') + '|' + s.cm; if (viste.has(k)) return; viste.add(k); const vecchio = S.nuove.some((x) => x.p === num(s.p)); S.nuove.push({ q: S.f.length, p: num(s.p), f, vecchio }); };
+for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) { const v = G[n]; G[n] = function (...a) { conta(this, di(this)); return v.apply(this, a); }; }
+const raf = window.requestAnimationFrame.bind(window); let prima = 0; window.requestAnimationFrame = (cb) => raf((ts) => { const t = performance.now(); try { cb(ts); } finally { S.f.push([t, performance.now() - t, prima ? t - prima : 0]); prima = t; } }); })();

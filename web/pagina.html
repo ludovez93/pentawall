@@ -22,6 +22,10 @@ $GODOT_HEAD_INCLUDE
 <style>
 @font-face { font-family: Visiera; src: url(VisieraSans.woff) format("woff"); font-weight: 400 900; font-stretch: 100% 125%; font-display: block; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; touch-action: none; }
+/* Aperto dall'icona su iOS 26-27 lo schermo parte corto della barra di stato (812 punti su 874) e in fondo resta una fascia vuota. Con la radice alta 100vh iOS lo allarga
+   da solo in meno di un secondo e manda un resize. In Safari no: li' 100vh e' troppo. (WebKit 301994; visto nella partita del 28/12/2026, gia' chiuso cosi' in Jaecoo7) */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
+html.installata, html.installata body { height: 100vh; }
 /* **Sempre in orizzontale** (tappa 23, E10): col telefono in piedi il tavolo, e tutto quello che c'e' sopra, sta sdraiato («Sempre in orizzontale», sotto). */
 #tavolo { position: fixed; left: 0; top: 0; width: 100dvw; height: 100dvh; transform-origin: 0 0; }
 @media (orientation: portrait) { #tavolo { left: 100%; width: 100dvh; height: 100dvw; transform: rotate(90deg); } }
@@ -90,6 +94,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; tou
 // ------------------------------------------------------------------ sempre in orizzontale
 // Una pagina non puo' obbligare l'iPhone a stare in orizzontale come fa un'app. Allora col telefono in piedi si sdraia il gioco: il foglio di stile gira `#tavolo`
 // di un quarto, qui si dicono al gioco le misure del telefono sdraiato, e i tocchi si girano allo stesso modo. Il gioco il verticale non lo vede mai.
+if (navigator.standalone) document.documentElement.classList.add('installata');
 (() => {
 	const inpiedi = matchMedia('(orientation: portrait)');
 	const vero = (chi, voce) => Object.getOwnPropertyDescriptor(chi, voce).get;

@@ -390,6 +390,9 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	_vetrina = SubViewport.new()
 	_vetrina.size = MISURA_VETRINA
 	_vetrina.own_world_3d = true
+	# Coi campioni della partita. Senza, nell'arena 13 shader su 13 si preparavano di nuovo tutti nel primo fotogramma dopo GIOCA: sul suo
+	# iPhone, a gioco appena installato, cinque fermi e due secondi persi (28/12/2026).
+	_vetrina.msaa_3d = Arena.campioni(Arena.mappa) as Viewport.MSAA
 	_vetrina.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vetrina)
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
