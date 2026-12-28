@@ -48,6 +48,10 @@ var _basso := 0.0
 var _stava := {}
 var _giro := 0
 var _blocchi := {}
+var _soglia: ImageTexture
+var _prato := ShaderMaterial.new()
+var _erbe: Node
+static var in_piu := ""   ## righe messe davanti a tutti gli shader del castello (prototipi)
 
 
 static func c_e(mappa: String) -> bool:
@@ -127,7 +131,11 @@ func _costruisci() -> void:
 		var punti: PackedByteArray = AltoLivelloForme.allarga((load(CARTELLA + n + ".res") as Superfici).strati[0])
 		sole[n] = ImageTexture.create_from_image(Image.create_from_data(int(q[4]), int(q[5]), false, Image.FORMAT_RG8, punti))
 		await _arena._respiro()
-	for m: ShaderMaterial in [_pietra, _fronde]:
+	var qs: Array = forme.quadri["sole-vicino"]
+	var stretta: PackedByteArray = AltoLivelloForme.allarga((load(CARTELLA + "sole-soglia.res") as Superfici).strati[0])
+	_soglia = ImageTexture.create_from_image(Image.create_from_data(int(qs[4]) / 2, int(qs[5]) / 2, false, Image.FORMAT_R8, stretta))
+	for m: ShaderMaterial in [_pietra, _fronde, _prato]:
+		m.set_shader_parameter("sole_soglia", _soglia)
 		for n in ["sole-vicino", "sole-tutto"]:
 			var q: Array = forme.quadri[n]
 			m.set_shader_parameter(n.replace("-", "_"), sole[n])
@@ -172,6 +180,10 @@ func _costruisci() -> void:
 	_elenchi.name = "vista"
 	add_child(_elenchi)
 	_elenchi.prepara(forme, _fisse, _sparse)
+	_erbe = preload("res://scripts/prato.gd").new()
+	_erbe.name = "erbe"
+	add_child(_erbe)
+	_erbe.call("prepara", forme.sparse, _sparse, forme.semi, _prato, _pietra, self)
 	_vesti(_cuoio, "palle")
 	_cuoio.set_shader_parameter("cielo", load(Umano.UMANI + "riflesso.png"))
 	_tieni_caldi(forme)
@@ -271,6 +283,73 @@ func togli(che: String, via: bool) -> void:
 		"pietra":
 			for p in _fisse:
 				p.visible = not via
+		"soglia": # il prototipo: stessa ombra morbida, nove letture solo sull'orlo; su tutto, corpi compresi
+			in_piu = "#define SOGLIA\n" if via else ""
+			_rimetti()
+		"prato": # il prototipo: intere da vicino, semplici da lontano
+			_erbe.set("tutte_intere", false)
+			_erbe.call("accendi", via)
+		"pratotutto":
+			_erbe.set("tutte_intere", via)
+			_erbe.call("accendi", via)
+		"morbida":
+			varia("MORBIDA" if via else "")
+		"senzasole":
+			varia("OMBRA" if via else "")
+		"rilievi":
+			varia("RILIEVO+GRANA+LUCIDO" if via else "")
+		"erbasenza": # i fili senza leggere nessuna ombra: quanto si può guadagnare al massimo cuocendola
+			_fronde.shader = _variante("castello_fronde.gdshader", livello, "#define SENZA_OMBRA\n#define SENZA_VIVA\n" if via else "")
+		"ombra": # la passata dell'ombra di chi corre: resta l'ultima foto
+			_ombre_ferme = via
+			if via:
+				for v in _viste:
+					v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		"liscia": # come «disegno», e in più senza l'ombra del sole
+			varia("RILIEVO+GRANA+LUCIDO+SPORCO+MORBIDA+VIVA+POLVERE+OMBRA+TERRE" if via else "")
+		"unita": # la pietra di un colore solo: quello che resta è spostare i vertici e riempire i punti
+			_pietra.shader = _tinta_unita() if via else _variante("castello.gdshader", livello)
+		"fronde":
+			for p in _fisse:
+				if p.material_override == _fronde:
+					p.visible = not via
+		"sassi":
+			for i in _sparse.size():
+				if not _erba[i]:
+					_sparse[i].visible = not via
+		"ciuffi":
+			for i in _sparse.size():
+				if _erba[i]:
+					_sparse[i].visible = not via
+
+
+static func _tinta_unita() -> Shader:
+	if not _shader.has("unita"):
+		var s := Shader.new()
+		s.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled, fog_disabled;\nvarying vec3 t;\nvoid vertex() { t = COLOR.rgb; }\nvoid fragment() { ALBEDO = t * 0.5; }"
+		_shader["unita"] = s
+	return _shader["unita"]
+
+
+var _righe := PackedStringArray()
+
+
+## Una riga davanti agli shader del castello: «-ARIA» fa `#define SENZA_ARIA`, «=NOME» fa `#define NOME`.
+func riga(voce: String, metti_la: bool) -> void:
+	var r := "#define %s%s\n" % ["SENZA_" if voce[0] == "-" else "", voce.substr(1)]
+	if metti_la:
+		_righe.append(r)
+	else:
+		_righe.remove_at(_righe.find(r))
+	in_piu = "".join(_righe)
+	_rimetti()
+
+
+func _rimetti() -> void:
+	_pietra.shader = _variante("castello.gdshader", livello)
+	_fronde.shader = _variante("castello_fronde.gdshader", livello)
+	_prato.shader = _variante("prato.gdshader", livello)
+	_metti_le_pelli()
 
 
 ## Cambia livello mentre si gioca. Le fotografie sono le stesse nei due livelli: a 2048 punti, e coi rilievi meno compressi, sullo schermo
@@ -287,6 +366,7 @@ func metti(quale: int) -> void:
 			_fronde.set_shader_parameter(che, _blocchi[che])
 	_pietra.shader = _variante("castello.gdshader", quale)
 	_fronde.shader = _variante("castello_fronde.gdshader", quale)
+	_prato.shader = _variante("prato.gdshader", quale)
 	_metti_le_pelli()
 	_quantita()
 
@@ -378,17 +458,18 @@ func _a_strati(nome: String) -> Texture2DArray:
 	return blocco
 
 
-static func _variante(file: String, quale: int, in_piu := "") -> Shader:
-	var chiave := "%s %d %s" % [file, quale, in_piu]
+static func _variante(file: String, quale: int, sue := "") -> Shader:
+	sue += in_piu
+	var chiave := "%s %d %s" % [file, quale, sue]
 	if not _shader.has(chiave):
 		var s := Shader.new()
-		s.code = (load(CARTELLA + file) as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define LIVELLO %d\n%s" % [quale, in_piu])
+		s.code = (load(CARTELLA + file) as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define LIVELLO %d\n%s" % [quale, sue])
 		_shader[chiave] = s
 	return _shader[chiave]
 
 
 func _dai_il_sole(m: ShaderMaterial, di: Material = null) -> void:
-	for n in ["sole_vicino", "sole_tutto", "quadro_vicino", "quadro_tutto"]:
+	for n in ["sole_vicino", "sole_tutto", "quadro_vicino", "quadro_tutto", "sole_soglia"]:
 		m.set_shader_parameter(n, _pietra.get_shader_parameter(n))
 	var chi: Variant = Umano._pelli.find_key(m if di == null else di)
 	if chi != null:
@@ -536,7 +617,7 @@ func _process(_delta: float) -> void:
 	_occhio.global_transform = Transform3D(Basis(SOLE_X, SOLE_Y, SOLE), SOLE_X * x + SOLE_Y * y + SOLE * (z + 30.0))
 	var quadro := Vector4(x - BRACCIA, y - BRACCIA, 0.5 / BRACCIA, 0.5 / BRACCIA)
 	var foto := _vista.get_texture()
-	for m: ShaderMaterial in [_pietra, _fronde]:
+	for m: ShaderMaterial in [_pietra, _fronde, _prato]:
 		m.set_shader_parameter("ombre_vive", foto)
 		m.set_shader_parameter("quadro_vivo", quadro)
 		m.set_shader_parameter("vivo_basso", z - 10.0)
@@ -610,3 +691,11 @@ func _segna_i_piedi() -> void:
 				dove.append(Vector4(p.global_position.x, p.global_position.y - Palla.RAGGIO * 0.95, p.global_position.z, 0.20))
 	dove.resize(PIEDI)
 	_pietra.set_shader_parameter("piedi", dove)
+	var a := Vector3.INF
+	var b := -Vector3.INF
+	for q in dove:
+		if q.w > 0.0:
+			a = a.min(Vector3(q.x, q.y, q.z))
+			b = b.max(Vector3(q.x, q.y, q.z))
+	var m := (a + b) * 0.5
+	_pietra.set_shader_parameter("tutti_i_piedi", Vector4(m.x, m.y, m.z, pow((b - a).length() * 0.5 + 1.1, 2.0)) if a.x < b.x else Vector4.ZERO)

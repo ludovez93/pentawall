@@ -363,6 +363,21 @@ window.pwPacchetti = {
 		const copia = WebGL2RenderingContext.prototype.blitFramebuffer;
 		WebGL2RenderingContext.prototype.blitFramebuffer = function (...a) { if (a[8] & this.COLOR_BUFFER_BIT) { a[8] = this.COLOR_BUFFER_BIT; copia.apply(this, a); } };
 	}
+	// **Godot disegna subito nello schermo** (prototipo, tappa 23, `?schermo=1`). Di serie compone il fotogramma in un'immagine sua, la copia in uno schermo di scorta
+	// (Emscripten) e poi in quello vero: tre passate intere da 2622 x 1014. Qui la prima e' gia' quella buona. Composta cosi' l'immagine e' capovolta: la raddrizza
+	// il foglio di stile, che non disegna niente (le dita non cambiano: Godot usa il rettangolo della tela, che capovolto e' lo stesso).
+	if (typeof WebGL2RenderingContext !== 'undefined' && /[?&]schermo=1/.test(window.location.search)) {
+		const P = WebGL2RenderingContext.prototype, crea = P.createFramebuffer, lega = P.bindFramebuffer, copia = P.blitFramebuffer;
+		let scorta = null, scrive = null, legge = null;
+		P.createFramebuffer = function () { const f = crea.call(this); scorta = scorta || f; return f; };
+		P.bindFramebuffer = function (dove, f) {
+			if (dove !== this.READ_FRAMEBUFFER) scrive = f;
+			if (dove !== this.DRAW_FRAMEBUFFER) legge = f;
+			lega.call(this, dove, f === scorta ? null : f);
+		};
+		P.blitFramebuffer = function (...a) { if (legge === scorta && scrive === null) return; copia.apply(this, a); };
+		window.__pw_schermo = true;
+	}
 	// **Gli sprechi di ogni fotogramma** (tappa 23, E8, 27/12/2026), letti nel sorgente di Safari (ANGLE su Metal) e contati con `traccia.js`:
 	// - la profondita' di ogni cornice si conserva in memoria, e si rilegge, anche se dopo non la guarda nessuno: qui si dichiara buttata;
 	// - la cornice finale si rilegge prima di coprirla tutta;

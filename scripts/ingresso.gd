@@ -58,6 +58,9 @@ func _ready() -> void:
 		_dai_il_benvenuto()
 	GiraTelefono.accendi(get_tree())
 	_gioca_chiesto = Arena.banco_scheda
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("!!window.__pw_schermo", true)):
+		RenderingServer.viewport_set_render_direct_to_screen(get_viewport().get_viewport_rid(), true)
+		JavaScriptBridge.eval("document.getElementById('canvas').style.transform = 'scaleY(-1)'")
 	# Prima la Home, intera, sullo schermo; poi i suoni e la partita, che costano.
 	await _un_fotogramma()
 	_dillo_alla_pagina()
@@ -85,7 +88,7 @@ func _leggi_l_indirizzo() -> void:
 	var cerca: Variant = JavaScriptBridge.eval("String(window.location.search || '')", true)
 	Arena.banco_scheda = cerca is String and (cerca as String).contains("scheda")
 	for voce in _dall_indirizzo("scheda").split(",", false):
-		if BancoScheda.VOCI.has(voce) or voce == BancoScheda.CADUTE:
+		if BancoScheda.VOCI.has(voce) or voce == BancoScheda.CADUTE or voce == BancoScheda.GUIDATO:
 			Arena.voci_banco.append(voce)
 	# La scala della scena (`?scala=0.8`, tappa 14): la prova della risoluzione sul telefono. Senza, non cambia niente.
 	var scala := _dall_indirizzo("scala")

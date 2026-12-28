@@ -1,0 +1,67 @@
+# Misure su un Mac Apple in cloud (ANGLE su Metal, come l'iPhone): quanto costa un fotogramma del castello, e se far disegnare Godot subito nello
+# schermo rallenta Safari. Parte solo da un push sul ramo `misura-mac`, e non pubblica niente. La pagina si esporta una volta su Linux; poi cinque
+# Mac insieme, col WebKit di Playwright e col Safari vero.
+name: Misura Mac
+on:
+  push:
+    branches: [misura-mac]
+permissions:
+  contents: read
+concurrency:
+  group: misura-mac
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: "4.7.2"
+jobs:
+  pagina:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Esporta la pagina
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL --retry 4 -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" & uno=$!
+          curl -fsSL --retry 4 -o modelli.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" & due=$!
+          wait $uno; wait $due
+          unzip -q godot.zip; unzip -q modelli.tpz 'templates/web*' 'templates/version.txt'
+          DEST="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"; mkdir -p "$DEST"; mv templates/* "$DEST/"
+          G="$PWD/Godot_v${GODOT_VERSION}-stable_linux.x86_64"; chmod +x "$G"
+          "$G" --headless --path . --import || true; "$G" --headless --path . --import
+          mkdir -p build/web; "$G" --headless --path . --export-release "Web" "$PWD/build/web/index.html"
+          "$G" --headless --path . -s tools/pacchetto.gd -- mappa=castello in="$PWD/build/web"; python3 tools/prepara_web.py build/web
+      - uses: actions/upload-artifact@v5
+        with: { name: web, path: build/web, retention-days: 3 }
+  misura:
+    needs: pagina
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # cinque Mac insieme, ognuno con la sua base accanto: cosi' i confronti restano sulla stessa macchina
+          - { chi: webkit, parte: schermo, pagine: "base:|schermo:schermo=1|schermo dritto:schermo=1&dritto=1", voci: "" }
+          - { chi: safari, parte: schermo, pagine: "base:|schermo:schermo=1|schermo dritto:schermo=1&dritto=1", voci: "" }
+          - { chi: webkit, parte: ponte, pagine: "base:|nudo:nudo=1|schermo nudo:schermo=1&nudo=1|schermo ponte:schermo=1&ponte=1", voci: "" }
+          - { chi: safari, parte: ponte, pagine: "base:|nudo:nudo=1|schermo nudo:schermo=1&nudo=1|schermo ponte:schermo=1&ponte=1", voci: "" }
+          - { chi: webkit, parte: voci, pagine: "base:", voci: "antialias,erba,corpi,ombra,bagliore,risoluzione,prato,=LEGGERA+=SOGLIA,prato+=LEGGERA+=SOGLIA,prato+=LEGGERA+=SOGLIA+bagliore" }
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { sparse-checkout: misura }
+      - uses: actions/download-artifact@v5
+        with: { name: web, path: web }
+      - name: Che macchina e'
+        run: sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; system_profiler SPDisplaysDataType; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+      - name: Playwright
+        if: matrix.chi == 'webkit'
+        run: cd misura && npm init -y >/dev/null && npm i playwright@1.60.0 >/dev/null && npx playwright install webkit
+      - name: Safari
+        if: matrix.chi == 'safari'
+        run: sudo safaridriver --enable
+      - name: Misura
+        env: { PAGINE: "${{ matrix.pagine }}", VOCI: "${{ matrix.voci }}" }
+        run: node misura/misura_mac.js ${{ matrix.chi }} web
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "esiti-${{ matrix.chi }}-${{ matrix.parte }}", path: misura/esiti, retention-days: 14 }

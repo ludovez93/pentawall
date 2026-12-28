@@ -5,10 +5,16 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 #include "res://assets/castello/castello.gdshaderinc"
 
+#ifdef SENZA_ANISO
+uniform sampler2DArray colori : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray rilievi : filter_linear_mipmap, repeat_enable;
+#else
 uniform sampler2DArray colori : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray rilievi : filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 uniform sampler2D macchie : filter_linear_mipmap, repeat_enable;
 uniform float rilievo = 1.0;
+uniform vec4 tutti_i_piedi; // la palla che li tiene dentro tutti, col raggio al quadrato: fuori non si contano
 uniform vec4 piedi[8]; // dove qualcosa tocca terra: punto e raggio (`AltoLivello._segna_i_piedi`)
 varying vec3 mondo;
 varying vec3 forma; // la normale della forma, nel mondo
@@ -22,6 +28,13 @@ void vertex() {
 	float strato = floor(numero / 8.0);
 	float codice = numero - strato * 8.0;
 	cosa = vec2(strato, codice);
+	if (codice > 4.5 && codice < 5.5) {
+		// Un ciottolo: fra tre e sette metri scivola nella forma semplice, che da lì in poi prende il suo posto (`prato.gd`).
+		float k = smoothstep(3.0, 7.0, distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz));
+		VERTEX += CUSTOM0.xyz * k;
+		NORMAL += CUSTOM1.xyz * k;
+		UV += UV2 * k;
+	}
 	mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	forma = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	lungo = vec4(normalize(mat3(MODEL_MATRIX) * TANGENT), 1.0);
@@ -43,6 +56,12 @@ vec3 sporca(vec3 c, float sporco, vec4 m, float fuga, float su) {
 // Sotto una suola il cielo non si vede: scuro stretto attorno al piede, che si perde in due palmi.
 float appoggio(vec3 p) {
 	float resta = 1.0;
+#ifdef LEGGERA
+	vec3 da = p - tutti_i_piedi.xyz;
+	if (dot(da, da) > tutti_i_piedi.w) {
+		return 1.0;
+	}
+#endif
 	for (int i = 0; i < 8; i++) {
 		vec3 d = p - piedi[i].xyz;
 		float q = 1.0 + (dot(d.xz, d.xz) + 4.0 * d.y * d.y) / (piedi[i].w * piedi[i].w + 0.0001);
@@ -64,6 +83,11 @@ void fragment() {
 	float bagnato = 0.0;
 	float acceso = 0.0;
 	vec4 m = texture(macchie, vec2(mondo.x + mondo.y * 0.37, mondo.z - mondo.y * 0.71) * 0.11);
+#ifdef SENZA_TERRENO
+	if (cosa.y > 6.5) {
+		c = vec3(0.12, 0.10, 0.06);
+	} else
+#endif
 	if (cosa.y > 6.5) {
 		// Per terra: prato, erba secca, terra battuta e ghiaia. Vince la materia che lì è più alta, non una sfumatura.
 		vec2 u = mondo.xz;
@@ -78,6 +102,45 @@ void fragment() {
 		float secca = smoothstep(0.35, 0.65, m.r);
 		float terra = clamp(tinta.r + (m.b - 0.5) * 0.35, 0.0, 1.0);
 		float sassi = clamp(tinta.g + (m.g - 0.5) * 0.5, 0.0, 1.0);
+#ifdef LEGGERA
+		// Si leggono solo le materie che qui hanno un peso (passo E6): il risultato è lo stesso. I margini tengono conto del punto accanto (`fwidth`).
+		vec2 dux = dFdx(u);
+		vec2 duy = dFdy(u);
+		float tt = terra * 2.0 - 1.0;
+		bool serve_prato = tt < 0.70;
+		bool serve_terra = tt > -0.70;
+		vec4 rp = vec4(0.5, 0.5, 0.8, 0.45);
+		vec3 cp = vec3(0.0);
+		vec4 rt = rp;
+		vec3 ct = vec3(0.0);
+		if (serve_prato) {
+			if (secca > 0.0) {
+				rp = textureGrad(rilievi, vec3(u * 0.62, 7.0), dux * 0.62, duy * 0.62);
+				cp = textureGrad(colori, vec3(u * 0.62, 7.0), dux * 0.62, duy * 0.62).rgb;
+			}
+			if (secca < 1.0) {
+				vec4 rv = textureGrad(rilievi, vec3(u.yx * 0.55, 6.0), dux.yx * 0.55, duy.yx * 0.55);
+				vec3 cv = textureGrad(colori, vec3(u.yx * 0.55, 6.0), dux.yx * 0.55, duy.yx * 0.55).rgb;
+				rp = mix(rp, rv, 1.0 - secca);
+				cp = mix(cp, cv, 1.0 - secca);
+			}
+		}
+		if (serve_terra) {
+			float s = sassi * 1.5 - 0.75;
+			if (s < 0.73) {
+				rt = textureGrad(rilievi, vec3(u * 0.53, 4.0), dux * 0.53, duy * 0.53);
+				ct = textureGrad(colori, vec3(u * 0.53, 4.0), dux * 0.53, duy * 0.53).rgb;
+			}
+			if (s > -0.73) {
+				vec4 rg = textureGrad(rilievi, vec3(u.yx * 0.71, 5.0), dux.yx * 0.71, duy.yx * 0.71);
+				vec3 cg = textureGrad(colori, vec3(u.yx * 0.71, 5.0), dux.yx * 0.71, duy.yx * 0.71).rgb;
+				float kg = s < 0.73 ? smoothstep(-0.12, 0.12, s + (rg.a - rt.a) * 0.6) : 1.0;
+				rt = mix(rt, rg, kg);
+				ct = mix(ct, cg, kg);
+			}
+		}
+		float kt = !serve_terra ? 0.0 : (!serve_prato ? 1.0 : smoothstep(-0.14, 0.14, tt + (rt.a - rp.a) * 0.55));
+#else
 		vec4 rp = texture(rilievi, vec3(u * 0.62, 7.0));
 		vec3 cp = texture(colori, vec3(u * 0.62, 7.0)).rgb;
 #ifdef QUATTRO_TERRE
@@ -96,6 +159,7 @@ void fragment() {
 		ct = mix(ct, cg, kg);
 #endif
 		float kt = smoothstep(-0.14, 0.14, terra * 2.0 - 1.0 + (rt.a - rp.a) * 0.55);
+#endif
 		r = mix(rp, rt, kt);
 		c = mix(cp, ct, kt);
 		c *= c;
@@ -151,11 +215,13 @@ void fragment() {
 	if (di_faccia > 0.0) {
 		sole = sole_in(mondo, g, lontano) * vivo_in(mondo);
 	}
+#ifndef SENZA_APPOGGIO
 	if (lontano < 18.0 && g.y > 0.5) {
 		float a = appoggio(mondo);
 		chiuso *= a;
 		sole *= 0.35 + 0.65 * a;
 	}
+#endif
 	// Il cielo sta in alto: una faccia del rilievo girata in su ne prende di più, una girata in giù quasi niente.
 	// Un minimo di cielo arriva dappertutto: nemmeno in fondo a una fessura è nero.
 	vec3 dal_cielo = (max(cielo.rgb, vec3(0.150, 0.158, 0.175)) + 0.012) * (0.15 + 0.85 * chiuso) * mix(1.0, (n.y * 0.5 + 0.55) / (g.y * 0.5 + 0.55), 0.85);
@@ -174,5 +240,8 @@ void fragment() {
 	esce += c * metallo * (dal_sole + dal_cielo) * 0.8;
 #endif
 	esce = mix(esce, tinta * 1.5, acceso);
+#ifdef SENZA_LUCE
+	esce = c;
+#endif
 	ALBEDO = COME_SI_VEDE(pellicola(aria(esce, lontano, -verso)));
 }

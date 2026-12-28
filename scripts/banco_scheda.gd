@@ -79,6 +79,9 @@ const AL_CASTELLO := [Vector3(1.5, 0.0, -5.0), Vector3(4.0, 0.0, -7.0), Vector3(
 ## cambia una cosa, si dà un fermo e si contano i secondi prima della caduta, fino a `ASPETTA_LA_CADUTA`. Le righe: `voce=`, `da=` i secondi
 ## dal fermo, `cade=1` se è lento. I fermi stanno solo qui dentro: nel gioco Ludovico non ne vuole.
 const CADUTE := "cadute"
+## **Il banco guidato da fuori** (`?scheda=guidato`): la pagina scrive in `window.__pw_guida.chiesta` le voci da spegnere («erba+corpi»), qui si
+## spengono e si risponde in `fatta`. Tempi ed energia li misura chi guida, a coppie, senza ricaricare.
+const GUIDATO := "guidato"
 ## Che cosa cambia in ogni voce, oltre a quello che c'è scritto. «snello» sono gli sprechi della pagina (`web/pagina.html`); le altre partono da lì.
 const FILA_DELLE_CADUTE := [["snello"], [], ["snello", "erba"], ["snello", "visibili"], ["snello", "erba", "visibili"], ["snello", "disegno"],
 		["snello", "fermi"], ["snello", "risoluzione"]]
@@ -164,7 +167,7 @@ var _pixel := {}
 
 
 func _ready() -> void:
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), not voci.has(GUIDATO))
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(PESA_JS)
 		var caldo: Variant = JavaScriptBridge.eval(
@@ -202,6 +205,9 @@ func _lavora() -> void:
 	await _fotogrammi(90)
 	if voci.has(CADUTE):
 		await _prova_delle_cadute()
+		return
+	if voci.has(GUIDATO):
+		await _guidato()
 		return
 	var n := 0
 	var inizio := Time.get_ticks_msec()
@@ -270,6 +276,35 @@ func _prova_delle_cadute() -> void:
 	_scrivi("FATTO · PUOI CHIUDERE")
 
 
+func _guidato() -> void:
+	arena.set("_tempo", 36000.0)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_scritta.visible = false
+	await _fotogrammi(480)
+	var alto := arena.get_node_or_null("alto livello") as AltoLivello
+	if alto != null:
+		await alto.prepara_i_visibili()
+	JavaScriptBridge.eval("window.__pw_guida = { chiesta: '', fatta: '', pronto: true }")
+	var adesso := PackedStringArray()
+	var detto := ""
+	while true:
+		await _fotogrammi(12)
+		var chiesta := str(JavaScriptBridge.eval("String(window.__pw_guida.chiesta)", true))
+		if chiesta == detto:
+			continue
+		for i in range(adesso.size() - 1, -1, -1):
+			_riaccendi(adesso[i])
+		adesso = chiesta.split("+", false)
+		for voce in adesso:
+			_spegni(voce)
+		detto = chiesta
+		await _fotogrammi(4)
+		var vp := get_viewport().get_viewport_rid()
+		JavaScriptBridge.eval("window.__pw_guida.fatta = '%s'; window.__pw_guida.conti = [%d, %d]" % [detto,
+				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+
+
 ## Ferma tutto per `quanto` millesimi, e torna quanti ne sono passati davvero.
 func _ferma_tutto(quanto: int) -> int:
 	var prima := Time.get_ticks_msec()
@@ -321,14 +356,26 @@ func _metti_in_posa() -> void:
 func _spegni(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
+	if voce[0] in "-=":
+		alto.riga(voce, true)
+		return
 	match voce:
-		"intero", "erba", "pietra", "visibili", "disegno":
+		"intero", "erba", "pietra", "visibili", "disegno", "ombra", "soglia", "prato", "pratotutto", "morbida", "senzasole", "rilievi", "erbasenza", "liscia", "unita", "fronde", "sassi", "ciuffi":
 			if alto != null:
 				alto.togli(voce, true)
+		"schermo":
+			RenderingServer.viewport_set_render_direct_to_screen(vp.get_viewport_rid(), true)
+			JavaScriptBridge.eval("document.getElementById('canvas').style.transform = 'scaleY(-1)'")
+		"cielo":
+			_salvati["fondo"] = _ambiente().background_mode
+			_ambiente().background_mode = Environment.BG_COLOR
 		"snello":
 			_snello(true)
 		"fermi":
 			get_tree().paused = true
+		"gelo": # fermo anche il vento negli shader: per confrontare due immagini
+			get_tree().paused = true
+			Engine.time_scale = 0.0
 		"bagliore":
 			_ambiente().glow_enabled = false
 		"antialias":
@@ -378,14 +425,25 @@ func _spegni(voce: String) -> void:
 func _riaccendi(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
+	if voce[0] in "-=":
+		alto.riga(voce, false)
+		return
 	match voce:
-		"intero", "erba", "pietra", "visibili", "disegno":
+		"intero", "erba", "pietra", "visibili", "disegno", "ombra", "soglia", "prato", "pratotutto", "morbida", "senzasole", "rilievi", "erbasenza", "liscia", "unita", "fronde", "sassi", "ciuffi":
 			if alto != null:
 				alto.togli(voce, false)
+		"schermo":
+			RenderingServer.viewport_set_render_direct_to_screen(vp.get_viewport_rid(), false)
+			JavaScriptBridge.eval("document.getElementById('canvas').style.transform = ''")
+		"cielo":
+			_ambiente().background_mode = _salvati["fondo"]
 		"snello":
 			_snello(false)
 		"fermi":
 			get_tree().paused = false
+		"gelo":
+			get_tree().paused = false
+			Engine.time_scale = 1.0
 		"bagliore":
 			_ambiente().glow_enabled = true
 		"antialias":
@@ -418,7 +476,8 @@ func _riaccendi(voce: String) -> void:
 			vp.scaling_3d_scale = _salvati["scala"]
 		"vuota":
 			vp.get_camera_3d().cull_mask = _salvati["maschera"]
-	_salvati.clear()
+	if not voci.has(GUIDATO):
+		_salvati.clear()
 
 
 ## Gli sprechi di ogni fotogramma, tolti o rimessi (`web/pagina.html`).
