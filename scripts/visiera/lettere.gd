@@ -49,8 +49,6 @@ var _fine := VisieraFine.new()
 static func prepara(da: Node, fretta := 0.0) -> void:
 	var misura := da.get_viewport().get_visible_rect().size
 	var modo := Modalita.scelta()
-	if GiraTelefono.in_piedi(misura):
-		return
 	if misura != _pronte_per:
 		_pronte_per = misura
 		_modi.clear()

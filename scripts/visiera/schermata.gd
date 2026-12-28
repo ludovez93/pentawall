@@ -275,15 +275,14 @@ func dal_casco(x: float) -> float:
 
 
 func _notification(cosa: int) -> void:
-	# In piedi non si dispone: sopra c'è «Gira il telefono», e a quella misura le lettere verrebbero enormi.
-	if cosa == NOTIFICATION_RESIZED and _dietro != null and not GiraTelefono.in_piedi(size):
+	if cosa == NOTIFICATION_RESIZED and _dietro != null:
 		_disponi()
 		ridisegna()
 
 
-## Se c'è uno schermo su cui disporre: col telefono in piedi no.
+## Se c'è uno schermo su cui disporre.
 func _si_dispone() -> bool:
-	return is_inside_tree() and size.y > 0.0 and not GiraTelefono.in_piedi(size)
+	return is_inside_tree() and size.y > 0.0
 
 
 func _disponi() -> void:

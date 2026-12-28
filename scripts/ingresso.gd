@@ -56,7 +56,6 @@ func _ready() -> void:
 		_home.apri()
 	else:
 		_dai_il_benvenuto()
-	GiraTelefono.accendi(get_tree())
 	_gioca_chiesto = Arena.banco_scheda
 	_disegna_subito()
 	# Prima la Home, intera, sullo schermo; poi i suoni e la partita, che costano.
@@ -65,7 +64,7 @@ func _ready() -> void:
 	add_child(Suoni.new())
 	Suoni.musica("musica_ingresso")
 	_prepara_l_arena()
-	# Aperto in piedi e poi girato: le lettere si preparano alla misura con cui si gioca.
+	# Se lo schermo cambia misura (la barra del browser che va via) le lettere si preparano a quella con cui si gioca.
 	get_viewport().size_changed.connect(_prepara_le_lettere)
 
 
