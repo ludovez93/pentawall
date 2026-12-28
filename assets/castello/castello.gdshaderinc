@@ -36,6 +36,9 @@ const vec3 COLORE_ARIA = vec3(0.47, 0.545, 0.64);
 
 uniform sampler2D sole_vicino : filter_nearest, repeat_disable;
 uniform sampler2D sole_tutto : filter_nearest, repeat_disable;
+// Per ogni due per due punti di `sole_vicino`: quanto i vicini stanno al massimo sopra e sotto (`soglia.py`). Dove le nove letture dell'ombra
+// morbida direbbero tutte la stessa cosa ne basta una, e il risultato è lo stesso; le altre otto si fanno solo sull'orlo di un'ombra.
+uniform sampler2D sole_soglia : filter_nearest, repeat_disable;
 uniform vec4 quadro_vicino; // l'angolo in basso, e uno diviso la misura
 uniform vec4 quadro_tutto;
 // L'ombra di chi si muove, ridisegnata a ogni fotogramma dalla camera del sole: rosso quanto è coperto, verde quanto è alto.
@@ -81,6 +84,18 @@ float sole_in(vec3 p, vec3 n, float lontano) {
 		vec2 t = a * vec2(textureSize(sole_vicino, 0));
 #ifdef OMBRA_MORBIDA
 		ivec2 i = ivec2(t);
+		float quanto = floor(texelFetch(sole_soglia, i >> 1, 0).r * 255.0 + 0.5);
+		float su = floor(quanto / 16.0);
+		float giu = quanto - su * 16.0;
+		vec2 li = texelFetch(sole_vicino, i, 0).rg;
+		float sopra = qui - (li.r * 0.99609375 + li.g * 0.00390625);
+		// I quattro bit sono livelli da due millimetri per il quadrato, e la mappa va da −70 a 90 metri; quindici è «senza limite».
+		if (su < 14.5 && sopra >= su * su * 0.0000125) {
+			return 1.0;
+		}
+		if (giu < 14.5 && sopra < -giu * giu * 0.0000125) {
+			return 0.0;
+		}
 		vec2 f = fract(t) - 0.5;
 		vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
 		vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));

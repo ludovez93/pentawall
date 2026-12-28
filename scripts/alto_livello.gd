@@ -23,6 +23,7 @@ const SOLE_Y := Vector3(-0.39755463, 0.7529406, -0.52443376)
 const BRACCIA := 11.0            ## mezza larghezza del quadro dove chi si muove fa ombra (metri)
 const STRATO_OMBRA := 20
 const PIEDI := 8                  ## quanti appoggi per terra si contano (`piedi` in `castello.gdshader`)
+const VEDE_IL_PIEDE := 1.1        ## metri: più in là di così un appoggio scurisce meno di un livello
 
 static var livello := 1
 static var _acceso: AltoLivello = null
@@ -32,17 +33,21 @@ static var _shader := {}
 var _arena: Arena
 var _pietra := ShaderMaterial.new()
 var _fronde := ShaderMaterial.new()
+var _prato := ShaderMaterial.new() ## i fili d'erba e la paglia
 var _cuoio := ShaderMaterial.new()
 var _fisse: Array[MeshInstance3D] = []
 var _sparse: Array[MultiMeshInstance3D] = []
 var _erba: Array[bool] = [] ## quali quadri sono ciuffi: si vedono un po' più da lontano di ciottoli e paglia
 var _pochi := PackedInt32Array() ## di ogni quadro d'erba, quanti ciuffi restano nel livello BASE
+var _semplici: Array[MultiMeshInstance3D] = [] ## di ogni quadro, chi disegna le cose lontane (`AltoLivelloPrato`), o niente
+var _erbe := AltoLivelloPrato.new()
 var _elenchi := AltoLivelloVista.new()
 var _viste: Array[SubViewport] = []
 var _vista: SubViewport          ## quella che si disegna in questo fotogramma
 var _occhio: Camera3D
 var _rado: ShaderMaterial
 var _ombre_ferme := false
+var bagliore_fisso := false      ## il banco della scheda lo accende e lo spegne da sé
 var _quadro := Vector4.ZERO      ## dove guardava la camera del sole nel fotogramma prima
 var _basso := 0.0
 var _stava := {}
@@ -127,7 +132,13 @@ func _costruisci() -> void:
 		var punti: PackedByteArray = AltoLivelloForme.allarga((load(CARTELLA + n + ".res") as Superfici).strati[0])
 		sole[n] = ImageTexture.create_from_image(Image.create_from_data(int(q[4]), int(q[5]), false, Image.FORMAT_RG8, punti))
 		await _arena._respiro()
-	for m: ShaderMaterial in [_pietra, _fronde]:
+	# Un punto ogni due per due di quella vicina: quanto i suoi vicini stanno sopra e sotto (`soglia.py`).
+	var qs: Array = forme.quadri["sole-vicino"]
+	sole["soglia"] = ImageTexture.create_from_image(Image.create_from_data(int(qs[4]) / 2, int(qs[5]) / 2, false, Image.FORMAT_R8,
+			AltoLivelloForme.allarga((load(CARTELLA + "sole-soglia.res") as Superfici).strati[0])))
+	await _arena._respiro()
+	for m: ShaderMaterial in [_pietra, _fronde, _prato]:
+		m.set_shader_parameter("sole_soglia", sole["soglia"])
 		for n in ["sole-vicino", "sole-tutto"]:
 			var q: Array = forme.quadri[n]
 			m.set_shader_parameter(n.replace("-", "_"), sole[n])
@@ -152,34 +163,30 @@ func _costruisci() -> void:
 		p.material_override = _fronde if forme.fronde[i] else _pietra
 		add_child(p)
 		_fisse.append(p)
+	var due_forme := AltoLivelloPrato.forme(forme.semi)
 	for s in forme.sparse:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		# Il colore serve anche se è bianco: nella pagina chi non ce l'ha moltiplica la tinta per quello che trova.
-		mm.use_colors = true
-		mm.use_custom_data = true
-		mm.mesh = forme.semi[s["seme"]]
-		mm.instance_count = s["quanti"]
-		mm.buffer = s["dati"]
 		var p := MultiMeshInstance3D.new()
-		p.multimesh = mm
+		p.multimesh = AltoLivelloPrato.tante(due_forme[s["seme"]][0], s["dati"])
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		p.material_override = _fronde if s["fronde"] else _pietra
+		p.material_override = _prato if s["fronde"] else _pietra
 		add_child(p)
 		_sparse.append(p)
 		_pochi.append(s["pochi"])
 		_erba.append(s["tipo"] == "erba")
+	_erbe.name = "erbe"
+	add_child(_erbe)
+	_semplici = _erbe.prepara(forme.sparse, _sparse, due_forme)
 	_elenchi.name = "vista"
 	add_child(_elenchi)
-	_elenchi.prepara(forme, _fisse, _sparse)
+	_elenchi.prepara(forme, _fisse, _sparse, _semplici)
 	_vesti(_cuoio, "palle")
 	_cuoio.set_shader_parameter("cielo", load(Umano.UMANI + "riflesso.png"))
-	_tieni_caldi(forme)
+	_tieni_caldi(due_forme)
 	var attrezzi := Scintille.new() # le sue fabbriche di particelle; quelle vere nascono dopo
 	var schegge := Schegge.new()
 	schegge.name = "schegge"
 	add_child(schegge)
-	schegge.prepara(forme.semi["sassi0"], _pietra, attrezzi)
+	schegge.prepara(due_forme["sassi0"][2], _pietra, attrezzi)
 	attrezzi.free()
 	_ombra_di_chi_corre()
 	_bracieri()
@@ -205,13 +212,13 @@ func _bracieri() -> void:
 
 ## **Le cose sparse sono un altro programma per la scheda**, e si vedono solo da vicino: chi parte dall'altro capo del castello lo farebbe
 ## compilare in corsa. Due granelli di un decimo di millimetro, sempre in vista, lo fanno compilare mentre si aspetta il VIA.
-func _tieni_caldi(forme: AltoLivelloForme) -> void:
+func _tieni_caldi(due_forme: Dictionary) -> void:
 	for seme: String in ["erba0", "sassi0"]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.use_custom_data = true
-		mm.mesh = forme.semi[seme]
+		mm.mesh = due_forme[seme][1]
 		mm.instance_count = 1
 		mm.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3(0, -3, 0)))
 		mm.set_instance_color(0, Color.WHITE)
@@ -219,7 +226,7 @@ func _tieni_caldi(forme: AltoLivelloForme) -> void:
 		var p := MultiMeshInstance3D.new()
 		p.multimesh = mm
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		p.material_override = _fronde if seme == "erba0" else _pietra
+		p.material_override = _prato if seme == "erba0" else _pietra
 		add_child(p)
 
 
@@ -239,8 +246,8 @@ func varia(senza: String) -> void:
 			righe += "#define SENZA_%s\n" % una
 	_pietra.shader = _variante("castello.gdshader", livello, righe)
 	_fronde.shader = _variante("castello_fronde.gdshader", livello, righe)
-	for p in _sparse:
-		p.visible = not "sparse" in da_se
+	_prato.shader = _variante("prato.gdshader", livello, righe)
+	_togli_le_sparse("sparse" in da_se)
 	_elenchi.accesa = not "elenchi" in da_se
 	for p in _fisse:
 		if p.material_override == _fronde:
@@ -266,11 +273,16 @@ func togli(che: String, via: bool) -> void:
 		"disegno": # questa sì, fa compilare
 			varia("RILIEVO+GRANA+LUCIDO+SPORCO+MORBIDA+VIVA+POLVERE" if via else "")
 		"erba":
-			for p in _sparse:
-				p.visible = not via
+			_togli_le_sparse(via)
 		"pietra":
 			for p in _fisse:
 				p.visible = not via
+
+
+func _togli_le_sparse(via: bool) -> void:
+	for p in _sparse:
+		p.visible = not via
+	_erbe.togli(via)
 
 
 ## Cambia livello mentre si gioca. Le fotografie sono le stesse nei due livelli: a 2048 punti, e coi rilievi meno compressi, sullo schermo
@@ -287,6 +299,7 @@ func metti(quale: int) -> void:
 			_fronde.set_shader_parameter(che, _blocchi[che])
 	_pietra.shader = _variante("castello.gdshader", quale)
 	_fronde.shader = _variante("castello_fronde.gdshader", quale)
+	_prato.shader = _variante("prato.gdshader", quale)
 	_metti_le_pelli()
 	_quantita()
 
@@ -297,6 +310,7 @@ func _quantita() -> void:
 	for i in _sparse.size():
 		_sparse[i].multimesh.visible_instance_count = -1 if l["tutta"] else _pochi[i]
 		_sparse[i].visibility_range_end = l["fin_qui"] * (1.0 if _erba[i] else 0.9)
+	_erbe.quantita(l["tutta"])
 	for v in _viste:
 		v.size = Vector2i(l["ombra"], l["ombra"])
 
@@ -388,7 +402,7 @@ static func _variante(file: String, quale: int, in_piu := "") -> Shader:
 
 
 func _dai_il_sole(m: ShaderMaterial, di: Material = null) -> void:
-	for n in ["sole_vicino", "sole_tutto", "quadro_vicino", "quadro_tutto"]:
+	for n in ["sole_vicino", "sole_tutto", "sole_soglia", "quadro_vicino", "quadro_tutto"]:
 		m.set_shader_parameter(n, _pietra.get_shader_parameter(n))
 	var chi: Variant = Umano._pelli.find_key(m if di == null else di)
 	if chi != null:
@@ -511,9 +525,30 @@ func mostra(quale: String, a_livello: int, senza := "") -> void:
 		p.freeze = true
 
 
+## **Il bagliore è una passata a schermo intero, e nel castello lo prende solo il dardo**: si accende quando ce n'è uno inquadrato (tappa 23, E9). Senza
+## dardi l'immagine è la stessa al livello (misurato in partita e davanti ai fuochi). Resta acceso finché non sta per suonare il VIA, che i suoi
+## programmi vanno compilati prima, e a nitidezza piena: lì spegnerlo cambia programma a tutta la scena.
+func _accendi_il_bagliore() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var serve := _arena.conto_alla_rovescia() > 1.0 or get_viewport().scaling_3d_scale > 0.99
+	if not serve:
+		var piani := camera.get_frustum()
+		for dardo: Proiettile in get_tree().get_nodes_in_group(Proiettile.GRUPPO):
+			if dardo.brilla_in(piani):
+				serve = true
+				break
+	var ambiente: Environment = _arena._mondo.environment
+	if ambiente.glow_enabled != serve:
+		ambiente.glow_enabled = serve
+
+
 func _process(_delta: float) -> void:
 	if _vista == null or _arena.giocatore() == null:
 		return
+	if not bagliore_fisso:
+		_accendi_il_bagliore()
 	if _banco != 0:
 		_ascolta_il_banco()
 	if _giro % 30 == 0:
@@ -536,7 +571,7 @@ func _process(_delta: float) -> void:
 	_occhio.global_transform = Transform3D(Basis(SOLE_X, SOLE_Y, SOLE), SOLE_X * x + SOLE_Y * y + SOLE * (z + 30.0))
 	var quadro := Vector4(x - BRACCIA, y - BRACCIA, 0.5 / BRACCIA, 0.5 / BRACCIA)
 	var foto := _vista.get_texture()
-	for m: ShaderMaterial in [_pietra, _fronde]:
+	for m: ShaderMaterial in [_pietra, _fronde, _prato]:
 		m.set_shader_parameter("ombre_vive", foto)
 		m.set_shader_parameter("quadro_vivo", quadro)
 		m.set_shader_parameter("vivo_basso", z - 10.0)
@@ -608,5 +643,14 @@ func _segna_i_piedi() -> void:
 		for p: Palla in _arena.palle().palle():
 			if dove.size() < PIEDI and p.visible and p.global_position.distance_squared_to(tu) < 144.0:
 				dove.append(Vector4(p.global_position.x, p.global_position.y - Palla.RAGGIO * 0.95, p.global_position.z, 0.20))
+	# Una palla che li tiene tutti, col raggio al quadrato: fuori di lì nessun appoggio si vede, e la pietra non li conta.
+	var basso := Vector3.INF
+	var alto := -Vector3.INF
+	for q in dove:
+		basso = basso.min(Vector3(q.x, q.y, q.z))
+		alto = alto.max(Vector3(q.x, q.y, q.z))
+	var mezzo := (basso + alto) * 0.5
+	_pietra.set_shader_parameter("tutti_i_piedi", Vector4.ZERO if dove.is_empty() else
+			Vector4(mezzo.x, mezzo.y, mezzo.z, pow((alto - basso).length() * 0.5 + VEDE_IL_PIEDE, 2.0)))
 	dove.resize(PIEDI)
 	_pietra.set_shader_parameter("piedi", dove)

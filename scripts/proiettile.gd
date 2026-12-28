@@ -30,6 +30,7 @@ const VANTAGGIO_DI_CHI_GIOCA := 34.0 / 24.0
 const VITA_MASSIMA := 6.0      ## secondi, rete di sicurezza se non colpisce mai niente
 const RAGGIO := 0.1            ## metri: un dardo grosso, si deve vedere
 const SCIA_MASSIMA := 2.4      ## metri di scia dietro al dardo: corta e chiara (tappa 14; era 3,4)
+const LARGO := 1.3             ## metri: quanto è grande al massimo quello che brilla di lui, uno scoppio
 const FRAZIONE_MINIMA := 0.009 ## quota minima di altezza schermo occupata (~0,9%)
 const INGRANDIMENTO_MASSIMO := 5.0
 
@@ -125,6 +126,15 @@ func muri_restanti() -> int:
 ## traiettoria deve escluderli anche lui, o prevede un urto che non avverrà.
 func esclusi() -> Array[RID]:
 	return _esclusi
+
+
+## Se in questa inquadratura c'è qualcosa di suo che brilla: lui, o lo scoppio che ha lasciato sull'ultimo muro.
+func brilla_in(piani: Array[Plane]) -> bool:
+	return (not _spegnimento and _dentro(global_position, piani)) or (_lampo_acceso > 0.0 and _dentro(_lampo.global_position, piani))
+
+
+static func _dentro(qui: Vector3, piani: Array[Plane]) -> bool:
+	return piani.all(func(piano: Plane) -> bool: return piano.distance_to(qui) < LARGO)
 
 
 ## Un dardo che sta morendo non fa più male a nessuno.

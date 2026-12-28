@@ -36,6 +36,7 @@ var accesa := true
 var fuori_zona := 0
 var _pezzi: Array[MeshInstance3D] = []
 var _quadri: Array[MultiMeshInstance3D] = []
+var _semplici: Array[MultiMeshInstance3D] = [] ## di ogni quadro, chi disegna le cose lontane, o niente
 var _da := Vector3i.ZERO
 var _quante := Vector3i.ZERO
 var _passo := Vector3.ONE
@@ -65,11 +66,12 @@ static func scelta(k: int, metri: float) -> float:
 	return PUNTO * metri * 16.0 / pow(256.0, k + 1)
 
 
-func prepara(forme: AltoLivelloForme, pezzi: Array[MeshInstance3D], quadri: Array[MultiMeshInstance3D]) -> void:
+func prepara(forme: AltoLivelloForme, pezzi: Array[MeshInstance3D], quadri: Array[MultiMeshInstance3D], semplici: Array[MultiMeshInstance3D]) -> void:
 	# Per ultima, come `Vista`: la camera ha già finito di muoversi.
 	process_priority = 900000
 	_pezzi = pezzi
 	_quadri = quadri
+	_semplici = semplici
 	var z := forme.zone
 	_da = Vector3i(z["da"][0], z["da"][1], z["da"][2])
 	_quante = Vector3i(z["quante"][0], z["quante"][1], z["quante"][2])
@@ -147,7 +149,13 @@ func _accendi(riga: int, cella: Vector3i) -> void:
 		_pezzi[i].custom_aabb = AABB(_centri[s] - _mezze[s], _mezze[s] * 2.0)
 		_pezzi[i].lod_bias = scelta(quale - 1, sqrt(vicino * lontano))
 	for i in _quadri.size():
-		_quadri[i].layers = 0 if _tabella[da + quanti + i] == NIENTE else 1
+		_mostra(i, 0 if _tabella[da + quanti + i] == NIENTE else 1)
+
+
+func _mostra(i: int, strato: int) -> void:
+	_quadri[i].layers = strato
+	if _semplici[i] != null:
+		_semplici[i].layers = strato
 
 
 func _intero(occhio: Vector3) -> void:
@@ -165,8 +173,8 @@ func _intero(occhio: Vector3) -> void:
 			_pezzi[i].layers = 0 if d < FINEZZE[0] else 1
 		_pezzi[i].lod_bias = scelta(-1 if d < FINEZZE[0] else _elenchi[i] + (0 if d < FINEZZE[1] else 1), maxf(d, 0.01))
 	if _riga != -1:
-		for q in _quadri:
-			q.layers = 1
+		for i in _quadri.size():
+			_mostra(i, 1)
 
 
 ## I pezzi addosso: la scatola finta va dove si guarda, e chi non tocca l'inquadratura (i quattro lati e il piano vicino) si spegne.

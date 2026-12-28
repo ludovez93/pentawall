@@ -6,6 +6,9 @@ extends SceneTree
 ## E **nessuno legge la foto delle ombre mentre la si disegna** (27/12/2026): le copie della pelle che ogni avversario ha per il suo contorno
 ## leggevano sempre la stessa, e il browser scartava il loro disegno un fotogramma sì e uno no.
 ##
+## E quello che alleggerisce il castello senza cambiarlo (E9, 28/12/2026): l'erba c'è tutta, intera da vicino e semplice da lontano; il bagliore è acceso
+## solo con un dardo inquadrato; la mappa delle soglie è quella del sole di oggi.
+##
 ## Uso:  godot --headless --path . -s tools/prova_resa_castello.gd
 
 var _errori := 0
@@ -76,9 +79,12 @@ func _lavora() -> void:
 	AltoLivello.alleggerisci()
 	_conta("e non calano più da soli", AltoLivello.acceso() == 1)
 	await _le_ombre(arena, alto)
+	_l_erba(arena, alto)
+	await _il_bagliore(arena, alto)
+	_le_soglie()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Preferenze.file))
 	print("\nNITIDEZZA DEL CASTELLO: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
-	quit(1 if _errori > 0 or _prove != 18 else 0)
+	quit(1 if _errori > 0 or _prove != 28 else 0)
 
 
 ## Chi arriva dopo gli altri: dopo tutti, vede la scena com'è quando la si disegna.
@@ -136,6 +142,109 @@ func _le_ombre(arena: Arena, alto: AltoLivello) -> void:
 				indietro.append(b.personaggio)
 	_conta("e cambiando i dettagli cambiano anche le copie della pelle", indietro.is_empty(), ", ".join(indietro))
 	AltoLivello.prossimo()
+
+
+## Da quattro posti: ogni ciuffo e ogni ciottolo si disegna una volta sola, e nessuno sta fra i semplici prima di aver finito di scivolare.
+func _l_erba(arena: Arena, alto: AltoLivello) -> void:
+	alto._erbe.set_process(false)
+	for tutta in [true, false]:
+		alto._erbe.quantita(tutta)
+		var mancano := PackedStringArray()
+		var presto := 0
+		var intere := 0
+		var semplici := 0
+		for i in 4:
+			var occhio := arena._dove_partenza(i) + Vector3.UP * 2.2
+			alto._erbe.aggiorna(occhio)
+			for k in alto._sparse.size():
+				var lontano := alto._semplici[k]
+				if lontano == null:
+					continue
+				var due := [0, 0]
+				for n in 2:
+					var nodo: MultiMeshInstance3D = [alto._sparse[k], lontano][n]
+					if nodo.visible:
+						due[n] = nodo.multimesh.visible_instance_count
+				var dati := lontano.multimesh.buffer
+				for j in due[1]:
+					presto += int(Vector3(dati[20 * j + 3], dati[20 * j + 7], dati[20 * j + 11]).distance_to(occhio) < 10.0)
+				intere += due[0]
+				semplici += due[1]
+				if due[0] + due[1] != (alto._sparse[k].multimesh.instance_count if tutta else alto._pochi[k]):
+					mancano.append("%d da %d" % [k, i])
+		var come := "tutta" if tutta else "poca"
+		_conta("l'erba c'è %s, una volta sola" % come, mancano.is_empty(), ", ".join(mancano.slice(0, 6)))
+		_conta("%s: vicino è intera, lontano semplice, e nessuna cambia prima di dieci metri" % come, presto == 0 and intere > 50 and semplici > intere * 4,
+				"presto %d, intere %d, semplici %d" % [presto, intere, semplici])
+	alto._erbe.quantita(true)
+	alto._erbe.set_process(true)
+
+
+func _il_bagliore(arena: Arena, alto: AltoLivello) -> void:
+	for b in arena.avversari():
+		b.process_mode = Node.PROCESS_MODE_DISABLED
+	for d in get_nodes_in_group(Proiettile.GRUPPO):
+		d.queue_free()
+	var ambiente: Environment = arena._mondo.environment
+	var camera := root.get_camera_3d()
+	root.scaling_3d_scale = 0.8
+	_conta("(la premessa: fino all'ultimo secondo prima del VIA è acceso)", arena.conto_alla_rovescia() > 1.0 and ambiente.glow_enabled)
+	while arena.conto_alla_rovescia() > 0.0:
+		await process_frame
+	for i in 3:
+		await process_frame
+	_conta("senza dardi il bagliore è spento", not ambiente.glow_enabled)
+	var avanti := -camera.global_basis.z
+	var dardo := Proiettile.lancia(arena, camera.global_position + avanti * 3.0, avanti)
+	dardo.process_mode = Node.PROCESS_MODE_DISABLED
+	await process_frame
+	await process_frame
+	_conta("con un dardo davanti si accende", ambiente.glow_enabled)
+	dardo.global_position = camera.global_position - avanti * 6.0
+	await process_frame
+	await process_frame
+	_conta("col dardo alle spalle si spegne", not ambiente.glow_enabled)
+	root.scaling_3d_scale = 1.0
+	await process_frame
+	await process_frame
+	_conta("a nitidezza piena resta acceso: spegnerlo farebbe compilare tutto", ambiente.glow_enabled)
+	root.scaling_3d_scale = 0.8
+	dardo.queue_free()
+	alto.bagliore_fisso = false
+
+
+## Ogni soglia si riconta dalla mappa del sole: chi rifà quella e dimentica questa si ritrova ombre con l'orlo sbagliato.
+func _le_soglie() -> void:
+	var q: Array = (load(AltoLivello.CARTELLA + "forme.res") as AltoLivelloForme).quadri["sole-vicino"]
+	var largo := int(q[4])
+	var alta := int(q[5])
+	var sole: PackedByteArray = AltoLivelloForme.allarga((load(AltoLivello.CARTELLA + "sole-vicino.res") as Superfici).strati[0])
+	var soglie: PackedByteArray = AltoLivelloForme.allarga((load(AltoLivello.CARTELLA + "sole-soglia.res") as Superfici).strati[0])
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 7
+	var storte := 0
+	for k in 4000:
+		var bx := caso.randi_range(1, largo / 2 - 2)
+		var by := caso.randi_range(1, alta / 2 - 2)
+		var su := 0
+		var giu := 0
+		for y in range(2 * by, 2 * by + 2):
+			for x in range(2 * bx, 2 * bx + 2):
+				var qui := sole[2 * (y * largo + x)] * 255 + sole[2 * (y * largo + x) + 1]
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						var i := 2 * ((y + dy) * largo + x + dx)
+						su = maxi(su, sole[i] * 255 + sole[i + 1] - qui)
+						giu = maxi(giu, qui - sole[i] * 255 - sole[i + 1])
+		var vera := _soglia(su) * 16 + _soglia(giu)
+		storte += int(soglie[by * (largo / 2) + bx] != vera)
+	_conta("le soglie sono quelle della mappa del sole di oggi", soglie.size() == largo * alta / 4 and storte == 0, "%d storte su 4000" % storte)
+
+
+## Come `soglia.py`: il livello k vale due millimetri per il quadrato, sempre per eccesso; quindici è «senza limite».
+func _soglia(scarto: int) -> int:
+	var k := ceili(sqrt((scarto + 1.0) * 160.0 / 65280.0 / 0.002))
+	return 15 if k > 14 else k
 
 
 func _conta(cosa: String, bene: bool, dettaglio := "") -> void:

@@ -121,7 +121,7 @@ static func _scheggia(seme: Mesh, strato: int, tinta: Color, forma: Vector3) -> 
 	a[Mesh.ARRAY_NORMAL] = normali
 	a[Mesh.ARRAY_COLOR] = colori
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, AltoLivelloPrato.FORMATO)
 	return m
 
 
