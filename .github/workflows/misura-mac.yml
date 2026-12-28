@@ -1,7 +1,6 @@
-# Misure su un Mac Apple in cloud (ANGLE su Metal, come l'iPhone): quanto costa un fotogramma del castello, e se far disegnare Godot subito nello
-# schermo rallenta Safari. Parte solo da un push sul ramo `misura-mac`, e non pubblica niente. La pagina si esporta una volta su Linux; poi cinque
-# Mac insieme, col WebKit di Playwright e col Safari vero.
-name: Misura Mac
+# Prova su un Mac Apple in cloud: il gioco che disegna subito nello schermo si vede dritto e intero, anche girando il telefono? WebKit di Playwright e Safari vero.
+# Parte solo da un push sul ramo `misura-mac`, e non pubblica niente.
+name: Rotazione sul Mac
 on:
   push:
     branches: [misura-mac]
@@ -33,35 +32,26 @@ jobs:
           "$G" --headless --path . -s tools/pacchetto.gd -- mappa=castello in="$PWD/build/web"; python3 tools/prepara_web.py build/web
       - uses: actions/upload-artifact@v5
         with: { name: web, path: build/web, retention-days: 3 }
-  misura:
+  gira:
     needs: pagina
     strategy:
       fail-fast: false
-      matrix:
-        include: # cinque Mac insieme, ognuno con la sua base accanto: cosi' i confronti restano sulla stessa macchina
-          - { chi: webkit, parte: schermo, pagine: "base:|schermo:schermo=1|schermo dritto:schermo=1&dritto=1", voci: "" }
-          - { chi: safari, parte: schermo, pagine: "base:|schermo:schermo=1|schermo dritto:schermo=1&dritto=1", voci: "" }
-          - { chi: webkit, parte: ponte, pagine: "base:|nudo:nudo=1|schermo nudo:schermo=1&nudo=1|schermo ponte:schermo=1&ponte=1", voci: "" }
-          - { chi: safari, parte: ponte, pagine: "base:|nudo:nudo=1|schermo nudo:schermo=1&nudo=1|schermo ponte:schermo=1&ponte=1", voci: "" }
-          - { chi: webkit, parte: voci, pagine: "base:", voci: "antialias,erba,corpi,ombra,bagliore,risoluzione,prato,=LEGGERA+=SOGLIA,prato+=LEGGERA+=SOGLIA,prato+=LEGGERA+=SOGLIA+bagliore" }
+      matrix: { chi: [webkit, safari] }
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: misura }
       - uses: actions/download-artifact@v5
         with: { name: web, path: web }
-      - name: Che macchina e'
-        run: sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; system_profiler SPDisplaysDataType; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
       - name: Playwright
         if: matrix.chi == 'webkit'
         run: cd misura && npm init -y >/dev/null && npm i playwright@1.60.0 >/dev/null && npx playwright install webkit
       - name: Safari
         if: matrix.chi == 'safari'
         run: sudo safaridriver --enable
-      - name: Misura
-        env: { PAGINE: "${{ matrix.pagine }}", VOCI: "${{ matrix.voci }}" }
-        run: node misura/misura_mac.js ${{ matrix.chi }} web
+      - name: Gira
+        run: node misura/gira_mac.js ${{ matrix.chi }} web
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: "esiti-${{ matrix.chi }}-${{ matrix.parte }}", path: misura/esiti, retention-days: 14 }
+        with: { name: "gira-${{ matrix.chi }}", path: misura/esiti, retention-days: 14 }

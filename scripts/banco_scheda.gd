@@ -281,28 +281,23 @@ func _guidato() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_scritta.visible = false
 	await _fotogrammi(480)
-	var alto := arena.get_node_or_null("alto livello") as AltoLivello
-	if alto != null:
-		await alto.prepara_i_visibili()
 	JavaScriptBridge.eval("window.__pw_guida = { chiesta: '', fatta: '', pronto: true }")
-	var adesso := PackedStringArray()
+	var accese := PackedStringArray()
 	var detto := ""
 	while true:
 		await _fotogrammi(12)
 		var chiesta := str(JavaScriptBridge.eval("String(window.__pw_guida.chiesta)", true))
 		if chiesta == detto:
 			continue
-		for i in range(adesso.size() - 1, -1, -1):
-			_riaccendi(adesso[i])
-		adesso = chiesta.split("+", false)
-		for voce in adesso:
+		for i in range(accese.size() - 1, -1, -1):
+			_riaccendi(accese[i])
+		accese = chiesta.split("+", false)
+		for voce in accese:
 			_spegni(voce)
 		detto = chiesta
 		await _fotogrammi(4)
-		var vp := get_viewport().get_viewport_rid()
-		JavaScriptBridge.eval("window.__pw_guida.fatta = '%s'; window.__pw_guida.conti = [%d, %d]" % [detto,
-				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
-				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+		var conto: Array = await _conta()
+		JavaScriptBridge.eval("window.__pw_guida.fatta = '%s'; window.__pw_guida.conti = [%d, %d]" % [detto, int(conto[1]), int(conto[3])])
 
 
 ## Ferma tutto per `quanto` millesimi, e torna quanti ne sono passati davvero.
@@ -344,6 +339,9 @@ func _metti_in_posa() -> void:
 	var al_castello := AltoLivello.acceso() >= 0
 	giocatore.global_position = DOVE_AL_CASTELLO if al_castello else DOVE_GIOCATORE
 	giocatore.velocity = Vector3.ZERO
+	if al_castello:
+		(arena.get_node("alto livello") as AltoLivello).bagliore_fisso = true
+		_ambiente().glow_enabled = true
 	giocatore.punta(GIRO_AL_CASTELLO if al_castello else 0.0, 4.0 if al_castello else -12.0)
 	for i in bots.size():
 		var bot := bots[i] as Avversario
@@ -356,19 +354,10 @@ func _metti_in_posa() -> void:
 func _spegni(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
-	if voce[0] in "-=":
-		alto.riga(voce, true)
-		return
 	match voce:
-		"intero", "erba", "pietra", "visibili", "disegno", "ombra", "soglia", "prato", "pratotutto", "morbida", "senzasole", "rilievi", "erbasenza", "liscia", "unita", "fronde", "sassi", "ciuffi":
+		"intero", "erba", "pietra", "visibili", "disegno":
 			if alto != null:
 				alto.togli(voce, true)
-		"schermo":
-			RenderingServer.viewport_set_render_direct_to_screen(vp.get_viewport_rid(), true)
-			JavaScriptBridge.eval("document.getElementById('canvas').style.transform = 'scaleY(-1)'")
-		"cielo":
-			_salvati["fondo"] = _ambiente().background_mode
-			_ambiente().background_mode = Environment.BG_COLOR
 		"snello":
 			_snello(true)
 		"fermi":
@@ -425,18 +414,10 @@ func _spegni(voce: String) -> void:
 func _riaccendi(voce: String) -> void:
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
-	if voce[0] in "-=":
-		alto.riga(voce, false)
-		return
 	match voce:
-		"intero", "erba", "pietra", "visibili", "disegno", "ombra", "soglia", "prato", "pratotutto", "morbida", "senzasole", "rilievi", "erbasenza", "liscia", "unita", "fronde", "sassi", "ciuffi":
+		"intero", "erba", "pietra", "visibili", "disegno":
 			if alto != null:
 				alto.togli(voce, false)
-		"schermo":
-			RenderingServer.viewport_set_render_direct_to_screen(vp.get_viewport_rid(), false)
-			JavaScriptBridge.eval("document.getElementById('canvas').style.transform = ''")
-		"cielo":
-			_ambiente().background_mode = _salvati["fondo"]
 		"snello":
 			_snello(false)
 		"fermi":
@@ -476,6 +457,7 @@ func _riaccendi(voce: String) -> void:
 			vp.scaling_3d_scale = _salvati["scala"]
 		"vuota":
 			vp.get_camera_3d().cull_mask = _salvati["maschera"]
+	# Guidato, le voci accese insieme sono più d'una: ognuna ha ancora bisogno del suo.
 	if not voci.has(GUIDATO):
 		_salvati.clear()
 

@@ -36,11 +36,9 @@ const vec3 COLORE_ARIA = vec3(0.47, 0.545, 0.64);
 
 uniform sampler2D sole_vicino : filter_nearest, repeat_disable;
 uniform sampler2D sole_tutto : filter_nearest, repeat_disable;
-#ifdef SOGLIA
-// Per ogni due per due punti di `sole_vicino`: quanto i vicini stanno al massimo sopra e sotto (`soglia.py`). Dove le nove letture direbbero tutte la
-// stessa cosa ne basta una, e il risultato è lo stesso; le altre otto si fanno solo sull'orlo di un'ombra.
+// Per ogni due per due punti di `sole_vicino`: quanto i vicini stanno al massimo sopra e sotto (`soglia.py`). Dove le nove letture dell'ombra
+// morbida direbbero tutte la stessa cosa ne basta una, e il risultato è lo stesso; le altre otto si fanno solo sull'orlo di un'ombra.
 uniform sampler2D sole_soglia : filter_nearest, repeat_disable;
-#endif
 uniform vec4 quadro_vicino; // l'angolo in basso, e uno diviso la misura
 uniform vec4 quadro_tutto;
 // L'ombra di chi si muove, ridisegnata a ogni fotogramma dalla camera del sole: rosso quanto è coperto, verde quanto è alto.
@@ -86,19 +84,18 @@ float sole_in(vec3 p, vec3 n, float lontano) {
 		vec2 t = a * vec2(textureSize(sole_vicino, 0));
 #ifdef OMBRA_MORBIDA
 		ivec2 i = ivec2(t);
-#ifdef SOGLIA
 		float quanto = floor(texelFetch(sole_soglia, i >> 1, 0).r * 255.0 + 0.5);
 		float su = floor(quanto / 16.0);
 		float giu = quanto - su * 16.0;
-		vec2 mezzo = texelFetch(sole_vicino, i, 0).rg;
-		float sopra = qui - (mezzo.r * 0.99609375 + mezzo.g * 0.00390625);
+		vec2 li = texelFetch(sole_vicino, i, 0).rg;
+		float sopra = qui - (li.r * 0.99609375 + li.g * 0.00390625);
+		// I quattro bit sono livelli da due millimetri per il quadrato, e la mappa va da −70 a 90 metri; quindici è «senza limite».
 		if (su < 14.5 && sopra >= su * su * 0.0000125) {
 			return 1.0;
 		}
 		if (giu < 14.5 && sopra < -giu * giu * 0.0000125) {
 			return 0.0;
 		}
-#endif
 		vec2 f = fract(t) - 0.5;
 		vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
 		vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
@@ -141,9 +138,6 @@ float vivo_in(vec3 p) {
 // **I colori della scena sono spenti come in TORDAM, quelli del gioco no**: erba, legno, terra e pietra perdono quasi metà della loro forza; il rosso
 // delle porte, il turchese dei pannelli, i blu e i viola restano come sono. Si riconoscono dalla tinta: chi sta fra il giallo e il bruno è scena.
 vec3 smorza(vec3 c) {
-#ifdef SENZA_SMORZA
-	return c;
-#endif
 	float forte = max(max(c.r, max(c.g, c.b)), 0.001);
 	float del_gioco = max(smoothstep(0.02, 0.20, (c.b - c.r) / forte), 1.0 - smoothstep(0.22, 0.45, c.g / max(c.r, 0.001)));
 	return mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, mix(smorzato, 1.0, del_gioco));
@@ -151,9 +145,6 @@ vec3 smorza(vec3 c) {
 
 // Quello che c'è fra qui e lì: aria azzurra in fondo, e verso il sole un filo di polvere d'oro.
 vec3 aria(vec3 c, float lontano, vec3 guarda) {
-#ifdef SENZA_ARIA
-	return c;
-#endif
 	float quanta = 0.58 * (1.0 - exp(-max(lontano - 14.0, 0.0) / 330.0)) + 0.40 * (1.0 - exp(-max(lontano - 50.0, 0.0) / 130.0));
 	c = mix(c, COLORE_ARIA, quanta);
 #ifdef POLVERE
@@ -165,9 +156,6 @@ vec3 aria(vec3 c, float lontano, vec3 guarda) {
 
 // La curva di una pellicola (ACES, l'approssimazione di Narkowicz): neri fondi, luci che si spengono piano. È quella che si misura in TORDAM.
 vec3 pellicola(vec3 c) {
-#ifdef SENZA_CURVA
-	return min(c, vec3(0.98));
-#endif
 	c = c * esposizione + 0.0095; // il piede della curva schiaccia: senza, l'ombra di una stanza era nera
 #ifdef SENZA_PELLICOLA
 	return min(pow(max(c * 0.9, vec3(0.0)), vec3(0.4545)), vec3(0.98));

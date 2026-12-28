@@ -1,12 +1,14 @@
 shader_type spatial;
-// I fili d'erba e la paglia (prototipo, tappa 23): gli stessi conti di `castello_fronde.gdshader`, ma tutti nei vertici. Un filo è largo un punto o due e non legge
-// nessuna fotografia: rifarli per ogni punto non cambiava niente. Fra `INIZIA` e `FINE` metri il filo piegato scivola nel triangolo solo di quello semplice (`prato.gd`).
+// I fili d'erba e la paglia del castello (tappa 23, E9), sparsi a istanze: tutti i conti nei vertici. Un filo è largo un punto o due e non legge nessuna
+// fotografia: rifarli per ogni punto non cambiava niente. Il sole ci passa attraverso.
+// Fra `INIZIA` e `FINE` metri il filo piegato scivola nel triangolo solo di quello semplice (`AltoLivelloPrato`): `CUSTOM0` dice di quanto, `CUSTOM1` la
+// tinta, `UV` dove sta la punta. `UV2.x` va da 0 alla base a 1 in punta.
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled, world_vertex_coords;
 
 #include "res://assets/castello/castello.gdshaderinc"
 
-const float INIZIA = 2.5;
-const float FINE = 6.0;
+const float INIZIA = 6.0;
+const float FINE = 10.0;
 varying vec3 esce;
 
 void vertex() {
