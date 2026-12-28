@@ -43,8 +43,10 @@ jobs:
     needs: pagina
     strategy:
       fail-fast: false
-      matrix: { chi: [webkit, safari], pagina: [online, web], giro: [1, 2] }
-    runs-on: macos-26
+      matrix:
+        pagina: [online, web]
+        mac: [{ chi: webkit, su: macos-26 }, { chi: safari, su: macos-26 }, { chi: webkit, su: macos-15 }, { chi: safari, su: macos-15 }]
+    runs-on: ${{ matrix.mac.su }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -52,13 +54,13 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { name: "${{ matrix.pagina }}", path: "${{ matrix.pagina }}" }
       - name: Playwright
-        if: matrix.chi == 'webkit'
+        if: matrix.mac.chi == 'webkit'
         run: cd misura && npm init -y >/dev/null && npm i playwright@1.60.0 >/dev/null && npx playwright install webkit
       - name: Safari
-        if: matrix.chi == 'safari'
+        if: matrix.mac.chi == 'safari'
         run: sudo safaridriver --enable
       - name: Misura
-        run: node misura/misura_avvio.js ${{ matrix.chi }} ${{ matrix.pagina }}
+        run: node misura/misura_avvio.js ${{ matrix.mac.chi }} ${{ matrix.pagina }}
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: "esito-${{ matrix.chi }}-${{ matrix.pagina }}-${{ matrix.giro }}", path: misura/esiti, retention-days: 14 }
+        with: { name: "esito-${{ matrix.mac.chi }}-${{ matrix.pagina }}-${{ matrix.mac.su }}", path: misura/esiti, retention-days: 14 }
