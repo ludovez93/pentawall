@@ -58,6 +58,7 @@ func _ready() -> void:
 		_dai_il_benvenuto()
 	GiraTelefono.accendi(get_tree())
 	_gioca_chiesto = Arena.banco_scheda
+	_disegna_subito()
 	# Prima la Home, intera, sullo schermo; poi i suoni e la partita, che costano.
 	await _un_fotogramma()
 	_dillo_alla_pagina()
@@ -66,6 +67,14 @@ func _ready() -> void:
 	_prepara_l_arena()
 	# Aperto in piedi e poi girato: le lettere si preparano alla misura con cui si gioca.
 	get_viewport().size_changed.connect(_prepara_le_lettere)
+
+
+## Nella pagina il fotogramma si compone subito nello schermo vero, senza due copie intere (`web/pagina.html`, «Godot disegna subito nello schermo»).
+## Così esce capovolto: lo raddrizza il foglio di stile.
+func _disegna_subito() -> void:
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("!!window.__pw_schermo", true)):
+		RenderingServer.viewport_set_render_direct_to_screen(get_viewport().get_viewport_rid(), true)
+		JavaScriptBridge.eval("document.getElementById('canvas').style.transform = 'scaleY(-1)'")
 
 
 ## Con GIOCA già toccato si finiscono sotto al conto alla rovescia (`Comandi`).

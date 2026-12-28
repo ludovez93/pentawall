@@ -363,6 +363,24 @@ window.pwPacchetti = {
 		const copia = WebGL2RenderingContext.prototype.blitFramebuffer;
 		WebGL2RenderingContext.prototype.blitFramebuffer = function (...a) { if (a[8] & this.COLOR_BUFFER_BIT) { a[8] = this.COLOR_BUFFER_BIT; copia.apply(this, a); } };
 	}
+	// **Godot disegna subito nello schermo** (tappa 23, E9). Di serie compone il fotogramma in un'immagine sua, la copia in uno schermo di scorta (Emscripten) e poi in
+	// quello vero: tre passate intere. Qui la prima e' gia' quella buona, dall'8 al 10 % di consumo in meno. L'immagine esce capovolta: la raddrizza il foglio di stile
+	// (`Ingresso._disegna_subito`), e le dita non cambiano, perche' il rettangolo della tela capovolto e' lo stesso.
+	// Lo schermo di scorta e' la prima cornice che nasce: la prima volta si lascia montare davvero, poi al suo posto c'e' sempre quello vero.
+	// `?schermo=0` torna al modo di serie, per i confronti.
+	if (typeof WebGL2RenderingContext !== 'undefined' && !/[?&](schermo=0|scheda=cadute)/.test(window.location.search)) {
+		const P = WebGL2RenderingContext.prototype, crea = P.createFramebuffer, lega = P.bindFramebuffer, copia = P.blitFramebuffer;
+		let scorta = null, montata = false, scrive = null, legge = null;
+		P.createFramebuffer = function () { const f = crea.call(this); scorta = scorta || f; return f; };
+		P.bindFramebuffer = function (dove, f) {
+			if (dove !== this.READ_FRAMEBUFFER) scrive = f;
+			if (dove !== this.DRAW_FRAMEBUFFER) legge = f;
+			lega.call(this, dove, f === scorta && montata ? null : f);
+			if (f === scorta) montata = true;
+		};
+		P.blitFramebuffer = function (...a) { if (legge === scorta && scrive === null) return; copia.apply(this, a); };
+		window.__pw_schermo = true;
+	}
 	// **Gli sprechi di ogni fotogramma** (tappa 23, E8, 27/12/2026), letti nel sorgente di Safari (ANGLE su Metal) e contati con `traccia.js`:
 	// - la profondita' di ogni cornice si conserva in memoria, e si rilegge, anche se dopo non la guarda nessuno: qui si dichiara buttata;
 	// - la cornice finale si rilegge prima di coprirla tutta;
