@@ -609,10 +609,17 @@ static func sfumato_fino() -> float:
 	return SFUMA_DA * _quanto_sfuma if not _sfumati.is_empty() else 0.0
 
 
+## Quanti campioni per punto vuole una mappa; senza mappa, quelli del progetto. Li chiede anche la vetrina dell'ingresso: uno shader
+## già pronto su una superficie con altri campioni l'iPhone lo prepara daccapo, la prima volta che disegna.
+static func campioni(quale: String) -> int:
+	var di_serie: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_4X)
+	return di_serie if quale == "" else int(Mappe.dati(quale).get("campioni", di_serie))
+
+
 ## I campioni per punto della mappa, finché ci si gioca: uscendo tornano quelli del progetto.
 func _regola_i_campioni(vista: Viewport) -> void:
-	var di_serie: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_4X)
-	var suoi: int = Mappe.dati(_mappa).get("campioni", di_serie)
+	var di_serie := campioni("")
+	var suoi := campioni(_mappa)
 	if suoi != di_serie:
 		vista.msaa_3d = suoi as Viewport.MSAA
 		tree_exiting.connect(func() -> void: vista.msaa_3d = di_serie as Viewport.MSAA)
