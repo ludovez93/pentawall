@@ -36,7 +36,7 @@ jobs:
     needs: pagina
     strategy:
       fail-fast: false
-      matrix: { chi: [webkit, safari] }
+      matrix: { chi: [webkit] }
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -51,7 +51,7 @@ jobs:
         if: matrix.chi == 'safari'
         run: sudo safaridriver --enable
       - name: Gira
-        run: node misura/gira_mac.js ${{ matrix.chi }} web
+        run: node misura/prova_orizzontale.js ${{ matrix.chi }} web 8792
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: "gira-${{ matrix.chi }}", path: misura/esiti, retention-days: 14 }

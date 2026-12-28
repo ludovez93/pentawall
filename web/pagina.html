@@ -22,16 +22,18 @@ $GODOT_HEAD_INCLUDE
 <style>
 @font-face { font-family: Visiera; src: url(VisieraSans.woff) format("woff"); font-weight: 400 900; font-stretch: 100% 125%; font-display: block; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; touch-action: none; }
-#canvas { position: fixed; left: 0; top: 0; display: block; }
+/* **Sempre in orizzontale** (tappa 23, E10): col telefono in piedi il tavolo, e tutto quello che c'e' sopra, sta sdraiato («Sempre in orizzontale», sotto). */
+#tavolo { position: fixed; left: 0; top: 0; width: 100dvw; height: 100dvh; transform-origin: 0 0; }
+@media (orientation: portrait) { #tavolo { left: 100%; width: 100dvh; height: 100dvw; transform: rotate(90deg); } }
+#canvas { position: absolute; left: 0; top: 0; display: block; }
 #canvas:focus { outline: none; }
-#attesa { position: fixed; inset: 0; overflow: hidden; background: #1b1714; color: #f4f2ec; font-family: Visiera, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#attesa { position: absolute; inset: 0; overflow: hidden; background: #1b1714; color: #f4f2ec; font-family: Visiera, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Prima le scritte, poi il resto: due schermate una sopra l'altra non si leggono. */
 #attesa.via { opacity: 0; transition: opacity .22s .08s; }
 #attesa.via #colonna { opacity: 0; transition: opacity .1s; }
 #attesa * { position: absolute; }
 #muro { left: 0; top: 0; width: 100%; height: 100%; }
-/* Il palco sta sdraiato: col telefono in piedi si gira di lato, cosi' girandolo il casco si raddrizza. */
-#palco { left: 0; top: 0; transform-origin: 0 0; }
+#palco { left: 0; top: 0; width: 100%; height: 100%; }
 #casco, #colonna { left: 0; top: 0; width: 874px; height: 402px; transform-origin: 0 0; }
 .riga { left: 0; top: 0; width: 100%; height: 2px; border: solid #6b6864; border-width: 2px 0; }
 #corsa { height: 6px; overflow: hidden; }
@@ -61,14 +63,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; tou
 #avviso button span { left: 0; top: 0; width: 100%; font-size: 17px; font-weight: 720; font-stretch: 112%; line-height: 52px; text-align: center; color: #f4f2ec; }
 .fermo #losai, .fermo #consiglio { display: none; }
 .fermo #avviso { display: block; }
-#gira { display: none; left: 0; top: 0; width: 402px; height: 874px; transform-origin: 0 0; }
-#gira h1 { left: 48px; top: 640px; margin: 0; font-size: 38px; line-height: 38px; font-weight: 900; font-stretch: 125%; letter-spacing: -.02em; white-space: nowrap; }
-#gira p { left: 48px; top: 729px; margin: 0; font-size: 15px; line-height: 17px; color: #e2e0d9; white-space: nowrap; }
-.inpiedi #gira { display: block; }
-.inpiedi #colonna, .inpiedi #fondoriga, .inpiedi #corsa { display: none; }
 </style>
 </head>
 <body>
+<div id="tavolo">
 <canvas id="canvas"></canvas>
 <div id="attesa">
 	<div id="palco">
@@ -85,13 +83,32 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; tou
 			<div id="avviso"><b></b><span></span><button type="button"><svg width="176" height="52" viewBox="0 0 372 82" preserveAspectRatio="none"><path d="M5 47C4 27 18 14 52 10.500C120 4 262 3.500 343 7.500C358 8.300 366.500 14 366 27L362 62C361 72 355 76.500 343 77C262 79.500 128 79.500 58 75.500C22 73 6 66 5 47Z" fill="rgba(8,8,10,.42)" stroke="#8f8d8b" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><span>Riprova</span></button></div>
 		</div>
 	</div>
-	<div id="gira">
-		<svg style="left:48px;top:520px" width="96" height="96"><g transform="translate(96 0) scale(-1 1)" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="22" width="30" height="54" rx="6" stroke="#8f8d8b" stroke-width="2.500"/><rect x="34" y="52" width="54" height="30" rx="6" fill="#17161a" stroke="#ffbe1f" stroke-width="3"/><path d="M50 22c12 0 20 7 21 19M71 41l-7-6M71 41l6-7" stroke="#f4f2ec" stroke-width="3"/></g></svg>
-		<h1>GIRA IL<br>TELEFONO</h1><p>Si gioca con lo schermo in orizzontale.</p>
-	</div>
+</div>
 </div>
 <noscript>Per giocare serve JavaScript: si accende nelle impostazioni del browser.</noscript>
 <script>
+// ------------------------------------------------------------------ sempre in orizzontale
+// Una pagina non puo' obbligare l'iPhone a stare in orizzontale come fa un'app. Allora col telefono in piedi si sdraia il gioco: il foglio di stile gira `#tavolo`
+// di un quarto, qui si dicono al gioco le misure del telefono sdraiato, e i tocchi si girano allo stesso modo. Il gioco il verticale non lo vede mai.
+(() => {
+	const inpiedi = matchMedia('(orientation: portrait)');
+	const vero = (chi, voce) => Object.getOwnPropertyDescriptor(chi, voce).get;
+	const largo = vero(window, 'innerWidth'), alto = vero(window, 'innerHeight');
+	const metti = (chi, voce, get) => Object.defineProperty(chi, voce, { configurable: true, get });
+	metti(window, 'innerWidth', () => (inpiedi.matches ? alto : largo).call(window));
+	metti(window, 'innerHeight', () => (inpiedi.matches ? largo : alto).call(window));
+	const gira = (chi, x, y, fine) => {
+		const vx = vero(chi, x), vy = vero(chi, y);
+		metti(chi, x, function () { return (inpiedi.matches ? vy : vx).call(this); });
+		metti(chi, y, function () { return inpiedi.matches ? fine() - vx.call(this) : vy.call(this); });
+	};
+	if (window.Touch) gira(Touch.prototype, 'clientX', 'clientY', () => largo.call(window));
+	gira(MouseEvent.prototype, 'clientX', 'clientY', () => largo.call(window));
+	gira(MouseEvent.prototype, 'movementX', 'movementY', () => 0);
+	const tela = document.getElementById('canvas'), posto = tela.getBoundingClientRect;
+	tela.getBoundingClientRect = () => (inpiedi.matches ? new DOMRect(0, 0, window.innerWidth, window.innerHeight) : posto.call(tela));
+})();
+
 // ------------------------------------------------------------------ la schermata
 const cerca = (id) => document.getElementById(id);
 const attesa = cerca('attesa');
@@ -113,15 +130,9 @@ cerca('nome').append(pezzo('span', document.title.slice(0, 5)), pezzo('i', ''), 
 for (let n = 0; n <= 100; n++) cerca('numeri').append(pezzo('div', n + '%'));
 
 function disponi() {
-	const w = window.innerWidth, h = window.innerHeight, inpiedi = h > w;
-	const lungo = Math.max(w, h), corto = Math.min(w, h), u = corto / 402, via = lungo / u - 874;
-	attesa.classList.toggle('inpiedi', inpiedi);
-	const p = cerca('palco').style;
-	p.width = lungo + 'px'; p.height = corto + 'px';
-	p.transform = inpiedi ? 'translateX(' + w + 'px) rotate(90deg)' : 'none';
+	const u = window.innerHeight / 402, via = window.innerWidth / u - 874;
 	cerca('casco').style.transform = 'scale(' + u + ') translateX(' + Math.min(via, 0) + 'px)';
 	cerca('colonna').style.transform = 'scale(' + u + ') translateX(' + via + 'px)';
-	cerca('gira').style.transform = 'scale(' + u + ')';
 	for (const id of ['fondoriga', 'corsa']) {
 		const r = cerca(id).style, inizio = 360 + Math.min(via, 0);
 		r.left = inizio * u + 'px'; r.top = 214 * u + 'px'; r.width = 812 + via - inizio + 'px';

@@ -47,12 +47,11 @@ func _lavora() -> void:
 	await _a_tutte_le_misure()
 	await _fino_a_sei_mappe()
 	await _le_mappe_lasciate_a_meta()
-	await _il_telefono_in_piedi()
 	await _le_lettere()
 	for f in [Mappe.file, Preferenze.file]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	Modalita.scegli(modalita_di_prima)
-	_conta("le prove sono arrivate in fondo", _in_fondo == 12, "%d su 12" % _in_fondo)
+	_conta("le prove sono arrivate in fondo", _in_fondo == 11, "%d su 11" % _in_fondo)
 	print("\nINGRESSO: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
 
@@ -60,14 +59,9 @@ func _lavora() -> void:
 ## **Le lettere della partita nascono nella Home** (`LettereVisiera`), alla misura con cui si gioca. Che ci siano tutte lo
 ## dice `prova_lettere`.
 func _le_lettere() -> void:
-	root.size = Vector2i(SCHERMO.y, SCHERMO.x)
 	LettereVisiera._pronte_per = Vector2.ZERO
 	var porta := await _apri()
 	await _pronta(porta)
-	_conta("col telefono in piedi le lettere aspettano: quella misura non è di nessuna partita",
-			LettereVisiera._pronte_per == Vector2.ZERO)
-	root.size = SCHERMO
-	await process_frame
 	var scadenza := Time.get_ticks_msec() + 60000
 	while root.has_node("lettere") and Time.get_ticks_msec() < scadenza:
 		await process_frame
@@ -147,35 +141,6 @@ func _i_quattro_menu() -> void:
 	_conta("dalle novità si va alla Home con quella mappa, in una modalità dove ci si gioca", casa.visible
 			and casa.mappa_mostrata() == "paese" and Mappe.scelta() == "paese" and Modalita.scelta() == Modalita.SCONTRO
 			and Arena.mappa == "paese")
-	_in_fondo += 1
-
-
-## **Il telefono in piedi**: si copre tutto con «Gira il telefono», e in partita ci si mette in pausa.
-func _il_telefono_in_piedi() -> void:
-	Mappe.scegli("palestra")
-	var porta := await _apri()
-	var gira := root.get_node_or_null(GiraTelefono.NOME) as GiraTelefono
-	_conta("in orizzontale non si vede", gira != null and not gira.visible)
-	root.size = Vector2i(SCHERMO.y, SCHERMO.x)
-	await _aspetta(0.1)
-	_conta("in piedi si vede", gira.visible)
-	root.size = SCHERMO
-	await _aspetta(0.1)
-	_conta("rimesso in orizzontale se ne va, e la Home è al suo posto", not gira.visible
-			and is_equal_approx(porta.home().bottone("GIOCA").get_global_rect().size.x, 372.0 * Visiera.unita(porta.home().size)))
-	await _pronta(porta)
-	await _tocca(porta.home(), "GIOCA")
-	var arena := current_scene as Arena
-	while arena.conto_alla_rovescia() > 0.0:
-		await process_frame
-	_conta("(la premessa: si gioca)", not paused)
-	root.size = Vector2i(SCHERMO.y, SCHERMO.x)
-	await _aspetta(0.1)
-	_conta("in partita, in piedi, il gioco si ferma", gira.visible and paused and arena.comandi().in_pausa())
-	root.size = SCHERMO
-	await _aspetta(0.1)
-	_conta("e girandolo resta in pausa, finché non si tocca RIPRENDI", not gira.visible and paused and arena.comandi().in_pausa())
-	paused = false
 	_in_fondo += 1
 
 
