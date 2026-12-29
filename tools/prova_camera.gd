@@ -14,7 +14,7 @@ extends SceneTree
 ## La partita sta in un `SubViewport` della forma del telefono: senza schermo la finestra di Godot è quadrata, e la
 ## camera sceglie la spalla dalla forma dell'inquadratura.
 ##
-## Uso:  godot --headless --path . --fixed-fps 60 -s tools/prova_camera.gd [-- mappa=piana]
+## Uso:  godot --headless --path . --fixed-fps 60 -s tools/prova_camera.gd [-- mappa=paese]
 
 const InVista := preload("res://tools/personaggio_in_vista.gd")
 const SCHERMO := Vector2i(1280, 585)
@@ -253,6 +253,9 @@ func _quello_addosso_si_salta(punti: Array[Vector3]) -> void:
 	var castello := AltoLivello.acceso() >= 0
 	var libere := 0
 	var salta := 0
+	var corte := 0
+	var fino_al_casco := 0
+	var mancate := PackedStringArray()
 	var tagliati := PackedStringArray()
 	var addosso_a_me := 0
 	for dove in punti:
@@ -276,17 +279,29 @@ func _quello_addosso_si_salta(punti: Array[Vector3]) -> void:
 						da_solo = false
 						if camera.near - 0.001 > Giocatore.PIANO_VICINO and (urto["position"] as Vector3).distance_to(occhio) / verso.length() < camera.near:
 							tagliati.append("%s verso %d" % [_tu.global_position.snappedf(0.1), k * 90])
-			libere += 1 if da_solo else 0
+			var dal_casco := (camera.global_position - Vector3(_tu.call("_casco"))).dot(camera.global_basis.z) - Giocatore.CASCO_ADDOSSO
 			# Nel paese la camera entra nelle case, e anche lì comincia a disegnare dal muro: è un'altra cosa.
-			salta += 1 if da_solo and camera.near > 1.0 and Arena.camera_dentro <= 0.05 else 0
-			addosso_a_me += 1 if camera.near - 0.001 > maxf((camera.global_position - Vector3(_tu.call("_casco"))).dot(camera.global_basis.z) - Giocatore.CASCO_ADDOSSO,
-					Giocatore.PIANO_VICINO) else 0
+			var saltato := da_solo and camera.near > 1.0 and Arena.camera_dentro <= 0.05
+			salta += 1 if saltato else 0
+			# Con un muro alle spalle il braccio è corto e il casco sta a un passo: più in là di lui non si può saltare, e un metro non c'è.
+			# La domanda lì è un'altra: se si salta tutto quello che c'è prima del casco.
+			if da_solo and not saltato and dal_casco - 0.1 <= 1.0:
+				corte += 1
+				fino_al_casco += 1 if camera.near > dal_casco - 0.11 else 0
+			elif da_solo:
+				libere += 1
+				if not saltato:
+					mancate.append("%s verso %d" % [_tu.global_position.snappedf(0.1), k * 90])
+			addosso_a_me += 1 if camera.near - 0.001 > maxf(dal_casco, Giocatore.PIANO_VICINO) else 0
 	if not castello:
 		_conta("dove le cose si sanno diradare non si salta niente", salta == 0, str(salta))
 		return
 	_conta("(la premessa: spesso davanti alla camera non c'è un muro)", libere > punti.size(), "%d su %d" % [libere, punti.size() * 4])
-	# La piramide è un poco più larga dell'inquadratura, e conta anche i bersagli: qualcuna di quelle libere non lo è.
-	_conta("nel castello quello che sta addosso alla camera si salta", salta >= libere * 0.8, "%d su %d" % [salta, libere])
+	# La piramide è un poco più larga dell'inquadratura, e conta anche i bersagli: qualcuna di quelle libere non lo è. Fino al 29/12/2026 fra le libere
+	# c'erano anche quelle col braccio corto, che un metro non lo possono saltare: la soglia era l'80 % e misurava quante stanze ha la mappa.
+	_conta("nel castello quello che sta addosso alla camera si salta", salta >= libere * 0.95, "%d su %d; no da %s" % [salta, libere, ", ".join(mancate)])
+	_conta("col braccio corto si salta tutto fino al casco", fino_al_casco >= corte * 0.95, "%d su %d" % [fino_al_casco, corte])
+	print("         saltano %d su %d, e %d su %d col braccio corto" % [salta, libere, fino_al_casco, corte])
 	_conta("ma un muro che si vede mai", tagliati.is_empty(), "%d: %s" % [tagliati.size(), ", ".join(tagliati.slice(0, 4))])
 	_conta("e nemmeno chi gioca", addosso_a_me == 0, str(addosso_a_me))
 	await _dietro_un_braciere()
@@ -294,6 +309,8 @@ func _quello_addosso_si_salta(punti: Array[Vector3]) -> void:
 
 ## Col braciere fra le spalle e la camera, la camera gli resta davanti: la conca è più alta del suo solido.
 func _dietro_un_braciere() -> void:
+	if _arena.mappa_aperta() == AltoLivello.GRANDE: # lì i fuochi stanno nei muri, e di bracieri in mezzo non ce n'è
+		return
 	var dentro := PackedStringArray()
 	var quanti := 0
 	for o: Dictionary in _arena.pianta()["ripari"]:

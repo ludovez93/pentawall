@@ -98,7 +98,7 @@ func _leggi_l_indirizzo() -> void:
 	# La scala della scena (`?scala=0.8`, tappa 14): la prova della risoluzione sul telefono. Senza, non cambia niente.
 	var scala := _dall_indirizzo("scala")
 	Resa.scala_chiesta = float(scala) if scala.is_valid_float() else 0.0
-	# La modalità (`?modo=gara`) e la mappa (`?mappa=piana`).
+	# La modalità (`?modo=gara`) e la mappa (`?mappa=paese`).
 	var modo := _dall_indirizzo("modo").to_upper()
 	if Modalita.NOMI.has(modo):
 		Modalita.scegli(Modalita.NOMI.find(modo))
@@ -410,6 +410,7 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	# Pronta: la vetrina smette di disegnare, e l'arena aspetta GIOCA.
 	_vetrina.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_arena_pronta = arena
+	Pacchetto.segna("pronta")
 	_avanti(1.0)
 	if _gioca_chiesto:
 		_entra()
@@ -465,7 +466,7 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 	var comparsa := _la_comparsa()
 	arena.add_child(comparsa)
 	# Coi nomi di tutti: le loro lettere nascono qui, e non mentre entrano in campo.
-	var targhetta := Avversario.targhetta("".join(PackedStringArray(Arena.NOMI)))
+	var targhetta := Avversario.targhetta("".join(PackedStringArray(Arena.nomi_per(Arena.mappa))))
 	targhetta.position = Vector3(0.0, 2.1, 0.0)
 	comparsa.add_child(targhetta)
 	var tacche := Avversario.striscia_di_tacche()
@@ -475,10 +476,16 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 	# Tutto spento, poi un gruppo alla volta: un gruppo è uno shader.
 	var gruppi := {}
 	var visibili := {}
+	# Il nome di un potenziamento si vede solo da vicino, e l'occhio del riscaldamento sta a ottanta metri: il suo shader si compilava in partita, la prima
+	# volta che ci si passava accanto (quaranta millesimi, in tutte le mappe). Qui si legge da ovunque, e alla fine torna com'era.
+	var solo_da_vicino := {}
 	for nodo in arena.find_children("*", "GeometryInstance3D", true, false):
 		var pezzo := nodo as GeometryInstance3D
 		visibili[pezzo] = pezzo.visible
 		pezzo.visible = false
+		if pezzo is Label3D and pezzo.visibility_range_end > 0.0:
+			solo_da_vicino[pezzo] = pezzo.visibility_range_end
+			pezzo.visibility_range_end = 0.0
 		var chiave := _chiave_del_pezzo(pezzo)
 		if not gruppi.has(chiave):
 			gruppi[chiave] = []
@@ -504,44 +511,54 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 	var giocatore := arena.call("giocatore") as Giocatore
 	# Uno alla volta, e prima di tutti il cielo e il bagliore da soli: insieme erano dieci shader in un fotogramma, e la
 	# Home, che adesso si vede già, restava ferma per tutto quel tempo.
-	await _un_fotogramma()
-	for camera in [occhio, giocatore.camera()]:
-		if scintille != null:
-			scintille.process_mode = Node.PROCESS_MODE_ALWAYS
-			scintille.scalda(camera)
+	var fatti := 0
+	# Dove la nitidezza può scendere sotto l'uno in partita ogni shader ha due programmi (`Resa.da_scaldare`): il giro si fa due volte.
+	var nitidezze := Resa.da_scaldare()
+	for nitidezza in nitidezze:
+		_vetrina.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		_vetrina.scaling_3d_scale = nitidezza
+		await _un_fotogramma()
+		if giro != _giro:
+			return
+		for camera in [occhio, giocatore.camera()]:
+			if scintille != null:
+				scintille.process_mode = Node.PROCESS_MODE_ALWAYS
+				scintille.scalda(camera)
+				await _un_fotogramma()
+				if giro != _giro:
+					return
+			Proiettile.scalda(arena, camera)
 			await _un_fotogramma()
 			if giro != _giro:
 				return
-		Proiettile.scalda(arena, camera)
 		await _un_fotogramma()
 		if giro != _giro:
 			return
-	await _un_fotogramma()
-	if giro != _giro:
-		return
 
-	var fatti := 0
-	for chiave in gruppi:
-		# Coi pezzi si accendono anche quelli di cui sono figli: il gemello diradato di un vestito cotto sta sotto il suo
-		# pezzo, che al suo turno era già spento. Non si disegnava mai, e il suo shader si compilava dopo GIOCA (25/12/2026).
-		var accesi: Array[Node3D] = []
-		for pezzo: Node in gruppi[chiave]:
-			while pezzo != arena:
-				if pezzo is Node3D and not (pezzo as Node3D).visible:
-					(pezzo as Node3D).visible = true
-					accesi.append(pezzo)
-				pezzo = pezzo.get_parent()
-		await _un_fotogramma()
-		if giro != _giro:
-			return
-		for nodo in accesi:
-			nodo.visible = false
-		fatti += 1
-		_avanti(lerpf(_costruita, 1.0, float(fatti) / float(gruppi.size())))
+		for chiave in gruppi:
+			# Coi pezzi si accendono anche quelli di cui sono figli: il gemello diradato di un vestito cotto sta sotto il suo
+			# pezzo, che al suo turno era già spento. Non si disegnava mai, e il suo shader si compilava dopo GIOCA (25/12/2026).
+			var accesi: Array[Node3D] = []
+			for pezzo: Node in gruppi[chiave]:
+				while pezzo != arena:
+					if pezzo is Node3D and not (pezzo as Node3D).visible:
+						(pezzo as Node3D).visible = true
+						accesi.append(pezzo)
+					pezzo = pezzo.get_parent()
+			await _un_fotogramma()
+			if giro != _giro:
+				return
+			for nodo in accesi:
+				nodo.visible = false
+			fatti += 1
+			_avanti(lerpf(_costruita, 1.0, float(fatti) / float(gruppi.size() * nitidezze.size())))
 
 	for nodo in visibili:
 		if is_instance_valid(nodo):
 			(nodo as Node3D).visible = visibili[nodo]
+	for scritta in solo_da_vicino:
+		if is_instance_valid(scritta):
+			(scritta as Label3D).visibility_range_end = solo_da_vicino[scritta]
 	if scintille != null:
 		scintille.process_mode = Node.PROCESS_MODE_INHERIT
 	# La scorta tiene in vita gli shader appena compilati, dell'arena e della comparsa. Uscendo dalla partita e

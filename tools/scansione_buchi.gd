@@ -15,7 +15,7 @@ extends SceneTree
 ## saltando o lasciandosi cadere: la cima del recinto cade dentro la griglia, e se nessuno ci sale
 ## non è un buco. Se ci si sale, lo è, e si dice da quale pavimento.
 ##
-## Uso:  godot --headless --path . -s tools/scansione_buchi.gd [-- mappa=piana]
+## Uso:  godot --headless --path . -s tools/scansione_buchi.gd [-- mappa=paese]
 
 const PASSO := 0.1
 ## Quanto oltre il bordo dei pavimenti si guarda. Spostata di qualche centimetro dai numeri

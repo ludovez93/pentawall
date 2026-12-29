@@ -6,7 +6,7 @@ extends SceneTree
 ## guarda la mediana. Il numero assoluto è di questo PC e non dice niente del telefono.
 ##
 ## Uso (vuole la finestra):  godot --path . --resolution 1311x603 -s tools/misura_tempo.gd
-##           -- mappa=piana [viste=<viste.json>] [giri=60]
+##           -- mappa=paese [viste=<viste.json>] [giri=60]
 ## Senza `viste` si guarda da ogni ricomparsa in quattro direzioni.
 
 

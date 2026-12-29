@@ -13,7 +13,7 @@ extends SceneTree
 ## accorge nessuno. La pianta è un file di testo che si corregge a mano, e questa è
 ## la sua guardia.
 ##
-## Uso:  godot --headless --path . -s tools/cuoci_percorsi.gd [-- mappa=piana]
+## Uso:  godot --headless --path . -s tools/cuoci_percorsi.gd [-- mappa=paese]
 ##
 ## Si cuoce l'arena vestita: gli oggetti in mezzo al campo (`Gonfiabile`) sono ostacoli, e la
 ## rete deve conoscerli. Se cambiano loro, si ricuoce anche senza toccare la pianta.

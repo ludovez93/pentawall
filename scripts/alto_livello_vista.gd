@@ -32,6 +32,9 @@ const MARGINE := 0.12       ## metri attorno all'inquadratura: la camera trema, 
 
 ## Spenta, si disegna tutto come prima: la usa il banco della scheda (`BancoScheda`, «intero»).
 var accesa := true
+## Il castello rifatto (tappa 24) non ha elenchi: solo finezze intere, e da quanti metri vale ognuna. Vuoto, è il castello di oggi.
+var _soglie := PackedFloat32Array()
+var rozzi := false          ## il banco: tutti alla finezza più lontana, per dividere il costo dei pezzi da quello dei triangoli
 ## Quanti fotogrammi si sono visti da fuori delle zone: lo legge il collaudo.
 var fuori_zona := 0
 var _pezzi: Array[MeshInstance3D] = []
@@ -79,6 +82,7 @@ func prepara(forme: AltoLivelloForme, pezzi: Array[MeshInstance3D], quadri: Arra
 	_celle = z["celle"]
 	_tabella = z["tabella"]
 	_falde = z["falde"]
+	_soglie = z.get("soglie", PackedFloat32Array())
 	var scatole: PackedFloat32Array = z["scatole"]
 	for i in scatole.size() / 6:
 		var a := Vector3(scatole[6 * i], scatole[6 * i + 1], scatole[6 * i + 2])
@@ -101,6 +105,9 @@ func _process(_delta: float) -> void:
 
 func aggiorna(camera: Camera3D) -> void:
 	var occhio := camera.global_position
+	if not _soglie.is_empty():
+		_di_quello_nuovo(occhio)
+		return
 	var cella := _cella(occhio)
 	var riga := zona(occhio) if accesa else -1
 	if riga < 0:
@@ -111,6 +118,25 @@ func aggiorna(camera: Camera3D) -> void:
 	_ultima = cella
 	if not _vicini.is_empty():
 		_segui(camera, occhio)
+
+
+## Il castello rifatto: la tabella, se c'è, dice solo quali pezzi non si vedono da nessun punto di questa cella; quanto sono fini lo dice la distanza.
+func _di_quello_nuovo(occhio: Vector3) -> void:
+	var riga := zona(occhio) if accesa else -1
+	if riga != _riga:
+		var quanti := _pezzi.size()
+		var da := riga * (quanti + _quadri.size())
+		for i in quanti:
+			_pezzi[i].layers = 0 if riga >= 0 and _tabella[da + i] == NIENTE else 1
+		for i in _quadri.size():
+			_mostra(i, 0 if riga >= 0 and _tabella[da + quanti + i] == NIENTE else 1)
+		_riga = riga
+	if riga < 0:
+		fuori_zona += 1
+	for i in _pezzi.size():
+		if _pezzi[i].layers == 1:
+			var d := ((occhio - _centri[i]).abs() - _mezze[i]).max(Vector3.ZERO).length()
+			_pezzi[i].lod_bias = scelta((_soglie.size() if rozzi else _soglie.bsearch(d, false)) - 1, maxf(d, 0.01))
 
 
 func _cella(occhio: Vector3) -> Vector3i:

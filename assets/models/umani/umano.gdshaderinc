@@ -6,6 +6,7 @@
 
 uniform sampler2D pelle : filter_linear_mipmap, repeat_disable;
 uniform sampler2D cielo : filter_linear_mipmap, repeat_enable;
+uniform float chiaro = 0.0; // chi è protetto: un velo chiaro, più forte sul contorno (`Corpo.al_riparo`)
 
 #ifdef RADO
 uniform float sparisce = 0.0;	// fino a questa distanza dalla camera (metri) non si vede; mezzo metro oltre è pieno
@@ -27,5 +28,5 @@ void fragment() {
 	vec3 fuori = textureLod(cielo, vec2(atan(r.x, -r.z) * 0.1591549 + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) * 0.3183099), 0.0).rgb;
 	float taglio = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	// Di faccia si tinge del colore di sotto, come una visiera a specchio; di taglio è cielo pulito.
-	EMISSION = COME_SI_VEDE(fuori * mix(t.rgb * 1.3 + 0.06, vec3(0.75), taglio) * lucido);
+	EMISSION = COME_SI_VEDE(fuori * mix(t.rgb * 1.3 + 0.06, vec3(0.75), taglio) * lucido + vec3(0.55, 0.80, 1.0) * chiaro * (0.16 + 0.9 * sqrt(taglio)));
 }

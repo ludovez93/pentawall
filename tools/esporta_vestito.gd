@@ -4,7 +4,7 @@ extends SceneTree
 ## deve far vedere, per chi lo modella e lo illumina in Blender (`tappa18/attrezzi/cuoci_posto.py`, fuori
 ## dal gioco). Il terzo passo è `tools/monta_vestito.gd`.
 ##
-##   godot --headless --path . -s tools/esporta_vestito.gd -- mappa=piana posto=PIAZZA fuori=<cartella>
+##   godot --headless --path . -s tools/esporta_vestito.gd -- mappa=paese posto=PIAZZA fuori=<cartella>
 ##
 ## Scrive due file:
 ## - `<posto>.json`, gli **elementi**: per ogni voce della pianta il nome, i gruppi in cui si disegna, se

@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## Uso (vuole la finestra):
 ##   godot --path . --resolution 874x402 --fixed-fps 60 -s tools/scatti_camera.gd
-##       -- mappa=piana cartella=<dove> punti=<file.json>
+##       -- mappa=paese cartella=<dove> punti=<file.json>
 ## `punti`: `{"nome": [x, y, z, giro, pendenza]}`. Il primo scatto, `via`, è la partita com'è al VIA.
 
 const InVista := preload("res://tools/personaggio_in_vista.gd")

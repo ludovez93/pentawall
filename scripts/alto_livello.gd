@@ -25,6 +25,9 @@ const STRATO_OMBRA := 20
 const PIEDI := 8                  ## quanti appoggi per terra si contano (`piedi` in `castello.gdshader`)
 const VEDE_IL_PIEDE := 1.1        ## metri: più in là di così un appoggio scurisce meno di un livello
 
+## **Il castello rifatto coi modi nuovi** (tappa 24): il nome della sua cartella in `assets/castello24`, o niente per quello di oggi. Lo sceglie chi
+## prova, dall'indirizzo (`?castello=tre`) o dalla riga di comando (`castello=tre`): senza, non cambia niente.
+static var nuovo := ""
 static var livello := 1
 static var _acceso: AltoLivello = null
 static var _a_meta := false
@@ -32,6 +35,7 @@ static var _shader := {}
 
 var _arena: Arena
 var _pietra := ShaderMaterial.new()
+var _grande := ShaderMaterial.new() ## il castello rifatto (tappa 24): conci, terra, legno, ferro; `_pietra` resta ai ciottoli e alle schegge
 var _fronde := ShaderMaterial.new()
 var _prato := ShaderMaterial.new() ## i fili d'erba e la paglia
 var _cuoio := ShaderMaterial.new()
@@ -50,13 +54,27 @@ var _ombre_ferme := false
 var bagliore_fisso := false      ## il banco della scheda lo accende e lo spegne da sé
 var _quadro := Vector4.ZERO      ## dove guardava la camera del sole nel fotogramma prima
 var _basso := 0.0
+## **Dove il sole non arriva** (tappa 24, 29/12/2026): a quadretti di mezzo metro visti dal sole, la quota sotto cui un corpo è tutto all'ombra ferma
+## (`castellone/fermo.py`). Lì non prende sole e non può fare ombra: la vista dal sole non si disegna, e l'immagine è la stessa. Vuota, come prima.
+var _fermo := PackedByteArray()
+var _fermo_da := Vector2.ZERO
+var _fermo_passo := 0.5
+var _fermo_quante := Vector2i.ZERO
+var _al_buio := {}               ## chi corre: sta tutto all'ombra ferma?
+var _alla_luce: Array[Vector3] = []
+var _senza_ombra := false        ## in questo fotogramma nessuno, qui attorno, fa ombra
 var _stava := {}
 var _giro := 0
 var _blocchi := {}
 
 
+## Il castello grande ha solo il vestito nuovo, e sta nella cartella col suo nome.
+const GRANDE := "castellone"
+
+
 static func c_e(mappa: String) -> bool:
-	return mappa == "castello" and ResourceLoader.exists(CARTELLA + "forme.res")
+	return (mappa == "castello" and ResourceLoader.exists(CARTELLA + "forme.res")
+			or mappa == GRANDE and ResourceLoader.exists("res://assets/castello24/%s/forme.res" % GRANDE))
 
 
 ## Il livello acceso adesso, o −1 se si gioca altrove.
@@ -103,6 +121,33 @@ static func veste(arena: Arena) -> void:
 	await a._costruisci()
 
 
+## «zero» sono le forme e gli shader di oggi con la stanza di prova: serve solo a confrontare alla pari.
+static func _di_oggi() -> bool:
+	return nuovo == "" or nuovo == "zero"
+
+
+func _al_sole() -> Array[ShaderMaterial]:
+	return [_pietra, _fronde, _prato] if _di_oggi() else [_pietra, _fronde, _prato, _grande]
+
+
+static func _delle_fronde() -> String:
+	return "castello_fronde.gdshader" if _di_oggi() else "castello_fronde24.gdshader"
+
+
+static func _del_prato() -> String:
+	return "prato.gdshader" if _di_oggi() else "prato24.gdshader"
+
+
+static func _chiesto() -> String:
+	var quale := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("castello="):
+			quale = a.trim_prefix("castello=")
+	if OS.has_feature("web"):
+		quale = str(JavaScriptBridge.eval("String(new URLSearchParams(window.location.search).get('castello') || '')", true))
+	return quale if quale.is_valid_identifier() and ResourceLoader.exists("res://assets/castello24/%s/forme.res" % quale) else ""
+
+
 ## L'arena si prepara dietro l'ingresso e poi cambia posto: esce dall'albero e ci rientra, già fatta.
 func _enter_tree() -> void:
 	_acceso = self
@@ -118,26 +163,37 @@ func _exit_tree() -> void:
 		Umano.cambia_pelle(null, null)
 
 
+## Chi cambia mappa mentre il castello si veste lo butta a metà: l'erba e gli elenchi nascono con lui ma entrano nella scena solo in fondo, e
+## fuori dalla scena non li libera nessuno (`prova_ingresso`, 29/12/2026).
+func _notification(cosa: int) -> void:
+	if cosa == NOTIFICATION_PREDELETE:
+		for nodo: Node in [_erbe, _elenchi]:
+			if is_instance_valid(nodo) and nodo.get_parent() == null:
+				nodo.free()
+
+
 func _costruisci() -> void:
 	completa()
+	nuovo = GRANDE if _arena.mappa_aperta() == GRANDE else _chiesto()
+	if nuovo == GRANDE and _arena._mondo != null: # subito: col bagliore acceso ogni programma ne ha un altro, e quelli dell'attesa non servirebbero in partita
+		_arena._mondo.environment.glow_enabled = false
+		add_child(AloneDeiDardi.new())
+	var dove := "res://assets/castello24/%s/" % nuovo if nuovo != "" else CARTELLA
 	livello = 0 if String(Preferenze.leggi("dettagli")) == DETTAGLI[0] else 1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("livello="):
 			livello = int(a.trim_prefix("livello="))
-	var forme := load(CARTELLA + "forme.res") as AltoLivelloForme
+	var forme := load(dove + "forme.res") as AltoLivelloForme
 	await _arena._respiro()
 	var sole := {}
 	for n: String in ["sole-vicino", "sole-tutto"]:
 		var q: Array = forme.quadri[n]
-		var punti: PackedByteArray = AltoLivelloForme.allarga((load(CARTELLA + n + ".res") as Superfici).strati[0])
-		sole[n] = ImageTexture.create_from_image(Image.create_from_data(int(q[4]), int(q[5]), false, Image.FORMAT_RG8, punti))
-		await _arena._respiro()
+		sole[n] = await _a_strisce(dove + n + ".res", int(q[4]), int(q[5]), Image.FORMAT_RG8)
 	# Un punto ogni due per due di quella vicina: quanto i suoi vicini stanno sopra e sotto (`soglia.py`).
 	var qs: Array = forme.quadri["sole-vicino"]
-	sole["soglia"] = ImageTexture.create_from_image(Image.create_from_data(int(qs[4]) / 2, int(qs[5]) / 2, false, Image.FORMAT_R8,
-			AltoLivelloForme.allarga((load(CARTELLA + "sole-soglia.res") as Superfici).strati[0])))
-	await _arena._respiro()
-	for m: ShaderMaterial in [_pietra, _fronde, _prato]:
+	sole["soglia"] = await _a_strisce(dove + "sole-soglia.res", int(qs[4]) / 2, int(qs[5]) / 2, Image.FORMAT_R8)
+	Pacchetto.segna("sole")
+	for m: ShaderMaterial in _al_sole():
 		m.set_shader_parameter("sole_soglia", sole["soglia"])
 		for n in ["sole-vicino", "sole-tutto"]:
 			var q: Array = forme.quadri[n]
@@ -145,6 +201,20 @@ func _costruisci() -> void:
 			m.set_shader_parameter("quadro_" + n.trim_prefix("sole-"), Vector4(q[0], q[1], q[2], q[3]))
 		m.set_shader_parameter("macchie", _immagine("macchie"))
 	await _arena._respiro()
+	if not _di_oggi():
+		for che: String in ["luce", "materie"]:
+			_grande.set_shader_parameter(che, await _a_strati(dove + che + ".res"))
+			Pacchetto.segna(che)
+		_fronde.set_shader_parameter("materie", _grande.get_shader_parameter("materie"))
+		_fronde.set_shader_parameter("foglie", await _a_strati(dove + "foglie.res"))
+		var t: Array = forme.zone["terra"]
+		if forme.zone.has("fermo"):
+			var fermo: Dictionary = forme.zone["fermo"]
+			_fermo = fermo["dati"]
+			_fermo_da = Vector2(fermo["da"][0], fermo["da"][1])
+			_fermo_passo = fermo["passo"]
+			_fermo_quante = Vector2i(fermo["quante"][0], fermo["quante"][1])
+		_grande.set_shader_parameter("terra", Vector4(t[0], t[1], 1.0 / float(t[2]), 1.0 / float(t[2])))
 	var blocco: AltoLivelloForme = null
 	var file := 0
 	var primo := 0
@@ -152,7 +222,7 @@ func _costruisci() -> void:
 		if blocco == null or i - primo >= blocco.mesh.size():
 			primo = i
 			file += 1
-			blocco = load(CARTELLA + "forme-%d.res" % file)
+			blocco = load(dove + "forme-%d.res" % file)
 		var p := MeshInstance3D.new()
 		p.name = forme.nomi[i].validate_node_name()
 		p.mesh = blocco.forma(i - primo)
@@ -161,8 +231,13 @@ func _costruisci() -> void:
 			await _arena._respiro()
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.material_override = _fronde if forme.fronde[i] else _pietra
+		if not _di_oggi() and not forme.fronde[i]:
+			p.material_override = _grande
 		add_child(p)
 		_fisse.append(p)
+	blocco = null
+	Pacchetto.segna("forme")
+	AltoLivelloPrato.rado = not _di_oggi()
 	var due_forme := AltoLivelloPrato.forme(forme.semi)
 	for s in forme.sparse:
 		var p := MultiMeshInstance3D.new()
@@ -245,8 +320,8 @@ func varia(senza: String) -> void:
 		if una == una.to_upper():
 			righe += "#define SENZA_%s\n" % una
 	_pietra.shader = _variante("castello.gdshader", livello, righe)
-	_fronde.shader = _variante("castello_fronde.gdshader", livello, righe)
-	_prato.shader = _variante("prato.gdshader", livello, righe)
+	_fronde.shader = _variante(_delle_fronde(), livello, righe)
+	_prato.shader = _variante(_del_prato(), livello, righe)
 	_togli_le_sparse("sparse" in da_se)
 	_elenchi.accesa = not "elenchi" in da_se
 	for p in _fisse:
@@ -265,6 +340,9 @@ func prepara_i_visibili() -> void:
 
 ## Una cosa sola in meno, per il banco della scheda (`BancoScheda`), senza far compilare niente.
 func togli(che: String, via: bool) -> void:
+	if che.begins_with("d:"): # una definizione negli shader della pietra nuova, per pesarla (tappa 24)
+		_rifai_la_pietra("#define %s\n" % che.trim_prefix("d:") if via else "")
+		return
 	match che:
 		"intero":
 			_elenchi.accesa = not via
@@ -274,6 +352,22 @@ func togli(che: String, via: bool) -> void:
 			varia("RILIEVO+GRANA+LUCIDO+SPORCO+MORBIDA+VIVA+POLVERE" if via else "")
 		"erba":
 			_togli_le_sparse(via)
+		"rozzi":
+			_elenchi.rozzi = via
+		"coperti": # il modo 4: via i pezzi che da qui non si vedono (`tappa24/attrezzi/coperti24.py`, solo per pesarlo)
+			var elenco: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/castello24/%s/coperti.json" % nuovo))
+			for p in _fisse:
+				p.visible = not (via and elenco is Dictionary and p.name in (elenco.get(BancoScheda.dove_sta, []) as Array).map(func(n: String) -> String: return n.validate_node_name()))
+		"rilievo": # tappa 24, il modo 2: sui conci il rilievo letto a parte
+			_rifai_la_pietra("#define RILIEVO_VERO\n" if via else "")
+			if via:
+				_grande.set_shader_parameter("rilievo_vero", await _a_strati("res://assets/castello24/%s/rilievo.res" % nuovo))
+		"fronde":
+			for p in _fisse:
+				if p.material_override == _fronde:
+					p.visible = not via
+		"viva":
+			_ombre_ferme = via
 		"pietra":
 			for p in _fisse:
 				p.visible = not via
@@ -292,16 +386,22 @@ func metti(quale: int) -> void:
 	livello = quale
 	var l := LIVELLI[quale]
 	get_viewport().msaa_3d = l["campioni"]
-	for che in ["colori", "rilievi"]:
+	for che in ["colori", "rilievi"] if _di_oggi() else []: # il castello rifatto ha le sue, in un blocco solo
 		if not _blocchi.has(che):
-			_blocchi[che] = await _a_strati(che)
+			_blocchi[che] = await _a_strati(CARTELLA + che + ".res")
 			_pietra.set_shader_parameter(che, _blocchi[che])
 			_fronde.set_shader_parameter(che, _blocchi[che])
-	_pietra.shader = _variante("castello.gdshader", quale)
-	_fronde.shader = _variante("castello_fronde.gdshader", quale)
-	_prato.shader = _variante("prato.gdshader", quale)
+	_pietra.shader = _variante("castello.gdshader" if _di_oggi() else "sassi24.gdshader", quale)
+	if not _di_oggi():
+		_rifai_la_pietra("")
+	_fronde.shader = _variante(_delle_fronde(), quale)
+	_prato.shader = _variante(_del_prato(), quale)
 	_metti_le_pelli()
 	_quantita()
+
+
+func _rifai_la_pietra(righe: String) -> void:
+	_grande.shader = _variante("castello_grande.gdshader", livello, righe)
 
 
 ## Quello che cambia fra i livelli senza far compilare niente.
@@ -312,7 +412,9 @@ func _quantita() -> void:
 		_sparse[i].visibility_range_end = l["fin_qui"] * (1.0 if _erba[i] else 0.9)
 	_erbe.quantita(l["tutta"])
 	for v in _viste:
-		v.size = Vector2i(l["ombra"], l["ombra"])
+		# Nel castello rifatto basta quella del livello leggero: a una spanna dal corpo il bordo è lo stesso, e la passata costa un terzo.
+		var ombra: int = l["ombra"] if _di_oggi() else 512
+		v.size = Vector2i(ombra, ombra)
 
 
 func _metti_le_pelli() -> void:
@@ -379,17 +481,40 @@ static func _palla_cucita(riga: int, spicchi := 32, anelli := 18) -> ArrayMesh:
 	return st.commit()
 
 
-func _a_strati(nome: String) -> Texture2DArray:
-	var sue := load(CARTELLA + nome + ".res") as Superfici
-	var immagini: Array[Image] = []
-	for uno in sue.strati:
-		var foto := Image.new()
-		foto.load_ktx_from_buffer(uno)
-		immagini.append(foto)
-		await _arena._respiro()
+## Le fotografie di un blocco, **una alla volta**: si apre, si dà alla scheda e si lascia andare. Aperte tutte insieme erano ottanta MB del motore, che nella
+## pagina non li restituisce più. Il blocco nasce con la prima in tutti i posti, e poi ognuna va al suo.
+func _a_strati(percorso: String) -> Texture2DArray:
+	var sue := ResourceLoader.load(percorso, "", ResourceLoader.CACHE_MODE_IGNORE) as Superfici # una copia nostra: si consuma
 	var blocco := Texture2DArray.new()
-	blocco.create_from_images(immagini)
+	for i in sue.strati.size():
+		var foto := Superfici.apri(sue.strati[i])
+		sue.strati[i] = PackedByteArray()
+		if i == 0:
+			var posti: Array[Image] = []
+			posti.resize(sue.strati.size())
+			posti.fill(foto)
+			blocco.create_from_images(posti)
+		else:
+			blocco.update_layer(foto, i)
+		await _arena._respiro()
 	return blocco
+
+
+## Un'immagine nuda e grande, cotta a strisce (`tools/monta24.gd`): si allarga una striscia alla volta. Tutta insieme ce n'erano due copie, 37 MB l'una.
+func _a_strisce(percorso: String, largo: int, alto: int, formato: Image.Format) -> ImageTexture:
+	var strisce := (load(percorso) as Superfici).strati
+	var una := alto / strisce.size()
+	var foto: Image = null
+	for i in strisce.size():
+		var pezzo := Image.create_from_data(largo, una, false, formato, AltoLivelloForme.allarga(strisce[i]))
+		if strisce.size() == 1:
+			foto = pezzo
+		else:
+			if i == 0:
+				foto = Image.create_empty(largo, alto, false, formato)
+			foto.blit_rect(pezzo, Rect2i(0, 0, largo, una), Vector2i(0, i * una))
+		await _arena._respiro()
+	return ImageTexture.create_from_image(foto)
 
 
 static func _variante(file: String, quale: int, in_piu := "") -> Shader:
@@ -411,8 +536,9 @@ func _dai_il_sole(m: ShaderMaterial, di: Material = null) -> void:
 
 ## I colori consumati e la trama di uno (`pelli_castello.py`): pieghe della stoffa, graffi, polvere, sporco nelle fessure.
 func _vesti(m: ShaderMaterial, chi: String) -> void:
-	m.set_shader_parameter("pelle", load(CARTELLA + "corpo-%s.png" % chi))
-	m.set_shader_parameter("trama", load(CARTELLA + "trama-%s.png" % chi))
+	m.set_shader_parameter("pelle", load((Umano.DIVISE if Corpo.FATTI_SU.has(chi.to_upper()) else CARTELLA) + "corpo-%s.png" % chi))
+	# I quattro in più del castello grande hanno i colori loro e la trama del corpo su cui sono fatti.
+	m.set_shader_parameter("trama", load(CARTELLA + "trama-%s.png" % String(Corpo.FATTI_SU.get(chi.to_upper(), chi)).to_lower()))
 
 
 # ------------------------------------------------------------------ l'ombra di chi si muove
@@ -434,6 +560,8 @@ func _ombra_di_chi_corre() -> void:
 		# Poi le accende `_process`, una per volta; la prima lavora da subito, perché i suoi programmi si compilino mentre si aspetta il VIA.
 		vista.render_target_update_mode = SubViewport.UPDATE_DISABLED if i > 0 else SubViewport.UPDATE_ALWAYS
 		vista.positional_shadow_atlas_size = 0
+		if not _di_oggi():
+			vista.mesh_lod_threshold = 6.0 # un'ombra non ha bisogno delle dita
 		add_child(vista)
 		var occhio := Camera3D.new()
 		occhio.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -539,6 +667,8 @@ func _accendi_il_bagliore() -> void:
 			if dardo.brilla_in(piani):
 				serve = true
 				break
+	if nuovo == GRANDE: # lì il conto dei consumi torna solo senza la passata finale: l'alone del dardo lo fa un quadretto suo (`AloneDeiDardi`)
+		serve = false
 	var ambiente: Environment = _arena._mondo.environment
 	if ambiente.glow_enabled != serve:
 		ambiente.glow_enabled = serve
@@ -556,8 +686,16 @@ func _process(_delta: float) -> void:
 	_giro += 1
 	if _ombre_ferme:
 		return
+	_segna_chi_sta_al_buio()
+	if _senza_ombra:
+		for v in _viste:
+			v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_segna_quanto_si_sposta()
+		_segna_i_piedi()
+		return
 	var ieri := _vista
-	_vista = _viste[_giro % 2]
+	# L'altra, sempre: dopo i fotogrammi senza ombra il turno contato sui fotogrammi ricapitava sulla stessa, e chi corre si leggeva mentre si disegnava.
+	_vista = _viste[1 - _viste.find(ieri)]
 	_occhio = _vista.get_child(0)
 	# Quella di ieri si spegne sempre: se un fotogramma non è stato disegnato, accese tutte e due una si leggerebbe mentre si scrive.
 	ieri.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -571,7 +709,7 @@ func _process(_delta: float) -> void:
 	_occhio.global_transform = Transform3D(Basis(SOLE_X, SOLE_Y, SOLE), SOLE_X * x + SOLE_Y * y + SOLE * (z + 30.0))
 	var quadro := Vector4(x - BRACCIA, y - BRACCIA, 0.5 / BRACCIA, 0.5 / BRACCIA)
 	var foto := _vista.get_texture()
-	for m: ShaderMaterial in [_pietra, _fronde, _prato]:
+	for m: ShaderMaterial in _al_sole():
 		m.set_shader_parameter("ombre_vive", foto)
 		m.set_shader_parameter("quadro_vivo", quadro)
 		m.set_shader_parameter("vivo_basso", z - 10.0)
@@ -585,6 +723,48 @@ func _process(_delta: float) -> void:
 	_basso = z - 10.0
 	_segna_quanto_si_sposta()
 	_segna_i_piedi()
+
+
+## Chi sta dove il sole non arriva esce dalla vista dal sole; se attorno a chi gioca non resta nessuno, la vista non si disegna. Fino al VIA si
+## disegna sempre, perché i suoi programmi si compilino prima. La griglia ha trentacinque centimetri di margine: chi esce al sole è già disegnato
+## da due fotogrammi, e la foto di ieri che legge è la sua.
+func _segna_chi_sta_al_buio() -> void:
+	_senza_ombra = false
+	_alla_luce.clear()
+	var tutti: Array = [_arena.giocatore()]
+	tutti.append_array(_arena.avversari())
+	var prima_del_via := _fermo.is_empty() or _arena.conto_alla_rovescia() > 0.0
+	for chi: Node3D in tutti:
+		var buio := not prima_del_via and _tutto_all_ombra(chi.global_position)
+		if buio != bool(_al_buio.get(chi, false)):
+			_al_buio[chi] = buio
+			_mostra_al_sole(chi, not buio)
+		if not buio:
+			_alla_luce.append(chi.global_position)
+	if prima_del_via or _arena.modalita() == Modalita.PALLA:
+		return
+	var tu := _arena.giocatore().global_position + Vector3.UP - _arena.giocatore().global_basis.z * 5.0
+	var mezzo := Vector2(tu.dot(SOLE_X), tu.dot(SOLE_Y))
+	_senza_ombra = not _alla_luce.any(func(p: Vector3) -> bool:
+			return absf(p.dot(SOLE_X) - mezzo.x) < BRACCIA + 2.0 and absf(p.dot(SOLE_Y) - mezzo.y) < BRACCIA + 2.5)
+
+
+func _tutto_all_ombra(piedi: Vector3) -> bool:
+	var c := piedi + Vector3.UP * 1.1
+	var i := int((c.dot(SOLE_X) - _fermo_da.x) / _fermo_passo)
+	var j := int((c.dot(SOLE_Y) - _fermo_da.y) / _fermo_passo)
+	return i >= 0 and j >= 0 and i < _fermo_quante.x and j < _fermo_quante.y \
+			and _fermo.decode_half(2 * (i + _fermo_quante.x * j)) > c.dot(SOLE)
+
+
+func _mostra_al_sole(chi: Node, si: bool) -> void:
+	for p: MeshInstance3D in chi.find_children("*", "MeshInstance3D", true, false):
+		var m := p.get_surface_override_material(0) if p.mesh != null and p.get_surface_override_material_count() > 0 else null
+		if m in Umano.pelli() or p.material_override in Umano.pelli():
+			if si:
+				p.layers |= 1 << (STRATO_OMBRA - 1)
+			else:
+				p.layers &= ~(1 << (STRATO_OMBRA - 1))
 
 
 ## Di quanto ognuno si è mosso dal fotogramma prima: la sua ombra addosso sta dov'era allora.
@@ -617,10 +797,33 @@ func _segna_chi_fa_ombra() -> void:
 	var tutti: Array = [_arena.giocatore()]
 	tutti.append_array(_arena.avversari())
 	for chi: Node in tutti:
-		for p: MeshInstance3D in chi.find_children("*", "MeshInstance3D", true, false):
-			var m := p.get_surface_override_material(0) if p.mesh != null and p.get_surface_override_material_count() > 0 else null
-			if m in Umano.pelli() or p.material_override in Umano.pelli():
-				p.layers |= 1 << (STRATO_OMBRA - 1)
+		if not bool(_al_buio.get(chi, false)):
+			_mostra_al_sole(chi, true)
+
+
+## Il rettangolo, visto dal sole, che tiene dentro le ombre di chi corre: più in là la pietra nuova non le cerca.
+func _segna_chi_oscura() -> void:
+	if _di_oggi():
+		return
+	var mezzo := Vector2(_quadro.x, _quadro.y) + Vector2.ONE * BRACCIA
+	var basso := Vector2.INF
+	var alto := -Vector2.INF
+	var chi: Array[Vector3] = []
+	if not _senza_ombra:
+		chi.append_array(_alla_luce)
+	if _arena.palle() != null and not _senza_ombra:
+		for p: Palla in _arena.palle().palle():
+			chi.append(p.global_position)
+	for p in chi:
+		for su: float in [0.0, 1.9]:
+			var q := Vector2((p + Vector3.UP * su).dot(SOLE_X), (p + Vector3.UP * su).dot(SOLE_Y))
+			if absf(q.x - mezzo.x) < BRACCIA + 0.7 and absf(q.y - mezzo.y) < BRACCIA + 0.7:
+				basso = basso.min(q - Vector2.ONE * 0.7)
+				alto = alto.max(q + Vector2.ONE * 0.7)
+	var fatto := basso.x < alto.x
+	var dove_vivi := Vector4((basso.x + alto.x) * 0.5, (basso.y + alto.y) * 0.5, (alto.x - basso.x) * 0.5, (alto.y - basso.y) * 0.5) if fatto else Vector4.ZERO
+	for m: ShaderMaterial in _al_sole():
+		m.set_shader_parameter("vivi", dove_vivi)
 
 
 ## **Dove i piedi toccano terra la luce del cielo non arriva**: due piedi di TU, quattro dei due avversari più vicini, due palle. L'ombra del sole da
@@ -652,5 +855,9 @@ func _segna_i_piedi() -> void:
 	var mezzo := (basso + alto) * 0.5
 	_pietra.set_shader_parameter("tutti_i_piedi", Vector4.ZERO if dove.is_empty() else
 			Vector4(mezzo.x, mezzo.y, mezzo.z, pow((alto - basso).length() * 0.5 + VEDE_IL_PIEDE, 2.0)))
+	_segna_chi_oscura()
 	dove.resize(PIEDI)
 	_pietra.set_shader_parameter("piedi", dove)
+	if not _di_oggi():
+		_grande.set_shader_parameter("piedi", dove)
+		_grande.set_shader_parameter("tutti_i_piedi", _pietra.get_shader_parameter("tutti_i_piedi"))

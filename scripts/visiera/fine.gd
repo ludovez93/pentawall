@@ -10,6 +10,11 @@ signal casa
 const X := 250.0
 const RIGA := 28.0
 const PRIMA_RIGA := 144.0
+const CORPO_RIGA := 17.0
+## In dieci (tappa 24) le righe si stringono: la decima deve finire sopra RIGIOCA.
+const RIGA_IN_TANTI := 17.2
+const PRIMA_IN_TANTI := 139.0
+const CORPO_IN_TANTI := 14.5
 ## Le colonne: il loro bordo destro.
 const C_COLPI := 812.0
 const C_ELIMINAZIONI := 682.0
@@ -74,6 +79,10 @@ func dati() -> Dictionary:
 	return _dati if visible else {}
 
 
+static func corpo_della_riga(quante: int) -> float:
+	return CORPO_IN_TANTI if quante > 6 else CORPO_RIGA
+
+
 func _righe(p: Penna) -> void:
 	if not _dati.is_empty():
 		p.righe(dal_casco(100), X + p.larga(String(_dati["titolo"]), 43, Visiera.S_TITOLO), 71)
@@ -93,22 +102,24 @@ func _disegna(p: Penna) -> void:
 		p.scritta(c[0], c[2], 120, 13, {"peso": 600, "largo": 100, "lettere": 0.0, "parole": 0.0},
 				Visiera.SPENTA, Penna.DESTRA)
 	var righe: Array = _dati["righe"]
+	var tanti := righe.size() > 6
+	var corpo := corpo_della_riga(righe.size())
 	for i in righe.size():
 		var r: Dictionary = righe[i]
 		var tu := bool(r["tu"])
-		var b := PRIMA_RIGA + i * RIGA
+		var b := PRIMA_IN_TANTI + i * RIGA_IN_TANTI if tanti else PRIMA_RIGA + i * RIGA
 		p.alfa = smoothstep(0.0, ENTRA, eta - FRA_LE_RIGHE * (righe.size() - 1 - i))
 		var stile := S_TUA if tu else S_ALTRI
 		var tinta := Visiera.BIANCO if tu else Color("d3d1cc")
 		if tu:
-			p.righe(X, C_COLPI, b + 6.5, Visiera.ORO, 1.5)
-		p.scritta("%d" % int(r["posizione"]), X, b, 17, stile, Visiera.ORO if tu else Visiera.SPENTA)
-		p.scritta(String(r["nome"]), X + 26, b, 17, stile, tinta)
+			p.righe(X, C_COLPI, b + (2.3 if tanti else 6.5), Visiera.ORO, 1.0 if tanti else 1.5)
+		p.scritta("%d" % int(r["posizione"]), X, b, corpo, stile, Visiera.ORO if tu else Visiera.SPENTA)
+		p.scritta(String(r["nome"]), X + 26, b, corpo, stile, tinta)
 		for c: Array in colonne:
 			# I colpi a segno con quelli sparati: in GARA e nella PALLA ogni colpo elimina, e da soli erano la
 			# stessa colonna due volte.
 			var detto := "%d su %d" % [int(r["colpi"]), int(r.get("tiri", r["colpi"]))] if c[1] == "colpi" else str(r[c[1]])
-			p.scritta(detto, c[2], b, 17, stile, tinta, Penna.DESTRA)
+			p.scritta(detto, c[2], b, corpo, stile, tinta, Penna.DESTRA)
 	p.alfa = 1.0
 	var tue: Array = _dati["su_di_te"]
 	for i in tue.size():
@@ -125,5 +136,5 @@ func _a_ogni_fotogramma(delta: float) -> void:
 			var quanto := ADDORMENTATO if sorda() else 1.0
 			figlio.modulate.a = quanto if eta <= delta else move_toward(figlio.modulate.a, quanto, delta / SI_ACCENDE)
 	# Finché le righe entrano; poi la schermata è ferma e non si ridisegna.
-	if eta < FRA_LE_RIGHE * 6.0 + ENTRA + 0.1:
+	if eta < FRA_LE_RIGHE * maxf(6.0, (_dati["righe"] as Array).size() if _dati.has("righe") else 0) + ENTRA + 0.1:
 		_davanti.queue_redraw()

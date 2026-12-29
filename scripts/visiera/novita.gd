@@ -6,7 +6,7 @@ extends VisieraSotto
 
 signal vai(mappa: String)
 
-const CARTE := [["paese", "Il paese", "Sette posti, dalla cantina ai tetti. Ci giochi lo Scontro.", "Si gioca già"],
+const CARTE := [["castellone", "Il castello grande", "Undici posti su tre piani, in dieci. Ci giochi lo Scontro.", "Si gioca già"],
 		["", "Il bosco", "Sette bandiere fra gli alberi giganti, per la Gara.", "In arrivo"],
 		["castello", "Il castello", "Due porte, e le mura da girare. Ci giochi la Palla.", "Si gioca già"]]
 
@@ -31,6 +31,6 @@ func _colonna(p: Penna, i: int, x: float) -> void:
 		p.visierina(Visiera.della_mappa("riflesso", carta[0]), dove, Visiera.ORO, 3.5)
 	else:
 		SegniVisiera.paesaggio(p, dove, i == 2)
-	p.scritta(carta[1], x, 270, 20, Visiera.S_NOME, (_carte[i] as BottoneVisiera).tinta() if giocabile else Visiera.BIANCO)
+	p.scritta(carta[1], x, 270, p.che_ci_sta(carta[1], 20, Visiera.S_NOME, 170), Visiera.S_NOME, (_carte[i] as BottoneVisiera).tinta() if giocabile else Visiera.BIANCO)
 	p.a_capo(carta[2], x, 296.5, 172, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 	p.scritta(carta[3], x, 340, 14, Visiera.S_DI_FIANCO, Visiera.BIANCO if giocabile else Visiera.ORO)

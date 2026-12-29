@@ -41,6 +41,9 @@ const S_DI_FIANCO := {"peso": 740, "largo": 108, "lettere": 0.0, "parole": 0.0}
 
 const CARATTERE := "res://assets/visiera/VisieraSans.ttf"
 const IMMAGINI := "res://assets/visiera/%s.webp"
+## I caschi grandi dei quattro in più del castello grande: nel suo pacchetto, e compressi come le sue fotografie. Con quelli di sempre in campo ce ne sono nove
+## insieme, e aperti erano altri dodici megabyte (29/12/2026).
+const COMPRESSE := "res://assets/castello24/castellone/%s.res"
 const PESO := 0x77676874       ## «wght», come lo vuole il motore
 const LARGHEZZA := 0x77647468  ## «wdth»
 
@@ -121,7 +124,13 @@ static func sagoma(posto: Rect2) -> PackedVector2Array:
 static func immagine(nome: String) -> Texture2D:
 	if not _immagini.has(nome):
 		var percorso := IMMAGINI % nome
-		_immagini[nome] = load(percorso) if ResourceLoader.exists(percorso) else null
+		var compressa := COMPRESSE % nome
+		if ResourceLoader.exists(percorso):
+			_immagini[nome] = load(percorso)
+		elif ResourceLoader.exists(compressa):
+			_immagini[nome] = ImageTexture.create_from_image(Superfici.apri((load(compressa) as Superfici).strati[0]))
+		else:
+			_immagini[nome] = null
 	return _immagini[nome]
 
 

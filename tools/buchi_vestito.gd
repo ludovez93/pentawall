@@ -3,7 +3,7 @@ extends SceneTree
 ## **I buchi del vestito** (tappa 18): dove un solido ferma e lì non si disegna niente, quindi ci si vede
 ## attraverso. È il contrario di quello che guarda `prova_mappe` (il gonfio che esce dal suo solido).
 ##
-##   godot --headless --path . -s tools/buchi_vestito.gd -- mappa=piana [camere=1500] [raggi=160]
+##   godot --headless --path . -s tools/buchi_vestito.gd -- mappa=paese [camere=1500] [raggi=160]
 ##
 ## Da camere messe dove le mette il gioco partono raggi in tutte le direzioni: uno sui solidi, uno sui
 ## triangoli del vestito, che si incontrano solo dal davanti, come fa la scheda. Se il disegno arriva più di

@@ -12,10 +12,12 @@ extends RefCounted
 ## niente. Si aggiungono i file e c'è. Una mappa pesante può averli in un pacchetto a parte (`Pacchetto`): si sceglie, e arrivano.
 ##
 ## La scelta sta sulla Home (`VisieraHome`, `VisieraMappa`), e resta salvata sul telefono
-## come la modalità, ma **per nome, non per numero**: il giorno che una delle due mappe nuove se ne va,
-## chi l'aveva scelta torna a quella di serie e non finisce nell'altra.
+## come la modalità, ma **per nome, non per numero**: così una mappa che se ne va non lascia chi l'aveva scelta in una a caso.
 
 const DI_SERIE := "palestra"
+
+## **LA FIERA e LE TERRAZZE non ci sono più** (tappa 24, 29/12/2026): il loro posto l'ha preso il castello grande, e lo trova chi aveva scelto una di loro.
+const AL_POSTO_DI := {"piana": "castellone", "alta": "castellone"}
 
 ## **Il pomeriggio del PAESE** (tappa 19): il cielo fotografato e il sole basso, a 37 gradi, con cui è cotta la mappa. Vale
 ## per i corpi e per le cose che si muovono; le altre mappe tengono la luce di `Giocattolo.illumina`.
@@ -35,10 +37,30 @@ const CASTELLO := {"chiave": "castello", "nome": "Il castello", "riga": "Due por
 		"cartella": "res://arene", "apertura": false, "modi": [Modalita.PALLA], "luce": LUCE_CASTELLO,
 		"campioni": Viewport.MSAA_2X, "nitidezza": 0.8, "giro": {"addosso": 20.0, "duello": 6.0, "tregua": 6.0, "memoria": 5.0, "sfere": 6.0,
 				"pesi": {}},
+		# [x, quota, z, giro]: otto posti di rientro oltre ai ventiquattro della pianta (29/12/2026): senza, una volta su tre non ce n'era uno a cinque secondi da
+		# tutti. Stanno qui e non nella pianta perché quella è nel pacchetto grosso, e chi l'ha già dovrebbe riscaricarlo.
+		"ricomparse_in_piu": [[-44.0, 5.0, -6.0, 180], [14.0, 3.6, -32.0, 90], [34.0, 3.6, -32.0, 210], [-22.0, 5.0, 38.0, 90], [34.0, 5.0, 38.0, 75], [22.0, 0.0, -24.0, 90],
+				[-34.0, 0.0, -2.0, 180], [-28.0, 5.0, -12.0, 90]],
 		"pacchetto": {
 			"materie": ["res://assets/castello/colori.res", "res://assets/castello/rilievi.res", "res://assets/castello/macchie.res",
 					"res://assets/castello/*.png", "res://assets/cielo/cielo_castello.jpg"],
-			"forme": ["res://assets/castello/forme*.res", "res://assets/castello/sole-*.res", "res://arene/castello*"]}}
+			"forme": ["res://assets/castello/forme*.res", "res://assets/castello/sole-*.res", "res://arene/castello.json", "res://arene/castello_*"]}}
+
+## **IL CASTELLO GRANDE** (tappa 24): 130 × 110 metri, undici posti su tre piani, dieci in campo, per lo SCONTRO. La pianta la scrive uno script, e non si
+## corregge a mano. `in_campo`: quanti si gioca, dove non sono sei. `spigoli`: contro uno spigolo non ci si appende (`Gradino.PELO`).
+## Il suo pacchetto ha anche quello che prende dal castello della PALLA (le fotografie consumate dei corpi, i segni, il cielo): chi sceglie lui
+## non deve scaricare anche l'altro. I quattro corpi in più li ha solo lui. `a_pezzi`: in file da quanti MB si divide, perché ognuno, mentre arriva, sta in memoria due volte.
+const CASTELLONE := {"chiave": "castellone", "a_pezzi": 14, "in_campo": 10, "spigoli": true, "nome": "Il castello grande", "riga": "Stanze, vicoli e mura, in dieci.",
+		"cartella": "res://arene", "apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_CASTELLO,
+		"campioni": Viewport.MSAA_2X, "nitidezza": 1.0, "giro": {"addosso": 20.0, "duello": 6.0, "tregua": 6.0, "memoria": 5.0, "sfere": 6.0,
+				"pesi": {"MASTIO": -130.0, "SEGRETE": 55.0, "MURA": 60.0, "PONTE": 90.0, "ARMERIA": 48.0, "SCUDERIE": 30.0, "CHIOSTRO": 28.0, "CAPPELLA": 38.0, "LIZZA": 30.0, "BORGO": 28.0, "PALAZZO": 8.0}},
+		"pacchetto": {
+			"conci": ["res://assets/castello24/castellone/materie.res"],
+			"materie": ["res://assets/castello24/castellone/foglie.res", "res://assets/castello24/divise/*",
+					"res://assets/castello/macchie.res", "res://assets/castello/*.png", "res://assets/cielo/cielo_castello.jpg"],
+			"forme": ["res://assets/castello24/castellone/forme*.res", "res://arene/castellone.json", "res://arene/castellone_*"],
+			"luce": ["res://assets/castello24/castellone/luce.res", "res://assets/castello24/castellone/sole-*.res",
+					"res://assets/castello24/castellone/casco_grande_*.res"]}}
 
 ## `apertura`: la pianta è quella della palestra chiusa del 1999 e passa da `Apertura.apri`; le
 ## mappe nuove hanno già le altezze giuste. `modi`: le modalità in cui si gioca; nelle altre si
@@ -49,14 +71,11 @@ const CASTELLO := {"chiave": "castello", "nome": "Il castello", "riga": "Due por
 static var elenco: Array[Dictionary] = [
 	{"chiave": "palestra", "nome": "L’arena", "riga": "Gli spalti e la vasca in mezzo.", "cartella": "res://arene",
 			"apertura": true, "modi": [Modalita.SCONTRO, Modalita.GARA, Modalita.PALLA]},
-	{"chiave": "piana", "nome": "La fiera", "riga": "Sei zone, quasi tutte a terra.", "cartella": "res://arene",
-			"apertura": false, "modi": [Modalita.SCONTRO]},
-	{"chiave": "alta", "nome": "Le terrazze", "riga": "Sei zone su cinque piani.", "cartella": "res://arene",
-			"apertura": false, "modi": [Modalita.SCONTRO]},
 	{"chiave": "paese", "nome": "Il paese", "riga": "Sette posti, dalla cantina ai tetti.", "cartella": "res://arene",
 			"apertura": false, "modi": [Modalita.SCONTRO], "luce": LUCE_PAESE, "case_vuote": true, "campioni": Viewport.MSAA_2X,
 			"giro": {"addosso": 20.0, "duello": 6.0, "tregua": 6.0, "memoria": 5.0, "sfere": 6.0,
 					"pesi": {"TETTI": 110.0, "CANTINA": 85.0, "TORRE": 20.0, "PIAZZA": -60.0, "FIUME": -20.0}}},
+	CASTELLONE,
 	CASTELLO,
 ]
 
@@ -110,6 +129,11 @@ static func vista(chiave: String) -> String:
 	return "%s/%s_vista.json" % [dati(chiave)["cartella"], chiave]
 
 
+## Da dove si vede un corpo (`VistaCorpi`); può mancare.
+static func corpi(chiave: String) -> String:
+	return "%s/%s_corpi.json" % [dati(chiave)["cartella"], chiave]
+
+
 static func pronta(chiave: String) -> bool:
 	return FileAccess.file_exists(pianta(chiave)) and ResourceLoader.exists(rete(chiave))
 
@@ -134,10 +158,15 @@ static func scelta() -> String:
 		_scelta = DI_SERIE
 		_per_modo = {}
 		if cfg.load(file) == OK:
-			_scelta = str(cfg.get_value("mappa", "scelta", DI_SERIE))
+			_scelta = _di_adesso(str(cfg.get_value("mappa", "scelta", DI_SERIE)))
 			for modo in Modalita.NOMI.size():
-				_per_modo[modo] = str(cfg.get_value("mappa", "per_%d" % modo, DI_SERIE))
+				_per_modo[modo] = _di_adesso(str(cfg.get_value("mappa", "per_%d" % modo, DI_SERIE)))
 	return _scelta if pronte().has(_scelta) else DI_SERIE
+
+
+## Il nome di oggi di una mappa salvata: quello che ha preso il suo posto, se lei non c'è più.
+static func _di_adesso(chiave: String) -> String:
+	return AL_POSTO_DI.get(chiave, chiave)
 
 
 static func scegli(chiave: String) -> void:
@@ -179,7 +208,7 @@ static func perche_no(chiave: String) -> String:
 
 # ------------------------------------------------------------------ gli attrezzi
 
-## La mappa chiesta sulla riga di comando di un attrezzo (`-- mappa=piana`): quella di serie se
+## La mappa chiesta sulla riga di comando di un attrezzo (`-- mappa=paese`): quella di serie se
 ## non la chiede nessuno, vuota — e l'attrezzo si ferma — se il nome non esiste o le manca la
 ## pianta. Con un nome sbagliato non si ripiega: si cuocerebbe sopra la rete di un'altra.
 static func da_riga() -> String:

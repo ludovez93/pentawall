@@ -295,10 +295,12 @@ func _draw() -> void:
 	# Il tuo posto, attaccato al bordo destro.
 	p.dx = w - Visiera.LARGO
 	p.scritta("%d°" % posto, 812, 43, 33, Visiera.S_TITOLO, Visiera.BIANCO, Penna.DESTRA, true)
-	p.scritta(sotto, 752, 31, 15, S_SOTTO, Visiera.BIANCO, Penna.DESTRA, true)
+	# In dieci il posto può avere due cifre: i punti e le tacche gli lasciano spazio sempre, così non ballano quando cambia.
+	var fino := minf(752.0, 812.0 - p.larga("10°", 33, Visiera.S_TITOLO) - 12.0) if _in_dieci() else 752.0
+	p.scritta(sotto, fino, 31, 15, S_SOTTO, Visiera.BIANCO, Penna.DESTRA, true)
 	if tacche >= 0:
 		for i in Arena.COLPI_PER_USCIRE:
-			p.tacca(672 + i * 28, 39, 24, 9, i < tacche)
+			p.tacca(fino - 80.0 + i * 28, 39, 24, 9, i < tacche)
 	_pallini(p)
 	p.posa()
 
@@ -319,12 +321,18 @@ func _pausa(p: Penna) -> void:
 		p.rettangolo(x, 24, 6.5, 24, Visiera.BIANCO)
 
 
+## Dove si gioca in dieci o più i posti hanno due cifre.
+static func _in_dieci() -> bool:
+	return Arena.nomi_per(Arena.mappa).size() >= 9
+
+
 func _riga(p: Penna, r: Dictionary, base: float) -> void:
 	var tu := bool(r.get("tu", false))
 	var stile := Visiera.S_FORTE if tu else S_RIGA
 	p.scritta("%d" % int(r["posizione"]), 120, base, 13.5, stile, Visiera.ORO if tu else Visiera.TESTO,
 			Penna.SINISTRA, true)
-	var fin_qui := 134.0 + p.scritta(Esito.nome(String(r["nome"])), 134, base, 13.5, stile, Visiera.BIANCO, Penna.SINISTRA, true)
+	var nomi := 142.0 if _in_dieci() else 134.0
+	var fin_qui := nomi + p.scritta(Esito.nome(String(r["nome"])), nomi, base, 13.5, stile, Visiera.BIANCO, Penna.SINISTRA, true)
 	if bool(r.get("cerca_la_dorata", false)):
 		# Ha tutti i colori: la palla dorata accanto al nome, finché dura.
 		p.tondo(fin_qui + 9.0, base - 4.6, 6.2, Visiera.GOMMA)

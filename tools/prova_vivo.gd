@@ -148,7 +148,7 @@ func _i_sei() -> void:
 		var metri := fposmod(float(corpo.get("_giro")) - prima, 1.0) * Umano._strada_del_giro(Umano.GIRO_AVANTI, 6.2 / k) * k
 		if absf(metri - 6.2 * 0.2) > 0.03:
 			male.append("%s %.2f m" % [chi, metri])
-	_conta("sei concorrenti, sei corpi diversi", corpi.size() == 6, str(corpi.size()))
+	_conta("dieci concorrenti, dieci corpi diversi", corpi.size() == 10, str(corpi.size()))
 	_conta("un file di movimenti e un lanciadardi per tutti", movimenti.size() == 1 and armi.size() == 1,
 			"%d e %d" % [movimenti.size(), armi.size()])
 	_conta("LAMPO è il più alto e NEBBIA la più piccola", alti.values().max() == alti["LAMPO"] and alti.values().min() == alti["NEBBIA"],

@@ -6,7 +6,7 @@ extends SceneTree
 ## disegnano. I dardi sono veri; fermi sono solo gli avversari.
 ##
 ## Uso (vuole la finestra):  godot --path . --resolution 874x402 --fixed-fps 60 -s tools/scatti_colpi.gd
-##           -- mappa=piana cartella=<dove> [solo=uscita]
+##           -- mappa=paese cartella=<dove> [solo=uscita]
 ## Momenti: bocca, bocca_altrui, muro, sponda, colpo, lontano, uscita, uscita_lontano, dietro,
 ## vasca_tonfo, vasca_dardo, preso_io, sei.
 ## Scrive `<cartella>/<momento>-<fotogramma>.png` e `<cartella>/<momento>.txt`.
@@ -332,7 +332,7 @@ func _davanti_a(gruppo: StringName) -> Dictionary:
 
 
 func _mezzo() -> Vector3:
-	return Vector3(3.6, 0, 6.6) if Arena.mappa == "piana" else Vector3.ZERO
+	return Vector3.ZERO
 
 
 ## Un punto della vasca di palline col fondo sgombro e il cielo sopra, che guarda verso il mezzo.

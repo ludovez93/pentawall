@@ -5,7 +5,7 @@ extends SceneTree
 ## accanto alla proposta (`ricerca-grezza/stato-2026-12-25/proposte/<mappa>/viste.json`).
 ##
 ## Uso (vuole la finestra):  godot --path . --resolution 1708x780 --fixed-fps 60 -s tools/scatti_posti.gd
-##           -- mappa=piana viste=<viste.json> [cartella=res://scatti] [solo=grotta]
+##           -- mappa=paese viste=<viste.json> [cartella=res://scatti] [solo=grotta]
 ## Scrive `<cartella>/posto-<mappa>-<posto>.png`.
 
 var _arena: Arena

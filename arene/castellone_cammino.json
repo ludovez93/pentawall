@@ -1,0 +1,14 @@
+{
+  "cotta_il": "2026-12-29",
+  "cotta_per": {
+    "altezza": 1.8,
+    "cella": 0.25,
+    "pendenza_massima": 47.0,
+    "raggio": 0.5,
+    "scalino": 0.4
+  },
+  "impronta": "04a77c04c7d98ee100338a2264405245adf7fa8cbf2911e6971b9326438307b6",
+  "pianta": "res://arene/castellone.json",
+  "poligoni": 2044,
+  "vertici": 2478
+}

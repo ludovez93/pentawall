@@ -122,8 +122,10 @@ const memoria = {
 	scrivi(voce, valore) { try { localStorage.setItem(voce, valore); } catch (e) { /* senza memoria si va lo stesso */ } },
 };
 // La mappa dell'ultima volta: la dice il gioco, cosi' la Home che arriva ha lo stesso riflesso.
-const MAPPE = ['palestra', 'piana', 'alta', 'paese', 'castello'];
-const mappa = MAPPE.includes(memoria.leggi('pw_mappa')) ? memoria.leggi('pw_mappa') : 'palestra';
+const MAPPE = ['palestra', 'paese', 'castellone', 'castello'];
+// Chi aveva scelto LA FIERA o LE TERRAZZE trova il castello grande (`Mappe.AL_POSTO_DI`).
+const salvata = { piana: 'castellone', alta: 'castellone' }[memoria.leggi('pw_mappa')] || memoria.leggi('pw_mappa');
+const mappa = MAPPE.includes(salvata) ? salvata : 'palestra';
 cerca('muro').src = 'stanza_' + mappa + '.webp';
 cerca('guscio').src = 'casco_' + mappa + '.webp';
 cerca('riflesso').src = 'lente_' + mappa + '.webp';
@@ -250,16 +252,90 @@ for (const nome in PACCHETTI) {
 
 const alPosto = (q) => '/pacchetti/' + q.file;
 const deposito = () => (window.caches ? caches.open(DEPOSITO) : Promise.reject(new Error('senza deposito')));
+
+// **Il posto di riserva** (29/12/2026). Il 29/12 sull'iPhone, riaperta la pagina, nel deposito non c'era piu' niente, e nessuno sapeva perche': c'e' un WebKit che dice «messo» e poi non lo
+// ritrova. Quindi si guarda se c'e' davvero; se no il file va nella banca dati del browser, e il motivo alla sonda.
+const riserva = (come, fa) => new Promise((si, no) => {
+	const apre = indexedDB.open(DEPOSITO, 1);
+	apre.onupgradeneeded = () => apre.result.createObjectStore('file');
+	apre.onerror = () => no(apre.error);
+	apre.onsuccess = () => {
+		const db = apre.result, giro = db.transaction('file', come), chiesto = fa(giro.objectStore('file'));
+		giro.oncomplete = () => { db.close(); si(chiesto && chiesto.result); };
+		giro.onerror = giro.onabort = () => { db.close(); no(giro.error); };
+	};
+});
+const inRiserva = () => memoria.leggi('pw_riserva') === '1';
+let dove = '';  // dove sono finiti i file, per la sonda
+async function riponi(q, dati) {
+	const metti = async () => {
+		try {
+			const d = await deposito();
+			await d.put(q.file, new Response(dati, { headers: { 'Content-Type': 'application/octet-stream' } }));
+			if (!(await d.match(q.file))) throw new Error('non si ritrova');
+			dove = 'deposito';
+		} catch (e) {
+			dove = 'riserva:' + (e.message || e.name);
+			await riserva('readwrite', (s) => s.put(dati, q.file));
+			memoria.scrivi('pw_riserva', '1');
+		}
+		q.qui = true;
+	};
+	// Se non c'e' posto, o non risponde, si gioca lo stesso, e la prossima volta si riscarica.
+	await Promise.race([metti().catch((e) => { dove = 'niente:' + (e && (e.message || e.name)); }), new Promise((r) => setTimeout(r, 8000))]);
+}
+async function ripesca(q) {
+	try {
+		const copia = await (await deposito()).match(q.file);
+		if (copia) return new Uint8Array(await copia.arrayBuffer());
+	} catch (e) { /* si guarda nella riserva */ }
+	return inRiserva() ? riserva('readonly', (s) => s.get(q.file)).catch(() => null) : null;
+}
+// Il motore si tiene il file in memoria, e di suo ne farebbe una copia: `dati` pero' dopo non serve piu' a nessuno, e si da' lui.
+function consegna(q, dati) {
+	const P = Uint8Array.prototype, copia = P.slice;
+	P.slice = function (da, a) { return this.buffer === dati.buffer ? this.subarray(da, a) : copia.call(this, da, a); };
+	try { motore.copyToFS(alPosto(q), dati.buffer); } finally { P.slice = copia; }
+	q.messa = true;
+}
+
+// **A che punto e' il montaggio** (29/12/2026). Quando il telefono finisce la memoria la pagina muore senza dire niente. Allora chi apre una mappa a parte lo manda alla sonda passo per passo, con la
+// memoria del motore, e se lo segna sul telefono: se alla riapertura il segno c'e' ancora, la volta prima e' morta li'. Chi chiude la pagina o la mette da parte lo toglie.
+const SONDA = 'https://sonda.92-4-172-126.sslip.io/pentawall';
+let segno = '';
+const manda = (testo) => { new Image().src = SONDA + '?v=' + encodeURIComponent(window.__pw_v || '?') + '&scena=montaggio&' + testo; };
+const tieniIlSegno = () => memoria.scrivi('pw_montaggio', document.hidden ? '' : segno);
+function segna(mappa, punto, altro) {
+	const mb = motore && motore.rtenv && motore.rtenv.HEAPU8 ? Math.round(motore.rtenv.HEAPU8.length / 1048576) : 0;
+	segno = 'mappa=' + mappa + '&punto=' + punto + '&t=' + (performance.now() / 1000).toFixed(1) + '&motore=' + mb + (altro ? '&' + altro : '');
+	tieniIlSegno();
+	manda(segno);
+}
+const prima = memoria.leggi('pw_montaggio');
+if (prima) manda('morta=1&' + prima);
+// Una mappa che e' gia' sul telefono si apre da sola: se la volta prima e' morta montandola, morirebbe a ogni apertura. Allora aspetta che qualcuno tocchi GIOCA.
+const quale = /^mappa=(\w+)&punto=(?!via)/.exec(prima || '');
+if (quale && pacchetti[quale[1]]) pacchetti[quale[1]].morta = true;
+memoria.scrivi('pw_montaggio', '');
+document.addEventListener('visibilitychange', tieniIlSegno);
+window.addEventListener('pagehide', () => memoria.scrivi('pw_montaggio', ''));
+
 // Quanto c'e' ancora da scaricare.
 function conta(p) {
 	p.finiti = 0;
 	p.tutto = p.parti.reduce((a, q) => a + (q.qui || q.messa ? 0 : q.peso), 0);
-	p.come = p.tutto ? 'manca' : 'qui';
+	p.come = p.tutto || p.morta ? 'manca' : 'qui';
 }
 
 // All'apertura: che cosa c'e' gia', e via le versioni di prima.
 async function guardaIlDeposito() {
 	const tutte = Object.values(pacchetti).flatMap((p) => p.parti);
+	if (inRiserva()) try {
+		for (const nome of await riserva('readonly', (s) => s.getAllKeys())) {
+			const sua = tutte.find((q) => q.file === nome);
+			if (sua) sua.qui = true; else await riserva('readwrite', (s) => s.delete(nome));
+		}
+	} catch (e) { /* si guarda nel deposito */ }
 	try {
 		const d = await deposito();
 		for (const r of await d.keys()) {
@@ -274,13 +350,16 @@ if (Object.keys(PACCHETTI).length) guardaIlDeposito();
 async function porta(p) {
 	const giro = ++p.giro, mio = () => p.giro === giro;
 	p.come = p.tutto ? 'arriva' : 'cerca';
+	const nome = Object.keys(pacchetti).find((n) => pacchetti[n] === p), basta = new Promise((r) => setTimeout(r, 500, null));
+	const posto = navigator.storage && navigator.storage.estimate ? await Promise.race([navigator.storage.estimate().catch(() => null), basta]) : null;
+	if (!mio()) return;
+	segna(nome, 'chiesta', 'trovati=' + p.parti.filter((q) => q.qui).length + '/' + p.parti.length + (posto ? '&usati=' + Math.round(posto.usage / 1e6) + '&quota=' + Math.round(posto.quota / 1e6) : ''));
 	try {
 		for (const q of p.parti) {
 			if (q.messa) continue;
 			let dati = null;
 			if (q.qui) {
-				const copia = await (await deposito()).match(q.file);
-				dati = copia ? new Uint8Array(await copia.arrayBuffer()) : null;
+				dati = await ripesca(q);
 				if (!mio()) return;
 				// Il telefono puo' averlo buttato per farsi posto: allora e' da scaricare, e lo si dice prima di farlo.
 				if (!dati || !(await intero(q, dati))) { q.qui = false; if (mio()) conta(p); return; }
@@ -290,25 +369,22 @@ async function porta(p) {
 				if (!mio()) return;
 				p.finiti += q.peso;
 				p.adesso = null;
+				q.dati = null;
+				// Prima al sicuro, poi al motore: se la pagina muore mentre monta, quello che e' arrivato resta.
+				await riponi(q, dati);
 			}
 			if (!mio()) return;
-			motore.copyToFS(alPosto(q), dati.buffer);
-			q.messa = true;
-			q.dati = null;
-			// Nel deposito ci va mentre il gioco va avanti. Se non c'e' posto si gioca lo stesso, e la prossima volta si riscarica.
-			if (!q.qui) {
-				const messo = deposito().then((d) => d.put(q.file, new Response(dati, { headers: { 'Content-Type': 'application/octet-stream' } })))
-					.then(() => { q.qui = true; }, () => {});
-				if (q !== p.parti[p.parti.length - 1]) await messo;
-			}
-			if (!mio()) return;
+			consegna(q, dati);
 		}
 		p.come = 'pronto';
+		segna(nome, 'scaricata', 'dove=' + encodeURIComponent(dove || 'cera'));
 	} catch (errore) {
 		if (!mio()) return;
 		console.warn('la mappa a parte non e\' arrivata: ' + errore);
 		p.perche = errore.message === 'rovinato' || errore.message === 'server' ? errore.message : 'rete';
 		p.come = 'fermo';
+		segno = '';
+		tieniIlSegno();
 	}
 }
 
@@ -354,15 +430,18 @@ async function scarica(p, q, mio) {
 
 // Quello che chiede il gioco. `stato`: «come|MB arrivati|MB da scaricare in tutto|perche' e' fermo».
 window.pwPacchetti = {
+	segna: (nome, punto) => segna(nome, punto),
 	percorso: (nome) => (pacchetti[nome] ? pacchetti[nome].parti.map(alPosto).join('|') : ''),
 	stato: (nome) => { const p = pacchetti[nome]; return [p.come, ((p.finiti + (p.adesso ? p.adesso.fatti : 0)) / 1e6).toFixed(2), (p.tutto / 1e6).toFixed(2), p.perche].join('|'); },
-	prendi: (nome) => { const p = pacchetti[nome]; if (p.come === 'manca' || p.come === 'qui' || p.come === 'fermo') { p.perche = ''; porta(p); } },
+	prendi: (nome) => { const p = pacchetti[nome]; if (p.come === 'manca' || p.come === 'qui' || p.come === 'fermo') { p.perche = ''; p.morta = false; porta(p); } },
 	lascia: (nome) => {
 		const p = pacchetti[nome];
 		if (p.come !== 'arriva' && p.come !== 'fermo') return;
 		p.giro++;
 		if (p.stop) p.stop.abort();
 		if (p.adesso) { p.adesso.dati = null; p.adesso.fatti = 0; p.adesso = null; }
+		segno = '';
+		tieniIlSegno();
 		conta(p);
 	},
 };
@@ -394,8 +473,90 @@ window.pwPacchetti = {
 			lega.call(this, dove, f === scorta && montata ? null : f);
 			if (f === scorta) montata = true;
 		};
-		P.blitFramebuffer = function (...a) { if (legge === scorta && scrive === null) return; copia.apply(this, a); };
+		// **Una scena a piu' campioni non si puo' copiare nello schermo in un colpo**: WebGL vuole lo stesso formato di qua e di la', e quello di Godot e' un altro (errore 502, e sotto
+		// l'interfaccia resta l'immagine di prima). Le altre mappe hanno un passaggio in mezzo, per il bagliore o per la nitidezza; il castello grande no. Qui i campioni si chiudono
+		// in una cornice nostra, dello stesso formato, e da li' vanno sullo schermo. Quella copia in piu' si paga: allora, fatta la prima, i campioni si rifanno nel formato dello
+		// schermo, e dal fotogramma dopo ci vanno dritti. Se il browser non vuole nemmeno cosi' si resta alla cornice. `?dritta=0` resta sempre alla cornice, per i confronti.
+		const campioni = new WeakMap();
+		const forme = ['RGB8', 'RGBA8']; // com'e' fatto lo schermo non lo dice nessuno: si provano
+		let sosta = null, dritta = /[?&]dritta=0/.test(window.location.search) ? false : null;
+		const quanti = (g, f) => {
+			if (!campioni.has(f)) {
+				const prima = g.getParameter(g.RENDERBUFFER_BINDING), r = g.getFramebufferAttachmentParameter(g.READ_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+				let q = { n: 0, formato: 0, r: null, rifatti: false };
+				if (r instanceof WebGLRenderbuffer) {
+					g.bindRenderbuffer(g.RENDERBUFFER, r);
+					q = { n: g.getRenderbufferParameter(g.RENDERBUFFER, g.RENDERBUFFER_SAMPLES), formato: g.getRenderbufferParameter(g.RENDERBUFFER, g.RENDERBUFFER_INTERNAL_FORMAT), r, rifatti: false };
+					g.bindRenderbuffer(g.RENDERBUFFER, prima);
+				}
+				campioni.set(f, q);
+			}
+			return campioni.get(f);
+		};
+		P.blitFramebuffer = function (...a) {
+			if (legge === scorta && scrive === null) return;
+			const schermo = scrive === scorta && montata, q = schermo && legge && legge !== scorta ? quanti(this, legge) : campioni.get(legge);
+			if (!q || !q.n || (!schermo && !q.rifatti)) { copia.apply(this, a); return; }
+			if (schermo && q.rifatti && dritta !== false && a[0] === a[4] && a[1] === a[5] && a[2] === a[6] && a[3] === a[7]) {
+				if (dritta === null) while (this.getError());
+				copia.apply(this, a);
+				if (dritta === null && !this.getError()) dritta = true; // le prime volte si chiede; poi non piu', che fermerebbe la scheda
+				if (dritta) {
+					// La cornice nostra e' servita al primo fotogramma: tenerla sono altri 12 MB sullo schermo del telefono.
+					if (sosta) { this.deleteFramebuffer(sosta.f); this.deleteRenderbuffer(sosta.r); sosta = null; }
+					return;
+				}
+				forme.shift();
+				q.rifatti = false;
+				if (!forme.length) dritta = false;
+			}
+			const largo = Math.max(a[0], a[2]), alto = Math.max(a[1], a[3]);
+			if (!sosta || sosta.largo !== largo || sosta.alto !== alto || sosta.formato !== q.formato) {
+				if (sosta) { this.deleteFramebuffer(sosta.f); this.deleteRenderbuffer(sosta.r); }
+				const prima = this.getParameter(this.RENDERBUFFER_BINDING);
+				sosta = { f: crea.call(this), r: this.createRenderbuffer(), largo, alto, formato: q.formato };
+				this.bindRenderbuffer(this.RENDERBUFFER, sosta.r);
+				this.renderbufferStorage(this.RENDERBUFFER, q.formato, largo, alto);
+				lega.call(this, this.DRAW_FRAMEBUFFER, sosta.f);
+				this.framebufferRenderbuffer(this.DRAW_FRAMEBUFFER, this.COLOR_ATTACHMENT0, this.RENDERBUFFER, sosta.r);
+				this.bindRenderbuffer(this.RENDERBUFFER, prima);
+			}
+			lega.call(this, this.DRAW_FRAMEBUFFER, sosta.f);
+			copia.call(this, a[0], a[1], a[2], a[3], a[0], a[1], a[2], a[3], this.COLOR_BUFFER_BIT, this.NEAREST);
+			lega.call(this, this.READ_FRAMEBUFFER, sosta.f);
+			lega.call(this, this.DRAW_FRAMEBUFFER, schermo ? null : scrive);
+			copia.call(this, ...a.slice(0, 8), this.COLOR_BUFFER_BIT, a[9]);
+			// Niente `invalidateFramebuffer`: sul Safari di oggi (27.3) una cornice dichiarata buttata si riempie di zeri dal processore a ogni fotogramma, fino a 33 millesimi (WebKit, bug 328158).
+			lega.call(this, this.READ_FRAMEBUFFER, legge);
+			if (schermo && dritta !== false && !q.rifatti && a[0] === 0 && a[1] === 0) {
+				const prima = this.getParameter(this.RENDERBUFFER_BINDING);
+				this.bindRenderbuffer(this.RENDERBUFFER, q.r);
+				this.renderbufferStorageMultisample(this.RENDERBUFFER, q.n, this[forme[0]], this.getRenderbufferParameter(this.RENDERBUFFER, this.RENDERBUFFER_WIDTH), this.getRenderbufferParameter(this.RENDERBUFFER, this.RENDERBUFFER_HEIGHT));
+				this.bindRenderbuffer(this.RENDERBUFFER, prima);
+				q.formato = this[forme[0]]; q.rifatti = true;
+			}
+		};
 		window.__pw_schermo = true;
+	}
+	// **Il valore piatto di un triangolo si prende dal primo vertice, non dall'ultimo** (tappa 24, 29/12/2026). WebGL vuole l'ultimo, ma le schede ragionano col primo: per ogni forma
+	// che ha un valore «flat» (qui il numero della materia, uguale sui tre vertici) su Windows ogni triangolo passava da un programma in più, e su Safari gli indici si riscrivono. L'immagine è
+	// la stessa; sul banco il castello costa circa un decimo in meno. `?primo=0` torna al modo di serie, per i confronti.
+	if (typeof WebGL2RenderingContext !== 'undefined' && !/[?&]primo=0/.test(window.location.search)) {
+		const apri = HTMLCanvasElement.prototype.getContext;
+		HTMLCanvasElement.prototype.getContext = function (tipo, come) {
+			const g = apri.call(this, tipo, come), quale = tipo === 'webgl2' && this.id === 'canvas' && g && g.getExtension('WEBGL_provoking_vertex');
+			if (quale) quale.provokingVertexWEBGL(quale.FIRST_VERTEX_CONVENTION_WEBGL);
+			return g;
+		};
+	}
+	// **Il castello grande non fa il giro dei colori** (tappa 24): alla fine di ogni shader Godot fa lineare il colore che gli diamo e poi lo rimette com'era, con tre potenze a punto. Solo negli shader del castello
+	// rifatto (si riconoscono da `m_vivi`) quel giro si toglie, e la loro curva tiene già conto dei neri che cambiava. `?giro=1` lo rimette.
+	if (typeof WebGL2RenderingContext !== 'undefined' && !/[?&]giro=1/.test(window.location.search)) {
+		const P = WebGL2RenderingContext.prototype, scrivi = P.shaderSource, A = 'albedo = srgb_to_linear(albedo);', B = 'frag_color.rgb = linear_to_srgb(frag_color.rgb);', C = /(ANDATA_E_RITORNO\s*=\s*)1\.0/;
+		P.shaderSource = function (quale, testo) {
+			if (testo.includes('m_vivi') && testo.includes(A) && testo.includes(B) && C.test(testo)) testo = testo.replace(A, '').replace(B, '').replace(C, '$10.0');
+			scrivi.call(this, quale, testo);
+		};
 	}
 	// **Gli sprechi di ogni fotogramma** (tappa 23, E8, 27/12/2026), letti nel sorgente di Safari (ANGLE su Metal) e contati con `traccia.js`:
 	// - la profondita' di ogni cornice si conserva in memoria, e si rilegge, anche se dopo non la guarda nessuno: qui si dichiara buttata;
@@ -428,6 +589,17 @@ window.pwPacchetti = {
 		P.blitFramebuffer = function (...a) {
 			if (legge === scorta && scrive === null) { aperte.clear(); if (S.acceso) { S.saltate++; return; } }
 			copia.apply(this, a);
+		};
+	}
+	// **Un blocco di fotografie si prenota, non si riempie** (tappa 24, 29/12/2026). Godot chiede ogni livello del blocco mandando «niente», ma nella pagina quel niente diventano i primi byte della memoria
+	// del motore, tanti quanti ne tiene il blocco: 47 MB in un colpo solo per il castello grande, che Safari copia da un processo all'altro per buttarli. Con `texStorage3D` si chiede solo il posto.
+	if (typeof WebGL2RenderingContext !== 'undefined') {
+		const P = WebGL2RenderingContext.prototype, chiede = P.compressedTexImage3D;
+		P.compressedTexImage3D = function (...a) {
+			const [dove, livello, formato, largo, alto, strati, , , da] = a;
+			if (da !== 0 || a.length < 10) { chiede.apply(this, a); return; }
+			// Quanti livelli ha lo dice il filtro, che Godot mette prima: senza livelli e' NEAREST.
+			if (livello === 0) this.texStorage3D(dove, this.getTexParameter(dove, this.TEXTURE_MIN_FILTER) === this.NEAREST ? 1 : 1 + Math.floor(Math.log2(Math.max(largo, alto))), formato, largo, alto, strati);
 		};
 	}
 	if ('serviceWorker' in navigator && CONFIG.serviceWorker) {

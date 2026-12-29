@@ -14,8 +14,15 @@ const CELLA := 3.0
 const SCARTO := 0.5         ## metri: ogni quanto si rifà il conto, e il margine delle celle
 ## A quanti metri si finisce di scivolare: gli stessi numeri sono in `prato.gdshader` e in `castello.gdshader`. La paglia resta com'è.
 const FINE := {"erba": 10.0, "sassi": 10.0}
+## Nel castello grande (`rado`): fin dove sono interi, e fin dove ci sono. Prima di sparire si ritirano piano nella terra (lo fanno gli shader: `prato24`,
+## e `castello` con `SASSI_VICINI`), quindi non c'è un punto in cui compaiono. Ciottoli e paglia hanno solo la forma intera.
+const FINE_RADO := {"erba": 6.0, "sassi": 7.0, "paglia": 12.0}
+const OLTRE_RADO := {"erba": 20.0, "sassi": 7.0, "paglia": 12.0}
 const GRANDE := 0.5         ## metri: quanto sporge al massimo un ciuffo da dove è piantato
 const PIU_LARGO := 1.45     ## la base del filo semplice: così copre quanto quello intero
+## **Il castello grande** (tappa 24): oltre i dieci metri resta un filo sì e uno no, più largo; quelli che mancano si sono già stretti fino a sparire
+## prima del cambio. E del ciottolo lontano non si disegna la pancia.
+static var rado := false
 const _TRE := Mesh.ARRAY_CUSTOM_RGB_FLOAT
 ## Come sono scritti i due canali di chi scivola: serve anche a chi rifà una di queste forme (`Schegge`).
 const FORMATO := _TRE << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | _TRE << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
@@ -26,6 +33,7 @@ class Quadro:
 	var vicino: MultiMeshInstance3D
 	var lontano: MultiMeshInstance3D
 	var fine := 0.0
+	var oltre := INF                       ## più in là non c'è niente (`rado`)
 	var tutto := 0                         ## i numeri del suo blocco, che resta sempre della stessa misura
 	var centro := Vector3.ZERO
 	var mezza := Vector3.ZERO
@@ -71,15 +79,17 @@ func prepara(sparse: Array[Dictionary], vicini: Array[MultiMeshInstance3D], due_
 	for i in vicini.size():
 		var tipo: String = sparse[i]["tipo"]
 		lontani.append(null)
-		if not FINE.has(tipo):
+		if not (FINE_RADO if rado else FINE).has(tipo):
 			continue
 		var q := Quadro.new()
 		q.vicino = vicini[i]
-		q.fine = float(FINE[tipo]) + SCARTO
+		q.fine = float((FINE_RADO if rado else FINE)[tipo]) + SCARTO
+		if rado:
+			q.oltre = float(OLTRE_RADO[tipo]) + SCARTO
 		var scatola := q.vicino.multimesh.get_aabb()
 		_a_celle(q, sparse[i]["dati"], int(sparse[i]["pochi"]))
 		q.lontano = MultiMeshInstance3D.new()
-		q.lontano.multimesh = tante(due_forme[sparse[i]["seme"]][1], sparse[i]["dati"])
+		q.lontano.multimesh = tante((due_forme[sparse[i]["seme"]] as Array)[mini(1, (due_forme[sparse[i]["seme"]] as Array).size() - 1)], sparse[i]["dati"])
 		q.lontano.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		q.lontano.material_override = q.vicino.material_override
 		# La scatola è quella del gruppo intero, scritta a mano: se no il motore la riconta a ogni cambio, e la distanza del gruppo si sposta. Chi è
@@ -142,7 +152,10 @@ func _a_celle(q: Quadro, dati: PackedFloat32Array, pochi: int) -> void:
 func quantita(tutta: bool) -> void:
 	_tutta = tutta
 	for q in _quadri:
-		if q.vicino.visibility_range_end > 0.0:
+		if q.oltre < INF:
+			q.vicino.visibility_range_end = 0.0
+			q.lontano.visibility_range_end = 0.0
+		elif q.vicino.visibility_range_end > 0.0:
 			q.lontano.visibility_range_end = q.vicino.visibility_range_end
 			q.vicino.visibility_range_end = 0.0
 	_rifai()
@@ -175,14 +188,17 @@ func aggiorna(occhio: Vector3) -> void:
 	_qui = occhio
 	for q in _quadri:
 		# Quasi tutti i gruppi stanno lontani, e ci restano: non si guarda cella per cella.
-		var addosso := q.distanza_da_tutto(occhio) < q.fine
-		if not addosso and not q.stato.is_empty() and not q.stato.has(1):
+		var addosso := q.distanza_da_tutto(occhio) < (q.fine if q.oltre == INF else q.oltre)
+		if not addosso and not q.stato.is_empty() and not q.stato.has(1) and (q.oltre == INF or not q.stato.has(0)):
 			continue
 		var stato := PackedByteArray()
 		stato.resize(q.dati.size())
+		if q.oltre < INF:
+			stato.fill(2)
 		if addosso:
 			for k in stato.size():
-				stato[k] = int(q.distanza(occhio, k) < q.fine)
+				var d := q.distanza(occhio, k)
+				stato[k] = 1 if d < q.fine else (0 if d < q.oltre else 2)
 		if stato != q.stato:
 			q.stato = stato
 			_metti(q.vicino, q, 1)
@@ -196,10 +212,10 @@ func _metti(n: MultiMeshInstance3D, q: Quadro, quali: int) -> void:
 			queste.append_array(q.dati[k] if _tutta else q.dati[k].slice(0, q.poche[k]))
 	n.visible = not queste.is_empty()
 	if n.visible:
-		if quali == 1:
-			var scatola := AABB(q.centri[q.stato.find(1)], Vector3.ZERO)
+		if quali == 1 or q.oltre < INF:
+			var scatola := AABB(q.centri[q.stato.find(quali)], Vector3.ZERO)
 			for k in q.stato.size():
-				if q.stato[k] == 1:
+				if q.stato[k] == quali:
 					scatola = scatola.merge(AABB(q.centri[k] - q.mezze[k], q.mezze[k] * 2.0))
 			n.custom_aabb = scatola.grow(GRANDE)
 		var quante := queste.size() / 20
@@ -230,7 +246,9 @@ static func _ciuffo(seme: Mesh) -> Array[Mesh]:
 		var o := 7 * f
 		var mezzo := (v[o] + v[o + 1]) * 0.5
 		var punta := v[o + 6]
-		var base := [mezzo + (v[o] - mezzo) * PIU_LARGO, mezzo + (v[o + 1] - mezzo) * PIU_LARGO]
+		var resta := not rado or f % 2 == 0
+		var largo := (PIU_LARGO * 1.6 if rado else PIU_LARGO) if resta else 0.0
+		var base := [mezzo + (v[o] - mezzo) * largo, mezzo + (v[o + 1] - mezzo) * largo]
 		for k in 7:
 			var su := t[o + k].x
 			var dove: Vector3 = (base[k % 2] as Vector3).lerp(punta, su) - v[o + k]
@@ -238,6 +256,8 @@ static func _ciuffo(seme: Mesh) -> Array[Mesh]:
 			sposta.append_array([dove.x, dove.y, dove.z])
 			punte.append(Vector2(punta.x, punta.z))
 			tinge.append_array([di.r - c[o + k].r, di.g - c[o + k].g, di.b - c[o + k].b])
+		if not resta:
+			continue
 		for k: int in [0, 1, 6]:
 			bv.append(base[k] if k < 2 else punta)
 			bn.append(a[Mesh.ARRAY_NORMAL][o + k])
@@ -291,6 +311,8 @@ static func _sasso(seme: Mesh) -> Array[Mesh]:
 		# Dei quattro triangoli in cui ne era diviso uno, quello di mezzo ha tre punti a metà: da lui si risale ai tre angoli.
 		var m := [ix[3 * k], ix[3 * k + 1], ix[3 * k + 2]]
 		if not (fra.has(m[0]) and fra.has(m[1]) and fra.has(m[2])):
+			continue
+		if rado and n[m[0]].y + n[m[1]].y + n[m[2]].y < -0.4:
 			continue
 		for j in 3:
 			var uno: Array = fra[m[j]]

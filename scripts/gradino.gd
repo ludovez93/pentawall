@@ -30,6 +30,16 @@ const AVANTI := 0.3
 const VISTA := 4.8
 
 
+## **Appesi a uno spigolo** (tappa 24, 29/12/2026). Chi scivola lungo un muro e arriva col centro giusto sul suo spigolo tocca
+## insieme il muro e il pavimento, e il motore gli racconta solo il pavimento: lo fa scivolare sei volte su quello, e il corpo non
+## si muove più, con la spinta al massimo. Succedeva in ogni mappa (nel PAESE a 226 spigoli su 624, `tools/prova_gradini.gd`), a chi gioca e agli
+## avversari, che restavano lì anche dieci secondi. Un pavimento in piano non può fermare chi va in orizzontale: se lo fa, il corpo si
+## alza di due millimetri, il pavimento non lo tocca più e il motore vede il muro.
+##
+## **Acceso solo nel castello grande** (`spigoli` in `Mappe`): nelle altre mappe si muove tutto come prima, finché Ludovico non dice sì (`PROBLEMI.md`).
+const PELO := 0.002
+static var spigoli := false
+
 ## Da chiamare subito prima di `move_and_slide()`, con la velocità già decisa.
 ## Torna quanto è salito il corpo, zero se niente: serve a chi ammorbidisce la vista.
 static func sali(corpo: CharacterBody3D, delta: float) -> float:
@@ -38,6 +48,9 @@ static func sali(corpo: CharacterBody3D, delta: float) -> float:
 	var passo := Vector3(corpo.velocity.x, 0.0, corpo.velocity.z) * delta
 	if passo.length_squared() < 0.000001:
 		return 0.0
+	var urto := KinematicCollision3D.new()
+	if spigoli and corpo.test_move(corpo.global_transform, passo, urto) and urto.get_normal().y > 0.999 and urto.get_travel().length() < passo.length() * 0.1:
+		corpo.global_position.y += PELO
 	var salita := quanto_sale(corpo, corpo.global_transform, passo)
 	corpo.global_position.y += salita
 	return salita

@@ -106,6 +106,8 @@ func _a_occasione() -> void:
 	_tu.punta(0.0, 80.0)
 	await _secondi(1.0)
 	_conta("quando non serve niente non si dice niente", _comandi.testo_del_consiglio() == "", _comandi.testo_del_consiglio())
+	while _tu.immune(): # al VIA è protetto (29/12/2026)
+		await process_frame
 	_tu.call("incassa", 0, _arena.avversari()[0])
 	await _secondi(0.4)
 	_conta("al primo colpo preso: «Schiva i dardi»", _comandi.testo_del_consiglio() == "Schiva i dardi", _comandi.testo_del_consiglio())

@@ -26,6 +26,8 @@ var _bottone_regola: BottoneVisiera
 var _mappa := ""
 ## Due parole accanto al nome della mappa: quanto c'è da scaricare, o a che punto è (`Pacchetto.parola`).
 var _nota := ""
+## Fin dove può arrivare, a destra: poi c'è «Cambia».
+const FIN_QUI := 730.0
 
 
 func _init() -> void:
@@ -110,9 +112,12 @@ func _disegna(p: Penna) -> void:
 	if _mappa != "":
 		var dati := Mappe.dati(_mappa)
 		p.scritta(String(dati["nome"]), X, 199, 20, Visiera.S_NOME)
-		if _nota != "":
-			p.scritta(_nota, X + p.larga(String(dati["nome"]), 20, Visiera.S_NOME) + 12.0, 199, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO)
-		p.scritta(String(dati.get("riga", "")), X, 216, 13.5, Visiera.S_DESCRIZIONE, Visiera.SPENTA)
+		# Accanto a un nome lungo la nota finirebbe sotto «Cambia»: allora prende il posto della riga.
+		var qui := X + p.larga(String(dati["nome"]), 20, Visiera.S_NOME) + 12.0
+		var sotto := _nota != "" and qui + p.larga(_nota, 13.5, Visiera.S_DESCRIZIONE) > FIN_QUI
+		if _nota != "" and not sotto:
+			p.scritta(_nota, qui, 199, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO)
+		p.scritta(_nota if sotto else String(dati.get("riga", "")), X, 216, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO if sotto else Visiera.SPENTA)
 	var tinta := _bottone_mappa.tinta()
 	if _bottone_mappa.visible:
 		p.scritta("Cambia", 794, 204.5, 13.5, Visiera.S_PICCOLA, tinta, Penna.DESTRA)

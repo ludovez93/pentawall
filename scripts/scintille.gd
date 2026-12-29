@@ -32,7 +32,7 @@ const GOMMA := Vector2i(0, 3)
 const PALLINE := Vector2i(4, 5)
 const GOMMA_E_PALLINE := Vector2i(0, 5)
 const SBUFFI := Vector2i(6, 7)
-const SCOPPI := {"TU": 8, "BRACE": 9, "QUARZO": 10, "LAMPO": 11, "NEBBIA": 12, "TORO": 13}
+const SCOPPI := {"TU": 8, "BRACE": 9, "QUARZO": 10, "LAMPO": 11, "NEBBIA": 12, "TORO": 13, "CORVO": 13, "GELO": 8, "DUNA": 11, "MOSTO": 12}
 const SCOPPIO_DEL_DARDO := 14
 const SCOPPIO_DI_SPONDA := 15
 
@@ -459,7 +459,8 @@ var _da_spegnere := 0
 
 
 func _prepara_i_caduti() -> void:
-	for nome: String in Corpo.PERSONAGGI:
+	# Uno a testa per chi è in campo: due che cadono insieme non si tolgono il corpo a vicenda.
+	for nome: String in ["TU"] + Arena.nomi_per(Arena.mappa):
 		var caduto := Caduto.crea(nome)
 		add_child(caduto)
 		caduto.finito.connect(func(dove: Vector3) -> void: _scoppia_chi_e_fuori(nome, dove))

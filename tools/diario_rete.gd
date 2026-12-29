@@ -11,7 +11,7 @@ extends SceneTree
 ##   una lettera: il pezzo di rete a cui quel posto appartiene. Stessa lettera,
 ##   stesso pezzo — e fra lettere diverse non si passa a piedi.
 ##
-## Uso:  godot --path . -s tools/diario_rete.gd [-- mappa=piana]
+## Uso:  godot --path . -s tools/diario_rete.gd [-- mappa=paese]
 
 const PASSO := 2.0
 const VICINO := 1.4

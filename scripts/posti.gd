@@ -2,7 +2,7 @@ class_name Posti
 extends RefCounted
 
 ## **Il costruttore delle mappe a posti** (tappa 17, blocco B, 25/12/2026): da una pianta con
-## i `posti` (`arene/piana.json`, `arene/alta.json`) fa i solidi e, sopra, un vestito grezzo.
+## i `posti` (`arene/paese.json`, `arene/castello.json`, `arene/castellone.json`) fa i solidi e, sopra, un vestito grezzo.
 ## La palestra non passa di qui: ha il suo cantiere in `Arena._costruisci` e `Giocattolo`.
 ##
 ## **Quello che si vede nasce dagli stessi numeri di quello che ferma**: per ogni voce della

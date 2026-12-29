@@ -293,14 +293,14 @@ func _process(delta: float) -> void:
 	_aggiorna_linea()
 	if _corpo != null:
 		_corpo.aggiorna(velocity, is_on_floor(), _pendenza, delta)
-		_corpo.lampeggia(_immunita > 0.0 and fmod(_immunita, 0.16) > 0.08)
+		_mostra_la_protezione()
 		_piega_il_corpo()
 		if _anello_a_terra != null:
 			_anello_a_terra.visible = _corpo.si_vede()
 			# Sulle scale e in salita l'anello si stende sulla pendenza: piatto, tagliava le gambe a mezz'aria.
 			var su := (global_transform.basis.inverse() * get_floor_normal()).normalized() if is_on_floor() else Vector3.UP
 			_su_dell_anello = _su_dell_anello.lerp(su, 1.0 - exp(-delta * 12.0)).normalized()
-			_anello_a_terra.basis = Basis(Quaternion(Vector3.UP, _su_dell_anello)) * Basis.from_scale(Vector3(1.0, 0.12, 1.0))
+			_anello_a_terra.basis = Basis(Quaternion(Vector3.UP, _su_dell_anello)) * Basis.from_scale(Vector3(_largo_anello, 0.12, _largo_anello))
 			_anello_a_terra.position.y = 0.035 + _corpo.sotto_il_piano() * 0.35
 
 
@@ -339,6 +339,11 @@ func aggiorna_colore() -> void:
 	_linea.imposta_colore(Proiettile.colore_riservato)
 
 
+## **Fino al VIA si sta fermi** (Ludovico, 29/12/2026: «al via il personaggio si muove prima che parte il tempo»): si gira la visuale e basta. La leva già premuta
+## vale dall'istante del VIA. Lo accende e lo spegne l'arena.
+var alla_partenza := false
+
+
 func in_prima_persona() -> bool:
 	return _in_prima
 
@@ -355,7 +360,7 @@ func previsione() -> Array:
 ## Il colpo. Due righe, ed è tutto il sistema di mira del gioco:
 ## dove guardo (camera) → da dove parte (canna) → in che verso va.
 func spara() -> bool:
-	if _ricarica > 0.0:
+	if _ricarica > 0.0 or alla_partenza:
 		return false
 	_ricarica = CADENZA
 	var tiro := _soluzione_di_tiro()
@@ -381,7 +386,7 @@ func spara() -> bool:
 
 
 func salta() -> void:
-	if is_on_floor():
+	if is_on_floor() and not alla_partenza:
 		velocity.y = SPINTA_SALTO
 		Suoni.salto()
 		saltato.emit()
@@ -391,7 +396,7 @@ func salta() -> void:
 ## sta fermo e vede arrivare un dardo vuole togliersi, non andargli incontro. Vale anche in
 ## aria, senza il balzetto. Falso se è ancora in ricarica.
 func schiva() -> bool:
-	if _ricarica_schivata > 0.0:
+	if _ricarica_schivata > 0.0 or alla_partenza:
 		return false
 	var richiesta := _direzione_richiesta()
 	var verso := global_transform.basis.x * richiesta.x + global_transform.basis.z * richiesta.y
@@ -483,7 +488,7 @@ func in_festa(accesa: bool) -> void:
 		_arma.visible = false
 		_linea.nascondi()
 		if _corpo != null:
-			_corpo.lampeggia(false)
+			_corpo.al_riparo(0.0)
 			_corpo.rotation = Vector3.ZERO
 		if comandi != null and comandi.has_method("ricarica"):
 			comandi.call("ricarica", 0.0)
@@ -504,6 +509,7 @@ func incassa(muri: int, da: Object = null) -> bool:
 	if _immunita > 0.0:
 		return false
 	_immunita = IMMUNITA
+	_protetto_per = 0.0
 	if _corpo != null:
 		_corpo.colpito(da)
 	var valgono := Balistica.punti_del_colpo(muri)
@@ -546,10 +552,40 @@ func immune() -> bool:
 	return _immunita > 0.0
 
 
-## Chi è appena rinato non si può colpire per qualche secondo, e lampeggia come
-## dopo un colpo (tappa 11, blocco A: `Arena.PROTEZIONE`).
+## Chi è appena rinato non si può colpire per qualche secondo (tappa 11, blocco A), e i dardi gli rimbalzano addosso: `Arena.PROTEZIONE_TUA`.
 func proteggi(secondi: float) -> void:
-	_immunita = maxf(_immunita, secondi)
+	if secondi > _immunita:
+		_immunita = secondi
+		_protetto_per = secondi
+
+
+## Quanto dura la protezione in corso; zero se è solo la pace dopo un colpo.
+var _protetto_per := 0.0
+var _largo_anello := 1.0
+## Quanto si allarga l'anello a terra appena protetti: si stringe col tempo che resta, e quando torna com'era è finita.
+const ANELLO_PROTETTO := 0.7
+## Pulsazioni al secondo, piano; nell'ultimo pezzo in fretta.
+const PULSA := 1.4
+const PULSA_ALLA_FINE := 5.0
+const FINE_PROTEZIONE := 0.6
+
+
+func rimanda_i_dardi() -> bool:
+	return _immunita > 0.0 and _protetto_per > 0.0 and visible
+
+
+## **La protezione si vede e si capisce quando finisce** (Ludovico, 29/12/2026: «quando ricompaio dovrei avere due o tre secondi di invulnerabilità»). Il corpo
+## si schiarisce e torna, piano, e in fretta nell'ultimo mezzo secondo; l'anello a terra parte largo e si stringe. Prima il corpo spariva e ricompariva dodici
+## volte al secondo, e chi gioca si perdeva di vista proprio quando doveva scappare. È un numero nello shader che c'è già: non si compila niente.
+func _mostra_la_protezione() -> void:
+	if _immunita <= 0.0:
+		_protetto_per = 0.0
+	var quanto := 0.0
+	if _immunita > 0.0 and _protetto_per < 10.0:        # gli attrezzi delle foto proteggono per mille secondi
+		var passo := PULSA * _immunita if _immunita > FINE_PROTEZIONE else PULSA * FINE_PROTEZIONE - PULSA_ALLA_FINE * (FINE_PROTEZIONE - _immunita)
+		quanto = (0.35 + 0.65 * (0.5 + 0.5 * cos(TAU * passo))) * minf(_immunita / 0.1, 1.0)
+	_corpo.al_riparo(quanto)
+	_largo_anello = 1.0 + (ANELLO_PROTETTO * clampf(_immunita / _protetto_per, 0.0, 1.0) if _protetto_per > 0.0 and _protetto_per < 10.0 else 0.0)
 
 
 ## Tutto ciò che si può colpire sa incassare, e risponde se il colpo è valso
@@ -609,6 +645,8 @@ func _leggi_comandi(delta: float) -> void:
 
 func _direzione_richiesta() -> Vector2:
 	var richiesta := Vector2.ZERO
+	if alla_partenza:
+		return richiesta
 	if comandi != null and comandi.has_method("movimento"):
 		richiesta = comandi.call("movimento")
 	if richiesta.length_squared() < 0.01:

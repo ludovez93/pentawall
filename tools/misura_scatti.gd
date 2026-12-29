@@ -17,7 +17,7 @@ extends SceneTree
 ##       godot --path . -s tools/misura_scatti.gd
 ##       godot --path . -s tools/misura_scatti.gd -- senza-fuoco
 ##       godot --path . -s tools/misura_scatti.gd -- arena partita
-##       godot --path . -s tools/misura_scatti.gd -- arena partita insieme [mappa=piana]
+##       godot --path . -s tools/misura_scatti.gd -- arena partita insieme [mappa=paese]
 ##
 ## Con `partita` entrano in campo i cinque avversari della tappa 6: è il caso
 ## vero, e va misurato **insieme** a quello senza, o non si sa di chi è il costo.
@@ -153,8 +153,8 @@ func _lavora() -> void:
 
 ## I sei in fila davanti alla camera, tutti interi tranne chi sta per uscire, e una salva sola.
 func _tutti_insieme(arena: Node, tu: Giocatore) -> void:
-	var dove := Vector3(-40.0, 0.05, 6.0) if Arena.mappa == "piana" else Vector3(-18.0, 0.05, 0.0)
-	var a := deg_to_rad(255.0 if Arena.mappa == "piana" else 270.0)
+	var dove := Vector3(-18.0, 0.05, 0.0)
+	var a := deg_to_rad(270.0)
 	var avanti := Vector3(-sin(a), 0, -cos(a))
 	var destra := Vector3(cos(a), 0, -sin(a))
 	tu.global_position = dove

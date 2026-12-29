@@ -3,8 +3,11 @@ extends SceneTree
 ## **Cuoce la tabella di vista di una mappa** (`Vista`, tappa 17, blocco B): per ogni cella di
 ## spazio in cui può stare la camera, quali gruppi di pezzi si vedono.
 ##
-## Uso:  godot --headless --path . -s tools/cuoci_vista.gd -- mappa=piana [insieme=4]
+## Uso:  godot --headless --path . -s tools/cuoci_vista.gd -- mappa=paese [insieme=4]
 ## Una mappa grande sono ventimila occhi, sette minuti: `insieme=4` li divide fra quattro Godot.
+##
+## Una mappa con più di sessantadue gruppi si cuoce a parti (`Vista` le regge): `gruppi=0/2` e poi `gruppi=1/2`, ognuna nel suo file
+## (`..._vista.json.0`, `.1`), che si uniscono in `{"parti": [...]}`.
 ##
 ## Si cuoce **dopo la rete di cammino** (`tools/cuoci_percorsi.gd`), quando cambia la pianta e
 ## quando cambia quello che si disegna (`Posti`): la tabella porta
@@ -53,6 +56,10 @@ const A_CASO := 8000
 const PAVIMENTI := 1 << 10
 const NIENTE := -1
 const PARTE := "user://vista_parte_%d.bin"
+
+## Quale parte dei gruppi si cuoce, e di quante.
+var _parte_dei_gruppi := 0
+var _quante_parti := 1
 
 var _spazio: PhysicsDirectSpaceState3D
 var _gruppi: Array[String] = []
@@ -106,12 +113,16 @@ func _lavora() -> void:
 			insieme = maxi(1, int(a.trim_prefix("insieme=")))
 		elif a.begins_with("parte="):
 			quale = int(a.trim_prefix("parte="))
+		elif a.begins_with("gruppi="):
+			_parte_dei_gruppi = int(a.trim_prefix("gruppi=").get_slice("/", 0))
+			_quante_parti = maxi(1, int(a.get_slice("/", 1)))
 	var aiutanti := PackedInt32Array()
 	if quale == 0:
 		for k in range(1, insieme):
 			aiutanti.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path",
 					ProjectSettings.globalize_path("res://"), "-s", "tools/cuoci_vista.gd", "--",
-					"mappa=" + Arena.mappa, "insieme=%d" % insieme, "parte=%d" % k]))
+					"mappa=" + Arena.mappa, "insieme=%d" % insieme, "parte=%d" % k,
+					"gruppi=%d/%d" % [_parte_dei_gruppi, _quante_parti]]))
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 1000 + quale
 	var camere := camere_a_caso(arena, A_CASO / insieme, caso)
@@ -132,11 +143,12 @@ func _lavora() -> void:
 			return
 	var tabella := _le_celle()
 	tabella["impronta"] = FileAccess.get_sha256(Mappe.pianta(Arena.mappa))
-	var file := FileAccess.open(Mappe.vista(Arena.mappa), FileAccess.WRITE)
+	var dove := Mappe.vista(Arena.mappa) + (".%d" % _parte_dei_gruppi if _quante_parti > 1 else "")
+	var file := FileAccess.open(dove, FileAccess.WRITE)
 	file.store_string(JSON.stringify(tabella, " ") + "\n")
 	file.close()
-	print("salvata in %s, %d KB, in %.0f s (%d milioni di raggi)" % [Mappe.vista(Arena.mappa),
-			FileAccess.get_file_as_bytes(Mappe.vista(Arena.mappa)).size() / 1024,
+	print("salvata in %s, %d KB, in %.0f s (%d milioni di raggi)" % [dove,
+			FileAccess.get_file_as_bytes(dove).size() / 1024,
 			(Time.get_ticks_msec() - inizio) / 1000.0, _raggi / 1000000])
 	quit()
 
@@ -149,6 +161,12 @@ func _prepara(arena: Arena) -> void:
 		for g: String in e["gruppi"]:
 			if not _gruppi.has(g):
 				_gruppi.append(g)
+	if _quante_parti > 1:
+		var miei := range(_parte_dei_gruppi, _gruppi.size(), _quante_parti).map(func(i: int) -> String: return _gruppi[i])
+		_gruppi.assign(miei)
+		for e in elementi:
+			e["gruppi"] = (e["gruppi"] as Array).filter(func(g: String) -> bool: return _gruppi.has(g))
+		elementi = elementi.filter(func(e: Dictionary) -> bool: return not (e["gruppi"] as Array).is_empty())
 	assert(_gruppi.size() <= 62, "troppi gruppi per una maschera sola: %d" % _gruppi.size())
 	# Per gruppo, i punti di tutto quello che sta solo lì; a parte chi sta in più d'uno.
 	var soli := _tutti

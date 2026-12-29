@@ -133,6 +133,17 @@ func brilla_in(piani: Array[Plane]) -> bool:
 	return (not _spegnimento and _dentro(global_position, piani)) or (_lampo_acceso > 0.0 and _dentro(_lampo.global_position, piani))
 
 
+## Gli aloni da accendergli attorno dove il bagliore è spento (`AloneDeiDardi`): il suo, e quello dello scoppio che si consuma.
+func aloni() -> Array[Dictionary]:
+	var tutti: Array[Dictionary] = []
+	if not _spegnimento:
+		tutti.append({"dove": _corpo.global_position, "largo": AloneDeiDardi.LARGO_DARDO * _corpo.scale.x, "luce": colore_riservato})
+	if _lampo_acceso > 0.0:
+		var resta := _lampo_acceso / DURATA_LAMPO
+		tutti.append({"dove": _lampo.global_position, "largo": AloneDeiDardi.LARGO_SCOPPIO, "luce": colore_riservato.lerp(Color.WHITE, 0.35) * resta})
+	return tutti
+
+
 static func _dentro(qui: Vector3, piani: Array[Plane]) -> bool:
 	return piani.all(func(piano: Plane) -> bool: return piano.distance_to(qui) < LARGO)
 
@@ -173,7 +184,17 @@ func _process(delta: float) -> void:
 ## traiettoria la risolve la stessa funzione della mira: i muri già consumati si
 ## scalano da quelli disponibili, così il conto dei cinque attraversa i fotogrammi
 ## senza perdersi.
+## Per quanti secondi vola ancora un dardo rimandato indietro da chi è protetto.
+const RIMANDATO := 0.45
+var _rimandato := 0.0
+
+
 func _avanza(delta: float) -> void:
+	if _rimandato > 0.0:
+		_rimandato -= delta
+		if _rimandato <= 0.0:
+			_spegni()
+			return
 	var spazio := get_world_3d().direct_space_state
 	var passo := corsa() * delta
 	_strada += passo
@@ -185,11 +206,26 @@ func _avanza(delta: float) -> void:
 
 	for tratto in tratti:
 		global_position = tratto.a
+		if tratto.bersaglio and _rimandato > 0.0:        # già tornato indietro: non prende più nessuno
+			_accendi_lampo(tratto.a)
+			_spegni()
+			return
 		if tratto.bersaglio:
 			# Si chiede prima se è al riparo: incassare il colpo ce lo mette.
 			var incassa: bool = tratto.corpo != null and tratto.corpo.has_method("incassa")
 			var al_riparo: bool = incassa and tratto.corpo.has_method("immune") and tratto.corpo.call("immune")
 			colpito.emit(tratto.corpo, tratto.a, tratto.normale, _muri)
+			if al_riparo and tratto.corpo.has_method("rimanda_i_dardi") and tratto.corpo.call("rimanda_i_dardi"):
+				# Chi gioca è appena tornato in campo: il dardo gli rimbalza addosso e se ne va, senza prendere più nessuno (29/12/2026).
+				_rimandato = RIMANDATO
+				_esclusi = _esclusi.duplicate()
+				_esclusi.append((tratto.corpo as CollisionObject3D).get_rid())
+				_verso = _verso.bounce(tratto.normale).normalized()
+				_coda = tratto.a
+				_accendi_lampo(tratto.a, Scintille.SCOPPIO_DI_SPONDA)
+				Suoni.rimbalzo(tratto.a, 1)
+				Scintille.rimbalzo(tratto.a, tratto.normale)
+				return
 			if incassa and not al_riparo:
 				# Chi ha tirato può non esserci più quando il dardo arriva: senza di lui lo scoppio è quello del dardo.
 				Scintille.preso(tratto.corpo, tratto.a, tiratore if is_instance_valid(tiratore) else null)

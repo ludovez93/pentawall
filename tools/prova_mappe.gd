@@ -5,7 +5,7 @@ extends SceneTree
 ## posti, un'apertura, una rampa e una forma per tipo. Ogni prova di un'assenza ha la sua
 ## controprova.
 ##
-## Uso:  godot --headless --path . -s tools/prova_mappe.gd [-- mappa=piana]
+## Uso:  godot --headless --path . -s tools/prova_mappe.gd [-- mappa=paese]
 ## Con una mappa a posti vera si rifanno su di lei i solidi, i pezzi uniti e la tabella; la scelta
 ## si prova sempre sulla finta.
 
@@ -76,6 +76,11 @@ func _la_scelta() -> void:
 	_scrivi("[mappa]\n\nscelta=\"finta\"\n")
 	_conta("la mappa finta non è nell'elenco: nel gioco non si apre nemmeno scritta nel file",
 			_rilegge() == "palestra", _rilegge())
+	# LA FIERA e LE TERRAZZE se ne sono andate (tappa 24): sul telefono di chi le aveva scelte c'è il castello grande, e il resto non si tocca.
+	for tolta: String in Mappe.AL_POSTO_DI:
+		_scrivi("[mappa]\n\nscelta=\"%s\"\nper_%d=\"%s\"\nper_%d=\"castello\"\n" % [tolta, Modalita.SCONTRO, tolta, Modalita.PALLA])
+		_conta("chi aveva scelto «%s», che non c'è più, trova il castello grande" % tolta, Mappe.dati(tolta).is_empty() and _rilegge() == "castellone"
+				and Mappe.per(Modalita.SCONTRO) == "castellone" and Mappe.per(Modalita.PALLA) == "castello" and Mappe.per(Modalita.GARA) == "palestra", _rilegge())
 	for m in Mappe.elenco:
 		if not Mappe.pronta(m["chiave"]):
 			_scrivi("[mappa]\n\nscelta=\"%s\"\n" % m["chiave"])
@@ -331,7 +336,7 @@ func _i_pezzi_del_castello(arena: Arena, grezzi: Dictionary) -> void:
 	var occhi: Array[Vector3] = []
 	for i in (arena.pianta()["partenze"] as Array).size():
 		occhi.append(arena._dove_partenza(i) + Vector3.UP * 2.2)
-	for porta: Dictionary in arena.pianta()["porte"]:
+	for porta: Dictionary in arena.pianta().get("porte", []): # il castello grande non ne ha: ci si gioca solo lo SCONTRO
 		var davanti := Posti._punto2(porta["bocca"]) + Posti._punto2(porta["verso"]) * 3.0
 		occhi.append(Vector3(davanti.x, float(porta["quota"]) + 2.2, davanti.y))
 	# E da lassù: in cima a ogni scala che porta sulle mura.

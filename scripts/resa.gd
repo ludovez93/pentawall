@@ -60,6 +60,10 @@ var _ferma := false
 ## Quanti gradini si sono persi in questa partita, e quando si tocca il resto.
 var _scesi := 0
 const GRADINI_PRIMA_DEI_DETTAGLI := 2
+## **Il gradino aspetta che lo schermo sia coperto** (stesso giorno): anche coi programmi pronti le cornici della scena si rifanno, e un cambio di nitidezza
+## mentre si corre si vede. Nel castello grande si scende sotto a «FUORI!», in pausa o a partita finita; dopo tanti secondi, comunque.
+const ASPETTA_COPERTO := 45.0
+var _da_scendere := 0.0
 var _giro_preferenze := -1
 var _qualita := ""
 var _ultimo := 0
@@ -94,6 +98,19 @@ static func scala_di_partenza() -> float:
 		return clampf(scala_chiesta, SCALA_MINIMA, 1.0)
 	return minf(SCALA_LEGGERA if String(Preferenze.leggi("qualita")) == "leggera" else SCALA_TELEFONO,
 			float(Mappe.dati(Arena.mappa).get("nitidezza", SCALA_TELEFONO)))
+
+
+## **Le nitidezze da scaldare prima di giocare** (tappa 24, dal telefono di Ludovico, 29/12/2026: un fermo da 1.013 millesimi al primo gradino). A nitidezza
+## piena e senza bagliore la scena va dritta nello schermo e i colori li finisce ogni shader; sotto l'uno c'è un passaggio in mezzo e li finisce lui: per la
+## scheda sono altri programmi, tutti, e si compilavano nel fotogramma in cui si scendeva. Capita solo nel castello grande: le altre mappe hanno sempre il bagliore.
+static func da_scaldare(telefono := Giocatore.a_pollice()) -> Array[float]:
+	var fuori: Array[float] = [1.0]
+	if AltoLivello.nuovo != AltoLivello.GRANDE or not telefono:
+		return fuori
+	fuori[0] = scala_di_partenza()
+	if fuori[0] > 0.99 and scende():
+		fuori.append(1.0 - GRADINO)
+	return fuori
 
 
 ## La scala in uso, per la riga della sonda.
@@ -131,8 +148,50 @@ func _physics_process(_delta: float) -> void:
 	_apri_il_giro()
 
 
+## **Quello che nella vetrina non c'era** — i corpi vestiti di qui, i contorni, la camera del sole — si scalda sotto al conto alla rovescia: cinque fotogrammi
+## alla nitidezza del primo gradino, in una vista grande come un francobollo che guarda la stessa scena, una volta per pagina. Senza, in partita se ne
+## compilavano ancora dodici. Cambiando invece la vista vera, le cornici grandi per un momento erano due: venti megabyte.
+const FOTOGRAMMI_DI_PROVA := 5
+static var _scaldata := false
+var _francobollo: SubViewport = null
+var _di_prova := 0
+
+
+func _scalda_il_gradino() -> void:
+	var vera := get_viewport().get_camera_3d()
+	if _francobollo == null:
+		var arena := get_parent() as Arena
+		if arena == null or vera == null or da_scaldare().size() < 2 or not (arena.get("_in_arrivo") as Array).is_empty() \
+				or arena.conto_alla_rovescia() <= 0.0 or arena.conto_alla_rovescia() > 2.4:
+			return
+		_francobollo = SubViewport.new()
+		_francobollo.size = Vector2i(128, 60)
+		_francobollo.msaa_3d = get_viewport().msaa_3d
+		_francobollo.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		_francobollo.scaling_3d_scale = 1.0 - GRADINO
+		_francobollo.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var camera := Camera3D.new()
+		_francobollo.add_child(camera)
+		add_child(_francobollo)
+		_di_prova = FOTOGRAMMI_DI_PROVA
+	var occhio := _francobollo.get_child(0) as Camera3D
+	occhio.cull_mask = vera.cull_mask
+	occhio.fov = vera.fov
+	occhio.near = vera.near
+	occhio.far = vera.far
+	occhio.global_transform = vera.global_transform
+	occhio.make_current()
+	_di_prova -= 1
+	if _di_prova < 0:
+		_francobollo.queue_free()
+		_francobollo = null
+		_scaldata = true
+
+
 func _process(delta: float) -> void:
 	_apri_il_giro()
+	if not _scaldata:
+		_scalda_il_gradino()
 	_segui_la_scelta()
 	if _ferma or not Giocatore.a_pollice() or not scende():
 		return
@@ -146,7 +205,25 @@ func _process(delta: float) -> void:
 		_attesa -= delta
 		_azzera()
 		return
+	if _da_scendere > 0.0:
+		_aspetta_di_scendere(delta)
+		return
 	_segna(ms)
+
+
+func _aspetta_di_scendere(delta: float) -> void:
+	_da_scendere -= delta
+	if _da_scendere <= 0.0 or _coperto():
+		_da_scendere = 0.0
+		_scendi()
+		_attesa = ATTESA
+	_azzera()
+
+
+## Lo schermo è coperto da una schermata: «FUORI!» o la classifica della fine. In pausa qui non si passa.
+func _coperto() -> bool:
+	var arena := get_parent() as Arena
+	return arena != null and (float(arena.get("_fuori")) > 0.0 or bool(arena.get("_finita")))
 
 
 ## Scende da sola solo in «automatica»: chi ha scelto la qualità se la tiene. **Nel castello scende anche con «Alta»**: la partita del
@@ -197,6 +274,13 @@ func _decidi(al_secondo: float, lavoro_ms: float, peggiore_ms := 0.0) -> void:
 		return
 	if lavoro_ms >= 1000.0 / al_secondo * QUOTA_LAVORO:
 		return
+	if AltoLivello.nuovo == AltoLivello.GRANDE and get_parent() is Arena and not _coperto():
+		_da_scendere = ASPETTA_COPERTO
+		return
+	_scendi()
+
+
+func _scendi() -> void:
 	var viewport := get_viewport()
 	viewport.scaling_3d_scale = maxf(viewport.scaling_3d_scale - GRADINO, SCALA_MINIMA)
 	_ferma = viewport.scaling_3d_scale <= SCALA_MINIMA + 0.001

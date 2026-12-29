@@ -16,9 +16,13 @@ extends Corpo
 const UMANI := "res://assets/models/umani/"
 ## Chi è chi: il file del corpo e della sua fotografia.
 const CHI := {"TU": "umano-tu", "BRACE": "umano-brace", "QUARZO": "umano-quarzo", "LAMPO": "umano-lampo",
-	"NEBBIA": "umano-nebbia", "TORO": "umano-toro"}
+	"NEBBIA": "umano-nebbia", "TORO": "umano-toro",
+	"CORVO": "umano-corvo", "GELO": "umano-gelo", "DUNA": "umano-duna", "MOSTO": "umano-mosto"}
+## I quattro in più del castello grande stanno a parte, e nella pagina arrivano col suo pacchetto: la forma, e la fotografia che è già quella consumata di lì.
+const DIVISE := "res://assets/castello24/divise/"
 ## Quanto è alto ognuno rispetto a TU (1,79 m senza casco), come nella tavola: `pose_sei.py`.
-const STATURA := {"TU": 1.0, "BRACE": 0.95, "QUARZO": 0.985, "LAMPO": 1.05, "NEBBIA": 0.92, "TORO": 1.04}
+const STATURA := {"TU": 1.0, "BRACE": 0.95, "QUARZO": 0.985, "LAMPO": 1.05, "NEBBIA": 0.92, "TORO": 1.04,
+	"CORVO": 1.04, "GELO": 0.985, "DUNA": 1.05, "MOSTO": 0.92}
 
 ## Le tre andature cotte: a che velocità sono state disegnate (m/s) e quanti metri fa un giro di passi, in avanti
 ## e all'indietro (`passi.py`: se cambiano là, cambiano qui).
@@ -86,11 +90,15 @@ static func cambia_pelle(piena: Shader, rada: Shader) -> void:
 		var sua: Shader = _altre[int(e_rada)]
 		(_pelli[chiave] as ShaderMaterial).shader = sua if sua != null else _leggi(UMANI + ("umano_rado.gdshader" if e_rada else "umano.gdshader"))
 		if sua == null:
-			(_pelli[chiave] as ShaderMaterial).set_shader_parameter(&"pelle", _leggi(UMANI + String(CHI[chiave.trim_suffix("_rada")]) + ".png"))
+			(_pelli[chiave] as ShaderMaterial).set_shader_parameter(&"pelle", _leggi(_fotografia(chiave.trim_suffix("_rada"))))
 
 
 static func pelli() -> Array:
 	return _pelli.values()
+
+
+static func _fotografia(nome: String) -> String:
+	return DIVISE + "corpo-%s.png" % nome.to_lower() if Corpo.FATTI_SU.has(nome) else UMANI + String(CHI[nome]) + ".png"
 
 
 static func pelle_di(nome: String, rada := false) -> ShaderMaterial:
@@ -98,7 +106,7 @@ static func pelle_di(nome: String, rada := false) -> ShaderMaterial:
 	if not _pelli.has(chiave):
 		var m := ShaderMaterial.new()
 		m.shader = _leggi(UMANI + ("umano_rado.gdshader" if rada else "umano.gdshader"))
-		m.set_shader_parameter(&"pelle", _leggi(UMANI + String(CHI[nome]) + ".png"))
+		m.set_shader_parameter(&"pelle", _leggi(_fotografia(nome)))
 		m.set_shader_parameter(&"cielo", _leggi(UMANI + "riflesso.png"))
 		if _altre[int(rada)] != null:
 			m.shader = _altre[int(rada)]
@@ -144,7 +152,7 @@ static func lanciadardi() -> MeshInstance3D:
 
 func _costruisci() -> void:
 	_leggi_i_movimenti()
-	_modello = (_leggi(UMANI + String(CHI[chi]) + ".glb") as PackedScene).instantiate()
+	_modello = (_leggi((DIVISE if Corpo.FATTI_SU.has(chi) else UMANI) + String(CHI[chi]) + ".glb") as PackedScene).instantiate()
 	# Nel file guarda verso +Z; da noi avanti è −Z.
 	_modello.rotation.y = PI
 	_scala = STATURA[chi]

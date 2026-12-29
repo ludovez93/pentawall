@@ -147,7 +147,7 @@ func della_partita(modo: int, da_capo := true) -> Array[Callable]:
 	var fuori: Array[Callable] = []
 	if da_capo:
 		for d in 10:
-			fuori.append(_la_fascia.bind("%d:%d%d" % [d, d, d], Esito.nome(Arena.NOMI[d % Arena.NOMI.size()]), d))
+			fuori.append(_la_fascia.bind("%d:%d%d" % [d, d, d], Esito.nome(_nomi()[d % _nomi().size()]), d))
 		for testo: String in ["3", "2", "1", "VIA!"]:
 			fuori.append(_sul_campo.bind(testo, 170, 22, 170))
 	for quale in Consigli.di(modo):
@@ -165,7 +165,7 @@ func della_partita(modo: int, da_capo := true) -> Array[Callable]:
 			fuori.append(_sul_campo.bind(testo, Comandi.PUNTI_CON_PAROLA, 14, Comandi.PUNTI_CON_PAROLA))
 	var come: String = {Modalita.SCONTRO: "Rientri con tre tacche piene.", Modalita.GARA: "Riparti dalla partenza.",
 			Modalita.PALLA: "Rientri lontano da tutti."}[modo]
-	for chi: String in Arena.NOMI + [""]:
+	for chi: String in _nomi() + [""]:
 		fuori.append(_chi_ti_prende.bind(chi, come))
 	if modo == Modalita.GARA:
 		for i in range(1, Bandiere.COLORI.size()):
@@ -201,6 +201,11 @@ func della_partita(modo: int, da_capo := true) -> Array[Callable]:
 	return fuori
 
 
+## Gli avversari di questa mappa: in dieci sono nove.
+static func _nomi() -> Array:
+	return Arena.nomi_per(Arena.mappa)
+
+
 ## Quello che c'è dal fischio alla classifica (`Arena._finisci_la_partita`, `VisieraFine`).
 func della_fine(modo: int, da_capo := true) -> Array[Callable]:
 	var fuori: Array[Callable] = []
@@ -209,41 +214,43 @@ func della_fine(modo: int, da_capo := true) -> Array[Callable]:
 		perche.append("TUTTI AL TRAGUARDO" if modo == Modalita.GARA else "GOL DORATO")
 	for testo in perche:
 		fuori.append(_la_parola.bind(testo, "", true))
-	for chi: String in ["TU"] + Arena.NOMI:
+	var nomi := _nomi()
+	var corpo := VisieraFine.corpo_della_riga(nomi.size() + 1)
+	for chi: String in ["TU"] + nomi:
 		var righe := [{"nome": chi, "tu": chi == "TU"}]
 		fuori.append(_la_parola.bind(perche[0], Esito.chi_ha_vinto(modo, righe, "", 1), true))
 		if modo == Modalita.PALLA:
 			fuori.append(_la_parola.bind(perche[0], Esito.chi_ha_vinto(modo, righe, chi), true))
 	if modo == Modalita.GARA:
 		fuori.append(_la_parola.bind(perche[0], Esito.chi_ha_vinto(modo, [], "", 0), true))
-	for posto in range(1, 7):
+	for posto in range(1, nomi.size() + 2):
 		fuori.append(_la_classifica.bind(modo, posto))
 	if da_capo:
 		for stile: Dictionary in [VisieraFine.S_TUA, VisieraFine.S_ALTRI]:
-			fuori.append(_a_quarti.bind(CIFRE + "su", 17, stile))
+			fuori.append(_a_quarti.bind(CIFRE + "su", corpo, stile))
 		fuori.append(_a_quarti.bind(CIFRE + "Nessun colpi a segno: il tuo primo nuovo record è!.", 14, VisieraFine.S_PRIMA))
 		fuori.append(_a_quarti.bind(CIFRE + "colpi a segno: il tuo primo nuovo record è!.", 13, VisieraFine.S_PRIMA_STRETTA))
 		fuori.append(_a_quarti.bind("abcdefghilmnopqrstuvzèìù023456:.,ATBQLNGHS", 15, Visiera.S_DESCRIZIONE))
 		fuori.append(_a_quarti.bind(CIFRE + "abcdeglmnoprstuvù:.,!PINO", 13.5, Visiera.S_DESCRIZIONE))
 	if modo == Modalita.GARA:
 		for stile: Dictionary in [VisieraFine.S_TUA, VisieraFine.S_ALTRI]:
-			fuori.append(_a_quarti.bind(":,bandiere", 17, stile))
+			fuori.append(_a_quarti.bind(":,bandiere", corpo, stile))
 	return fuori
 
 
 ## La festa dello SCONTRO: il posto, e chi ha vinto coi suoi punti (`Arena._apri_la_festa`).
 func del_podio() -> Array[Callable]:
 	var fuori: Array[Callable] = []
-	for posto in range(1, 7):
+	for posto in range(1, _nomi().size() + 2):
 		fuori.append(_la_parola.bind(Esito.titolo(posto), "", true))
-	fuori.append(_a_quarti.bind(CIFRE + "Vince con punti" + "".join(PackedStringArray(Arena.NOMI.map(Esito.nome))), 20, Visiera.S_NOME, true))
+	fuori.append(_a_quarti.bind(CIFRE + "Vince con punti" + "".join(PackedStringArray(_nomi().map(Esito.nome))), 20, Visiera.S_NOME, true))
 	return fuori
 
 
 ## Gli annunci al centro di una modalità, ognuno con la riga che lo spiega.
 static func cartelli(modo: int) -> Dictionary:
 	var fuori := {"NON SEI PIÙ PRIMO": "", "TI HANNO COLPITO": ""}
-	for chi: String in Arena.NOMI:
+	for chi: String in _nomi():
 		fuori["TI HA COLPITO %s" % chi] = ""
 		fuori["%s TI HA RALLENTATO" % chi] = ""
 		if modo == Modalita.GARA:
@@ -265,7 +272,7 @@ static func cartelli(modo: int) -> Dictionary:
 			for volte in [1, 2]:
 				fuori["GOL! +%d PUNTI" % (Palla.VALORI[i] * volte)] = "Ti mancano dei colori: si continua." if i == Palla.DORATA else ""
 		fuori["HAI TUTTI I COLORI"] = "Se segni la dorata, è finita."
-		for chi: String in Arena.NOMI:
+		for chi: String in _nomi():
 			fuori["%s HA TUTTI I COLORI" % chi] = "Se segna la dorata, è finita."
 			fuori["%s SEGNA LA DORATA" % chi] = "Ma gli mancano dei colori: si continua."
 	return fuori
@@ -274,7 +281,7 @@ static func cartelli(modo: int) -> Dictionary:
 ## Quelle degli altri, di lato.
 static func notizie(modo: int) -> Array[String]:
 	var fuori: Array[String] = []
-	for n: String in Arena.NOMI:
+	for n: String in _nomi():
 		var chi := Esito.nome(n)
 		for testo: String in Arena.ANNUNCI_ALTRUI.values():
 			fuori.append(testo % chi)
@@ -342,8 +349,9 @@ func _il_tasto_lancia() -> void:
 ## volta, si preparano a parte.
 func _la_classifica(modo: int, posto: int) -> void:
 	var righe := []
-	for i in 6:
-		righe.append({"posizione": i + 1, "nome": Esito.nome((["TU"] + Arena.NOMI)[i]), "tu": i == 0, "valore": "", "gol": "",
+	var nomi: Array = ["TU"] + _nomi()
+	for i in nomi.size():
+		righe.append({"posizione": i + 1, "nome": Esito.nome(nomi[i]), "tu": i == 0, "valore": "", "gol": "",
 				"eliminazioni": "", "colpi": 0, "tiri": 0})
 	_fine.set("_dati", {"titolo": Esito.titolo(posto), "motivo": "", "misura": Arena.misura_della_fine(modo),
 			"coi_gol": modo == Modalita.PALLA, "righe": righe, "su_di_te": []})

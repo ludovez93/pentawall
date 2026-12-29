@@ -20,7 +20,7 @@ extends SceneTree
 ## Dura quanto la partita, perché senza schermo la fisica resta agganciata
 ## all'orologio (`LEARNED.md` § 17) e accelerarla misurerebbe un'altra cosa.
 ##
-## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_ritmo.gd [-- <secondi fra due colpi> [ricarica]] [mappa=piana]
+## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_ritmo.gd [-- <secondi fra due colpi> [ricarica]] [mappa=paese]
 ##       (di serie 8; la tappa 12 misura 8, 16 e 24). `ricarica` prova un'altra cadenza degli
 ##       avversari al posto di quella di `Avversario.TARATURE`, senza toccare il gioco.
 

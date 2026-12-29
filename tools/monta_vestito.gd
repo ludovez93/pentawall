@@ -3,7 +3,7 @@ extends SceneTree
 ## **Terzo passo del vestito cotto** (tappa 18): da quello che ha scritto Blender al file che apre il gioco
 ## (`Vestito`). Il primo è `tools/esporta_vestito.gd`.
 ##
-##   godot --headless --path . -s tools/monta_vestito.gd -- mappa=piana posto=PIAZZA da=<cartella>
+##   godot --headless --path . -s tools/monta_vestito.gd -- mappa=paese posto=PIAZZA da=<cartella>
 ##   godot --headless --path . --import        (l'immagine della luce)
 ##
 ## Legge `<posto>_cotto.json` e i numeri in `<posto>_cotto.bin`; scrive `arene/vestiti/<mappa>_<posto>.res` e copia

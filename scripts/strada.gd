@@ -12,6 +12,8 @@ extends RefCounted
 ## sinistra della camera (`Giocatore.SPALLA_TERZA`): con dieci centimetri finiva contro lo spigolo.
 const AGIO := 0.4
 const STRETTO := -0.12
+## Quanto vicino vuol dire «ci sto già contro»: il corpo, e una spanna.
+const CONTRO := 0.65
 ## A che altezza si guarda se ci si passa: appena sopra il gradino che si sale da soli. A sessanta centimetri un muretto da
 ## cinquantacinque, nel PAESE, pareva niente, e fermava.
 const GINOCCHIA := Gradino.ALTEZZA + 0.04
@@ -95,7 +97,7 @@ func _ricalcola(arena: Node3D, da: Vector3, meta: Vector3, arrivo: Vector3, camb
 	dritto = false
 	intorno = false
 	svolta = _la_piu_avanti(spazio, da, strada)
-	if not ci_si_passa(spazio, da, svolta) and _sbarrata(arena, strada):
+	if not ci_si_passa(spazio, da, svolta) and (_sbarrata(arena, strada) or _contro(spazio, da, svolta)):
 		var giro_largo := _intorno(arena, da, strada, arrivo)
 		if giro_largo != Vector3.INF:
 			svolta = giro_largo
@@ -116,6 +118,20 @@ static func _sbarrata(arena: Node3D, strada: PackedVector3Array) -> bool:
 	return false
 
 
+## Si sta già contro una cosa, di faccia: il palo della porta, largo venti centimetri, stava accanto alla linea di mezzo della
+## rete e non in mezzo, e la freccia mandava dritto lì. Di faccia un corpo non striscia, e chi la seguiva restava fermo tre secondi
+## (tappa 24, 29/12/2026; `tools/prova_freccia.gd`, la porta dopo un gol).
+static func _contro(spazio: PhysicsDirectSpaceState3D, da: Vector3, a: Vector3) -> bool:
+	var verso := Vector3(a.x - da.x, 0, a.z - da.z).normalized()
+	var spalla := verso.cross(Vector3.UP)
+	for lato: float in [0.0, 0.1, -0.1, 0.2, -0.2]:
+		var qui := da + spalla * lato + Vector3(0, GINOCCHIA, 0)
+		var urto := spazio.intersect_ray(PhysicsRayQueryParameters3D.create(qui, qui + verso * CONTRO, Strati.SOLIDO))
+		if not urto.is_empty() and (urto["normal"] as Vector3).dot(verso) < -0.9:
+			return true
+	return false
+
+
 ## **La rete non conosce tutto**: le porte ci sono solo nella PALLA, e lei passa attraverso ai loro fianchi. Quando subito
 ## davanti non si passa, si cerca un punto qui intorno da cui la strada riprende: raggiungibile dritti, e da cui si raggiunge
 ## dritti un pezzo di strada più avanti, o dove la strada che ne parte comincia libera. Vince il giro più corto.
@@ -127,20 +143,22 @@ static func _intorno(arena: Node3D, da: Vector3, strada: PackedVector3Array, arr
 		piu_avanti.append(a_metri(strada, metri))
 	var migliore := Vector3.INF
 	var corto := INF
-	for raggio: float in [2.2, 3.6]:
-		for k in 16:
-			var qui := da + Vector3.FORWARD.rotated(Vector3.UP, TAU * float(k) / 16.0) * raggio
-			var sulla_rete := NavigationServer3D.map_get_closest_point(mappa, qui)
-			if Vector2(sulla_rete.x - qui.x, sulla_rete.z - qui.z).length() > 0.4 or absf(sulla_rete.y - da.y) > 1.2 \
-					or not ci_si_passa(spazio, da, sulla_rete, STRETTO):
-				continue
-			for i in piu_avanti.size():
-				var tutto := raggio + sulla_rete.distance_to(piu_avanti[i]) - 1.5 * float(i)
-				if tutto < corto and ci_si_passa(spazio, sulla_rete, piu_avanti[i]):
-					corto = tutto
-					migliore = sulla_rete
-		if migliore != Vector3.INF:
-			return migliore
+	# Prima i punti a cui si arriva col corpo intero: di traverso accanto al palo della porta una linea stretta passava, e le spalle no.
+	for agio: float in [0.02, STRETTO]:
+		for raggio: float in [2.2, 3.6]:
+			for k in 16:
+				var qui := da + Vector3.FORWARD.rotated(Vector3.UP, TAU * float(k) / 16.0) * raggio
+				var sulla_rete := NavigationServer3D.map_get_closest_point(mappa, qui)
+				if Vector2(sulla_rete.x - qui.x, sulla_rete.z - qui.z).length() > 0.4 or absf(sulla_rete.y - da.y) > 1.2 \
+						or not ci_si_passa(spazio, da, sulla_rete, agio):
+					continue
+				for i in piu_avanti.size():
+					var tutto := raggio + sulla_rete.distance_to(piu_avanti[i]) - 1.5 * float(i)
+					if tutto < corto and ci_si_passa(spazio, sulla_rete, piu_avanti[i]):
+						corto = tutto
+						migliore = sulla_rete
+			if migliore != Vector3.INF:
+				return migliore
 	# Nessuno vede la strada di prima: allora il punto da cui ne parte una libera, il più vicino alla meta.
 	for k in 16:
 		var qui := NavigationServer3D.map_get_closest_point(mappa, da + Vector3.FORWARD.rotated(Vector3.UP, TAU * float(k) / 16.0) * 3.0)

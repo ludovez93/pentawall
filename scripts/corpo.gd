@@ -21,7 +21,15 @@ const PERSONAGGI := {
 	"LAMPO": {"tuta": Color("ffc81c"), "secondo": Color("201d26")},
 	"NEBBIA": {"tuta": Color("f25fae"), "secondo": Color("ffd6ea")},
 	"TORO": {"tuta": Color("2a2733"), "secondo": Color("eedbaf")},
+	"CORVO": {"tuta": Color("6a35e0"), "secondo": Color("17131f")},
+	"GELO": {"tuta": Color("e6eff8"), "secondo": Color("2f86e0")},
+	"DUNA": {"tuta": Color("f2dca8"), "secondo": Color("fffaf0")},
+	"MOSTO": {"tuta": Color("a88ae6"), "secondo": Color("56102f")},
 }
+
+## **I quattro in più del castello grande** (tappa 24, 29/12/2026) hanno casco e colori loro (`umano-<nome>.glb` e `corpo-<nome>.png` in
+## `assets/castello24/divise`, li fa `divise.py`), fatti sul corpo di un altro: la trama della stoffa e lo scoppio sono ancora i suoi. Il casco grande di «FUORI!» è il loro (`caschi_grandi.py`).
+const FATTI_SU := {"CORVO": "TORO", "GELO": "QUARZO", "DUNA": "LAMPO", "MOSTO": "NEBBIA"}
 
 ## L'altezza della capsula del giocatore e dell'avversario, che è quella dei colpi: 1,8 metri per tutti. I corpi vanno da
 ## 1,65 a 1,88 (`Umano.STATURA`), e casco e ornamenti stanno fuori apposta.
@@ -113,17 +121,21 @@ var _scala := 1.0
 
 static func crea(nome: String) -> Corpo:
 	var corpo := Umano.new()
-	corpo.chi = nome if PERSONAGGI.has(nome) else "BRACE"
+	corpo.chi = corpo_di(nome)
 	corpo.name = "Corpo"
 	corpo._costruisci()
 	return corpo
 
 
+## Di chi è il corpo che porta quel nome: il suo, se ce l'ha.
+static func corpo_di(nome: String) -> String:
+	return nome if PERSONAGGI.has(nome) else "BRACE"
+
+
 ## I colori della squadra di un concorrente: servono a chi disegna intorno a lui
 ## (la targhetta col nome, le particelle del colpo).
 static func colore_di(nome: String) -> Color:
-	var dati: Dictionary = PERSONAGGI.get(nome, PERSONAGGI["BRACE"])
-	return dati["tuta"]
+	return PERSONAGGI[corpo_di(nome)]["tuta"]
 
 
 func _process(delta: float) -> void:
@@ -194,6 +206,14 @@ func colpito(da: Object = null) -> void:
 
 func _molleggia(_delta: float) -> void:
 	pass
+
+
+## Chi è protetto si schiarisce di tanto, da zero a uno (`Giocatore._mostra_la_protezione`).
+func al_riparo(quanto: float) -> void:
+	for coda in ["", "_rada"]:
+		var pelle: ShaderMaterial = Umano._pelli.get(chi + coda)
+		if pelle != null:
+			pelle.set_shader_parameter(&"chiaro", quanto)
 
 
 ## Il lampeggio dell'immunità, acceso e spento da chi la conta: il corpo sparisce e ricompare. Mentre

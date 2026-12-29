@@ -8,7 +8,7 @@ extends SceneTree
 ## Ogni venticinque centimetri, su ogni pavimento, si prova la capsula del corpo; se ci sta e la rete è
 ## a più di `LONTANO` metri, quel punto è fuori. I punti vicini si raccolgono in macchie.
 ##
-## Uso:  godot --headless --path . -s tools/strettoie.gd -- mappa=piana
+## Uso:  godot --headless --path . -s tools/strettoie.gd -- mappa=paese
 
 const PASSO := 0.25
 ## La rete si tiene mezzo metro dai muri, il corpo 42 centimetri: più in là è un altro posto.

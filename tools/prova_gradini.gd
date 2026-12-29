@@ -10,7 +10,7 @@ extends SceneTree
 ## allora guardavano rimbalzi, punti e fotogrammi: nessuno camminava sulle rampe
 ## (`LEARNED.md` § 58). Qui si cammina.
 ##
-## Uso:  godot --headless --path . -s tools/prova_gradini.gd [-- mappa=piana]
+## Uso:  godot --headless --path . -s tools/prova_gradini.gd [-- mappa=paese]
 ##
 ## Senza argomento prova la mappa di oggi. La stanza dei tre gradini non è di nessuna mappa;
 ## rampe, bordi sul vuoto e rete valgono per tutte, e gli scivoli per chi li ha.
@@ -162,6 +162,8 @@ func _nelle_rampe() -> void:
 	if Posti.e_a_posti(pianta):
 		await _gli_avversari_si_buttano(arena)
 		await _il_tuffo(arena)
+	if Gradino.spigoli:
+		await _contro_gli_spigoli(arena, arena.call("pianta"))
 	arena.queue_free()
 	await process_frame
 
@@ -329,6 +331,56 @@ func _gli_avversari_si_buttano(arena: Node3D) -> void:
 			_conta("e non lo risale", bot.global_position.y < l.start_position.y - 1.0, "a quota %.1f" % bot.global_position.y)
 		bot.queue_free()
 		await physics_frame
+
+
+## **Contro uno spigolo non ci si appende** (tappa 24, 29/12/2026): un corpo appoggiato alla faccia di un muro, col centro giusto sul suo
+## spigolo, spinto di traverso a 27 gradi. Vale dove il rimedio è acceso (`spigoli` in `Mappe`). Prima di `Gradino.PELO` restava fermo un quarto delle volte nel castello e un terzo nel PAESE;
+## quelli che restano hanno qualcos'altro davanti.
+func _contro_gli_spigoli(arena: Node3D, pianta: Dictionary) -> void:
+	var spazio := arena.get_world_3d().direct_space_state
+	var bot := Avversario.crea(arena, Vector3(0, -60, 0), 1)
+	bot.set_physics_process(false)
+	var f := SphereShape3D.new()
+	f.radius = Giocatore.RAGGIO_CORPO - 0.02
+	var prove := 0
+	var fermi: Array[String] = []
+	await physics_frame
+	for m: Dictionary in pianta["muri"]:
+		if m["tipo"] == "aria" or m["tipo"] in Posti.TONDI or float(m.get("giro", 0.0)) != 0.0:
+			continue
+		var meta := Vector2(float(m["misura"][0]), float(m["misura"][1])) * 0.5
+		var quota := float(m["quota"])
+		for z: Dictionary in pianta["zone"]:
+			if float(z["quota"]) >= quota - 0.3 and Geometry2D.is_point_in_polygon(Vector2(m["centro"][0], m["centro"][1]) + meta + Vector2(0.2, 0.2), Posti.contorno(z["poligono"])):
+				quota = float(z["quota"])
+				break
+		if float(m["quota"]) > quota + 0.3 or float(m["quota"]) + float(m["alto"]) < quota + 1.0:
+			continue
+		for lato: Array in [[Vector3(meta.x, 0, meta.y + Giocatore.RAGGIO_CORPO + 0.0005), Vector3(3.4, 0, -6.8)], [Vector3(meta.x + Giocatore.RAGGIO_CORPO + 0.0005, 0, meta.y), Vector3(-6.8, 0, 3.4)]]:
+			var da := Vector3(float(m["centro"][0]), quota + 0.02, float(m["centro"][1])) + (lato[0] as Vector3)
+			var c := PhysicsShapeQueryParameters3D.new()
+			c.shape = f
+			c.collision_mask = Strati.SOLIDO
+			c.transform.origin = da + Vector3(0, 0.6, 0)
+			if not spazio.intersect_shape(c, 1).is_empty():
+				continue
+			bot.global_position = da
+			for i in 4:
+				bot.velocity = Vector3(0, -1, 0)
+				bot.move_and_slide()
+			if not bot.is_on_floor():
+				continue
+			bot.global_position = Vector3(da.x, bot.global_position.y, da.z)
+			prove += 1
+			for i in 20:
+				bot.velocity = Vector3(0, -0.1, 0) + (lato[1] as Vector3)
+				Gradino.sali(bot, 1.0 / float(Engine.physics_ticks_per_second))
+				bot.move_and_slide()
+			if Vector2(bot.global_position.x - da.x, bot.global_position.z - da.z).length() < 0.3:
+				fermi.append(str(da.snappedf(0.1)))
+	_conta("contro uno spigolo non ci si appende (%d spigoli)" % prove, prove == 0 or fermi.size() < prove * 0.1,
+			"%d volte fermo, per esempio %s" % [fermi.size(), ", ".join(fermi.slice(0, 4))])
+	bot.queue_free()
 
 
 ## **Il tuffo da dodici metri** (dalla piazzola della mappa alta alla vasca): si atterra sul

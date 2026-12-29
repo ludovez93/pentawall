@@ -117,7 +117,7 @@ func _i_quattro_menu() -> void:
 				_conta("e si rispegne", float(m.get("_luci")[2]) == 0.0)
 				_conta("ci sono tutti e sei, nessuno in arrivo", not testi.has("In arrivo") and VisieraPersonaggi.SCHIERA.all(
 						func(chi: Array) -> bool: return testi.has(chi[1]) and Visiera.immagine("schiera_" + chi[0]) != null), str(testi))
-				_conta("e ogni avversario ha il casco grande per FUORI!", Arena.NOMI.all(func(chi: String) -> bool:
+				_conta("e ogni avversario ha il casco grande per FUORI!", (Arena.NOMI + Arena.NOMI_IN_PIU).all(func(chi: String) -> bool:
 					return CascoVisiera.GRANDI.has(chi) and Visiera.immagine(CascoVisiera.GRANDI[chi]["immagine"]) != null))
 		await _tocca(m, "Indietro")
 		await _aspetta(0.6)
@@ -136,11 +136,11 @@ func _i_quattro_menu() -> void:
 	await _aspetta(0.6)
 	await _tocca(casa, "Novità")
 	await _aspetta(0.6)
-	await _tocca(porta.menu("Novità"), "Il paese")
+	await _tocca(porta.menu("Novità"), "Il castello grande")
 	await _aspetta(0.6)
 	_conta("dalle novità si va alla Home con quella mappa, in una modalità dove ci si gioca", casa.visible
-			and casa.mappa_mostrata() == "paese" and Mappe.scelta() == "paese" and Modalita.scelta() == Modalita.SCONTRO
-			and Arena.mappa == "paese")
+			and casa.mappa_mostrata() == "castellone" and Mappe.scelta() == "castellone" and Modalita.scelta() == Modalita.SCONTRO
+			and Arena.mappa == "castellone")
 	_in_fondo += 1
 
 
@@ -168,6 +168,7 @@ func _la_prima_apertura() -> void:
 	# in partita, nel momento in cui la camera sfiora il primo muro.
 	var gemello_visto := false
 	var corpo_visto := false
+	var nome_visto := false
 	while Time.get_ticks_msec() - inizio < 60000 and porta.get("_arena_pronta") == null:
 		await process_frame
 		if porta.get("_vetrina") == null:
@@ -176,6 +177,10 @@ func _la_prima_apertura() -> void:
 		if not gemello_visto:
 			gemello_visto = pezzi.any(func(m: MeshInstance3D) -> bool:
 				return m.material_override == Vestito.materiale_rado() and m.is_visible_in_tree())
+		# Il nome di un potenziamento, che in partita si legge solo da vicino: se non si disegna adesso, il suo shader si compila la prima volta che ci si passa accanto.
+		if not nome_visto:
+			nome_visto = (porta.get("_vetrina") as Node).find_children("*", "Label3D", true, false).any(func(l: Label3D) -> bool:
+				return l.get_parent().name.begins_with("potenziamento_") and l.is_visible_in_tree() and l.visibility_range_end == 0.0)
 		# E la copia a puntini del tuo corpo (`Corpo.dirada`): serve la prima volta che si finisce in un angolo.
 		if not corpo_visto:
 			corpo_visto = pezzi.any(_e_il_corpo_a_puntini)
@@ -200,6 +205,9 @@ func _la_prima_apertura() -> void:
 			"%d spenti su %d" % [spenti, vestiti])
 	_conta("e il gemello diradato dei muri si è scaldato anche lui", gemello_visto)
 	_conta("e la copia a puntini del tuo corpo", corpo_visto)
+	_conta("e il nome dei potenziamenti, che poi si legge di nuovo solo da vicino", nome_visto
+			and pronta.find_children("*", "Label3D", true, false).filter(func(l: Label3D) -> bool: return l.get_parent().name.begins_with("potenziamento_"))
+			.all(func(l: Label3D) -> bool: return l.visibility_range_end == Potenziamenti.SI_LEGGE))
 	var giocatore := pronta.call("giocatore") as Giocatore
 	_conta("e anche il tuo corpo", giocatore.corpo().is_visible_in_tree())
 	_conta("la scorta tiene in vita gli shader", Scorta.quanti() >= 10, str(Scorta.quanti()))
@@ -281,31 +289,31 @@ func _la_scelta_della_mappa() -> void:
 	_conta("toccare la visiera apre la mappa", scelta.visible)
 	await _aspetta(0.6)
 	var arena_di_prima: Node = porta.get("_arena_pronta")
-	for mappa: String in ["piana", "alta", "paese"]:
+	for mappa: String in ["castellone", "paese"]:
 		await _tocca(scelta, String(Mappe.dati(mappa)["nome"]))
 		await _aspetta(0.5)
 		_conta("toccata %s, il riflesso e il muro sono i suoi" % Mappe.dati(mappa)["nome"], scelta.casco.mappa_mostrata() == mappa
 				and scelta.muro == Visiera.immagine("stanza_" + mappa) and Mappe.scelta() == mappa)
 	_conta("guardandole non se ne prepara nessuna: si aspetta indietro", porta.get("_arena_pronta") == arena_di_prima
 			and Arena.mappa == "palestra", Arena.mappa)
-	await _tocca(scelta, "La fiera")
+	await _tocca(scelta, "Il castello grande")
 	await _tocca(scelta, "Indietro")
-	_conta("indietro conferma: la Home ha quella nel riflesso, e si prepara lei", casa.mappa_mostrata() == "piana"
-			and casa.casco.mappa_mostrata() == "piana" and Arena.mappa == "piana" and (await _testi(casa)).has("La fiera"))
+	_conta("indietro conferma: la Home ha quella nel riflesso, e si prepara lei", casa.mappa_mostrata() == "castellone"
+			and casa.casco.mappa_mostrata() == "castellone" and Arena.mappa == "castellone" and (await _testi(casa)).has("Il castello grande"))
 	# Un altro cambio a preparazione appena partita: ne resta una sola, l'ultima.
 	await _aspetta(0.5)
 	await _tocca(casa, "Mappa")
 	await _aspetta(0.5)
-	await _tocca(scelta, "Le terrazze")
+	await _tocca(scelta, "Il paese")
 	await _tocca(scelta, "Indietro")
 	await _pronta(porta)
 	var arene := root.find_children("*", "Arena", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
 	_conta("cambiando mappa di fretta resta un'arena sola, quella dell'ultima", arene.size() == 1
-			and (arene[0] as Arena).mappa_aperta() == "alta", str(arene.size()))
+			and (arene[0] as Arena).mappa_aperta() == "paese", str(arene.size()))
 	_conta("la Home è sempre la stessa, non si è ricaricata", current_scene == porta)
 
 	# In GARA e nella PALLA si parte dalla mappa di serie. Per la GARA c'è solo lei: la Home la mostra, e «Cambia» non c'è (tappa 20,
-	# passo D: apriva un elenco con tre mappe spente su quattro). Per la PALLA c'è anche il castello (tappa 23).
+	# passo D: apriva un elenco con le altre mappe spente). Per la PALLA c'è anche il castello (tappa 23).
 	for modo: String in ["Palla", "Gara"]:
 		await _tocca(casa, modo)
 		await _aspetta(0.6)
@@ -320,22 +328,22 @@ func _la_scelta_della_mappa() -> void:
 		await _tocca_qui(Vector2(210, 215))
 		await _aspetta(0.4)
 		_conta("e toccando lì, o la visiera, non si apre niente", casa.visible and not scelta.visible)
-	# Se un giorno la GARA si giocasse su due mappe su cinque, la scelta tornerebbe, con le altre spente e il loro perché.
+	# Se un giorno la GARA si giocasse su due mappe su quattro, la scelta tornerebbe, con le altre spente e il loro perché.
 	scelta.prepara("palestra", Modalita.GARA)
 	scelta.apri()
 	await _aspetta(1.0)
 	testi = await _testi(scelta)
 	_conta("nella scelta, dove non si gioca c'è scritto perché", testi.count("Per ora qui si gioca solo lo Scontro.") == Mappe.pronte().size() - 2
 			and testi.has("Per ora qui si gioca solo la Palla."), str(testi))
-	await _tocca(scelta, "La fiera")
-	_conta("e toccate non rispondono", scelta.mappa_scelta() == "palestra" and Mappe.scelta() == "alta", Mappe.scelta())
+	await _tocca(scelta, "Il castello grande")
+	_conta("e toccate non rispondono", scelta.mappa_scelta() == "palestra" and Mappe.scelta() == "paese", Mappe.scelta())
 	scelta.chiudi()
-	_conta("la mappa scelta per lo Scontro resta salvata", Mappe.scelta() == "alta")
+	_conta("la mappa scelta per lo Scontro resta salvata", Mappe.scelta() == "paese")
 	await _tocca(casa, "Scontro")
 	await _aspetta(0.6)
-	_conta("e tornando allo Scontro si ritrova", casa.mappa_mostrata() == "alta" and Arena.mappa == "alta")
+	_conta("e tornando allo Scontro si ritrova", casa.mappa_mostrata() == "paese" and Arena.mappa == "paese")
 
-	# Il castello per la PALLA non porta via le terrazze allo SCONTRO, e viceversa: ogni modalità ricorda la sua.
+	# Il castello per la PALLA non porta via il paese allo SCONTRO, e viceversa: ogni modalità ricorda la sua.
 	await _tocca(casa, "Palla")
 	await _aspetta(0.6)
 	await _tocca(casa, "Mappa")
@@ -346,26 +354,26 @@ func _la_scelta_della_mappa() -> void:
 	await _aspetta(0.6)
 	await _tocca(casa, "Scontro")
 	await _aspetta(0.6)
-	_conta("lo SCONTRO ha ancora Le terrazze", casa.mappa_mostrata() == "alta" and Arena.mappa == "alta", Arena.mappa)
+	_conta("lo SCONTRO ha ancora Il paese", casa.mappa_mostrata() == "paese" and Arena.mappa == "paese", Arena.mappa)
 	Mappe._scelta = ""
-	_conta("e tutte e due restano sul telefono", Mappe.per(Modalita.PALLA) == "castello" and Mappe.per(Modalita.SCONTRO) == "alta"
+	_conta("e tutte e due restano sul telefono", Mappe.per(Modalita.PALLA) == "castello" and Mappe.per(Modalita.SCONTRO) == "paese"
 			and Mappe.per(Modalita.GARA) == "palestra")
-	Mappe.scegli("alta")
+	Mappe.scegli("paese")
 
 	# Si gioca, si esce, si ritrova.
 	await _pronta(porta)
 	await _tocca(casa, "GIOCA")
-	_conta("GIOCA entra sulla mappa scelta", current_scene is Arena and (current_scene as Arena).mappa_aperta() == "alta",
+	_conta("GIOCA entra sulla mappa scelta", current_scene is Arena and (current_scene as Arena).mappa_aperta() == "paese",
 			str(current_scene))
 	_conta("e in partita non si tengono in memoria le immagini delle altre", not Visiera._immagini.keys().any(func(n: String) -> bool:
-		return n.ends_with("_palestra") or n.ends_with("_piana") or n.ends_with("_paese")), str(Visiera._immagini.keys()))
+		return n.ends_with("_palestra") or n.ends_with("_castellone")), str(Visiera._immagini.keys()))
 	if not (current_scene is Arena):
 		return
 	(current_scene as Arena).torna_all_ingresso()
 	Mappe._scelta = ""
 	porta = await _la_porta()
-	_conta("usciti dalla partita la Home ha ancora Le terrazze, riletta dal telefono", porta.home().mappa_mostrata() == "alta"
-			and Mappe.scelta() == "alta")
+	_conta("usciti dalla partita la Home ha ancora Il paese, riletta dal telefono", porta.home().mappa_mostrata() == "paese"
+			and Mappe.scelta() == "paese")
 	await _pronta(porta)
 	_in_fondo += 1
 
@@ -517,22 +525,22 @@ func _guarda(schermata: SchermataVisiera, schermo: Vector2i, chi: String) -> voi
 ## chiavi: `./palestra` per i file è la stessa, per l'elenco no.
 func _fino_a_sei_mappe() -> void:
 	var vere := Mappe.elenco.duplicate()
-	var finte := [["Il bosco", "Sette bandiere fra gli alberi giganti."]]
+	var finte := [["Il bosco", "Sette bandiere fra gli alberi giganti."], ["La miniera", "Carrelli, gallerie e un ascensore."]]
 	var tela := Control.new()
 	tela.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(tela)
 	var finta := "palestra"
-	for quante in [6]:
+	for quante in [5, 6]:
 		finta = "./" + finta
 		var dati: Dictionary = (vere[0] as Dictionary).duplicate()
-		dati.merge({"chiave": finta, "nome": finte[quante - 6][0], "riga": finte[quante - 6][1]}, true)
+		dati.merge({"chiave": finta, "nome": finte[quante - 5][0], "riga": finte[quante - 5][1]}, true)
 		Mappe.elenco.append(dati)
 		var scelta := VisieraMappa.new()
 		tela.add_child(scelta)
-		scelta.prepara("piana", Modalita.SCONTRO)
+		scelta.prepara("castellone", Modalita.SCONTRO)
 		scelta.apri()
 		await _aspetta(0.6)
-		_conta("con %d mappe ci sono tutte" % quante, (await _testi(scelta)).has(finte[quante - 6][0]))
+		_conta("con %d mappe ci sono tutte" % quante, (await _testi(scelta)).has(finte[quante - 5][0]))
 		await _guarda(scelta, SCHERMO, "la scelta con %d mappe" % quante)
 		scelta.queue_free()
 		await process_frame
@@ -545,14 +553,14 @@ func _fino_a_sei_mappe() -> void:
 ## **Chi cambia mappa mentre una si prepara** non lascia nodi fuori dalla scena: fino al passo 8 della tappa 18 i pezzi
 ## del vestito già fatti e non ancora al loro posto non li liberava nessuno.
 func _le_mappe_lasciate_a_meta() -> void:
-	Mappe.scegli("piana")
+	Mappe.scegli("castellone")
 	var porta := await _apri()
 	await _pronta(porta)
 	var prima := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var a_meta := 0
 	# Lasciata a metà in momenti diversi: due, quattro, sei... fotogrammi dentro il vestito di ARENA.
 	for quanto in range(4, 40, 4):
-		for mappa: String in ["palestra", "piana"]:
+		for mappa: String in ["palestra", "castellone"]:
 			Arena.mappa = mappa
 			porta.call("_prepara_l_arena")
 			for i in quanto:

@@ -101,6 +101,11 @@ func larga(testo: String, corpo: float, stile: Dictionary) -> float:
 	return Visiera.carattere(stile, vero).get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, vero).x / u
 
 
+## Il corpo di una scritta che deve stare in tanti punti: quello chiesto, o il più grande che ci sta.
+func che_ci_sta(testo: String, corpo: float, stile: Dictionary, quanto: float) -> float:
+	return corpo * minf(quanto / maxf(larga(testo, corpo, stile), 1.0), 1.0)
+
+
 ## Una scritta: `x` è il suo bordo sinistro, il suo centro o il suo bordo destro secondo `lato`, `base` la
 ## riga su cui si posa. `ombra` è per quelle che stanno sulla scena nuda. Rende la larghezza, in punti.
 func scritta(testo: String, x: float, base: float, corpo: float, stile: Dictionary, colore := Visiera.BIANCO,

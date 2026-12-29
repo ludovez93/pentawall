@@ -93,10 +93,16 @@ func _t() -> float:
 	return 1.0 - pow(1.0 - _quota, 3.0)
 
 
+## Quant'è grande un nome scelto: trenta, o quanto basta a non finire sotto la sua immagine.
+func _grande(p: Penna, i: int) -> float:
+	var k := _stretta()
+	return p.che_ci_sta(String(Mappe.dati(_mappe[i])["nome"]), 30.0 * k, Visiera.S_SCELTA, X1 - VISIERINA.x * k - 14.0 - X)
+
+
 ## Dove finisce la doppia riga se è scelta la `i`: fin dove arriva, e a che altezza.
 func _riga_di(p: Penna, i: int) -> Vector2:
 	var k := _stretta()
-	return Vector2(X + p.larga(String(Mappe.dati(_mappe[i])["nome"]), 30.0 * k, Visiera.S_SCELTA), _y(i) + 31.0 * k)
+	return Vector2(X + p.larga(String(Mappe.dati(_mappe[i])["nome"]), _grande(p, i), Visiera.S_SCELTA), _y(i) + 31.0 * k)
 
 
 func _righe(p: Penna) -> void:
@@ -129,13 +135,17 @@ func _disegna_i_nomi(p: Penna) -> void:
 		var tinta := _righe_mappa[i].tinta() if vale and not sua else Visiera.BIANCO if vale else Visiera.SPENTA
 		var cresce := t if sua else 1.0 - t if i == _prima else 0.0
 		var base := _y(i) + lerpf(27.0, 24.0, cresce) * k
+		var grande := _grande(p, i)
 		if cresce > 0.0 and cresce < 1.0:
-			p.scritta_in_moto(String(dati["nome"]), X, base, 30.0 * k, lerpf(20.0, 30.0, cresce) / 30.0, Visiera.S_SCELTA, tinta)
+			p.scritta_in_moto(String(dati["nome"]), X, base, grande, lerpf(20.0 * k, grande, cresce) / grande, Visiera.S_SCELTA, tinta)
 		else:
-			p.scritta(String(dati["nome"]), X, base, (30.0 if sua else 20.0) * k, Visiera.S_SCELTA if sua else Visiera.S_NOME, tinta)
+			p.scritta(String(dati["nome"]), X, base, grande if sua else 20.0 * k, Visiera.S_SCELTA if sua else Visiera.S_NOME, tinta)
 		var nota := String(_note.get(_mappe[i], ""))
 		if nota != "":
-			p.scritta(nota, X + p.larga(String(dati["nome"]), lerpf(20.0, 30.0, cresce) * k, Visiera.S_SCELTA) + 12.0, base, 12.5,
+			var qui := X + p.larga(String(dati["nome"]), lerpf(20.0 * k, grande, cresce), Visiera.S_SCELTA) + 12.0
+			# Accanto al nome, o sotto alla riga se il nome è lungo: più in là c'è l'immagine.
+			var sotto := X + p.larga(String(dati["nome"]), grande, Visiera.S_SCELTA) + 12.0 + p.larga(nota, 12.5, Visiera.S_DESCRIZIONE) > X1 - VISIERINA.x * k - 8.0
+			p.scritta(nota, X if sotto else qui, _y(i) + lerpf(61.0, 69.0, cresce) * k if sotto else base, 12.5,
 					Visiera.S_DESCRIZIONE, Visiera.TESTO if vale else Visiera.SPENTA)
 		# I caratteri calano meno delle righe: sotto i 12 punti non si legge.
 		p.scritta(String(dati.get("riga", "")) if vale else Mappe.perche_no(_mappe[i]), X, _y(i) + lerpf(46.0, 54.0, cresce) * k,

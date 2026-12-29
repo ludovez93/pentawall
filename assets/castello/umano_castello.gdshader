@@ -10,6 +10,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 uniform sampler2D pelle : filter_linear_mipmap, repeat_disable;
 uniform sampler2D trama : filter_linear_mipmap, repeat_disable;
 uniform sampler2D cielo : filter_linear_mipmap, repeat_enable;
+uniform float chiaro = 0.0; // chi è protetto: un velo chiaro, più forte sul contorno (`Corpo.al_riparo`)
 const float PENDE = 0.7; // la pendenza che riempie il canale, come in `pelli_castello.py`
 uniform float basso_adesso = 0.0; // per disegnare l'ombra di questo fotogramma; `vivo_basso` e `quadro_vivo` qui sono quelli di un fotogramma fa
 uniform vec3 spostato = vec3(0.0); // di quanto si è mosso da allora
@@ -113,6 +114,7 @@ void fragment() {
 		esce += dal_cielo * (orlo * (0.16 - 0.10 * sole));
 		// La peluria della stoffa, in controluce.
 		esce += c * (stoffa * orlo) * (dal_cielo * 0.5 + COLORE_SOLE * forza_sole * sole * 0.10 * chiuso);
+		esce += vec3(0.55, 0.80, 1.0) * chiaro * (0.16 + 0.9 * obliquo * obliquo);
 		ALBEDO = COME_SI_VEDE(pellicola(aria(esce, lontano, -verso)));
 	}
 }

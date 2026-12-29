@@ -15,3 +15,6 @@ Thumbs.db
 /scatto*.png
 /scatto*.png.import
 scatti/
+
+# Il castello grande: il rilievo a parte lo legge solo il banco di prova (`BancoScheda`, voce «rilievo»), nel gioco non serve
+assets/castello24/castellone/rilievo.res

@@ -22,7 +22,7 @@ extends SceneTree
 ## Uso (con `video` vuole la finestra; senza, va anche con `--headless`):
 ##   godot --path . --resolution 1280x585 --fixed-fps 30
 ##       -s tools/prova_pilotato.gd -- <gara|palla|scontro> [senza_leva] [video] [avversari]
-##       [mappa=piana] [secondi=180] [fino_in_fondo] [pausa] [solo_freccia] [prima_volta]
+##       [mappa=paese] [secondi=180] [fino_in_fondo] [pausa] [solo_freccia] [prima_volta]
 ## Le mappe nuove si giocano solo nello SCONTRO. Su di loro il pilota dice anche **in che posti è
 ## passato**, e per quanto; e, su tutte, **il tempo più lungo senza un avversario in vista o a
 ## portata** (entro 15 m). `secondi` allunga la partita, che di suo è di un minuto.

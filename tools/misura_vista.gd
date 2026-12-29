@@ -4,7 +4,7 @@ extends SceneTree
 ## inquadratura con la tabella di vista e con tutto acceso. Vuole la finestra.
 ##
 ## Uso:  godot --path . --resolution 854x390 --fixed-fps 60 -s tools/misura_vista.gd
-##           -- mappa=piana [casuali=60] [scatti] [modo=1|2]
+##           -- mappa=paese [casuali=60] [scatti] [modo=1|2]
 ##
 ## Si guarda dalla camera vera di chi gioca, col suo braccio: da ogni posto in cui si ricompare,
 ## in ogni apertura e dai piani più alti in otto direzioni; poi da `casuali` punti a caso della

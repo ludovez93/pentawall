@@ -14,9 +14,10 @@ finisce nella pagina. `--tutto-dentro`: nell'esportazione «Web di prova» stann
 import glob, hashlib, json, os, re, shutil, sys
 
 QUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAPPE = ["palestra", "piana", "alta", "paese", "castello"]
-A_PARTE = ["castello"]
+MAPPE = ["palestra", "paese", "castellone", "castello"]
+A_PARTE = ["castellone", "castello"]
 TETTO = 60 * 1000 * 1000  # GitHub si ferma a 100 MB per file
+IN_TUTTO = 100 * 1000 * 1000  # quanto si puo' far scaricare per una mappa sola
 
 
 def copia(da, dove, nome=None):
@@ -60,6 +61,8 @@ def le_mappe_a_parte(dove):
             if len(dati) > TETTO:
                 guai.append("spazio per %s: pesa %.0f MB, il tetto è %.0f" % (file, len(dati) / 1e6, TETTO / 1e6))
             elenco[mappa].append({"file": file, "peso": len(dati), "impronta": impronta})
+        if sum(q["peso"] for q in elenco[mappa]) > IN_TUTTO:
+            guai.append("spazio per «%s»: in tutto pesa %.0f MB, il tetto è %.0f" % (mappa, sum(q["peso"] for q in elenco[mappa]) / 1e6, IN_TUTTO / 1e6))
     return elenco, guai
 
 

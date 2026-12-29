@@ -154,6 +154,8 @@ const PARTENZA_PROTETTA := 3.0
 ## I nomi servono alla classifica: cinque avversari senza nome sono cinque
 ## capsule, e in classifica sarebbero cinque righe uguali.
 const NOMI := ["BRACE", "QUARZO", "LAMPO", "NEBBIA", "TORO"]
+## I quattro in più di chi gioca in dieci (tappa 24, provvisori): quanti ne entrano lo dice la mappa (`in_campo` in `Mappe`).
+const NOMI_IN_PIU := ["CORVO", "GELO", "DUNA", "MOSTO"]
 
 ## Quante righe di classifica si vedono mentre si gioca, oltre alla tua.
 const PODIO := 3
@@ -208,6 +210,20 @@ const PENALITA_IN_VISTA := 100.0
 ## *Nostro*: per tanti secondi chi è appena rinato non si può colpire, e lampeggia
 ## come dopo un colpo (`Giocatore.proteggi`, `Avversario.proteggi`).
 const PROTEZIONE := 2.0
+## Chi gioca, di più (Ludovico, 29/12/2026: «dovrei avere due o tre secondi di invulnerabilità»): a ogni ricomparsa e anche al VIA. In GARA il VIA ha già
+## la sua, più lunga (`PARTENZA_PROTETTA`). I dardi gli rimbalzano addosso.
+const PROTEZIONE_TUA := 2.5
+
+## **Dove rientra chi gioca** (stesso giorno: «quando muoio non devo ricomparire vicino ad altri»). Conta la strada a piedi, non la linea d'aria: un posto a
+## venti metri dietro a un muro può essere a due secondi, o a dieci. Si cerca un posto che nessuno vede e a più di tanti secondi di corsa dal più vicino; se
+## non ce n'è, il più lontano fra quelli che nessuno vede. I conti si fanno un po' per fotogramma sotto a «FUORI!».
+const LONTANO_A_PIEDI := 5.0
+## Oltre questi secondi non serve sapere di quanto: i posti così lontani si equivalgono, e si estraggono a sorte.
+const SECONDI_GUARDATI := 8.0
+## Quanti posti si misurano a ogni fotogramma: trentadue in mezzo secondo, poi si ricomincia, perché intanto gli altri corrono.
+const POSTI_A_FOTOGRAMMA := 1
+var _a_piedi := PackedFloat32Array()        ## di ogni posto, i secondi di corsa dal più vicino; meno uno, non ancora misurato
+var _prossimo_posto := 0
 
 ## La tavolozza della palestra, la stessa dell'angolo della tappa 3: nessuna di
 ## queste tinte è il bianco-arancio del dardo, e nessuna è il ciano delle sponde.
@@ -429,6 +445,8 @@ func _ready() -> void:
 		Posti.segna_le_cose(_potenziamenti._sfere.map(func(s: Dictionary) -> Node: return s["nodo"]),
 				_bersagli, _bonus)
 		Vista.accendi(self, Mappe.vista(_mappa), Mappe.pianta(_mappa))
+		VistaCorpi.accendi(self, Mappe.corpi(_mappa), Mappe.pianta(_mappa))
+	Gradino.spigoli = bool(Mappe.dati(_mappa).get("spigoli", false))
 	await _respiro()
 	_giocatore = Giocatore.new()
 	add_child(_giocatore)
@@ -818,6 +836,23 @@ func _solidi_della_palestra(zone: Array) -> void:
 					Vector3(0, float(m.get("giro", 0)), 0), false)
 		corpo.add_to_group(GRUPPO_PARETI)
 		corpo.set_meta(&"muro", i)
+
+	# I tetti a spioventi del castello grande: il solido è quello che si vede, e un dardo che passa sopra la gronda non si ferma nell'aria.
+	for t: Dictionary in _pianta.get("tetti", []):
+		var spioventi := ConvexPolygonShape3D.new()
+		var vertici := PackedVector3Array()
+		for v: Array in t["punti"]:
+			vertici.append(Vector3(float(v[0]), float(v[1]), float(v[2])))
+		spioventi.points = vertici
+		var forma := CollisionShape3D.new()
+		forma.shape = spioventi
+		var tetto := StaticBody3D.new()
+		tetto.name = "Tetto"
+		tetto.collision_layer = Strati.OSTACOLO
+		tetto.collision_mask = 0
+		tetto.add_to_group(Muratura.GRUPPO_MURI)
+		tetto.add_child(forma)
+		add_child(tetto, true)
 
 
 ## **Dove un pavimento si vede.** Nella pianta i quattro passaggi diagonali passano
@@ -1217,6 +1252,8 @@ func _process(delta: float) -> void:
 					_rientra(_giocatore)
 				elif not _gara:
 					_cerca_un_verso()
+					for i in POSTI_A_FOTOGRAMMA:
+						_misura_un_posto()
 			_scegli_i_bersagli(delta)
 			if _gara:
 				_guarda_le_bandiere(delta)
@@ -1395,7 +1432,11 @@ func _scorre_il_conto(delta: float) -> void:
 
 
 func _via() -> void:
+	_giocatore.alla_partenza = false
+	if not _gara:
+		_giocatore.proteggi(PROTEZIONE_TUA)
 	_comandi.fischio("VIA!")
+	Pacchetto.segna("via")
 	Suoni.via()
 	_prossima_riscelta = RISCELTA
 	_turno_riscelta = 0
@@ -1525,6 +1566,7 @@ func avvia_sfida() -> void:
 	_chiusa_dalla_dorata = false
 	_tempo = _durata
 	_conto = CONTO_INIZIALE
+	_giocatore.alla_partenza = true
 	AltoLivello.completa()
 	_avvisi_dati = 0
 	_posizione_annunciata = 0
@@ -1611,7 +1653,8 @@ func avvia_sfida() -> void:
 	# In gara si parte tutti dalla griglia, raggruppati come nel 1999; nello scontro uno
 	# per partenza.
 	var quante := int(_pianta["partenze"].size())
-	var quanti := mini(NOMI.size(), quante - 1)
+	var nomi := nomi_per(_mappa)
+	var quanti := mini(nomi.size(), quante - 1)
 	var posti_liberi: Array[int] = []
 	for p in griglia.size():
 		if p != POSTO_TUO:
@@ -1619,7 +1662,7 @@ func avvia_sfida() -> void:
 	_in_arrivo.clear()
 	for i in quanti:
 		var posto := posti_liberi[i % posti_liberi.size()]
-		_concorrenti.append({"nome": String(NOMI[i]), "corpo": null, "punti": 0, "bandiere": 0,
+		_concorrenti.append({"nome": String(nomi[i]), "corpo": null, "punti": 0, "bandiere": 0,
 				"quando": 0.0, "posto": posto, "colpito": 0, "segnate": [], "gol": 0,
 				"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
 				"arrivo": 0, "tempo": 0.0})
@@ -1646,6 +1689,11 @@ func avvia_sfida() -> void:
 	if not _modo_partita:
 		_comandi.annuncia("%s %s" % ["GARA" if _gara else "PARTITA",
 				String(Avversario.TARATURE[_livello]["nome"]).to_upper()])
+
+
+## Gli avversari di una mappa, coi loro nomi: cinque, dove non è detto altro.
+static func nomi_per(mappa_: String) -> Array:
+	return (NOMI + NOMI_IN_PIU).slice(0, int(Mappe.dati(mappa_).get("in_campo", NOMI.size() + 1)) - 1)
 
 
 ## Uno solo per fotogramma, finché la coda non è vuota. Il bersaglio se lo
@@ -1683,6 +1731,7 @@ func chiudi_sfida() -> void:
 	Suoni.folla(false)
 	_sfida = false
 	_finita = false
+	_giocatore.alla_partenza = false
 	_in_arrivo.clear()
 	_svuota_il_campo()
 	_pillole.svuota()
@@ -2303,7 +2352,7 @@ func _scoppia_la_festa() -> void:
 		if not is_instance_valid(voce["corpo"]):
 			continue
 		var dove: Vector3 = (voce["corpo"] as Node3D).global_position
-		var dati: Dictionary = Corpo.PERSONAGGI.get(String(voce["nome"]), Corpo.PERSONAGGI["BRACE"])
+		var dati: Dictionary = Corpo.PERSONAGGI[Corpo.corpo_di(String(voce["nome"]))]
 		var colore: Color = dati["tuta"]
 		if colore.get_luminance() < 0.2:
 			colore = dati["secondo"]
@@ -2646,6 +2695,7 @@ func _esci_per_un_po(da: Object) -> void:
 	_giocatore.in_festa(true)
 	_giocatore.visible = false
 	_giocatore.proteggi(PROTEZIONE)
+	_a_piedi.clear()
 	for bot in avversari():
 		if bot.bersaglio == _giocatore:
 			bot.punta_a(_chi_attaccare(bot))
@@ -2691,7 +2741,7 @@ func _rientra(chi: Node3D) -> void:
 		_concorrenti[riga]["tacche"] = COLPI_PER_USCIRE
 		_mostra_le_tacche(riga)
 	if chi.has_method("proteggi"):
-		chi.call("proteggi", PROTEZIONE)
+		chi.call("proteggi", PROTEZIONE_TUA if chi == _giocatore else PROTEZIONE)
 	Scintille.ricomparsa(dove - Vector3(0, 0.4, 0), colore)
 
 
@@ -3400,6 +3450,8 @@ func palla_da_prendere(bot: Avversario) -> Palla:
 ## lui nessuno può batterlo. Se tutti sono in vista di qualcuno, vince quello visto
 ## da meno concorrenti.
 func _dove_ricomparire(chi_torna: Node3D) -> Dictionary:
+	if chi_torna == _giocatore:
+		return _dove_rientro_io()
 	var altri: Array[Node3D] = []
 	for riga in _concorrenti:
 		var altro: Node3D = riga["corpo"]
@@ -3432,6 +3484,81 @@ func _dove_ricomparire(chi_torna: Node3D) -> Dictionary:
 	return migliore
 
 
+func _gli_altri() -> Array[Node3D]:
+	var altri: Array[Node3D] = []
+	for riga in _concorrenti:
+		var altro: Node3D = riga["corpo"]
+		if altro != null and altro != _giocatore and is_instance_valid(altro):
+			altri.append(altro)
+	return altri
+
+
+## Il posto di chi gioca: lontano a piedi da tutti, e che nessuno vede. Chi non è ancora stato misurato si misura adesso.
+func _dove_rientro_io() -> Dictionary:
+	var altri := _gli_altri()
+	var lontani := []
+	var vicini := []
+	if _a_piedi.size() != _rinascite.size():
+		_a_piedi.resize(_rinascite.size())
+		_a_piedi.fill(-1.0)
+	for i in _rinascite.size():
+		if (_rinascite[i]["dove"] as Vector3).distance_to(_giocatore.global_position) < SCARTO_MINIMO:
+			continue
+		if _a_piedi[i] < 0.0:
+			_a_piedi[i] = _secondi_dal_piu_vicino(_rinascite[i]["dove"], altri)
+		if _a_piedi[i] >= LONTANO_A_PIEDI:
+			lontani.append([minf(_a_piedi[i], SECONDI_GUARDATI - 1.0) + randf() * 1.5, i])
+		else:
+			vicini.append([_a_piedi[i], i])
+	var ordine := func(a: Array, b: Array) -> bool: return a[0] > b[0]
+	lontani.sort_custom(ordine)
+	vicini.sort_custom(ordine)
+	var migliore := 0
+	var visto_da := altri.size() + 1
+	for voce: Array in lontani + vicini:
+		var visti := 0
+		for altro in altri:
+			visti += int(_in_vista(_rinascite[voce[1]]["dove"], altro))
+		if visti < visto_da:
+			visto_da = visti
+			migliore = voce[1]
+		if visti == 0:
+			break
+	_a_piedi.clear()
+	return _rinascite[migliore]
+
+
+## Un posto in più, a giro: lo chiama il fotogramma mentre lo schermo dice «FUORI!».
+func _misura_un_posto() -> void:
+	if _a_piedi.size() != _rinascite.size():
+		_a_piedi.resize(_rinascite.size())
+		_a_piedi.fill(-1.0)
+		_prossimo_posto = 0
+	_a_piedi[_prossimo_posto] = _secondi_dal_piu_vicino(_rinascite[_prossimo_posto]["dove"], _gli_altri())
+	_prossimo_posto = (_prossimo_posto + 1) % _rinascite.size()
+
+
+## Quanti secondi di corsa ci sono fra un posto e il più vicino degli altri. La strada si cerca solo per chi in linea d'aria potrebbe farcela prima.
+func _secondi_dal_piu_vicino(dove: Vector3, altri: Array[Node3D]) -> float:
+	var meno := SECONDI_GUARDATI
+	for altro in altri:
+		var da := altro.global_position
+		if da.distance_to(dove) / Giocatore.VELOCITA < meno:
+			meno = minf(meno, _secondi_a_piedi(da, dove))
+	return meno
+
+
+func _secondi_a_piedi(da: Vector3, a: Vector3) -> float:
+	var strada := Strada.da_a(self, da, a)
+	var metri := 0.0
+	for i in range(1, strada.size()):
+		metri += strada[i - 1].distance_to(strada[i])
+	# Dove la rete non arriva (chi è in aria, chi si butta di sotto) vale la linea d'aria: meglio crederlo più vicino.
+	if strada.is_empty() or strada[-1].distance_to(a) > 1.5 or strada[0].distance_to(da) > 2.5:
+		metri = da.distance_to(a)
+	return metri / Giocatore.VELOCITA
+
+
 ## **I posti in cui si rinasce**: le sei partenze, più i punti dei pavimenti lontani
 ## dai muri, dagli orli e dalle rampe, presi uno alla volta come il più lontano da
 ## quelli già presi — così coprono tutte le quote e tutte le ali. Si legge la pianta,
@@ -3448,6 +3575,8 @@ func _prepara_le_rinascite() -> void:
 			var dove := Vector3(float(r["dove"][0]), float(r["quota"]) + 0.4, float(r["dove"][1]))
 			if not _rinascite.any(func(c: Dictionary) -> bool: return dove.is_equal_approx(c["dove"])):
 				_rinascite.append({"dove": dove, "giro": float(r["giro"])})
+		for r: Array in Mappe.dati(_mappa).get("ricomparse_in_piu", []):
+			_rinascite.append({"dove": Vector3(r[0], r[1] + 0.4, r[2]), "giro": float(r[3])})
 		return
 	# Muri e rampe letti una volta sola, e per ogni pavimento solo quelli alla sua
 	# altezza: sul PC la prima stesura costava 50-68 ms in un fotogramma.

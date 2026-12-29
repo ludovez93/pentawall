@@ -6,7 +6,7 @@ extends SceneTree
 ## un file di testo (`arene/palestra.json`) e si può correggere senza che nessuno
 ## se ne accorga. Un'arena sbagliata sulla carta si costruisce benissimo.
 ##
-## Uso:  godot --path . -s tools/prova_arena.gd [-- mappa=piana]
+## Uso:  godot --path . -s tools/prova_arena.gd [-- mappa=paese]
 ##
 ## Senza argomento prova la mappa di oggi. Le prove che parlano della **palestra** — la sua
 ## misura, le quattro ali, le gradinate col pubblico, le tribune — si fanno solo su di lei
@@ -461,8 +461,9 @@ func _la_partita() -> void:
 	# misura di prima il bot gli ha sparato addosso: senza aspettare che scada,
 	# questo colpo non vale, la ricomparsa non parte e la prova fallisce **per il
 	# motivo sbagliato** (LEARNED.md § 16).
+	# E dal 29/12/2026 al VIA chi gioca è protetto per due secondi e mezzo (`Arena.PROTEZIONE_TUA`).
 	var attesa := Time.get_ticks_msec()
-	while giocatore.immune() and Time.get_ticks_msec() - attesa < 2000:
+	while giocatore.immune() and Time.get_ticks_msec() - attesa < 5000:
 		await physics_frame
 	# Dal 22/12/2026 nello scontro si esce al terzo colpo: gli altri due li prova
 	# `prova_duello`, qui si parte dall'ultima tacca.
@@ -505,12 +506,14 @@ func _la_partita() -> void:
 func _la_partita_a_sei() -> void:
 	var giocatore: Giocatore = _arena.call("giocatore")
 	_arena.call("avvia_sfida")
-	await _entrano_tutti(5)
+	# Cinque, e nel castello grande nove: lo dice la mappa.
+	var quanti := Arena.nomi_per(Arena.mappa).size()
+	await _entrano_tutti(quanti)
 
 	await _il_via()
 
 	var bot: Array = _arena.call("avversari")
-	_conta("entrano cinque avversari", bot.size() == 5, "ne sono entrati %d" % bot.size())
+	_conta("entrano tutti gli avversari della mappa", bot.size() == quanti, "ne sono entrati %d" % bot.size())
 	if bot.size() < 2:
 		_arena.call("chiudi_sfida")
 		return
@@ -560,7 +563,7 @@ func _la_partita_a_sei() -> void:
 	_conta("li fa a chi ha sparato", int(punti[1]) == 25, "il migliore ne ha %d" % int(punti[1]))
 
 	var classifica: Array = _arena.call("classifica")
-	_conta("la classifica ha una riga per concorrente", classifica.size() == 6,
+	_conta("la classifica ha una riga per concorrente", classifica.size() == quanti + 1,
 			"%d righe" % classifica.size())
 	_conta("in testa c'è chi ha fatto punti", String(classifica[0]["nome"]) == "BRACE"
 			and int(classifica[0]["punti"]) == 25, str(classifica[0]))
@@ -946,10 +949,10 @@ func _il_cronometro_chiude() -> void:
 		await process_frame
 	_conta("poi la classifica finale", comandi.fine_aperta() and comandi.testo_parola() == "", "")
 	var dati := comandi.dati_della_fine()
-	_conta("dice perché è finita, e i punti, le eliminazioni e i colpi di tutti e sei",
+	_conta("dice perché è finita, e i punti, le eliminazioni e i colpi di tutti",
 			# In una partita di pochi secondi capita di finire in due in testa: allora si legge la regola dei pari punti.
 			(String(dati.get("motivo", "")).begins_with("Tempo scaduto") or String(dati.get("motivo", "")).to_lower().contains("a pari punti"))
-			and dati["righe"].size() == 6
+			and dati["righe"].size() == Arena.nomi_per(Arena.mappa).size() + 1
 			and dati["misura"] == "Punti" and dati["righe"].any(func(r: Dictionary) -> bool: return int(r["colpi"]) > 0),
 			str(dati))
 	_conta("sotto, chi gioca è fermo e i tasti sono spenti",
@@ -961,7 +964,7 @@ func _il_cronometro_chiude() -> void:
 	# per cui si è giocato.
 	var arrivo: Array = _arena.call("classifica_da_mostrare")
 	_conta("a partita finita si vede l'ordine d'arrivo di tutti",
-			arrivo.size() == 6, "%d righe su 6" % arrivo.size())
+			arrivo.size() == Arena.nomi_per(Arena.mappa).size() + 1, "%d righe" % arrivo.size())
 	var in_ordine := true
 	for i in range(1, arrivo.size()):
 		if int(arrivo[i - 1]["punti"]) < int(arrivo[i]["punti"]):
@@ -1086,7 +1089,7 @@ func _la_rinascita_sicura() -> void:
 				posti.size() >= 18 and quote.size() >= 3,
 				"%d posti, %d quote" % [posti.size(), quote.size()])
 	else:
-		var scritti: Array = (_arena.call("pianta") as Dictionary)["ricomparse"]
+		var scritti: Array = (_arena.call("pianta") as Dictionary)["ricomparse"] + Mappe.dati(Arena.mappa).get("ricomparse_in_piu", [])
 		_conta("si rinasce nei punti scritti nella pianta, su più quote",
 				posti.size() == scritti.size() and quote.size() >= 2,
 				"%d posti su %d, %d quote" % [posti.size(), scritti.size(), quote.size()])
@@ -1136,8 +1139,10 @@ func _la_rinascita_sicura() -> void:
 			in_vista == 0, "%d volte in vista" % in_vista)
 	_conta("e rinasce da un'altra parte, ad almeno %d metri" % int(Arena.SCARTO_MINIMO),
 			vicino == 0, "%d volte più vicino" % vicino)
-	_conta("controprova: la regola di prima rinasceva in vista di qualcuno",
-			in_vista_prima > 0, "mai, in %d prove" % prove)
+	# In una mappa di stanze non ci si vede mai per caso, nemmeno con la regola di prima: la controprova vale dove si è in sei.
+	if not Mappe.dati(Arena.mappa).has("in_campo"):
+		_conta("controprova: la regola di prima rinasceva in vista di qualcuno",
+				in_vista_prima > 0, "mai, in %d prove" % prove)
 	print("         regola di prima: in vista %d volte su %d" % [in_vista_prima, prove])
 
 	# La protezione: un colpo vero fa rinascere, e per due secondi i colpi non valgono.

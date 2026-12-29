@@ -16,7 +16,7 @@ extends SceneTree
 ## solo nel mezzo, perché una faccia può stare dentro a metà). Il collaudo è in
 ## `prova_aspetto.gd`; qui si stampa l'elenco, per sapere dove guardare.
 ##
-## Uso:  godot --headless --path . -s tools/facce_doppie.gd [-- mappa=piana]
+## Uso:  godot --headless --path . -s tools/facce_doppie.gd [-- mappa=paese]
 
 
 func _initialize() -> void:

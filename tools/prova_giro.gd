@@ -54,7 +54,7 @@ func _lavora() -> void:
 	await _tocca(casa, "Visiera")
 	var mappa: VisieraMappa = _porta.get("_scelta")
 	_passo("toccata la visiera, si sceglie la mappa", mappa != null and mappa.visible)
-	for nome in ["La fiera", "Le terrazze", "Il paese"]:
+	for nome in ["Il castello grande", "Il paese"]:
 		await _tocca(mappa, nome, 0.6)
 	_passo("e ognuna si vede nella visiera", mappa.mappa_scelta() == "paese")
 	await _tocca(mappa, "Indietro")

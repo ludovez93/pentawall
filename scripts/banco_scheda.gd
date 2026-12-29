@@ -341,7 +341,7 @@ func _metti_in_posa() -> void:
 	giocatore.velocity = Vector3.ZERO
 	if al_castello:
 		(arena.get_node("alto livello") as AltoLivello).bagliore_fisso = true
-		_ambiente().glow_enabled = true
+		_ambiente().glow_enabled = AltoLivello.nuovo != AltoLivello.GRANDE # nel castello grande in partita non c'è mai
 	giocatore.punta(GIRO_AL_CASTELLO if al_castello else 0.0, 4.0 if al_castello else -12.0)
 	for i in bots.size():
 		var bot := bots[i] as Avversario
@@ -351,11 +351,71 @@ func _metti_in_posa() -> void:
 		bot.rotation.y = PI
 
 
+## I posti da cui si pesa (`v:lizza`), per mappa: dove sta chi gioca, giro, pendenza. I corpi gli stanno davanti, da quattro a dodici metri (tappa 24).
+const POSTI_DEL_BANCO := {
+	"castello": {"lizza": [DOVE_AL_CASTELLO, GIRO_AL_CASTELLO, 4.0], "porta": [Vector3(-23.6, 0.05, 3.4), 92.0, 5.0], "mastio": [Vector3(21.4, 0.05, -10.6), -14.0, 11.0],
+			"lontano": [Vector3(-34.5, 0.05, 4.2), -80.0, 2.0], "muro": [Vector3(-23.6, 0.05, -4.4), 80.0, 7.0], "torre": [Vector3(-33.2, 0.05, 8.4), 112.0, 8.0],
+			"striscio": [Vector3(-24.0, 0.05, -5.6), 88.0, 6.0], "cappella": [Vector3(38.0, 0.05, 17.4), 80.0, 5.0],
+			"dentro": [Vector3(31.5, 0.05, -4.6), 135.0, 2.0], "soglia": [Vector3(26.2, 0.05, 8.6), 4.0, 3.0]},
+	"castellone": {"ponte": [Vector3(-46.6, 0.05, 27.4), 42.6, 6.1], "lizza": [Vector3(-52.0, 0.05, 46.0), -64.9, 1.3], "borgo": [Vector3(-42.6, 0.05, -13.0), -21.4, 2.4],
+			"mastio": [Vector3(7.5, 0.05, 19.6), 4.0, 13.7], "salone": [Vector3(-3.4, 0.05, -33.4), -44.5, 1.9], "segrete": [Vector3(-1.5, -4.95, 4.2), -38.5, -0.7],
+			"chiostro": [Vector3(32.6, 0.05, 11.4), -34.8, 0.0], "cappella": [Vector3(15.6, 0.05, 39.0), 17.0, 3.6], "orti": [Vector3(58.6, 0.05, 31.6), 99.3, 3.9],
+			"biblioteca": [Vector3(37.2, 0.05, -33.0), -27.5, 0.0]},
+	"paese": {"tetti": [DOVE_GIOCATORE, 0.0, -12.0], "piazza": [Vector3(2.2, 0.05, 14.6), 3.0, 4.0], "vicoli": [Vector3(-39.8, 0.05, 7.0), 30.0, 4.0],
+			"mercato": [Vector3(34.2, 0.05, 25.4), 0.0, 4.0]}}
+
+
+static var dove_sta := "" ## il posto acceso adesso
+static var tutti_davanti := false ## la voce «tutti»: tutti gli avversari davanti a chi gioca
+
+
+func _vai(dove: String) -> void:
+	dove_sta = dove
+	var v: Array = POSTI_DEL_BANCO[String(arena.call("mappa_aperta"))][dove]
+	var tu: Giocatore = arena.call("giocatore")
+	tu.global_position = v[0]
+	tu.velocity = Vector3.ZERO
+	tu.punta(v[1], v[2])
+	tu.reset_physics_interpolation()
+	var bots: Array = arena.call("avversari")
+	var giro := Basis(Vector3.UP, deg_to_rad(v[1]))
+	for i in bots.size():
+		# Dove si gioca in dieci gli altri quattro stanno lontano: si pesa quello che si vede con cinque davanti, come nelle altre mappe. `tutti`: tutti davanti.
+		var fila := i if i < 5 or tutti_davanti else 0
+		(bots[i] as Node3D).global_position = v[0] + giro * Vector3([-1.6, 1.4, -3.2, 3.0, 0.4, -2.2, 2.3, -0.6, 1.0][fila], 0.0, [-5.0, -7.0, -8.5, -10.0, -12.0, -6.4, -5.6, -9.4, -11.0][fila]) if fila == i else Vector3(0, -80, 0)
+		(bots[i] as Node3D).rotation.y = deg_to_rad(v[1]) + PI
+
+
+## «senza_vista»: il PAESE senza la sua tabella di quello che si vede, per confrontarlo alla pari con una mappa che non ce l'ha (tappa 24).
+func _tabella_della_vista(accesa: bool) -> void:
+	for v in Vista.di(arena):
+		v.set_process(accesa)
+		if not accesa:
+			v.mostra(v.tutti())
+
+
 func _spegni(voce: String) -> void:
+	if voce == "senza_vista":
+		_tabella_della_vista(false)
+		return
+	if voce.begins_with("v:"):
+		_vai(voce.trim_prefix("v:"))
+		return
+	if voce == "tutti":
+		tutti_davanti = true
+		return
+	if voce.begins_with("d:"):
+		(arena.get_node("alto livello") as AltoLivello).togli(voce, true)
+		return
+	if voce.begins_with("n:"): # via tutti i nodi di una classe che adesso si vedono: particelle, scritte, quadretti (tappa 24)
+		_salvati[voce] = arena.find_children("*", voce.trim_prefix("n:"), true, false).filter(func(n: Node) -> bool: return (n as Node3D).visible)
+		for n: Node3D in _salvati[voce]:
+			n.visible = false
+		return
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
 	match voce:
-		"intero", "erba", "pietra", "visibili", "disegno":
+		"intero", "erba", "pietra", "visibili", "disegno", "rilievo", "fronde", "viva", "coperti", "rozzi":
 			if alto != null:
 				alto.togli(voce, true)
 		"snello":
@@ -367,6 +427,8 @@ func _spegni(voce: String) -> void:
 			Engine.time_scale = 0.0
 		"bagliore":
 			_ambiente().glow_enabled = false
+		"cielo":
+			_ambiente().background_mode = Environment.BG_COLOR
 		"antialias":
 			_salvati["msaa"] = vp.msaa_3d
 			vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -412,10 +474,24 @@ func _spegni(voce: String) -> void:
 
 
 func _riaccendi(voce: String) -> void:
+	if voce == "senza_vista":
+		_tabella_della_vista(true)
+		return
+	if voce == "tutti":
+		tutti_davanti = false
+		return
+	if voce.begins_with("d:"):
+		(arena.get_node("alto livello") as AltoLivello).togli(voce, false)
+		return
+	if voce.begins_with("n:"):
+		for n: Node3D in _salvati[voce]:
+			if is_instance_valid(n):
+				n.visible = true
+		return
 	var vp := get_viewport()
 	var alto := arena.get_node_or_null("alto livello") as AltoLivello
 	match voce:
-		"intero", "erba", "pietra", "visibili", "disegno":
+		"intero", "erba", "pietra", "visibili", "disegno", "rilievo", "fronde", "viva", "coperti", "rozzi":
 			if alto != null:
 				alto.togli(voce, false)
 		"snello":
@@ -427,6 +503,8 @@ func _riaccendi(voce: String) -> void:
 			Engine.time_scale = 1.0
 		"bagliore":
 			_ambiente().glow_enabled = true
+		"cielo":
+			_ambiente().background_mode = Environment.BG_SKY
 		"antialias":
 			vp.msaa_3d = _salvati["msaa"]
 		"animazioni":

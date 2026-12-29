@@ -1555,7 +1555,8 @@ func _scalda_le_schermate() -> void:
 				muro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				muro.size = Vector2(2, 2)
 				angolo.add_child(muro)]
-	for chi: String in CascoVisiera.GRANDI:
+	# Solo di chi è in campo: ogni casco grande sono tre megabyte di immagine.
+	for chi: String in Arena.nomi_per(Arena.mappa).filter(func(n: String) -> bool: return CascoVisiera.GRANDI.has(n)):
 		cose.append(func() -> void: casco.mostra_di(chi, mappa))
 	for come in cose:
 		come.call()

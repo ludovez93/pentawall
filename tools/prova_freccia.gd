@@ -98,9 +98,9 @@ func _la_gara() -> void:
 	_conta("GARA: seguendo solo la freccia si prendono sette bandiere su sette", _arena.bandiere_di(_tu) == _arena.bandiere().quante(),
 			"%d in %.0f s, fermo in %s" % [_arena.bandiere_di(_tu), tempo, _tu.global_position.snappedf(0.1)])
 	print("       in %.1f secondi" % tempo)
-	# Da ogni ripartenza, dopo un colpo preso, si guarda già dalla parte giusta. (Chi è arrivato si scosta in mezzo secondo.)
-	for i in 40:
-		await process_frame
+	# Da ogni ripartenza, dopo un colpo preso, si guarda già dalla parte giusta. Chi è arrivato si scosta in mezzo secondo, e quel
+	# mezzo secondo si aspetta davvero: quaranta fotogrammi su un PC veloce sono meno, e il corpo tornava da dove si scostava.
+	await create_timer(0.8).timeout
 	await _parti(Modalita.GARA)
 	var storte := PackedStringArray()
 	for fatte in _arena.bandiere().quante():

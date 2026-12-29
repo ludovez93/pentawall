@@ -58,6 +58,12 @@ static func monta(chiave: String) -> bool:
 	return Mappe.pronta(chiave)
 
 
+## **A che punto è il montaggio**, per una mappa a parte: la pagina lo manda alla sonda con la memoria del motore, e se muore lì lo dice alla riapertura.
+static func segna(punto: String) -> void:
+	if finta == null and c_e(Arena.mappa):
+		_pagina.call("segna", Arena.mappa, punto)
+
+
 ## Due parole accanto al nome della mappa, finché non è sul telefono; vuoto se non c'è niente da dire.
 static func parola(chiave: String) -> String:
 	if Mappe.pronta(chiave) or not c_e(chiave):
@@ -65,7 +71,7 @@ static func parola(chiave: String) -> String:
 	var s := stato(chiave)
 	match s[0]:
 		MANCA:
-			return "%d MB da scaricare" % ceili(s[2])
+			return "%d MB da scaricare" % ceili(s[2]) if s[2] > 0.0 else "" # c'è già, ma la volta prima la pagina è morta aprendola: aspetta GIOCA
 		ARRIVA:
 			return a_che_punto(s)
 		FERMO:

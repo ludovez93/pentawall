@@ -3,7 +3,7 @@ extends SceneTree
 ## Attrezzo di lavorazione: scrive il profilo dei gradini che si vedono (`GradiniVisti`), scala per scala, guardando dall'alto
 ## i triangoli del vestito della mappa. **Si rilancia quando cambiano le scale o il vestito di una mappa.**
 ##
-##   godot --headless --path . -s tools/cuoci_gradini.gd -- mappa=paese      (una mappa alla volta: palestra, alta, piana, paese)
+##   godot --headless --path . -s tools/cuoci_gradini.gd -- mappa=paese      (una mappa alla volta: palestra, paese, castellone, castello)
 
 const PASSO := 0.05
 const OLTRE := 1.0      ## si guarda anche un metro prima e uno dopo: il primo e l'ultimo gradino escono dal piano

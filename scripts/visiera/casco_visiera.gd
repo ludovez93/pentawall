@@ -17,6 +17,11 @@ const GRANDI := {
 	"LAMPO": {"immagine": "casco_grande_lampo", "largo": 382.0, "lente": Vector3(0.80, 0.57, 0.95)},
 	"QUARZO": {"immagine": "casco_grande_quarzo", "largo": 426.0, "lente": Vector3(0.92, 1.0, 0.80)},
 	"NEBBIA": {"immagine": "casco_grande_nebbia", "largo": 465.0, "lente": Vector3(1.0, 0.52, 0.66)},
+	# I quattro in più del castello grande (tappa 24): prima avevano il casco di chi gli presta il corpo.
+	"CORVO": {"immagine": "casco_grande_corvo", "largo": 398.0, "lente": Vector3(1.0, 0.75, 0.31)},
+	"GELO": {"immagine": "casco_grande_gelo", "largo": 382.0, "lente": Vector3(0.80, 0.92, 1.0)},
+	"DUNA": {"immagine": "casco_grande_duna", "largo": 428.0, "lente": Vector3(0.80, 0.57, 0.95)},
+	"MOSTO": {"immagine": "casco_grande_mosto", "largo": 504.0, "lente": Vector3(1.0, 0.52, 0.66)},
 }
 const GIRO := 9.0
 ## Quanto dura il cambio di mappa: il riflesso nuovo entra da destra, il casco sfuma.

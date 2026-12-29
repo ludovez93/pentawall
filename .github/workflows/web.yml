@@ -33,7 +33,7 @@ jobs:
   pagina:
     name: Pagina giocabile
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.pubblica.outputs.page_url }}
@@ -123,10 +123,8 @@ jobs:
           # La tappa 17: la scelta dietro i cinque tocchi, che senza file, con un file
           # rovinato o con una mappa che non c'e' piu' apre quella di sempre; e, su una
           # mappa finta, il costruttore a posti e la tabella di cosa si vede da dove.
-          # Poi sulle mappe nuove: la rete e la tabella sono cotte dalla loro pianta di oggi.
+          # Le mappe vere si provano piu' sotto, ognuna coi suoi collaudi.
           "$GODOT" --headless --path . -s tools/prova_mappe.gd
-          "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=piana
-          "$GODOT" --headless --path . -s tools/prova_mappe.gd -- mappa=alta
 
       - name: Collauda IL PAESE
         run: |
@@ -171,6 +169,26 @@ jobs:
           done
           exit $rosse
 
+      - name: Collauda IL CASTELLO GRANDE
+        run: |
+          set -euo pipefail
+          # La tappa 24: 130 per 110 metri su tre piani, in dieci. Gli stessi collaudi del paese, tre alla volta; in piu' il gioco vivo, coi quattro
+          # corpi che ha solo lui.
+          mkdir -p build/castellone
+          prova() {
+            local nome=$1; shift
+            if XDG_DATA_HOME="$HOME/castellone/$nome" "$GODOT" --headless "$@" --path . -s "tools/prova_$nome.gd" -- mappa=castellone > "build/castellone/$nome.txt" 2>&1
+            then echo 0; else echo 1; fi > "build/castellone/$nome.esito"
+          }
+          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe; prova vivo) & wait
+          rosse=0
+          for nome in gradini camera partenze freccia arena mappe vivo; do
+            echo "== $nome"
+            cat "build/castellone/$nome.txt"
+            [ "$(cat "build/castellone/$nome.esito")" = 0 ] || { echo "ROSSA: $nome"; rosse=1; }
+          done
+          exit $rosse
+
       - name: Collauda il gioco vivo
         run: |
           set -euo pipefail
@@ -212,9 +230,7 @@ jobs:
           # porta alla bandiera e alla porta; i consigli arrivano quando servono e non restano.
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_fine.gd -- volte=4
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_consigli.gd
-          for mappa in palestra piana alta; do
-            "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_partenze.gd -- mappa=$mappa
-          done
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_partenze.gd -- mappa=palestra
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_freccia.gd
 
       - name: Collauda le lettere preparate
@@ -250,17 +266,19 @@ jobs:
           test -f build/web/index.wasm
           test -f build/web/index.pck
 
-      - name: Il castello, nei suoi file a parte
+      - name: I due castelli, nei loro file a parte
         run: |
           set -euo pipefail
           # Il nome di ogni file porta la sua impronta: se dentro non e' cambiato niente resta quello, e il telefono non lo
           # riscarica. L'attrezzo si ferma se uno pesa piu' di 60 MB (GitHub ne accetta 100 per file).
-          "$GODOT" --headless --path . -s tools/pacchetto.gd -- mappa=castello in="$PWD/build/web"
-          # Poi le due meta' insieme, come sul telefono: nella pagina il castello non c'e', aggiunti i suoi file c'e' tutto
+          # Poi le due meta' insieme, come sul telefono: nella pagina la mappa non c'e', aggiunti i suoi file c'e' tutta
           # e l'arena si apre vestita. Fuori dalla cartella del progetto, o si leggerebbero i file di qui.
-          castello=$(ls "$PWD"/build/web/castello-*.pck | paste -sd, -)
           prova="$PWD/tools/prova_meta.gd"; pagina="$PWD/build/web/index.pck"
-          (cd "$(mktemp -d)" && "$GODOT" --headless --main-pack "$pagina" -s "$prova" -- pacchetto="$castello")
+          for mappa in castello castellone; do
+            "$GODOT" --headless --path . -s tools/pacchetto.gd -- mappa=$mappa in="$PWD/build/web"
+            suoi=$(ls "$PWD"/build/web/$mappa-*.pck | paste -sd, -)
+            (cd "$(mktemp -d)" && "$GODOT" --headless --main-pack "$pagina" -s "$prova" -- mappa=$mappa pacchetto="$suoi")
+          done
           ls -la build/web/*.pck
 
       - name: La pianta e la rete sono dentro il pacchetto
@@ -271,8 +289,6 @@ jobs:
           # non si apre e non lo dice nessuno — quindi si guarda **dentro** il
           # pacchetto, prima di pubblicare e non dopo.
           for dentro in "arene/palestra.json" "arene/palestra_cammino.res" "arene/palestra_gara.json" "arene/palestra_palla.json" \
-              "arene/piana.json" "arene/piana_cammino.res" "arene/piana_vista.json" \
-              "arene/alta.json" "arene/alta_cammino.res" "arene/alta_vista.json" \
               "arene/paese.json" "arene/paese_cammino.res" "arene/paese_vista.json" "arene/vestiti/paese_stampi.res" \
               "paese_luce0.png" "paese_luce1.png" "paese_luce2.png" \
               "assets/paese/superfici.res" "assets/paese/paese_muri.gdshaderinc"; do
@@ -280,6 +296,13 @@ jobs:
               echo "  ok   $dentro"
             else
               echo "  NO   $dentro non e' nel pacchetto"
+              exit 1
+            fi
+          done
+          # E quello che non ci deve essere: i due castelli stanno a parte, LA FIERA e LE TERRAZZE non ci sono piu'.
+          for fuori in "arene/castello.json" "arene/castellone.json" "assets/castello24/" "arene/piana" "arene/alta" "riflesso_piana" "riflesso_alta"; do
+            if grep -a -q "$fuori" build/web/index.pck; then
+              echo "  NO   $fuori e' ancora nel pacchetto"
               exit 1
             fi
           done
