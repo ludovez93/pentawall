@@ -89,7 +89,8 @@ func _tingi() -> void:
 
 ## `dalla_bocca`: dove si vede la bocca del blaster in mano al corpo (tappa 16). Cambia solo
 ## da dove si disegna il primo tratto: dove batte il colpo lo dice sempre la traiettoria.
-func aggiorna(tratti: Array, dalla_bocca := Vector3.INF) -> void:
+## `occhi`: chi guarda dagli occhi (tappa 25). Un rimbalzo che gli torna addosso era una striscia larga un palmo davanti al mirino: si ferma prima.
+func aggiorna(tratti: Array, dalla_bocca := Vector3.INF, occhi := Vector3.INF) -> void:
 	if tratti.is_empty():
 		nascondi()
 		return
@@ -101,13 +102,14 @@ func aggiorna(tratti: Array, dalla_bocca := Vector3.INF) -> void:
 			continue
 		var tratto = tratti[i]
 		var da: Vector3 = dalla_bocca if i == 0 and dalla_bocca != Vector3.INF else tratto.da
-		var lunghezza: float = da.distance_to(tratto.a)
+		var a: Vector3 = tratto.a if i == 0 or occhi == Vector3.INF else _prima_degli_occhi(da, tratto.a, occhi)
+		var lunghezza: float = da.distance_to(a)
 		if lunghezza < 0.08:
 			segmento.visible = false
 			continue
 		segmento.visible = true
-		segmento.global_position = (da + tratto.a) * 0.5
-		_orienta(segmento, tratto.a)
+		segmento.global_position = (da + a) * 0.5
+		_orienta(segmento, a)
 		segmento.scale = Vector3(_spessa(), _spessa(), lunghezza)
 
 	# Il segno sul punto d'impatto: è quello che il pollice insegue.
@@ -116,6 +118,23 @@ func aggiorna(tratti: Array, dalla_bocca := Vector3.INF) -> void:
 		_metti_il_punto(primo.a + primo.normale * 0.03)
 	else:
 		_marcatore.visible = false
+
+
+## Dove si ferma un tratto che passerebbe a meno di `LONTANO_DAGLI_OCCHI` da chi guarda: lì, o se parte già più vicino dopo un pezzo che basta a dire il verso.
+const LONTANO_DAGLI_OCCHI := 3.0
+
+static func _prima_degli_occhi(da: Vector3, a: Vector3, occhi: Vector3) -> Vector3:
+	var lungo := da.distance_to(a)
+	if lungo < 0.01:
+		return a
+	var verso := (a - da) / lungo
+	var qui := occhi - da
+	var piu_vicino := qui.dot(verso)
+	var scarto := qui.length_squared() - piu_vicino * piu_vicino
+	if piu_vicino <= 0.0 or scarto > LONTANO_DAGLI_OCCHI * LONTANO_DAGLI_OCCHI:
+		return a
+	var fin_qui := piu_vicino - sqrt(LONTANO_DAGLI_OCCHI * LONTANO_DAGLI_OCCHI - scarto)
+	return da + verso * minf(maxf(fin_qui, qui.length() * 0.3), lungo)
 
 
 func _metti_il_punto(dove: Vector3) -> void:

@@ -117,6 +117,14 @@ jobs:
           # stipite saltava da una spalla all'altra, e rinascendo per un attimo stava in un muro.
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_camera.gd
 
+      - name: Collauda la prima persona
+        run: |
+          set -euo pipefail
+          # La tappa 25: la visuale dagli occhi si sceglie nelle Impostazioni e nella pausa, la mira e la velocita' restano quelle di sempre, e nelle porte
+          # del castello grande gli occhi non finiscono mai dentro a un muro. Con la mappa: le sue porte e le sue scale (le altre le guardano i loro gruppi).
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_prima.gd
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_prima.gd -- mappa=palestra
+
       - name: Collauda le mappe
         run: |
           set -euo pipefail
@@ -139,9 +147,9 @@ jobs:
             if XDG_DATA_HOME="$HOME/paese/$nome" "$GODOT" --headless "$@" --path . -s "tools/prova_$nome.gd" -- mappa=paese > "build/paese/$nome.txt" 2>&1
             then echo 0; else echo 1; fi > "build/paese/$nome.esito"
           }
-          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe) & wait
+          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe; prova prima --fixed-fps 60) & wait
           rosse=0
-          for nome in gradini camera partenze freccia arena mappe; do
+          for nome in gradini camera partenze freccia arena mappe prima; do
             echo "== $nome"
             cat "build/paese/$nome.txt"
             [ "$(cat "build/paese/$nome.esito")" = 0 ] || { echo "ROSSA: $nome"; rosse=1; }
@@ -160,9 +168,9 @@ jobs:
             if XDG_DATA_HOME="$HOME/castello/$nome" "$GODOT" --headless "$@" --path . -s "tools/prova_$nome.gd" -- mappa=castello > "build/castello/$nome.txt" 2>&1
             then echo 0; else echo 1; fi > "build/castello/$nome.esito"
           }
-          (prova gradini --fixed-fps 60; prova camera --fixed-fps 60) & (prova pacchetto; prova resa_castello; prova partenze --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe) & wait
+          (prova gradini --fixed-fps 60; prova camera --fixed-fps 60) & (prova pacchetto; prova resa_castello; prova partenze --fixed-fps 60; prova prima --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe) & wait
           rosse=0
-          for nome in gradini camera pacchetto resa_castello partenze freccia arena mappe; do
+          for nome in gradini camera pacchetto resa_castello partenze freccia arena mappe prima; do
             echo "== $nome"
             cat "build/castello/$nome.txt"
             [ "$(cat "build/castello/$nome.esito")" = 0 ] || { echo "ROSSA: $nome"; rosse=1; }
@@ -180,9 +188,9 @@ jobs:
             if XDG_DATA_HOME="$HOME/castellone/$nome" "$GODOT" --headless "$@" --path . -s "tools/prova_$nome.gd" -- mappa=castellone > "build/castellone/$nome.txt" 2>&1
             then echo 0; else echo 1; fi > "build/castellone/$nome.esito"
           }
-          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe; prova vivo) & wait
+          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60; prova prima --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe; prova vivo) & wait
           rosse=0
-          for nome in gradini camera partenze freccia arena mappe vivo; do
+          for nome in gradini camera partenze freccia arena mappe vivo prima; do
             echo "== $nome"
             cat "build/castellone/$nome.txt"
             [ "$(cat "build/castellone/$nome.esito")" = 0 ] || { echo "ROSSA: $nome"; rosse=1; }

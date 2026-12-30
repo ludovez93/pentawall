@@ -358,6 +358,9 @@ func riga(motivo := "") -> String:
 	# La mappa (tappa 17): i fotogrammi di due mappe non si confrontano.
 	if arena != null and arena.has_method("mappa_aperta"):
 		testo += "&mappa=%s" % String(arena.call("mappa_aperta"))
+	# Da dove si guarda (tappa 25): «dietro» o «occhi».
+	if arena != null and arena.has_method("giocatore") and arena.call("giocatore") is Giocatore:
+		testo += "&visuale=%s" % ("occhi" if (arena.call("giocatore") as Giocatore).in_prima_persona() else "dietro")
 	# Come sta andando la partita, dal VIA (tappa 15, blocco 0): non solo i fotogrammi.
 	if arena != null and arena.has_method("numeri_di_gioco"):
 		var gioco: Dictionary = arena.call("numeri_di_gioco")

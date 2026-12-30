@@ -62,6 +62,8 @@ const RAGGIO_INQUADRATO := 1.2  ## un corpo è inquadrato se ne entra anche solo
 ## Tutti a ogni fotogramma, come prima del 04/10/2026: lo accende solo il banco della
 ## scheda video (`BancoScheda`), per misurare quanto vale il ritmo.
 static var ritmo_pieno := false
+## Chi gioca dagli occhi del suo corpo vede solo l'ombra per terra (tappa 25): si anima un fotogramma sì e uno no, come chi è a venti metri.
+var solo_ombra := false
 
 ## **Modelli e blaster, letti una volta per tutto il gioco**
 ## (tappa 9). Con `load` restavano in memoria solo finché qualcuno li usava: chiuso
@@ -166,7 +168,7 @@ func _ogni() -> int:
 			return OGNI_FUORI
 	var distanza := camera.global_position.distance_to(centro)
 	if distanza < RITMO_VICINO:
-		return 1
+		return 2 if solo_ombra else 1
 	return 2 if distanza < RITMO_MEDIO else 3
 
 
@@ -179,8 +181,9 @@ func aggiorna(_velocita: Vector3, _a_terra: bool, _pendenza: float, _delta: floa
 	pass
 
 
-## Lo sparo: il blaster scalcia, il busto va indietro con lui e dalla bocca esce uno sbuffo d'aria.
-func spara() -> void:
+## Lo sparo: il blaster scalcia, il busto va indietro con lui e dalla bocca esce uno sbuffo d'aria (non per chi gioca dagli occhi: lo
+## sbuffo è alla bocca delle sue `Braccia`).
+func spara(_con_lo_sbuffo := true) -> void:
 	pass
 
 

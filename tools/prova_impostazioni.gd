@@ -156,6 +156,11 @@ func _la_grafica() -> void:
 		await _tocca(_s, prova[0])
 		_conta("%s fotogrammi: vale subito, e resta" % prova[0], _riletta("fluidita") == prova[1] and Engine.max_fps == prova[2],
 				"%s, tetto %d" % [_riletta("fluidita"), Engine.max_fps])
+	_conta("di serie si guarda da dietro", not Preferenze.in_prima_persona())
+	for prova: Array in [["In prima persona", "occhi"], ["Da dietro", "dietro"]]:
+		await _tocca(_s, prova[0])
+		_conta("%s: vale subito, e resta" % prova[0], _riletta("visuale") == prova[1] and Preferenze.in_prima_persona() == (prova[1] == "occhi"),
+				str(_riletta("visuale")))
 	_in_fondo += 1
 
 
@@ -293,12 +298,17 @@ func _dalla_pausa() -> void:
 	await _aspetta(0.6)
 	await _tocca(_s, "Grafica")
 	await _tocca(_s, "Leggera")
+	await _tocca(_s, "In prima persona")
+	_conta("scelta la prima persona, dietro alle impostazioni si guarda già dagli occhi", arena.giocatore().dagli_occhi() and paused)
 	comandi.metti_in_pausa()
 	_conta("se il telefono passa a un'altra app, le impostazioni restano aperte", _s.visible and not pausa.visible)
 	await _tocca(_s, "Indietro")
 	await _aspetta(0.6)
 	_conta("indietro torna alla pausa, col gioco ancora fermo", pausa.visible and not _s.visible and paused
 			and is_equal_approx(arena.tempo_rimasto(), tempo))
+	_conta("e la pausa dice la visuale scelta di là", (pausa.bottone("Visuale") as BottoneVisiera).scritta == "Visuale: in prima persona")
+	await _tocca(pausa, "Visuale")
+	_conta("dalla pausa si cambia con un tocco solo", not arena.giocatore().dagli_occhi() and _riletta("visuale") == "dietro")
 	await _tocca(pausa, "RIPRENDI")
 	await process_frame
 	await process_frame

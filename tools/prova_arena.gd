@@ -483,11 +483,16 @@ func _la_partita() -> void:
 	bot.punta_a(giocatore)
 	# Rientrando ci si può cadere sopra i PUNTI DOPPI: qui si guarda quanto vale il colpo da solo.
 	((_arena.get_node("potenziamenti") as Potenziamenti).get("_effetti") as Dictionary).erase(giocatore.get_instance_id())
-	bot.incassa(5, giocatore)
+	# Mentre chi gioca era fuori gli altri si sono sparati: se uno ha appena preso proprio lui, ha ancora la sua pace e questo colpo non vale. Succedeva
+	# una volta su cento (29/12/2026, 125 giri con la spia), di più col PC carico. Si aspetta che finisca, come per chi gioca qui sopra.
+	attesa = Time.get_ticks_msec()
+	while bot.immune() and Time.get_ticks_msec() - attesa < 8000:
+		await physics_frame
+	var preso := bot.incassa(5, giocatore)
 	await process_frame
 	await process_frame
 	var punti: Array = _arena.call("punteggi")
-	_conta("un colpo a cinque muri vale 50 punti", int(punti[0]) == 50, str(punti))
+	_conta("un colpo a cinque muri vale 50 punti", int(punti[0]) == 50, "%s, preso: %s" % [punti, preso])
 	_conta("ma non finisce la partita: si gioca a tempo (decisione 19)",
 			bot.bersaglio != null, "l'avversario ha gia' smesso")
 

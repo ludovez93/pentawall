@@ -14,6 +14,7 @@ static var file := "user://preferenze.cfg"
 
 const DI_SERIE := {
 	"mira": MIRA_DI_SERIE,       ## quante volte `Comandi.SENSIBILITA`, da MIRA_MINIMA a MIRA_MASSIMA
+	"visuale": "dietro",         ## da dove si guarda (tappa 25): «dietro» o «occhi»
 	"mano": "destra",            ## la mano che spara: «destra» o «sinistra»
 	"bottoni": "normali",        ## «piccoli», «normali», «grandi»
 	"vibrazione": true,
@@ -101,6 +102,10 @@ static func mira_dal_cursore(dove: float) -> float:
 static func cursore_dalla_mira(quanta: float) -> float:
 	return inverse_lerp(MIRA_MINIMA, MIRA_DI_SERIE, quanta) * MIRA_A_META if quanta < MIRA_DI_SERIE \
 			else MIRA_A_META + inverse_lerp(MIRA_DI_SERIE, MIRA_MASSIMA, quanta) * (1.0 - MIRA_A_META)
+
+
+static func in_prima_persona() -> bool:
+	return String(leggi("visuale")) == "occhi"
 
 
 static func mancino() -> bool:

@@ -7,6 +7,8 @@ extends SchermataVisiera
 signal ripresa
 signal uscita
 signal impostazioni
+## Si è cambiato da dove si guarda (tappa 25).
+signal visuale
 
 var _tempo := ""
 var _conto := ""
@@ -21,9 +23,10 @@ func _init() -> void:
 	super()
 	scuro = 0.80
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_primi = [posa(BottoneVisiera.contorno("Impostazioni"), 440, 200, 212, 56),
-			posa(BottoneVisiera.contorno("Esci"), 668, 200, 144, 56),
-			posa(BottoneVisiera.oro("RIPRENDI", 37), 440, 299, 372, 82)]
+	_primi = [posa(BottoneVisiera.contorno("Impostazioni"), 440, 234, 212, 50),
+			posa(BottoneVisiera.contorno("Esci"), 668, 234, 144, 50),
+			posa(BottoneVisiera.oro("RIPRENDI", 37), 440, 299, 372, 82),
+			posa(BottoneVisiera.contorno("Visuale"), 440, 174, 372, 50)]
 	_secondi = [posa(BottoneVisiera.contorno("Esci dalla partita"), 440, 200, 232, 56),
 			posa(BottoneVisiera.oro("RESTA", 41), 440, 299, 372, 82)]
 	_dettagli = posa(BottoneVisiera.contorno("Dettagli"), 660, 58, 152, 52)
@@ -33,6 +36,10 @@ func _init() -> void:
 	_primi[0].pressed.connect(func() -> void: impostazioni.emit())
 	_primi[1].pressed.connect(func() -> void: _chiedi(true))
 	_primi[2].pressed.connect(func() -> void: ripresa.emit())
+	_primi[3].pressed.connect(func() -> void:
+		Preferenze.scrivi("visuale", "dietro" if Preferenze.in_prima_persona() else "occhi")
+		_scrivi_la_visuale()
+		visuale.emit())
 	_secondi[0].pressed.connect(func() -> void: uscita.emit())
 	_secondi[1].pressed.connect(func() -> void: _chiedi(false))
 
@@ -61,7 +68,13 @@ func _chiedi(uscire: bool) -> void:
 		b.visible = uscire
 	_dettagli.visible = not uscire and AltoLivello.acceso() >= 0
 	_scrivi_i_dettagli()
+	_scrivi_la_visuale()
 	ridisegna()
+
+
+func _scrivi_la_visuale() -> void:
+	_primi[3].scritta = "Visuale: %s" % ("in prima persona" if Preferenze.in_prima_persona() else "da dietro")
+	_primi[3].queue_redraw()
 
 
 func _scrivi_i_dettagli() -> void:

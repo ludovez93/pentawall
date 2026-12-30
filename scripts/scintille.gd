@@ -48,6 +48,10 @@ const CRESCITA_MASSIMA := 2.1
 const SBUFFI_FINO_A := 18.0
 
 static var attivo: Scintille = null
+## Chi gioca guarda dagli occhi (`Giocatore`, tappa 25): quello che gli scoppia addosso è a mezzo metro dalla camera, non a quattro.
+static var dagli_occhi := false
+const PIU_PICCOLA := 0.12       ## la sfera presa, vista da lì
+const SCHEGGE_ADDOSSO := 0.05   ## e i pezzi del colpo preso
 
 ## Le riserve: `{nome: {"nodi": Array[CPUParticles3D], "prossimo": int, ...misure di partenza}}`.
 var _riserve := {}
@@ -103,9 +107,9 @@ func _process(delta: float) -> void:
 
 ## Lo sbuffo alla bocca del blaster: l'aria che spinge fuori il dardo. Di lontano sono pochi pixel e il
 ## dardo dice già chi ha tirato: si risparmia il pezzo.
-static func sparo(bocca: Vector3, verso: Vector3) -> void:
+static func sparo(bocca: Vector3, verso: Vector3, cresce := 0.0) -> void:
 	if attivo != null and attivo._dalla_camera(bocca) < SBUFFI_FINO_A:
-		attivo._accendi("sparo", bocca + verso * 0.18, verso, ARIA)
+		attivo._accendi("sparo", bocca + verso * 0.18, verso, ARIA, PackedColorArray(), cresce)
 
 
 ## Uno schizzo di pezzi di gomma di un colore, da un punto.
@@ -118,6 +122,10 @@ static func colpo(dove: Vector3, normale: Vector3, colore: Color) -> void:
 ## tutt'intorno: in avanti, col dardo, spariva dietro il corpo. Lo scoppio è di chi ha tirato.
 static func preso(corpo: Object, dove: Vector3, chi_spara: Object) -> void:
 	if attivo == null:
+		return
+	# Chi guarda dagli occhi (tappa 25) ce li ha a mezzo metro: pezzi grandi come da dietro, che gli scappano via dai lati, e niente scoppio sul mirino.
+	if dagli_occhi and corpo != null and corpo.has_method("dagli_occhi"):
+		attivo._di_faccia(attivo._accendi("colpo", dove, Vector3.UP, Color.WHITE, attivo._colori_di_chi(corpo), SCHEGGE_ADDOSSO))
 		return
 	# Addosso a chi gioca, a due passi dalla camera, i pezzi si dimezzano: pieni coprivano il mirino.
 	attivo._di_faccia(attivo._accendi("colpo", dove, Vector3.UP, Color.WHITE, attivo._colori_di_chi(corpo),
@@ -172,7 +180,7 @@ static func ricomparsa(dove: Vector3, colore: Color) -> void:
 static func presa(dove: Vector3, colore: Color) -> void:
 	if attivo != null:
 		# A ventaglio di faccia: quelli che partivano verso la camera riempivano lo schermo. E addosso a chi gioca più piccoli.
-		attivo._di_faccia(attivo._accendi("presa", dove, Vector3.UP, colore, PackedColorArray(), attivo._crescita(dove, 0.75)))
+		attivo._di_faccia(attivo._accendi("presa", dove, Vector3.UP, colore, PackedColorArray(), attivo._crescita(dove, PIU_PICCOLA if dagli_occhi else 0.75)))
 
 
 ## **Scalda tutto** all'apertura della scena: la prima volta che una cosa si disegna il motore

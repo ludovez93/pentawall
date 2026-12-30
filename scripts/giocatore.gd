@@ -104,8 +104,11 @@ const COLLO := ALTEZZA_OCCHI - ALTEZZA_CORPO + RAGGIO_CORPO
 ## Il campo in terza persona (tappa 11, blocco C2): con 75 gradi un corpo a quindici metri
 ## era un tredicesimo dello schermo, con 60 è un nono (Fable, `fable-c2.md`).
 const CAMPO_TERZA := 60.0
-const CAMPO_PRIMA := 62.0
-const LENTEZZA_PRIMA := 0.82    ## in prima si mira meglio e ci si muove peggio
+## Dagli occhi (tappa 25): in gradi in verticale, come `CAMPO_TERZA`. Su un iPhone sono 112 in orizzontale: scelto fra 62, 68 e 74 sulle foto.
+const CAMPO_PRIMA := 68.0
+## **La velocità è la stessa delle due visuali** (29/12/2026, `DECISIONI.md` § 1): dagli occhi si gioca la partita intera, e chi li sceglie non deve
+## correre più piano degli altri. Fino ad allora era 0,82, quando la prima persona era un mirino.
+const LENTEZZA_PRIMA := 1.0
 const TEMPO_CAMBIO := 0.16
 
 const SCATTO_CAMPO := 2.5       ## gradi di campo in meno al colpo a segno
@@ -176,6 +179,12 @@ var _pendenza := 0.0
 var _mescola := 0.0             ## 0 = terza persona, 1 = prima
 var _sfumatura := -1.0
 var _in_prima := false
+## La visuale scelta nelle Impostazioni, com'era l'ultima volta che si è guardato (`_segui_la_scelta`).
+var _scelta_prima := false
+var _giro_scelte := -1
+## Il campo che avrebbe la visuale da dietro in questo momento: da qui la mira prende la sua velocità, **in tutte e due le visuali**. Lo stesso gesto
+## gira degli stessi gradi, qualunque sia il campo con cui si guarda.
+var _campo_della_mira := CAMPO_TERZA
 var _ricarica := 0.0
 var _schivata := 0.0            ## secondi che mancano alla fine del balzo
 var _ricarica_schivata := 0.0
@@ -213,13 +222,13 @@ var _camera_nuova := COMPARSA
 var _aspetto: Node3D
 var _corpo_visibile: Node3D
 ## Il corpo vero (tappa 8): corre, salta, spara e accusa i colpi. In prima persona
-## sparisce e resta il blaster davanti agli occhi (`_arma`).
+## non si vede e restano le braccia col lanciadardi (`Braccia`, tappa 25).
 var _corpo: Corpo
-var _arma: Node3D
+var _braccia: Braccia
 var _canna: Node3D
 var _linea: LineaMira
-## Il rinculo del blaster in prima persona: 1 appena sparato, torna a zero.
-var _rinculo := 0.0
+## Il corpo fa solo ombra: si guarda dai suoi occhi (`_il_corpo_fa_solo_ombra`).
+var _solo_ombra := false
 ## L'atterraggio: 1 appena toccato terra da una caduta piena, torna a zero.
 var _atterraggio := 0.0
 var _caduta := 0.0
@@ -238,6 +247,8 @@ static func a_pollice() -> bool:
 func _ready() -> void:
 	collision_layer = Strati.COMBATTENTI
 	collision_mask = Strati.SOLIDO
+	_segui_la_scelta()
+	_mescola = 1.0 if _in_prima else 0.0
 	_costruisci()
 	# Il mouse si cattura al primo clic, non all'avvio: così gli attrezzi di
 	# lavorazione possono aprire la scena per uno scatto senza rubare il
@@ -253,7 +264,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		return
 
 	if evento is InputEventMouseMotion and _col_mouse_preso():
-		var scala := _camera.fov / CAMPO_TERZA
+		var scala := _campo_della_mira / CAMPO_TERZA
 		gira(-evento.relative.x * _sensibilita_mouse * scala,
 				-evento.relative.y * _sensibilita_mouse * scala)
 	elif evento is InputEventKey and evento.pressed and not evento.echo:
@@ -280,6 +291,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_segui_la_scelta()
 	_ricarica = maxf(_ricarica - delta, 0.0)
 	_immunita = maxf(_immunita - delta, 0.0)
 	# L'anello della ricarica attorno al tasto rosso (tappa 14).
@@ -333,6 +345,33 @@ func cambia_camera() -> void:
 	_in_prima = not _in_prima
 
 
+## **La visuale la sceglie chi gioca nelle Impostazioni o dalla pausa** (`Preferenze`, tappa 25), e vale appena cambia. Il tasto V del PC la cambia
+## per la partita e basta: qui si guarda solo se è cambiata la scelta.
+func _segui_la_scelta() -> void:
+	if _giro_scelte == Preferenze.giro:
+		return
+	_giro_scelte = Preferenze.giro
+	if Preferenze.in_prima_persona() != _scelta_prima:
+		_scelta_prima = not _scelta_prima
+		_in_prima = _scelta_prima
+
+
+## La visuale scelta, subito e senza il passaggio: all'ingresso in campo, e a gioco fermo, dove i fotogrammi del giocatore non vanno avanti.
+func visuale_subito() -> void:
+	_segui_la_scelta()
+	if not is_processing():          # è fuori, o alla festa: la ritrova quando torna
+		return
+	_mescola = 1.0 if _in_prima else 0.0
+	_braccia.ricomincia(false)
+	_rimetti_la_camera()
+
+
+## La camera al posto che le tocca adesso, senza aspettare la fisica.
+func _rimetti_la_camera() -> void:
+	punta(rad_to_deg(rotation.y), rad_to_deg(_pendenza))
+	_aggiorna_camera(0.0)
+
+
 ## Il colore riservato si prova sulla scena vera: quando cambia, la linea di mira
 ## deve seguirlo, altrimenti promette un dardo di un altro colore.
 func aggiorna_colore() -> void:
@@ -371,10 +410,12 @@ func spara() -> bool:
 	dardo.colpito.connect(_su_colpo)
 	Suoni.sparo(partenza, true)
 	if _corpo != null:
-		_corpo.spara()
-		if _corpo.is_visible_in_tree():
-			dardo.si_vede_da(_corpo.bocca())
-	_rinculo = 1.0
+		_corpo.spara(not dagli_occhi())
+		if _si_vede_una_bocca():
+			dardo.si_vede_da(_bocca_che_si_vede())
+	if dagli_occhi():
+		Scintille.sparo(_bocca_che_si_vede(), verso, SBUFFO_DAGLI_OCCHI)
+		_braccia.spara()
 	# Chi spara si fa sentire: gli avversari che stanno cercando hanno una
 	# notizia (tappa 7, blocco C). Si passa dal gruppo e non dalla classe, così
 	# il giocatore non nomina l'avversario — che nomina già lui, e in GDScript
@@ -414,6 +455,8 @@ func schiva() -> bool:
 		Scintille.spento(global_position + Vector3(0, 0.2, 0), Vector3.UP)
 	if _corpo != null:
 		_corpo.schiva(_verso_schivata)
+	var qui := global_transform.basis.inverse() * _verso_schivata
+	_braccia.schiva(Vector2(qui.x, qui.z))
 	Suoni.schivata()
 	schivato.emit()
 	return true
@@ -466,6 +509,12 @@ func corpo() -> Corpo:
 func fantasma(acceso: bool) -> void:
 	if _corpo != null:
 		_corpo.fantasma(acceso)
+		_braccia.fantasma(acceso)
+
+
+## La palla che lancerebbe adesso, o niente: chi gioca dagli occhi la tiene nella sinistra. Da dietro si vede sulla schiena, con le altre.
+func palla_in_mano(palla: Palla) -> void:
+	_braccia.porta(palla)
 
 
 ## **La festa del podio** (tappa 14, blocco F): a partita finita chi gioca non si pilota
@@ -478,6 +527,11 @@ func in_festa(accesa: bool) -> void:
 	set_physics_process(not accesa)
 	set_process(not accesa)
 	ferma()
+	# Dove la partita mostra il personaggio — fuori, la festa, l'arrivo — si guarda da dietro anche se si gioca dagli occhi.
+	if _in_prima:
+		_mescola = 0.0 if accesa else 1.0
+		_braccia.ricomincia()
+		_rimetti_la_camera()
 	if accesa:
 		Arena.sfuma(0.0)
 		Arena.avvicina(global_position)
@@ -485,7 +539,6 @@ func in_festa(accesa: bool) -> void:
 		_corpo.dirada(0.0)
 		_dirada_chi_copre(1.0, false)
 		_corpo_visibile.visible = true
-		_arma.visible = false
 		_linea.nascondi()
 		if _corpo != null:
 			_corpo.al_riparo(0.0)
@@ -528,6 +581,11 @@ func incassa(muri: int, da: Object = null) -> bool:
 			velocity += indietro.normalized() * CONTRACCOLPO
 		verso_schermo = _verso_sullo_schermo((da as Node3D).global_position)
 	_rollio_voluto = ROLLIO_COLPO * (-1.0 if verso_schermo.x >= 0.0 else 1.0)
+	if dagli_occhi():
+		_braccia.colpite(verso_schermo)
+		# Da dietro il corpo che si piega dice da che parte è arrivato; da dentro lo dice un segno sul bordo, se chi ha tirato non è in vista.
+		if da is Node3D and comandi != null and comandi.has_method("segna_chi_colpisce"):
+			comandi.call("segna_chi_colpisce", (da as Node3D).global_position + Vector3(0, ALTEZZA_DEL_PETTO, 0))
 	if comandi != null and comandi.has_method("colpo_incassato_da"):
 		comandi.call("colpo_incassato_da", verso_schermo)
 	return true
@@ -585,6 +643,7 @@ func _mostra_la_protezione() -> void:
 		var passo := PULSA * _immunita if _immunita > FINE_PROTEZIONE else PULSA * FINE_PROTEZIONE - PULSA_ALLA_FINE * (FINE_PROTEZIONE - _immunita)
 		quanto = (0.35 + 0.65 * (0.5 + 0.5 * cos(TAU * passo))) * minf(_immunita / 0.1, 1.0)
 	_corpo.al_riparo(quanto)
+	_braccia.al_riparo(quanto)
 	_largo_anello = 1.0 + (ANELLO_PROTETTO * clampf(_immunita / _protetto_per, 0.0, 1.0) if _protetto_per > 0.0 and _protetto_per < 10.0 else 0.0)
 
 
@@ -620,7 +679,7 @@ func _leggi_comandi(delta: float) -> void:
 	if comandi != null and comandi.has_method("mira_consumata"):
 		var mira: Vector2 = comandi.mira_consumata()
 		if mira != Vector2.ZERO:
-			var scala := _camera.fov / CAMPO_TERZA
+			var scala := _campo_della_mira / CAMPO_TERZA
 			var giro := _accompagna(Vector2(-mira.x * scala, -mira.y * scala))
 			gira(giro.x, giro.y)
 		if comandi.call("fuoco_richiesto"):
@@ -702,6 +761,7 @@ func _muovi(delta: float) -> void:
 	if era_in_aria and is_on_floor():
 		if _caduta > CADUTA_SENTITA:
 			_atterraggio = clampf((_caduta - CADUTA_SENTITA) / 6.0, 0.35, 1.0)
+			_braccia.atterra(_atterraggio)
 			Suoni.atterraggio(_atterraggio)
 		_caduta = 0.0
 	_segna_la_corsa(delta)
@@ -713,10 +773,12 @@ func _segna_la_corsa(delta: float) -> void:
 	var a_terra := Vector3(velocity.x, 0.0, velocity.z).length()
 	var quota := clampf(a_terra / VELOCITA, 0.0, 1.0)
 	_corsa = move_toward(_corsa, quota, delta * 5.0)
+	_braccia.cammina(quota * delta / PASSO)
 	if is_on_floor() and a_terra > 2.0:
 		_prossimo_passo -= delta * quota
 		if _prossimo_passo <= 0.0:
 			_prossimo_passo = PASSO
+			_braccia.passo()
 			Suoni.passo()
 	else:
 		# Il primo passo arriva presto, appena si riparte.
@@ -748,6 +810,7 @@ func _aggiorna_camera(delta: float) -> void:
 	# Il campo si allarga di qualche grado in corsa e torna fermo da fermi: è il
 	# segnale di velocità che costa meno di tutti.
 	_camera.fov = lerpf(CAMPO_TERZA, CAMPO_PRIMA, quota) + CAMPO_CORSA * _corsa
+	_campo_della_mira = CAMPO_TERZA + CAMPO_CORSA * _corsa
 
 	# Il tremito del colpo a segno: un decimo di secondo, che si smorza.
 	if _scossa > 0.0:
@@ -759,6 +822,7 @@ func _aggiorna_camera(delta: float) -> void:
 		# stesso decimo di secondo. Il centro dello schermo resta dov'è, quindi la mira,
 		# che parte dal mirino, non si sposta.
 		_camera.fov -= SCATTO_CAMPO * (_scossa / SCOSSA)
+		_campo_della_mira -= SCATTO_CAMPO * (_scossa / SCOSSA)
 	else:
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
@@ -774,28 +838,68 @@ func _aggiorna_camera(delta: float) -> void:
 	_rollio = move_toward(_rollio, _rollio_voluto, delta * 1.2)
 	_rollio_voluto = move_toward(_rollio_voluto, 0.0, delta * 0.25)
 	_camera.rotation.z = _rollio
-	# In prima persona il proprio corpo si vedrebbe da dentro; l'arma resta,
-	# perché è metà del carattere del gioco. In terza, chi è stretto in un angolo ha la camera
+	# In prima persona il proprio corpo si vedrebbe da dentro: restano le braccia. In terza, chi è stretto in un angolo ha la camera
 	# addosso al casco: il corpo si dirada, e sparisce solo quando gli si finirebbe dentro.
+	var da_dentro := quota >= 0.7
 	var dal_casco := _camera.global_position.distance_to(_casco())
 	# O pieno o niente, con un passaggio di un decimo e mezzo: fermi in un angolo non si resta a metà.
-	_si_dirada = dal_casco < CASCO_ADDOSSO + (0.08 if _si_dirada else 0.0)
+	_si_dirada = not da_dentro and dal_casco < CASCO_ADDOSSO + (0.08 if _si_dirada else 0.0)
 	_rado = move_toward(_rado, 1.0 if _si_dirada else 0.0, delta / 0.15)
-	if dal_casco < CASCO_DENTRO:
+	if da_dentro:
+		_rado = 0.0
+	elif dal_casco < CASCO_DENTRO:
 		_rado = 1.0
-	_corpo_visibile.visible = quota < 0.7 and _rado < 1.0
+	_il_corpo_fa_solo_ombra(da_dentro)
+	# Dove c'è un sole che lo fotografa (`AltoLivello`) il corpo resta in scena, e a terra c'è la sua ombra; altrove non si calcola nemmeno.
+	_corpo_visibile.visible = AltoLivello.acceso() >= 0 if da_dentro else _rado < 1.0
 	_corpo.dirada(_rado)
-	_dirada_chi_copre(delta, quota < 0.7 and _camera.current)
+	_dirada_chi_copre(delta, not da_dentro and _camera.current)
 	_canna.position = Vector3(0.38, -0.24, -0.85).lerp(Vector3(0.30, -0.26, -1.05), quota)
-	# Il blaster davanti agli occhi serve solo in prima persona: in terza persona
-	# il blaster è quello che il corpo tiene in mano.
-	_arma.visible = quota >= 0.7
-	# Il rinculo: indietro e in su di colpo, poi torna in un decimo e mezzo.
-	_rinculo = maxf(_rinculo - delta / 0.15, 0.0)
-	var calcio := _rinculo * _rinculo
-	_arma.position = Vector3(0.38, -0.28, -0.45).lerp(Vector3(0.24, -0.27, -0.62), quota) \
-			+ Vector3(0.0, 0.015, 0.07) * calcio
-	_arma.rotation.x = 0.16 * calcio
+	if da_dentro != _braccia.visible:
+		_braccia.visible = da_dentro
+		Scintille.dagli_occhi = da_dentro
+		if da_dentro and delta > 0.0:
+			_braccia.ricomincia()
+	if da_dentro:
+		var carica := float(comandi.call("carica_del_fuoco")) if comandi != null and comandi.has_method("carica_del_fuoco") else 0.0
+		_braccia.aggiorna(delta, global_transform.basis.inverse() * velocity, is_on_floor(), _corsa, rotation.y, _pendenza, _camera.fov,
+				Vector2(_camera.h_offset, _camera.v_offset), carica > 0.0)
+
+
+## Si guarda dagli occhi: le braccia si vedono, il corpo no.
+func dagli_occhi() -> bool:
+	return _braccia != null and _braccia.visible
+
+
+## Quanto è grande lo sbuffo dello sparo visto dagli occhi: è a novanta centimetri, non a quattro metri.
+const SBUFFO_DAGLI_OCCHI := 0.32
+
+func _si_vede_una_bocca() -> bool:
+	return dagli_occhi() or (_corpo != null and _corpo.is_visible_in_tree())
+
+
+## La bocca del lanciadardi che si vede: quella in mano al corpo, o quella davanti agli occhi. Contro un muro la seconda sarebbe di là: si
+## accorcia lungo la stessa linea di vista, e sullo schermo resta nello stesso punto.
+func _bocca_che_si_vede() -> Vector3:
+	if not dagli_occhi():
+		return _corpo.bocca()
+	var occhio := _camera.global_position
+	var bocca := _braccia.bocca()
+	var urto := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(occhio, bocca, Strati.SOLIDO, [get_rid()]))
+	return bocca if urto.is_empty() else occhio.lerp(urto["position"], 0.8)
+
+
+## Il corpo sparisce dalla camera di chi gioca e resta in quella che fa le ombre (`AltoLivello.STRATO_OMBRA`), con l'anello a terra.
+func _il_corpo_fa_solo_ombra(si: bool) -> void:
+	if si == _solo_ombra:
+		return
+	_solo_ombra = si
+	_corpo.solo_ombra = si
+	# La camera di chi gioca vedeva anche lo strato delle ombre: non c'è niente che ci stia da solo, tranne questo corpo.
+	_camera.set_cull_mask_value(AltoLivello.STRATO_OMBRA, not si)
+	for p: VisualInstance3D in _corpo_visibile.find_children("*", "VisualInstance3D", true, false):
+		p.layers = p.layers & ~1 if si else p.layers | 1
 
 
 ## **Chi copre si dirada** (tappa 18, passo 8): gli avversari a meno di tre metri dalla camera, ma solo chi sta
@@ -1325,8 +1429,7 @@ func _aggiorna_linea() -> void:
 			Balistica.PORTATA_MIRA, Balistica.MURI_MASSIMI, [get_rid()])
 	if comandi != null and comandi.has_method("carica_del_fuoco"):
 		_linea.accendi(comandi.call("carica_del_fuoco"))
-	var si_vede_in_mano: bool = _corpo != null and _corpo.is_visible_in_tree()
-	_linea.aggiorna(tratti, _corpo.bocca() if si_vede_in_mano else Vector3.INF)
+	_linea.aggiorna(tratti, _bocca_che_si_vede() if _si_vede_una_bocca() else Vector3.INF, _camera.global_position if dagli_occhi() else Vector3.INF)
 
 
 func _costruisci() -> void:
@@ -1356,23 +1459,12 @@ func _costruisci() -> void:
 	_anello_a_terra = Corpo.anello_a_terra(Color(0.97, 0.97, 1.0))
 	_corpo_visibile.add_child(_anello_a_terra)
 
-	# Il blaster della prima persona: lo stesso giocattolo che il corpo tiene in
-	# mano, davanti agli occhi. Sta nell'anima del gioco del 1999 e resta.
-	_arma = Node3D.new()
-	var blaster := Umano.lanciadardi()
-	# Nel file guarda verso +Z: girato, la bocca va avanti.
-	blaster.rotation_degrees = Vector3(0, 180, 0)
-	blaster.scale = Vector3.ONE * 0.74
-	_arma.add_child(blaster)
-
 	_testa = Node3D.new()
 	_testa.position = Vector3(0, ALTEZZA_OCCHI, 0)
 	add_child(_testa)
 
-	# Arma e canna stanno **sotto la testa**, non sotto il corpo: devono seguire
-	# l'inclinazione della mira. Attaccate al corpo, in prima persona finivano
-	# dentro la faccia — la camera guardava l'interno del serbatoio.
-	_testa.add_child(_arma)
+	# La canna sta **sotto la testa**, non sotto il corpo: deve seguire
+	# l'inclinazione della mira.
 	_canna = Node3D.new()
 	_testa.add_child(_canna)
 
@@ -1404,6 +1496,11 @@ func _costruisci() -> void:
 	_camera.far = 270.0
 	_camera.current = true
 	_braccio.add_child(_camera)
+	# Le braccia di chi si gioca, per la visuale dagli occhi: ci sono sempre, spente, così si scaldano con tutto il resto.
+	_braccia = Braccia.di(_corpo.chi, _corpo)
+	_braccia.visible = false
+	Scintille.dagli_occhi = false
+	_camera.add_child(_braccia)
 
 	# Prima in scena, poi il colore: i materiali della linea nascono nel suo
 	# `_ready`, e prima di allora non c'è niente da colorare.

@@ -204,6 +204,7 @@ func _process(delta: float) -> void:
 			_fischio.text = ""
 	_marcatore = maxf(_marcatore - delta, 0.0)
 	_vignetta = maxf(_vignetta - delta, 0.0)
+	_muovi_chi_colpisce(delta)
 	if _in_partita:
 		_disponi_i_tasti()
 		_muovi_il_fuoco(delta)
@@ -407,6 +408,85 @@ func segna_il_colpo() -> void:
 func colpo_incassato_da(verso: Vector2) -> void:
 	_vignetta = DURATA_VIGNETTA
 	_verso_vignetta = verso if verso.length_squared() > 0.01 else Vector2(0, 1)
+
+
+## **Chi ti ha colpito, quando non si vede** (tappa 25): chi gioca dagli occhi non ha davanti il proprio corpo che si piega, e la fascia rossa dice
+## solo il lato. Un arco d'oro attorno al mirino, con la punta verso chi ha tirato: resta girato verso il suo posto mentre ci si volta, e quando
+## entra nell'inquadratura se ne va. Il posto è quello di quando ha tirato: dice da dove, non lo segue.
+const ARCO_DURA := 1.2
+const ARCHI := 3
+## In punti dal mirino, e in radianti da una parte e dall'altra: largo un quattordicesimo dello schermo, a un quarto dell'altezza, dove l'occhio sta già.
+const ARCO_LONTANO := 98.0
+const ARCO_LARGO := 0.30
+const ARCO_SPESSO := 6.5
+const ARCO_TINTA := Visiera.ORO
+var _chi_colpisce: Array[Dictionary] = []      ## {"punto", "vita", "luce"}
+
+
+func segna_chi_colpisce(punto: Vector3) -> void:
+	_chi_colpisce = _chi_colpisce.filter(func(s: Dictionary) -> bool: return (s["punto"] as Vector3).distance_to(punto) > 2.5)
+	if _chi_colpisce.size() >= ARCHI:
+		_chi_colpisce.pop_front()
+	_chi_colpisce.append({"punto": punto, "vita": ARCO_DURA, "luce": 0.0 if _in_vista(punto) else 1.0})
+
+
+## Gli archi accesi adesso, dal più vecchio: da che parte puntano, sullo schermo (destra positiva, giù è dietro), e quanto si vedono. Lo legge il collaudo.
+func archi_dei_colpi() -> Array[Vector3]:
+	var tutte: Array[Vector3] = []
+	for s in _chi_colpisce:
+		var verso := _da_che_parte(s["punto"])
+		tutte.append(Vector3(verso.x, verso.y, float(s["luce"]) * clampf(float(s["vita"]) / 0.35, 0.0, 1.0)))
+	return tutte
+
+
+func _in_vista(punto: Vector3) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and not camera.is_position_behind(punto) \
+			and Rect2(Vector2.ZERO, _disegno.size).grow(-20.0).has_point(camera.unproject_position(punto))
+
+
+func _da_che_parte(punto: Vector3) -> Vector2:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return Vector2(0, 1)
+	var scarto := punto - camera.global_position
+	var avanti := -camera.global_basis.z
+	var verso := Vector2(scarto.x * -avanti.z + scarto.z * avanti.x, -(scarto.x * avanti.x + scarto.z * avanti.z))
+	return verso.normalized() if verso.length_squared() > 0.0001 else Vector2(0, 1)
+
+
+func _muovi_chi_colpisce(delta: float) -> void:
+	for s in _chi_colpisce:
+		s["vita"] = float(s["vita"]) - delta
+		s["luce"] = move_toward(float(s["luce"]), 0.0 if _in_vista(s["punto"]) else 1.0, delta / 0.15)
+	_chi_colpisce = _chi_colpisce.filter(func(s: Dictionary) -> bool: return float(s["vita"]) > 0.0)
+
+
+func _disegna_chi_colpisce() -> void:
+	if _chi_colpisce.is_empty():
+		return
+	var p := Penna.new(_disegno, Visiera.unita(_disegno.size))
+	var mezzo := Vector2(Visiera.largo(_disegno.size), Visiera.ALTO) * 0.5
+	var quali := archi_dei_colpi()
+	for i in quali.size():
+		var eta := ARCO_DURA - float(_chi_colpisce[i]["vita"])
+		p.alfa = quali[i].z
+		if p.alfa <= 0.0:
+			continue
+		# Entra da fuori con un colpo secco, in un decimo.
+		var lontano := ARCO_LONTANO + 22.0 * pow(1.0 - minf(eta / 0.12, 1.0), 2.0)
+		var dove := atan2(quali[i].y, quali[i].x)
+		var punta := PackedVector2Array()
+		for q: Vector2 in [Vector2(lontano + ARCO_SPESSO * 0.5 + 9.5, 0), Vector2(lontano, 9.0), Vector2(lontano, -9.0)]:
+			q = mezzo + q.rotated(dove)
+			punta.append(p.punto(q.x, q.y))
+		var nero := Color(Visiera.GOMMA, 0.85)
+		p.bordo(punta, nero, 5.0)
+		p.anello(mezzo.x, mezzo.y, lontano, nero, ARCO_SPESSO + 5.0, dove - ARCO_LARGO - 0.025, dove + ARCO_LARGO + 0.025)
+		p.pieno(punta, ARCO_TINTA)
+		p.anello(mezzo.x, mezzo.y, lontano, ARCO_TINTA, ARCO_SPESSO, dove - ARCO_LARGO, dove + ARCO_LARGO)
+	p.alfa = 1.0
+	p.posa()
 
 
 ## I punti che salgono dal punto d'impatto: «+50 DI SPONDA». Le etichette sono
@@ -902,6 +982,7 @@ func fuori(dati: Dictionary) -> void:
 		return
 	_quadro.visible = false
 	_vignetta = 0.0
+	_chi_colpisce.clear()
 	_spegni_i_punti()
 	_accendi_i_comandi(false, false)
 	dati["mappa"] = _mappa()
@@ -965,9 +1046,19 @@ func _impostazioni_dalla_pausa() -> void:
 		_impostazioni = VisieraImpostazioni.new()
 		_impostazioni.in_partita = true
 		add_child(_impostazioni)
-		_impostazioni.chiusa.connect(func() -> void: _impostazioni.vai_a(_pausa, true))
+		_impostazioni.chiusa.connect(func() -> void:
+			_pausa._scrivi_la_visuale()
+			_impostazioni.vai_a(_pausa, true))
+		_impostazioni.visuale.connect(_visuale_a_gioco_fermo)
 	_impostazioni.prepara(_mappa())
 	_pausa.vai_a(_impostazioni)
+
+
+## La visuale cambiata dalla pausa vale subito, anche se i fotogrammi del gioco sono fermi: dietro al velo si vede già quella nuova.
+func _visuale_a_gioco_fermo() -> void:
+	var arena := get_parent()
+	if arena != null and arena.has_method("giocatore"):
+		(arena.call("giocatore") as Giocatore).visuale_subito()
 
 
 ## La mappa che si gioca, per il riflesso nella visiera.
@@ -1070,6 +1161,7 @@ func spegni_la_classifica() -> void:
 
 func _disegna() -> void:
 	_disegna_la_vignetta()
+	_disegna_chi_colpisce()
 	_disegna_la_freccia()
 	_disegna_il_segno()
 	var centro := _disegno.size * 0.5
@@ -1220,6 +1312,7 @@ func _costruisci() -> void:
 	_pausa.uscita.connect(func() -> void:
 		riprendi()
 		uscita_richiesta.emit())
+	_pausa.visuale.connect(_visuale_a_gioco_fermo)
 	_pausa.impostazioni.connect(_impostazioni_dalla_pausa)
 	_fine.rigioca.connect(func() -> void: rigioca_richiesta.emit())
 	_fine.casa.connect(func() -> void: uscita_richiesta.emit())

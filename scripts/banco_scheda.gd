@@ -357,7 +357,7 @@ const POSTI_DEL_BANCO := {
 			"lontano": [Vector3(-34.5, 0.05, 4.2), -80.0, 2.0], "muro": [Vector3(-23.6, 0.05, -4.4), 80.0, 7.0], "torre": [Vector3(-33.2, 0.05, 8.4), 112.0, 8.0],
 			"striscio": [Vector3(-24.0, 0.05, -5.6), 88.0, 6.0], "cappella": [Vector3(38.0, 0.05, 17.4), 80.0, 5.0],
 			"dentro": [Vector3(31.5, 0.05, -4.6), 135.0, 2.0], "soglia": [Vector3(26.2, 0.05, 8.6), 4.0, 3.0]},
-	"castellone": {"ponte": [Vector3(-46.6, 0.05, 27.4), 42.6, 6.1], "lizza": [Vector3(-52.0, 0.05, 46.0), -64.9, 1.3], "borgo": [Vector3(-42.6, 0.05, -13.0), -21.4, 2.4],
+	"castellone": {"partenza": [Vector3(-50.75, 0.05, 9.25), -180.0, 4.0], "ponte": [Vector3(-46.6, 0.05, 27.4), 42.6, 6.1], "lizza": [Vector3(-52.0, 0.05, 46.0), -64.9, 1.3], "borgo": [Vector3(-42.6, 0.05, -13.0), -21.4, 2.4],
 			"mastio": [Vector3(7.5, 0.05, 19.6), 4.0, 13.7], "salone": [Vector3(-3.4, 0.05, -33.4), -44.5, 1.9], "segrete": [Vector3(-1.5, -4.95, 4.2), -38.5, -0.7],
 			"chiostro": [Vector3(32.6, 0.05, 11.4), -34.8, 0.0], "cappella": [Vector3(15.6, 0.05, 39.0), 17.0, 3.6], "orti": [Vector3(58.6, 0.05, 31.6), 99.3, 3.9],
 			"biblioteca": [Vector3(37.2, 0.05, -33.0), -27.5, 0.0]},
@@ -386,6 +386,11 @@ func _vai(dove: String) -> void:
 		(bots[i] as Node3D).rotation.y = deg_to_rad(v[1]) + PI
 
 
+func _guarda(da_dove: String) -> void:
+	Preferenze.prova("visuale", da_dove)
+	(arena.call("giocatore") as Giocatore).visuale_subito()
+
+
 ## «senza_vista»: il PAESE senza la sua tabella di quello che si vede, per confrontarlo alla pari con una mappa che non ce l'ha (tappa 24).
 func _tabella_della_vista(accesa: bool) -> void:
 	for v in Vista.di(arena):
@@ -403,6 +408,9 @@ func _spegni(voce: String) -> void:
 		return
 	if voce == "tutti":
 		tutti_davanti = true
+		return
+	if voce == "occhi": # la prima persona, dallo stesso posto e con la stessa mira (tappa 25)
+		_guarda("occhi")
 		return
 	if voce.begins_with("d:"):
 		(arena.get_node("alto livello") as AltoLivello).togli(voce, true)
@@ -479,6 +487,9 @@ func _riaccendi(voce: String) -> void:
 		return
 	if voce == "tutti":
 		tutti_davanti = false
+		return
+	if voce == "occhi":
+		_guarda("dietro")
 		return
 	if voce.begins_with("d:"):
 		(arena.get_node("alto livello") as AltoLivello).togli(voce, false)

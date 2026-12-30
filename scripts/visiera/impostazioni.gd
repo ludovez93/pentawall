@@ -9,6 +9,8 @@ signal chiusa
 signal attrezzo(scena: String)
 ## Si è cancellato tutto: il gioco è come la prima volta.
 signal ricominciato
+## Si è scelto da dove si guarda: a gioco fermo chi gioca non se ne accorge da solo.
+signal visuale
 
 const X := 250.0
 const DESTRA := 547.0
@@ -172,9 +174,16 @@ func _fai_l_audio() -> void:
 
 func _fai_la_grafica() -> void:
 	for i in QUALITA.size():
-		_scelta(2, QUALITA[i][1], X + PASSO_QUALITA * i, 186, 176, 94, func() -> void: Preferenze.scrivi("qualita", QUALITA[i][0]))
-	_scelta(2, "30", DESTRA, 306, 132, 66, func() -> void: Preferenze.scrivi("fluidita", 30))
-	_scelta(2, "60", DESTRA + 133, 306, 132, 66, func() -> void: Preferenze.scrivi("fluidita", 60))
+		_scelta(2, QUALITA[i][1], X + PASSO_QUALITA * i, 182, 176, 90, func() -> void: Preferenze.scrivi("qualita", QUALITA[i][0]))
+	_scelta(2, "Da dietro", X, 332, 132, 52, func() -> void: _guarda("dietro"))
+	_scelta(2, "In prima persona", X + 133, 332, 132, 52, func() -> void: _guarda("occhi"))
+	_scelta(2, "30", DESTRA, 332, 132, 52, func() -> void: Preferenze.scrivi("fluidita", 30))
+	_scelta(2, "60", DESTRA + 133, 332, 132, 52, func() -> void: Preferenze.scrivi("fluidita", 60))
+
+
+func _guarda(da_dove: String) -> void:
+	Preferenze.scrivi("visuale", da_dove)
+	visuale.emit()
 
 
 func _fai_le_informazioni() -> void:
@@ -315,12 +324,13 @@ func _disegna_la_grafica(p: Penna) -> void:
 	for i in QUALITA.size():
 		var sua: bool = String(Preferenze.leggi("qualita")) == QUALITA[i][0]
 		var x := X + PASSO_QUALITA * i
-		p.visierina(_a_quadretti() if i == 2 else Visiera.della_mappa("riflesso", _mappa), Rect2(x, 186, 176, 74),
+		p.visierina(_a_quadretti() if i == 2 else Visiera.della_mappa("riflesso", _mappa), Rect2(x, 182, 176, 70),
 				Visiera.ORO if sua else Visiera.CONTORNO, 3.5 if sua else 2.0)
-		p.scritta(QUALITA[i][1], x + 88, 278, 14, S_SCRITTA, Visiera.ORO if sua else Visiera.BIANCO, Penna.CENTRO)
-	_voce(p, X, 322, "Fluidità", "Con 60 è più scorrevole.")
-	p.scritta("Con 30 la batteria dura di più.", X, 357, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
-	_doppio(p, DESTRA, 306, LARGO, 66, "30", "60", 0 if int(Preferenze.leggi("fluidita")) == 30 else 1, 26.0)
+		p.scritta(QUALITA[i][1], x + 88, 269, 14, S_SCRITTA, Visiera.ORO if sua else Visiera.BIANCO, Penna.CENTRO)
+	_voce(p, X, 304, "Visuale", "Da dove guardi la partita.")
+	_doppio(p, X, 332, LARGO, 52, "Da dietro", "In prima persona", 1 if Preferenze.in_prima_persona() else 0, 13.0)
+	_voce(p, DESTRA, 304, "Fluidità", "60 è più scorrevole, 30 consuma meno.")
+	_doppio(p, DESTRA, 332, LARGO, 52, "30", "60", 0 if int(Preferenze.leggi("fluidita")) == 30 else 1, 24.0)
 
 
 ## Il posto visto con la qualità leggera, esagerato: rimpicciolito e reingrandito senza sfumare.

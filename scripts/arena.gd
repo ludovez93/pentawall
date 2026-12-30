@@ -727,6 +727,8 @@ func entra_in_campo() -> void:
 	_giocatore.comandi = _comandi
 	# Dalla vetrina la camera corrente era un'altra: qui torna quella di chi gioca.
 	_giocatore.camera().make_current()
+	# Quella scelta nelle Impostazioni, già dal primo fotogramma.
+	_giocatore.visuale_subito()
 
 	# Il primo colpo di una partita costava un fotogramma intero: si scalda lo
 	# shader del bagliore appena la scena si apre (LEARNED.md § 26 e 27).
@@ -3333,6 +3335,7 @@ func _mira_tua() -> Vector3:
 func _segui_la_tua_palla() -> void:
 	if not _palla or not _sfida:
 		_comandi.lancia(false)
+		_giocatore.palla_in_mano(null)
 		_comandi.pallini([])
 		_arco.nascondi()
 		return
@@ -3349,8 +3352,10 @@ func _segui_la_tua_palla() -> void:
 	var palla := _palle.prossima(_giocatore, segnate)
 	if palla == null or _finita:
 		_comandi.lancia(false)
+		_giocatore.palla_in_mano(null)
 		_arco.nascondi()
 		return
+	_giocatore.palla_in_mano(palla)
 	_comandi.lancia(true, palla.colore)
 	_arco_fra -= 1
 	if _arco_fra > 0:

@@ -264,6 +264,10 @@ func _costruisci() -> void:
 	schegge.prepara(due_forme["sassi0"][2], _pietra, attrezzi)
 	attrezzi.free()
 	_ombra_di_chi_corre()
+	# **Le mura dopo chi corre** (tappa 25): il motore ordina per materiale, non per distanza, e la pietra dietro alle braccia di chi gioca si contava per
+	# niente. Cambia solo l'ordine: l'immagine è la stessa. (La scheda dell'iPhone i punti coperti li salta da sé.)
+	for m: Material in [_pietra, _grande, _fronde, _prato]:
+		m.render_priority = 1
 	_bracieri()
 	await metti(livello)
 

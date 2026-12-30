@@ -51,6 +51,7 @@ extends SceneTree
 ## `dal_fuoco` (SCONTRO, tappa 20): il pollice destro sta **solo sul bottone del fuoco**: lo tiene giù, trascina per girare e
 ## mirare, e alzarlo è sparare. Se il dito finisce lo schermo si alza e si riappoggia sul bottone, e quello è un colpo
 ## buttato, come per chi gioca.
+## `dagli_occhi` gioca in prima persona (tappa 25), con una scelta sua: quella del PC non si tocca.
 ## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA e per la GARA:
 ## si va dove dice la freccia, e nient'altro.
 ## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da
@@ -192,6 +193,9 @@ func _lavora() -> void:
 	if argomenti.has("prima_volta"):
 		Preferenze.usa("user://pilota_prima_volta.cfg")
 		Preferenze.ricomincia()
+	if argomenti.has("dagli_occhi"):
+		Preferenze.usa("user://pilota_occhi.cfg")
+		Preferenze.scrivi("visuale", "occhi")
 	_dal_fuoco = argomenti.has("dal_fuoco")
 	_non_spara = argomenti.has("non_spara")
 	_non_schiva = argomenti.has("non_schiva")
@@ -996,7 +1000,7 @@ func _conta_i_muri(passo: float) -> void:
 	_diradati_sommati += accesi
 	# E la camera: quanto si resta senza vedere il proprio personaggio, e se finisce dentro un solido.
 	var qui := _dove(_tu.global_position.snappedf(8.0))
-	var non_si_vede: String = InVista.perche_no(_tu)
+	var non_si_vede: String = "" if _tu.in_prima_persona() else InVista.perche_no(_tu)
 	if InVista.INGOMBRA.has(non_si_vede):
 		_ingombra += passo
 	elif non_si_vede != "":
