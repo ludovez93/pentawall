@@ -44,6 +44,7 @@ func _lavora() -> void:
 	await _a_facile_solo_chi_porta()
 	await _lanciata_addosso()
 	await _il_lancio_e_la_sua_strada()
+	await _contro_un_muro()
 	await _la_dorata()
 	await _le_palle_perse()
 	await _l_avversario_segna()
@@ -628,6 +629,35 @@ func _il_lancio_e_la_sua_strada() -> void:
 		p += v * Palle.PASSO_TRAIETTORIA
 	var lontano := Vector2(p.x - via.x, p.z - via.z).length()
 	_conta("il lancio arriva lontano almeno dieci metri in piano", lontano > 10.0, "%.1f m" % lontano)
+
+
+## **Contro un muro la palla torna indietro come sempre** (tappa 28): di un terzo se è tirata a tutta forza, della metà se arriva piano. È la
+## misura presa col motore di fisica di prima, dove il tiro forte perdeva da solo; con Jolt lo fa `Palla._integrate_forces`. In una stanza
+## a parte, duecento metri sotto l'arena.
+func _contro_un_muro() -> void:
+	var muro := StaticBody3D.new()
+	muro.collision_layer = Strati.OSTACOLO
+	var forma := CollisionShape3D.new()
+	var scatola := BoxShape3D.new()
+	scatola.size = Vector3(20, 40, 1)
+	forma.shape = scatola
+	muro.add_child(forma)
+	_arena.add_child(muro)
+	muro.global_position = Vector3(0, -200, -10.5)
+	for caso: Array in [[16.5, 0.25, 0.4, "a tutta forza torna un terzo"], [10.0, 0.5, 0.6, "piano torna la metà"]]:
+		var p := Palla.crea(_arena, 0)
+		await physics_frame
+		p.in_campo_da(Vector3(0, -190, -6), Vector3(0, 0, -float(caso[0])))
+		var torna := 0.0
+		for i in 60:
+			await physics_frame
+			if p.linear_velocity.z > 0.05:
+				torna = p.linear_velocity.z
+				break
+		_conta("contro un muro, %s" % caso[3], torna > caso[0] * caso[1] and torna < caso[0] * caso[2], "%.1f m/s su %.1f" % [torna, caso[0]])
+		p.queue_free()
+	muro.queue_free()
+	await physics_frame
 
 
 func _la_dorata() -> void:

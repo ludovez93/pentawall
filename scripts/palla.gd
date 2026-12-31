@@ -42,6 +42,11 @@ const SCALA_PORTATA := 0.42
 ## disegnata è quella vera. Al posto di quello di serie del progetto, non sommato.
 const FRENO_IN_VOLO := 0.05
 const FRENO_DEL_GIRO := 1.2
+## **Un tiro a tutta forza contro un muro torna indietro piano** (tappa 28, 31/12/2026). Il motore di fisica di prima, sopra questi metri al secondo
+## contro la superficie, frenava la palla già nel passo prima dell'urto: ne tornava indietro in media un terzo e non la metà, e la palla restava a
+## undici metri dal muro. Jolt non lo fa, e la stessa palla andava a venti. Sotto, rimbalza come dice il suo materiale.
+const TIRO_FORTE := 14.4
+const TORNA_DA_FORTE := 0.31
 
 var indice := 0
 var valore := 75
@@ -61,6 +66,7 @@ var _numero: Label3D
 const SOPRA := RAGGIO + 0.55
 var _globo: MeshInstance3D
 var _in_campo := false
+var _velocita_di_prima := Vector3.ZERO
 
 
 static func crea(genitore: Node, quale: int) -> Palla:
@@ -85,6 +91,7 @@ func _ready() -> void:
 	materiale.bounce = 0.55
 	materiale.friction = 0.7
 	physics_material_override = materiale
+	max_contacts_reported = 2
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	var forma := CollisionShape3D.new()
 	var sfera := SphereShape3D.new()
@@ -170,7 +177,19 @@ func in_campo_da(dove: Vector3, spinta: Vector3, autore: Node3D = null, adesso :
 	global_position = dove
 	linear_velocity = spinta
 	angular_velocity = Vector3.ZERO
+	_velocita_di_prima = spinta
 	ferma_da = 0.0
+
+
+func _integrate_forces(stato: PhysicsDirectBodyState3D) -> void:
+	if _velocita_di_prima.length_squared() > TIRO_FORTE * TIRO_FORTE:
+		for i in stato.get_contact_count():
+			var fuori := stato.get_contact_local_normal(i)
+			var arriva := -_velocita_di_prima.dot(fuori)
+			var torna := stato.linear_velocity.dot(fuori)
+			if arriva > TIRO_FORTE and torna > arriva * TORNA_DA_FORTE:
+				stato.linear_velocity -= fuori * (torna - arriva * TORNA_DA_FORTE)
+	_velocita_di_prima = stato.linear_velocity
 
 
 ## Mentre è portata: dove sta, girandole intorno.
