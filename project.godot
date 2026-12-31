@@ -28,6 +28,12 @@ window/ios/allow_high_refresh_rate=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[physics]
+
+; Jolt, il secondo motore di fisica che sta gia' dentro Godot (tappa 28, 31/12/2026): muoversi contro un muro di triangoli costa un quarto.
+; Se il nome e' sbagliato Godot torna zitto al motore vecchio: lo controlla `tools/prova_motore.gd`.
+3d/physics_engine="Jolt Physics"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
