@@ -37,6 +37,11 @@ window/stretch/aspect="expand"
 ; solco dove chi striscia si impuntava (da 7,2 a 0,6 m/s per un passo), agli spigoli del castello grande ci si appendeva di nuovo (210 volte su 2.714
 ; invece di 12), e la camera passava attraverso gli angoli.
 jolt_physics_3d/collisions/collision_margin_fraction=0.0
+; Jolt si prende la memoria tutta all'avvio, tarato per migliaia di corpi che si urtano: nella pagina 62 MB in piu' (205 -> 267, castello grande). Le partite
+; stanno sotto 64 coppie, 64 contatti e 1 MB (provato con quei tetti, nessun avviso): questi sono da quattro a sessanta volte tanto, e la pagina resta a 210 MB.
+jolt_physics_3d/limits/temporary_memory_buffer_size=4
+jolt_physics_3d/limits/max_body_pairs=4096
+jolt_physics_3d/limits/max_contact_constraints=1024
 
 [rendering]
 
