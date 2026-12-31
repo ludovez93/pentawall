@@ -31,6 +31,11 @@ const GIRO := Vector3(1.5, 3.0, -5.0)
 ## In corsa, quando non si spara da un po': più basso, raccolto, la canna in su e verso il mezzo.
 const POSTO_CORSA := Vector3(-0.180, -0.238, 0.470)
 const GIRO_CORSA := Vector3(5.0, 9.0, -13.0)
+## **In mira** (tappa 26): il lanciadardi va in mezzo e sale verso l'occhio, dritto, con la canna subito sotto al mirino, che resta libero.
+const POSTO_MIRA := Vector3(0.0, -0.205, 0.450)
+const GIRO_MIRA := Vector3(1.2, 0.0, 0.0)
+## Quanto resta, in mira, del dondolio del passo e del respiro, e del contraccolpo: la canna non deve passare davanti al mirino.
+const DONDOLA_IN_MIRA := 0.35
 ## Le spalle (sinistra, destra) e da che parte cade il gomito.
 const SPALLE := [Vector3(0.20, -0.36, 0.12), Vector3(-0.30, -0.32, 0.0)]
 const GOMITI := [Vector3(0.90, -0.80, -0.10), Vector3(-0.90, -0.50, -0.10)]
@@ -247,7 +252,7 @@ static func forma_di(nome: String) -> Array:
 
 ## `velocita`: quella di chi gioca, vista da lui (x a destra, y su, z indietro). `giro` e `pendenza`: dove guarda. `campo`: quello della camera.
 func aggiorna(delta: float, velocita: Vector3, a_terra: bool, corsa: float, giro: float, pendenza: float, campo: float, scarto: Vector2,
-		pronto: bool) -> void:
+		pronto: bool, mira := 0.0) -> void:
 	if _giro_scelte != Preferenze.giro:
 		_giro_scelte = Preferenze.giro
 		_specchio = -1.0 if Preferenze.mancino() else 1.0
@@ -277,10 +282,14 @@ func aggiorna(delta: float, velocita: Vector3, a_terra: bool, corsa: float, giro
 	var coda := sin(_da_sparo * 17.0) * exp(-_da_sparo * 11.0) if _da_sparo < 0.6 else 0.0
 	var spinta := Vector3(0.0, 0.010 * calcio, -0.058 * calcio - 0.010 * coda)
 	var alza := Vector3(0.115 * calcio + 0.030 * coda, 0.010 * _lato_calcio * calcio, 0.035 * _lato_calcio * calcio)
+	# In mira viene indietro verso l'occhio, e in su quasi niente.
+	spinta = spinta.lerp(Vector3(0.0, -0.004 * calcio, -0.050 * calcio), mira)
+	alza = alza.lerp(Vector3(0.012 * calcio, 0.004 * _lato_calcio * calcio, 0.020 * _lato_calcio * calcio), mira)
 	# Appena si torna in campo salgono da sotto.
 	var sotto := pow(1.0 - _nasce, 3.0)
-	var posto := POSTO.lerp(POSTO_CORSA, _sciolto) + passo + respiro + _via + spinta + Vector3(0.0, -0.30 * sotto, -0.05 * sotto)
-	var girato := (GIRO.lerp(GIRO_CORSA, _sciolto) * (PI / 180.0)) + passo_giro + respiro_giro + _gira + alza + Vector3(-0.75 * sotto, 0.0, 0.25 * sotto)
+	var dondola := lerpf(1.0, DONDOLA_IN_MIRA, mira)
+	var posto := POSTO.lerp(POSTO_CORSA, _sciolto).lerp(POSTO_MIRA, mira) + (passo + respiro + _via) * dondola + spinta + Vector3(0.0, -0.30 * sotto, -0.05 * sotto)
+	var girato := (GIRO.lerp(GIRO_CORSA, _sciolto).lerp(GIRO_MIRA, mira) * (PI / 180.0)) + (passo_giro + respiro_giro + _gira) * dondola + alza + Vector3(-0.75 * sotto, 0.0, 0.25 * sotto)
 	_metti(posto, girato)
 
 	var largo := tan(deg_to_rad(campo) * 0.5) / tan(deg_to_rad(CAMPO) * 0.5)

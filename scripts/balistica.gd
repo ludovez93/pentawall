@@ -22,8 +22,9 @@ const PUNTI_DIRETTO := 25
 const PUNTI_DI_SPONDA := 50
 
 
-static func punti_del_colpo(muri: int) -> int:
-	return PUNTI_DIRETTO if muri <= 0 else PUNTI_DI_SPONDA
+## `dritto`: quanto vale un colpo dritto su chi l'ha preso (nello SCONTRO meno, `Arena.PUNTI_COLPO`). Di sponda è sempre il doppio.
+static func punti_del_colpo(muri: int, dritto := PUNTI_DIRETTO) -> int:
+	return dritto if muri <= 0 else dritto * (PUNTI_DI_SPONDA / PUNTI_DIRETTO)
 
 ## Stacco dalla superficie appena colpita, per non ricolpire quella.
 const SCOSTAMENTO := 0.02

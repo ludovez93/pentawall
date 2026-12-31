@@ -74,7 +74,7 @@ func _lavora() -> void:
 	# metro dalla canna. Si aspetta che il dardo finisca la sua corsa.
 	var dardo: Proiettile = null
 	for figlio in poligono.get_children():
-		if figlio is Proiettile:
+		if figlio is Proiettile and (figlio as Proiettile).numero != 0:
 			dardo = figlio
 	if dardo != null:
 		dardo.rimbalzato.connect(func(punto: Vector3, _n: Vector3, muri: int) -> void:
@@ -82,7 +82,7 @@ func _lavora() -> void:
 		dardo.spento.connect(func(punto: Vector3, muri: int) -> void:
 			print("       dardo finito in %s dopo %d muri" % [punto, muri]))
 	var giri := 0
-	while giri < 200000 and _punti == 0 and is_instance_valid(dardo):
+	while giri < 200000 and _punti == 0 and dardo.numero != 0:
 		giri += 1
 		await process_frame
 	_conta("il dardo ha colpito il bersaglio e ha fatto punti", _punti > 0, str(_punti))

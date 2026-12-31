@@ -67,6 +67,23 @@ var _flussi := {}
 var _voci: Array[AudioStreamPlayer3D] = []
 var _prossima_voce := 0
 var _mie := {}
+## **Le voci della raffica** (tappa 26): cinque dardi al secondo con una voce sola si tagliano la coda l'un l'altro, e si sente uno scatto. Tre a turno
+## bastano: il suono dura due decimi. Ognuno ha un tono e un volume un filo diversi da quello prima, o l'orecchio sente un motore.
+const VOCI_RAFFICA := 3
+const RAFFICA_DB := -8.0         ## più piano del colpo solo: sono cinque
+const VARIA_DB := 1.5
+const VARIA_TONO := 0.07
+const TONI_DIVERSI := 0.03
+const DI_FILA := 350             ## millesimi: un colpo così vicino a quello prima è della raffica, anche toccando e ritoccando
+var _ultimo_mio := -1000
+var _raffica: Array[AudioStreamPlayer] = []
+## **Anche i colpi arrivano in fila** (tappa 26, la vita): senza la pace di prima ne vanno a segno cinque al secondo, e i due suoni durano mezzo secondo.
+## Se il primo sta ancora suonando il prossimo passa a un'altra voce, più piano: tagliandogli la coda si sente uno scatto.
+const A_TURNO := {"colpo": 2, "incassato": 2}
+const IN_FILA_DB := -3.0
+var _altre := {}
+var _prossima_raffica := 0
+var _ultimo_tono := 1.0
 var _ultimo_passo := -1
 var _musica: Array[AudioStreamPlayer] = []
 var _musica_accesa := 0
@@ -108,6 +125,20 @@ func _ready() -> void:
 		mia.bus = Preferenze.CANALI["voce" if _la_dice_qualcuno(String(nome)) else "effetti"]
 		add_child(mia)
 		_mie[nome] = mia
+		if A_TURNO.has(nome):
+			_altre[nome] = []
+			for i in A_TURNO[nome]:
+				var altra := AudioStreamPlayer.new()
+				altra.stream = mia.stream
+				altra.bus = mia.bus
+				add_child(altra)
+				_altre[nome].append(altra)
+	for i in VOCI_RAFFICA:
+		var voce := AudioStreamPlayer.new()
+		voce.stream = _flussi["sparo"]
+		voce.bus = Preferenze.CANALI["effetti"]
+		add_child(voce)
+		_raffica.append(voce)
 
 	for i in 2:
 		var lettore := AudioStreamPlayer.new()
@@ -171,9 +202,16 @@ func _exit_tree() -> void:
 
 ## Lo sparo. Il tuo è addosso a te e pieno; quello degli altri sta dove sta il
 ## tiratore, ed è così che si sente arrivare qualcuno da dietro un cassone.
-static func sparo(dove: Vector3, mio: bool) -> void:
+static func sparo(dove: Vector3, mio: bool, a_raffica := false) -> void:
 	if attivo == null:
 		return
+	if mio and a_raffica:
+		var adesso := Time.get_ticks_msec()
+		var di_fila := adesso - attivo._ultimo_mio < DI_FILA
+		attivo._ultimo_mio = adesso
+		if di_fila:
+			attivo._della_raffica()
+			return
 	var tono := randf_range(0.93, 1.07)
 	if mio:
 		attivo._mia("sparo", -5.0, tono)
@@ -181,12 +219,16 @@ static func sparo(dove: Vector3, mio: bool) -> void:
 		attivo._nel_mondo("sparo", dove, -6.0, tono)
 
 
-## Il rimbalzo: lo stesso suono, tre semitoni più su a ogni muro.
-static func rimbalzo(dove: Vector3, muri: int) -> void:
+## Il rimbalzo: lo stesso suono, tre semitoni più su a ogni muro. Quelli della raffica più piano, e mai due uguali: di un quarto di semitono, che il
+## conto dei muri si senta lo stesso.
+static func rimbalzo(dove: Vector3, muri: int, a_raffica := false) -> void:
 	if attivo == null:
 		return
 	var tono := pow(2.0, SEMITONI_A_MURO * float(maxi(muri, 1) - 1) / 12.0)
-	attivo._nel_mondo("rimbalzo", dove, -2.0, tono)
+	if a_raffica:
+		attivo._nel_mondo("rimbalzo", dove, -7.0 + randf_range(-VARIA_DB, VARIA_DB), tono * randf_range(0.985, 1.015))
+	else:
+		attivo._nel_mondo("rimbalzo", dove, -2.0, tono)
 
 
 ## Il colpo a segno, pieno, con il «ding» dei punti: con più muri sale un filo, come
@@ -216,6 +258,13 @@ static func ricomparsa() -> void:
 	if attivo == null:
 		return
 	attivo._mia("ricomparsa", -6.0, 1.0)
+
+
+## La tua vita ricomincia a tornare (tappa 26): lo stesso suono di quando si rientra, piano e più alto.
+static func vita_che_torna() -> void:
+	if attivo == null:
+		return
+	attivo._mia("ricomparsa", -14.0, 1.35)
 
 
 ## Il passo: cinque passi veri, mai lo stesso due volte di fila.
@@ -431,10 +480,28 @@ static func folla(accesa: bool) -> void:
 
 # ------------------------------------------------------------------ meccanica
 
+func _della_raffica() -> void:
+	var tono := randf_range(1.0 - VARIA_TONO, 1.0 + VARIA_TONO)
+	if absf(tono - _ultimo_tono) < TONI_DIVERSI:
+		tono = _ultimo_tono + (TONI_DIVERSI if _ultimo_tono < 1.0 else -TONI_DIVERSI)
+	_ultimo_tono = tono
+	var voce := _raffica[_prossima_raffica]
+	_prossima_raffica = (_prossima_raffica + 1) % _raffica.size()
+	voce.volume_db = RAFFICA_DB + randf_range(-VARIA_DB, VARIA_DB)
+	voce.pitch_scale = tono
+	voce.play()
+
+
 func _mia(nome: String, volume_db: float, tono: float) -> void:
 	var voce: AudioStreamPlayer = _mie.get(nome)
 	if voce == null or voce.stream == null:
 		return
+	if voce.playing and _altre.has(nome):
+		volume_db += IN_FILA_DB
+		for altra: AudioStreamPlayer in _altre[nome]:
+			if not altra.playing:
+				voce = altra
+				break
 	voce.volume_db = volume_db
 	voce.pitch_scale = tono
 	voce.play()

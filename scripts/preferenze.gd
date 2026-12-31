@@ -17,6 +17,7 @@ const DI_SERIE := {
 	"visuale": "dietro",         ## da dove si guarda (tappa 25): «dietro» o «occhi»
 	"mano": "destra",            ## la mano che spara: «destra» o «sinistra»
 	"bottoni": "normali",        ## «piccoli», «normali», «grandi»
+	"sparo": "raffica",          ## tappa 26: «raffica» o «uno» (un colpo alla volta, com'era)
 	"vibrazione": true,
 	"musica": 1.0,               ## i tre volumi, da 0 a 1
 	"effetti": 1.0,
@@ -42,6 +43,7 @@ const RECORD := {
 	Modalita.SCONTRO: ["punti", "colpi", "eliminazioni"],
 	Modalita.GARA: ["tempo", "colpi", "eliminazioni"],
 	Modalita.PALLA: ["punti", "gol", "colpi", "eliminazioni"],
+	Modalita.SQUADRE: ["colpi", "eliminazioni"],
 }
 
 ## I tre canali del suono, coi nomi delle loro voci qui sopra.
@@ -106,6 +108,11 @@ static func cursore_dalla_mira(quanta: float) -> float:
 
 static func in_prima_persona() -> bool:
 	return String(leggi("visuale")) == "occhi"
+
+
+## Si spara a raffica (il dardo parte quando il dito scende, e finché si tiene si continua), o un colpo alla volta quando si alza.
+static func a_raffica() -> bool:
+	return String(leggi("sparo")) != "uno"
 
 
 static func mancino() -> bool:

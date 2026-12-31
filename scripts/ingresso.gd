@@ -35,6 +35,8 @@ var _inizio := 0.0
 ## Quale preparazione è in corso: cambiando mappa se ne comincia un'altra, e quella di prima, al suo
 ## passo seguente, vede che il numero è cambiato e si ferma.
 var _giro := 0
+## Se quella preparata è un'arena a squadre.
+var _in_divisa := 0
 
 
 func _ready() -> void:
@@ -99,9 +101,9 @@ func _leggi_l_indirizzo() -> void:
 	var scala := _dall_indirizzo("scala")
 	Resa.scala_chiesta = float(scala) if scala.is_valid_float() else 0.0
 	# La modalità (`?modo=gara`) e la mappa (`?mappa=paese`).
-	var modo := _dall_indirizzo("modo").to_upper()
-	if Modalita.NOMI.has(modo):
-		Modalita.scegli(Modalita.NOMI.find(modo))
+	var modo := _dall_indirizzo("modo").to_lower()
+	if Modalita.CHIAVI.has(modo):
+		Modalita.scegli(Modalita.CHIAVI.find(modo))
 	var quale := _dall_indirizzo("mappa")
 	if Mappe.pronte().has(quale):
 		Mappe.scegli(quale)
@@ -138,9 +140,14 @@ func _cambia_modalita(quale: int) -> void:
 	if quale == Modalita.scelta():
 		return
 	Modalita.scegli(quale)
-	_prepara_le_lettere()
-	# Una mappa può non valere per tutte le modalità: cambiando modalità può cambiare lei.
+	# Una mappa può non valere per tutte le modalità: cambiando modalità può cambiare lei. Prima lei e poi le lettere, che sono anche quelle dei nomi di chi ci gioca.
 	_apri_la_mappa()
+	_prepara_le_lettere()
+
+
+## Che arena vuole la mappa: 0 quella di tutti, 1 in dodici per lo Scontro (`?dodici=1`), 2 a squadre. Le ultime due hanno le stesse divise e altre partenze.
+func _che_divisa(quale: String) -> int:
+	return 2 if Mappe.a_squadre(quale) else int(Mappe.in_divisa(quale))
 
 
 ## **La mappa su cui si va adesso**: quella scelta, o quella di serie se nella modalità non ci si gioca. La Home
@@ -148,7 +155,8 @@ func _cambia_modalita(quale: int) -> void:
 func _apri_la_mappa() -> void:
 	var quale := Mappe.per(Modalita.scelta())
 	_home.mostra(quale)
-	if quale == Arena.mappa and _giro > 0:
+	# Lo stesso castello a squadre è un'altra arena: altre divise, altri in campo, altre partenze.
+	if quale == Arena.mappa and _giro > 0 and _in_divisa == _che_divisa(quale):
 		return
 	Arena.mappa = quale
 	_ricorda_la_mappa()
@@ -377,6 +385,7 @@ func _porta_la_mappa(giro: int) -> bool:
 func _prepara_l_arena(dopo := 0.0) -> void:
 	_giro += 1
 	var giro := _giro
+	_in_divisa = _che_divisa(Arena.mappa)
 	_arena_pronta = null
 	_inizio = 0.0
 	_avanti(0.0)
@@ -469,9 +478,9 @@ func _scalda_l_arena(arena: Node, giro: int) -> void:
 	var targhetta := Avversario.targhetta("".join(PackedStringArray(Arena.nomi_per(Arena.mappa))))
 	targhetta.position = Vector3(0.0, 2.1, 0.0)
 	comparsa.add_child(targhetta)
-	var tacche := Avversario.striscia_di_tacche()
-	tacche.position = targhetta.position
-	comparsa.add_child(tacche)
+	var barra := Avversario.barra_della_vita()
+	barra.position = targhetta.position
+	comparsa.add_child(barra)
 
 	# Tutto spento, poi un gruppo alla volta: un gruppo è uno shader.
 	var gruppi := {}

@@ -32,6 +32,7 @@ func _lavora() -> void:
 	root.add_child(_arena)
 	for i in 20:
 		await physics_frame
+	await _si_vede_il_campo()
 	var tutte := Mappe.argomenti().has("tutte")
 	var partenze: Array = _arena.pianta()["partenze"]
 	var corte := PackedStringArray()
@@ -67,6 +68,38 @@ func _lavora() -> void:
 	_conta("le prove sono arrivate in fondo", true)
 	print("\nPARTENZE: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
+
+
+## **Chi gioca comincia davanti al campo, non a un muro** (tappa 26, la critica: nell'ARENA si partiva in un angolo, con un blocco e il recinto davanti). Un ventaglio di
+## tredici sguardi, trenta gradi per parte: al massimo tre trovano un muro entro dieci metri, e in media se ne vedono quindici. Vale per dove comincia lui, in ogni
+## modalità della mappa; dalle altre partenze escono gli avversari.
+func _si_vede_il_campo() -> void:
+	var tu := _arena.giocatore()
+	var modi: Array = Mappe.dati(Arena.mappa)["modi"]
+	for modo: int in modi:
+		if modo == Modalita.GARA:
+			continue    # lì si parte in griglia, girati verso la prima bandiera
+		_arena.imposta_modalita(modo)
+		_arena.avvia_sfida()
+		for i in 30:
+			await physics_frame
+		if modo == Modalita.SQUADRE:
+			# La pianta aperta è quella dello SCONTRO: si va a mano nel primo dei posti blu.
+			var suo: Array = Mappe.dati(Arena.mappa)["squadre"]["schiera"][0][0]
+			tu.global_position = Vector3(suo[0], suo[1] + 0.4, suo[2])
+			tu.punta(_arena._verso_con_aria(tu.global_position, suo[3]), Arena.PENDENZA_RICOMPARSA)
+		var muri := 0
+		var metri := 0.0
+		var occhi := tu.global_position + Vector3(0, Giocatore.ALTEZZA_OCCHI, 0)
+		for k in 13:
+			var verso := -tu.global_transform.basis.z.rotated(Vector3.UP, deg_to_rad(5.0 * (k - 6)))
+			var urto := tu.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(occhi, occhi + verso * 40.0, Strati.SOLIDO, [tu.get_rid()]))
+			var quanto := 40.0 if urto.is_empty() else occhi.distance_to(urto["position"])
+			muri += int(quanto < 10.0)
+			metri += quanto / 13.0
+		_conta("%s, %s: chi gioca comincia davanti al campo" % [Arena.mappa, Modalita.NOMI[modo]], muri <= 3 and metri >= 15.0,
+				"%d sguardi su 13 su un muro, %.0f metri in media, da %s" % [muri, metri, tu.global_position.snapped(Vector3.ONE * 0.1)])
+	_arena.chiudi_sfida()
 
 
 ## Quanti metri si fanno, in pianta, spingendo la leva in avanti: con la leva vera, e il corpo vero.

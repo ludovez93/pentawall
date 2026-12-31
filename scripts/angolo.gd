@@ -135,11 +135,6 @@ func _ready() -> void:
 	# volta proprio li'. Adesso lo disegna adesso, grande meno di un pixel.
 	Proiettile.scalda(self, _giocatore.camera())
 
-	# Ogni dardo che nasce racconta i suoi rimbalzi: è così che la sponda si
-	# accende dove è stata colpita. Il collegamento si fa alla nascita del nodo,
-	# non inseguendo i dardi in volo a ogni fotogramma.
-	get_tree().node_added.connect(_su_nodo_nuovo)
-
 	_applica_regola()
 	_aggiorna_righe()
 
@@ -289,9 +284,9 @@ func _su_bersaglio_centrato(punti: int, muri: int) -> void:
 	_comandi.annuncia(Comandi.annuncio_del_colpo(punti, muri))
 
 
-func _su_nodo_nuovo(nodo: Node) -> void:
-	if nodo is Proiettile:
-		(nodo as Proiettile).rimbalzato.connect(_su_rimbalzo)
+## Ogni dardo che parte racconta i suoi rimbalzi: è così che la sponda si accende dove è stata colpita.
+func dardo_partito(dardo: Proiettile) -> void:
+	dardo.rimbalzato.connect(_su_rimbalzo)
 
 
 ## La riserva degli anelli, pronta all'avvio e riciclata per sempre.

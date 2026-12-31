@@ -130,8 +130,7 @@ static func preso(corpo: Object, dove: Vector3, chi_spara: Object) -> void:
 	# Addosso a chi gioca, a due passi dalla camera, i pezzi si dimezzano: pieni coprivano il mirino.
 	attivo._di_faccia(attivo._accendi("colpo", dove, Vector3.UP, Color.WHITE, attivo._colori_di_chi(corpo),
 			attivo._crescita(dove, 0.4)))
-	var chi := _nome_di(chi_spara)
-	attivo._scoppia(dove, SCOPPI.get(chi, SCOPPIO_DEL_DARDO), SCOPPIO_COLPO, QUOTA_COLPO)
+	attivo._scoppia(dove, _scoppio_di(_nome_di(chi_spara)), SCOPPIO_COLPO, QUOTA_COLPO)
 
 
 ## Il dardo si ferma su quello che non rimbalza: ne schizza un pezzo, e la gomma cede e torna.
@@ -161,9 +160,10 @@ static func spento(dove: Vector3, normale: Vector3) -> void:
 
 
 ## **L'uscita**: dov'era il corpo ne resta uno uguale che cade e poi scoppia. Quello vero intanto è già altrove.
-static func uscita(corpo: Corpo) -> void:
+## Si cerca col nome del concorrente: a squadre due hanno lo stesso corpo (`Corpo.PRESTATI`), e chi cadeva per secondo si prendeva quello del primo.
+static func uscita(corpo: Corpo, nome: String) -> void:
 	if attivo != null and corpo != null:
-		(attivo._caduti[corpo.chi] as Caduto).cadi(corpo as Umano)
+		(attivo._caduti[nome] as Caduto).cadi(corpo as Umano)
 
 
 ## Qualcuno tocca terra dopo un volo: nella vasca saltano le palline, altrove niente.
@@ -311,6 +311,13 @@ static func _nome_di(chi: Object) -> String:
 	return ""
 
 
+## La casella dello scoppio di un concorrente; a squadre quella blu o quella arancio.
+static func _scoppio_di(nome: String) -> int:
+	if nome != "" and Mappe.a_squadre(Arena.mappa):
+		return SCOPPI["TU"] if Corpo.squadra_di(nome) == 0 else SCOPPIO_DEL_DARDO
+	return SCOPPI.get(nome, SCOPPIO_DEL_DARDO)
+
+
 ## I colori della divisa. Un bersaglio non ne ha una: schizza oro e bianco.
 func _colori_di_chi(chi: Object) -> PackedColorArray:
 	var nome := _nome_di(chi)
@@ -320,7 +327,11 @@ func _colori_di_chi(chi: Object) -> PackedColorArray:
 
 
 static func _colori_della_divisa(nome: String) -> PackedColorArray:
-	var dati: Dictionary = Corpo.PERSONAGGI[nome]
+	if Mappe.a_squadre(Arena.mappa):
+		# A squadre volano pezzi del colore della squadra, qualcuno bianco: dicono chi è stato preso.
+		var suo := Corpo.colore_di(nome) if Corpo.squadra_di(nome) == 1 else Corpo.SQUADRE[0]
+		return PackedColorArray([suo, suo, Color("f4f2ec"), suo.lightened(0.25)])
+	var dati: Dictionary = Corpo.PERSONAGGI[Corpo.corpo_di(nome)]
 	var primo: Color = dati["tuta"]
 	var secondo: Color = dati["secondo"]
 	# Il colore del casco comanda. Il nero no: in nero uno schizzo è fuliggine, non gomma. Chi ha il
@@ -486,7 +497,7 @@ func _spegni_chi_si_scalda() -> void:
 func _scoppia_chi_e_fuori(nome: String, dove: Vector3) -> void:
 	_di_faccia(_accendi("botto", dove, Vector3.UP, Color.WHITE, _colori_della_divisa(nome)))
 	_accendi("aria", dove, Vector3.UP, ARIA)
-	_scoppia(dove, SCOPPI[nome], SCOPPIO_USCITA, QUOTA_USCITA)
+	_scoppia(dove, _scoppio_di(Corpo.corpo_di(nome)), SCOPPIO_USCITA, QUOTA_USCITA)
 
 
 func _pezzo(forma: Mesh, pelle: Material) -> MeshInstance3D:

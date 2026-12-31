@@ -522,6 +522,8 @@ func _a_strisce(percorso: String, largo: int, alto: int, formato: Image.Format) 
 
 
 static func _variante(file: String, quale: int, in_piu := "") -> Shader:
+	if file.begins_with("umano") and Mappe.in_divisa(Arena.mappa):
+		in_piu += "#define SQUADRE\n" # le divise delle due squadre (`Corpo.DIVISA`)
 	var chiave := "%s %d %s" % [file, quale, in_piu]
 	if not _shader.has(chiave):
 		var s := Shader.new()
@@ -543,6 +545,10 @@ func _vesti(m: ShaderMaterial, chi: String) -> void:
 	m.set_shader_parameter("pelle", load((Umano.DIVISE if Corpo.FATTI_SU.has(chi.to_upper()) else CARTELLA) + "corpo-%s.png" % chi))
 	# I quattro in più del castello grande hanno i colori loro e la trama del corpo su cui sono fatti.
 	m.set_shader_parameter("trama", load(CARTELLA + "trama-%s.png" % String(Corpo.FATTI_SU.get(chi.to_upper(), chi)).to_lower()))
+	if Corpo.DIVISA.has(chi.to_upper()) and Mappe.in_divisa(Arena.mappa):
+		var sua: Array = Corpo.DIVISA[chi.to_upper()]
+		var tinta := Corpo.SQUADRE[sua[0]]
+		m.set_shader_parameter("divisa", Vector4(tinta.r, tinta.g, tinta.b, 1.0 / float(sua[1])))
 
 
 # ------------------------------------------------------------------ l'ombra di chi si muove

@@ -259,7 +259,7 @@ func _sparagli(bot: Avversario, distanza: float) -> Dictionary:
 	var libera: bool = not vista.is_empty() and vista["collider"] == bot
 
 	var dardo := Proiettile.lancia(_poligono, da, (centro - da).normalized())
-	var id := dardo.get_instance_id()
+	var volo := dardo.numero
 	# Dentro le funzioni al volo si porta l'identificativo, mai l'oggetto: un
 	# dardo può sopravvivere a chi lo stava osservando, e una funzione che si
 	# porta dietro un morto fa errore appena viene chiamata.
@@ -269,9 +269,9 @@ func _sparagli(bot: Avversario, distanza: float) -> Dictionary:
 		if corpo != null and corpo.get_instance_id() == id_bot:
 			addosso[0] = true)
 	# Si aspetta l'esito del dardo, non un numero di fotogrammi: il tetto è solo
-	# una rete di sicurezza. E si guarda l'identificativo, non l'oggetto: una
-	# funzione che si porta dietro un dardo morto fa errore appena lo tocca.
-	await _aspetta_che(func() -> bool: return not is_instance_id_valid(id), 4.0)
+	# una rete di sicurezza. E si guarda il volo, non l'oggetto: finito questo, lo
+	# stesso dardo ne fa un altro.
+	await _aspetta_che(func() -> bool: return Proiettile.del_volo(volo) == null, 4.0)
 	return {
 		"colpito": addosso[0],
 		"spostamento": prima.distance_to(bot.global_position),
@@ -300,9 +300,8 @@ func _cerca_la_sponda(bot: Avversario) -> Vector2:
 
 func _ultimo_dardo() -> Proiettile:
 	var dardi := root.get_tree().get_nodes_in_group(Proiettile.GRUPPO)
-	if dardi.is_empty():
-		return null
-	return dardi[dardi.size() - 1] as Proiettile
+	# L'ultimo partito, non l'ultimo della scena: i dardi si riusano.
+	return dardi.reduce(func(a: Variant, b: Proiettile) -> Proiettile: return b if a == null or b.numero > (a as Proiettile).numero else a, null) as Proiettile
 
 
 ## Aspetta secondi veri, non fotogrammi.

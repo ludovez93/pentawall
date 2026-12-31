@@ -70,7 +70,9 @@ const ALTEZZA_CORPO := 1.8
 ## `Corpo.dirada` di chi copre: quello che sta a meno di 2,4 m dalla camera sparisce, a 2,9 è pieno.
 const DIRADATO := 1.1
 
-const IMMUNITA := 0.8           ## secondi di pace dopo un colpo incassato
+## Fra un colpo e l'altro, prima del moltiplicatore della taratura. È sua: quella di chi gioca è cambiata (tappa 26), la loro no.
+const CADENZA := 0.42
+const IMMUNITA := 0.8           ## secondi di pace dopo un colpo incassato; nello SCONTRO non c'è (`pace`)
 const CONTRACCOLPO := 3.4       ## m/s di spinta all'indietro quando incassa
 
 ## La schivata è il balzo laterale dell'originale: 400 u/s, più lenta di quella
@@ -121,6 +123,8 @@ const GRUPPO := &"avversari"
 ## Quanto vale una notizia. Dopo sei secondi chi si cercava può essere ovunque:
 ## a 7,62 m/s in sei secondi si attraversano quarantacinque metri.
 const MEMORIA := 6.0
+## L'età di una notizia buttata: più vecchia di qualunque memoria.
+const SCADUTA := 100.0
 
 ## Quanto lontano si sente uno sparo. L'arena è larga ottanta metri: a
 ## trentaquattro se ne sente mezza, non tutta (erano 28 su 66, fino al 06/10/2026).
@@ -183,12 +187,18 @@ const TARATURE := [
 		"nome": "facile",
 		"reazione": 0.45,      ## secondi prima di accorgersi di un dardo in arrivo
 		"errore_gradi": 4.5,   ## quanto può sbagliare la mira
-		"ricarica": 3.0,       ## moltiplicatore della cadenza del giocatore (era 1,8 col dardo a 19: a 24 i colpi fra avversari arrivano di più, e la prima partita tornava persa — misurato con prova_ritmo il 03/10/2026; 2,2 fino al 12/11/2026: al ritmo visto davvero, un colpo ogni 16-24 s, si finiva 4° e 5° — tappa 12, C1)
-		"ricarica_duello": 5.0,  ## la stessa, nello SCONTRO a tre colpi (tappa 15, C, 22/12/2026): chi è colpito resta sul posto, e a 3,0 gli avversari si colpivano il doppio fra loro e chi gioca finiva 6°; a 5 è finito 1°, 4°, 1°, 1°
+		"ricarica": 3.0,       ## moltiplicatore di `CADENZA` (era 1,8 col dardo a 19: a 24 i colpi fra avversari arrivano di più, e la prima partita tornava persa — misurato con prova_ritmo il 03/10/2026; 2,2 fino al 12/11/2026: al ritmo visto davvero, un colpo ogni 16-24 s, si finiva 4° e 5° — tappa 12, C1)
+		"errore_duello": 2.0,  ## lo stesso, nello SCONTRO (tappa 26, la vita): lì si spara a raffica
+		"errore_con_te": 6.0,  ## e quante volte tanto quando mira a chi gioca
+		"riflessi_con_te": 0.9,  ## secondi fra quando ti vede e il primo dardo: il tempo di accorgersene, e per te di girarti
+		"addosso_a_te": 2,     ## quanti, al massimo, ti puntano insieme (`Arena._chi_attaccare`)
+		"raffica": [3, 4],     ## quanti dardi di fila, da tanti a tanti
+		"fra_dardi": 0.26,     ## secondi fra un dardo e l'altro della stessa raffica
+		"pausa": [1.0, 1.9],   ## secondi fra una raffica e l'altra: chi gioca riprende la mira, si sposta, guarda dove sono gli altri
 		"lato_giusto": 0.5,    ## quante volte schiva dalla parte con più spazio
 		"salto": 0.10,         ## quanto spesso salta cambiando direzione
 		"dischi": false,       ## se tira ai bersagli bonus (`Arena._bonus_per`)
-		"pillole": 0.0,        ## entro quanti metri devia per una pillola; a «facile» la prende solo se ci passa sopra, come i dischi: la rimonta è di chi gioca
+		"pillole": 6.0,        ## entro quanti metri devia per una pillola; a «facile» fino alla tappa 26 la prendeva solo se ci passava sopra; con le vite lunghe i bottini andavano tutti a chi gioca
 		"solo_chi_porta": 10.0,  ## nella PALLA tira solo a chi porta palle, ed entro questi metri; -1: a chiunque (`Arena._chi_attaccare`; tappa 13, B)
 	},
 	{
@@ -196,7 +206,13 @@ const TARATURE := [
 		"reazione": 0.25,
 		"errore_gradi": 2.2,
 		"ricarica": 1.3,
-		"ricarica_duello": 1.3,
+		"errore_duello": 1.6,
+		"errore_con_te": 5.4,
+		"riflessi_con_te": 0.65,
+		"addosso_a_te": 2,
+		"raffica": [3, 4],
+		"fra_dardi": 0.22,
+		"pausa": [0.9, 1.7],
 		"lato_giusto": 0.85,
 		"salto": 0.18,
 		"dischi": true,
@@ -208,7 +224,13 @@ const TARATURE := [
 		"reazione": 0.12,
 		"errore_gradi": 0.8,
 		"ricarica": 1.0,
-		"ricarica_duello": 1.0,
+		"errore_duello": 1.2,
+		"errore_con_te": 1.8,
+		"riflessi_con_te": 0.25,
+		"addosso_a_te": 99,
+		"raffica": [4, 6],
+		"fra_dardi": 0.20,
+		"pausa": [0.6, 1.1],
 		"lato_giusto": 1.0,
 		"salto": 0.28,
 		"dischi": true,
@@ -257,7 +279,37 @@ var _tregua := 0.0
 
 var _livello := 1
 var _ricarica := 0.0
+## Quanti dardi restano della raffica che sta tirando, a chi, e da quanto non lo vede.
+var _in_canna := 0
+var _guardato: Node3D = null
+var _perso_da := 0.0
 var _immunita := 0.0
+## Sta dietro a chi scappa in classifica: lo sceglie l'arena (`Arena._chi_ti_sta_dietro`).
+var rivale := false
+## **A SQUADRE** (tappa 26, pezzo 4). Di che squadra è, meno uno se si gioca tutti contro tutti; se sta con chi gioca; i compagni, coi loro corpi per la fisica: i
+## suoi dardi ci passano attraverso, e non gli coprono la vista. Dove va lo decide `Squadre`: il posto a cui l'ha mandato, chi va ad aiutare, dove si ripara
+## quando la vita è poca. `mano`: quante volte tanto sbaglia la mira.
+var squadra := -1
+var con_te := false
+var compagni: Array[Node3D] = []
+var amici: Array[RID] = []
+var mano := 1.0
+var _mandato := Vector3.INF
+var _aiuta: Node3D = null
+var _aiuta_per := 0.0
+var _riparo := Vector3.INF
+var _riparo_per := 0.0
+var _minaccia := Vector3.INF
+## Il posto che tiene chi si apposta, verso dove guarda, e per quanto ancora (`apposta`). `da_vicino`: chi corre combatte più sotto degli altri.
+var _posta := Vector3.INF
+var _posta_verso := Vector3.FORWARD
+var _posta_per := 0.0
+var da_vicino := false
+## Da quanti metri sente sparare quelli di là (`Squadre.ORECCHIO`); zero, come nello SCONTRO.
+var orecchio := 0.0
+## Come in `Giocatore`: li mette l'arena.
+var pace := IMMUNITA
+var vale := Balistica.PUNTI_DIRETTO
 var _schivata := 0.0
 var _verso_schivata := Vector3.ZERO
 var _strafe := 1.0
@@ -296,25 +348,29 @@ var spinta := 1.0
 var radar := false
 var _corpo: Corpo
 var _targhetta: Label3D
-## Le tacche sotto il nome (tappa 15, blocco C), quante ne restano (-1: non si contano) e
+## La barra della vita sotto il nome (tappa 26): quanta ne resta, da 0 a 1 (-1: non si conta, fuori dallo SCONTRO), e
 ## quanto dura ancora il lampo di quella appena persa.
-var _tacche: Sprite3D
-var _quante_tacche := -1
-var _lampo_tacca := 0.0
+var _barra: Sprite3D
+var _vita := -1.0
+var _lampo_vita := 0.0
 var _anello: MeshInstance3D
 var _nome_zitto := 0.0
 var _fantasma := false
 ## Quanto è diradato (`dirada`): 0 pieno.
 var _rado := 0.0
+## Ha addosso la pelle a puntini perché visto da vicino, dagli occhi (`consuma`).
+var _consumato := false
 ## La festa del podio (tappa 14, blocco F): fermo, senza contorno, e salta sul posto.
 var _festa := false
 var _festa_senza_nome := false
 
 
-static func crea(genitore: Node, dove: Vector3, livello: int = 1, chi := "BRACE") -> Avversario:
+static func crea(genitore: Node, dove: Vector3, livello: int = 1, chi := "BRACE", di := -1) -> Avversario:
 	var bot := Avversario.new()
 	bot._livello = clampi(livello, 0, TARATURE.size() - 1)
 	bot.personaggio = chi
+	bot.squadra = di
+	bot.con_te = di == 0
 	genitore.add_child(bot)
 	bot.global_position = dove
 	return bot
@@ -331,10 +387,10 @@ func _ready() -> void:
 ## la camera, e la camera si muove a ogni fotogramma.
 func _process(delta: float) -> void:
 	_nome_zitto = maxf(_nome_zitto - delta, 0.0)
-	if _lampo_tacca > 0.0:
-		_lampo_tacca -= delta
-		if _lampo_tacca <= 0.0:
-			_tacche.texture = disegno_delle_tacche(_quante_tacche, false)
+	if _lampo_vita > 0.0:
+		_lampo_vita -= delta
+		if _lampo_vita <= 0.0:
+			_barra.texture = disegno_della_barra(_vita, false, squadra >= 0)
 	_aggiorna_i_contorni()
 	if _scalino > 0.0:
 		_scalino = move_toward(_scalino, 0.0, delta * Gradino.VISTA)
@@ -360,6 +416,7 @@ func _physics_process(delta: float) -> void:
 	_aggiorna_il_percorso(delta)
 	_muovi(delta)
 	_controlla_se_sono_incastrato(delta)
+	_si_accorge(delta)
 	_mira_e_spara()
 	_aggiorna_il_corpo(delta)
 
@@ -399,13 +456,13 @@ func passa_al_livello_seguente() -> void:
 func incassa(muri: int, da: Object = null) -> bool:
 	if _immunita > 0.0:
 		return false
-	_immunita = IMMUNITA
+	_immunita = pace
 	# Sopra chi è stato colpito sale l'etichetta dei punti: il suo nome tace finché dura,
 	# perché due scritte non si coprono mai (tappa 14).
 	_nome_zitto = Comandi.VITA_ETICHETTA
 	if _corpo != null:
 		_corpo.colpito(da)
-	var valgono := Balistica.punti_del_colpo(muri)
+	var valgono := Balistica.punti_del_colpo(muri, vale)
 	centrato.emit(valgono, muri)
 	preso_da.emit(da, valgono, muri)
 	if caccia and da is Node3D and da == bersaglio:
@@ -433,7 +490,7 @@ func immune() -> bool:
 ## Se il segno d'anticipo di chi gioca può puntarlo (tappa 15, blocco A): non da FANTASMA,
 ## che serve a non farsi trovare, e non mentre un colpo non varrebbe niente.
 func si_anticipa() -> bool:
-	return visible and not _fantasma and not _festa and not immune()
+	return visible and not con_te and not _fantasma and not _festa and not immune()
 
 
 ## Il corpo vero: serve all'arena, che ci accende la sagoma del radar.
@@ -466,10 +523,22 @@ func fantasma(acceso: bool) -> void:
 ## **Chi sta fra la camera e chi gioca si dirada** (tappa 18, passo 8): al via della GARA quattro avversari
 ## coprivano mezzo schermo e tutto il personaggio. Lo decide `Giocatore._dirada_chi_copre`.
 func dirada(copre: bool, delta: float) -> void:
-	if not copre and _rado == 0.0:
+	if not copre and _rado == 0.0 and not _consumato:
 		return
+	_consumato = false
 	_rado = move_toward(_rado, 1.0 if copre else 0.0, delta / 0.15)
 	_corpo.dirada(_rado * DIRADATO)
+
+
+## **Visto dagli occhi e da addosso** (tappa 26, `Giocatore._consuma_chi_e_addosso`): quello che sta a meno di `metri` dalla camera non si disegna, da subito. Un
+## compagno che `copre` il mirino si fa trasparente in un decimo e mezzo: si vede a puntini da `a_meta` metri in poi.
+func consuma(metri: float, copre: bool, delta: float, a_meta := 0.0) -> void:
+	if metri <= 0.0 and not copre and _rado == 0.0 and not _consumato:
+		return
+	_rado = move_toward(_rado, 1.0 if copre else 0.0, delta / 0.15)
+	var quanto := maxf(metri, a_meta * _rado)
+	_consumato = quanto > 0.0
+	_corpo.dirada(quanto / Corpo.SPARISCE)
 
 
 ## Se è più rado che pieno: serve ai collaudi.
@@ -496,6 +565,11 @@ func punto_di_mira() -> Vector3:
 	# giro di ronda. Un avversario che punta l'arma verso un corpo dietro un muro
 	# è esattamente quello che dal telefono sembrava telepatia.
 	if caccia and not _vede:
+		if al_riparo() and _minaccia != Vector3.INF:
+			return _minaccia + Vector3(0, ALTEZZA_PETTO, 0)
+		if appostato() and global_position.distance_to(_posta) < SULLA_POSTA:
+			# Guarda il campo, girando piano la testa di qua e di là.
+			return global_position + _posta_verso.rotated(Vector3.UP, sin(_vissuto * 0.7) * 0.6) * 10.0 + Vector3(0, ALTEZZA_PETTO, 0)
 		return _meta() + Vector3(0, ALTEZZA_PETTO, 0)
 	var centro := _centro_del_bersaglio()
 	var bocca := _bocca()
@@ -574,7 +648,7 @@ func _guarda_il_bersaglio(delta: float) -> void:
 		# spegne — non si anticipa un fantasma. La notizia intanto invecchia.
 		_vedeva = false
 		_velocita_vista = _velocita_vista.lerp(Vector3.ZERO, minf(delta * 4.0, 1.0))
-		if radar:
+		if radar or _a_caccia():
 			# Col RADAR la notizia è sempre fresca: sa dov'è anche dietro un muro.
 			_notizia = bersaglio.global_position
 			_eta_notizia = 0.0
@@ -614,7 +688,10 @@ func _esamina_i_dardi() -> void:
 		var dardo := nodo as Proiettile
 		if dardo == null or dardo.tiratore == self:
 			continue
-		var chiave := dardo.get_instance_id()
+		# Quelli dei compagni lo attraversano.
+		if squadra >= 0 and is_instance_valid(dardo.tiratore) and compagni.has(dardo.tiratore):
+			continue
+		var chiave := dardo.numero
 		if tempo_all_impatto(dardo) < 0.0:
 			# Non è più un pericolo: si dimentica del tutto. Anche la schivata
 			# già fatta, perché lo stesso dardo può tornare indietro dopo un
@@ -630,7 +707,7 @@ func _esamina_i_dardi() -> void:
 ## schivare, che lo sanno tutti.
 func _scala_gli_allarmi(delta: float) -> void:
 	for chiave in _allarmi.keys():
-		var dardo := instance_from_id(int(chiave)) as Proiettile
+		var dardo := Proiettile.del_volo(int(chiave))
 		if dardo == null or not dardo.in_volo():
 			_allarmi.erase(chiave)
 			continue
@@ -641,7 +718,7 @@ func _scala_gli_allarmi(delta: float) -> void:
 			_schiva(dardo)
 	# Le chiavi dei dardi spariti non restano in giro a occupare posto.
 	for chiave in _gia_schivati.keys():
-		if not is_instance_id_valid(int(chiave)):
+		if Proiettile.del_volo(int(chiave)) == null:
 			_gia_schivati.erase(chiave)
 
 
@@ -718,6 +795,10 @@ func _muovi(delta: float) -> void:
 		# e cinque (visto il 03/10/2026, appena i corpi hanno avuto le gambe).
 		_stava_camminando = false
 
+	if squadra >= 0 and _schivata <= 0.0 and voluta.length_squared() > 0.001:
+		voluta = _non_in_fila(voluta)
+	if con_te and _schivata <= 0.0 and bersaglio != null:
+		voluta = _fuori_dal_tiro(voluta, delta)
 	var presa := 1.0 if is_on_floor() else Giocatore.CONTROLLO_ARIA
 	var piano := Vector3(velocity.x, 0.0, velocity.z)
 	if voluta.length_squared() > 0.001:
@@ -742,6 +823,70 @@ func _muovi(delta: float) -> void:
 		rotation.y = atan2(-verso_mira.x, -verso_mira.z)
 
 
+## **I compagni non si corre in fila né uno dentro l'altro**: chi ne ha uno a un passo si sposta di lato, e chi gli sta dietro rallenta un poco. Solo di lato
+## alla propria strada: in una porta si passa lo stesso, un corpo non ferma l'altro.
+const FRA_COMPAGNI := 1.9
+
+
+func _non_in_fila(voluta: Vector3) -> Vector3:
+	var avanti := voluta.normalized()
+	var fuori := voluta
+	for altro in compagni:
+		if altro == self or not is_instance_valid(altro):
+			continue
+		var da_lui := global_position - altro.global_position
+		if absf(da_lui.y) > 1.2:
+			continue
+		da_lui.y = 0.0
+		var quanto := da_lui.length()
+		if quanto >= FRA_COMPAGNI:
+			continue
+		var lato := avanti.cross(Vector3.UP)
+		var verso := da_lui.dot(lato)
+		if absf(verso) < 0.05:
+			verso = 1.0 if get_instance_id() > altro.get_instance_id() else -1.0
+		fuori += lato * signf(verso) * 2.6 * (1.0 - quanto / FRA_COMPAGNI)
+		if da_lui.dot(avanti) < -0.2:
+			fuori -= avanti * 1.4
+	return fuori.limit_length(voluta.length())
+
+
+## **Chi sta davanti alla canna di chi gioca si scosta** (tappa 26, la critica: in un corridoio Gelo copriva tutta la mira). Un compagno a meno di `DAVANTI_A_TE` metri
+## e a meno di `FUORI_DAL_TIRO` dalla linea in cui guarda chi gioca va di lato, dalla parte dove sta già; se lì c'è un muro, dall'altra. Chi sta attraversando passa. E
+## non ci si mette più di `SI_SCOSTA_PER` secondi di seguito: senza, chi doveva andare di là dalla linea restava sul suo filo per dieci.
+const DAVANTI_A_TE := 5.0
+const FUORI_DAL_TIRO := 1.0
+const PASSO_DI_LATO := 4.5
+const SI_SCOSTA_PER := 1.0
+const POI_ASPETTA := 2.0
+var _scosta := 0.0
+var _scosta_da := 100.0
+
+
+func _fuori_dal_tiro(voluta: Vector3, delta: float) -> Vector3:
+	_scosta_da += delta
+	var tu := compagni[0] if not compagni.is_empty() else null
+	if tu == null or not is_instance_valid(tu) or not tu.visible:
+		return voluta
+	var da_te := global_position - tu.global_position
+	var avanti := -tu.global_transform.basis.z
+	var lato := avanti.cross(Vector3.UP)
+	var fuori := da_te.dot(lato)
+	var lungo := da_te.dot(avanti)
+	var di_lato := voluta.dot(lato)
+	if lungo < 0.2 or lungo > DAVANTI_A_TE or absf(da_te.y) > 1.5 or absf(fuori) > FUORI_DAL_TIRO or absf(di_lato) > PASSO_DI_LATO:
+		return voluta
+	if _scosta_da > SI_SCOSTA_PER + POI_ASPETTA:
+		_scosta_da = 0.0
+		_scosta = signf(fuori) if absf(fuori) > 0.05 else 1.0
+		if _spazio_libero(lato * _scosta) < FUORI_DAL_TIRO - absf(fuori) + RAGGIO_CORPO and _spazio_libero(lato * -_scosta) > _spazio_libero(lato * _scosta):
+			_scosta = -_scosta
+	# Quello che lo riporterebbe in mezzo non conta: avanti e indietro va come voleva.
+	if _scosta_da < SI_SCOSTA_PER:
+		voluta += lato * (_scosta * PASSO_DI_LATO - di_lato)
+	return voluta
+
+
 ## **Dove si sta andando.** È l'unica cosa che la caccia cambia nei piedi: chi lo
 ## vede gli va addosso come sempre, chi non lo vede va dove l'ha lasciato, e chi
 ## non ha notizie gira per l'arena. Con la caccia spenta è sempre il bersaglio, e
@@ -752,8 +897,12 @@ func _meta() -> Vector3:
 	if in_gara():
 		var vicina := _sfera_vicina()
 		return vicina if vicina != Vector3.INF else traguardo
+	if al_riparo():
+		return _riparo
 	if bersaglio == null or not is_instance_valid(bersaglio):
 		return global_position
+	if appostato() and not _gli_va_addosso():
+		return _posta
 	# Una palla colorata a due passi vale la deviazione: la si va a prendere, a meno
 	# di avere il bersaglio davanti e vicino — lì prima si combatte (tappa 8, H).
 	var sfera := _sfera_vicina()
@@ -789,7 +938,7 @@ func _sfera_vicina() -> Vector3:
 			vicina = d
 			migliore = punto
 	# Le pillole di chi è uscito, entro i metri del suo livello (tappa 15, blocco C).
-	vicina = minf(vicina, float(TARATURE[_livello]["pillole"]))
+	vicina = minf(vicina, float(_modi()["pillole"]))
 	for punto in Pillole.a_terra:
 		var d := Vector2(punto.x - global_position.x, punto.z - global_position.z).length()
 		if d < vicina and absf(punto.y - global_position.y) <= 2.5:
@@ -813,12 +962,30 @@ func dove_cerca() -> Vector3:
 ## vicino, è una notizia: si va a vedere. Gli spari degli altri non dicono niente
 ## su chi si sta cercando — e chi attacca chi lo decide l'arena, ogni sei decimi.
 func senti_sparo(dove: Vector3, chi: Object) -> void:
-	if not caccia or chi == self or chi != bersaglio:
+	if not caccia or chi == self:
 		return
-	if global_position.distance_to(dove) > (float(giro.get("addosso", ADDOSSO)) if a_posti else ORECCHIO):
+	# A SQUADRE si va a vedere chiunque spari qui vicino, se è di là: nessuno dice da che parte sono, e gli spari sono l'unico modo di saperlo.
+	if chi != bersaglio and (squadra < 0 or _vede or al_riparo() or compagni.has(chi)):
+		return
+	if global_position.distance_to(dove) > (orecchio if orecchio > 0.0 else float(giro.get("addosso", ADDOSSO)) if a_posti else ORECCHIO):
+		return
+	if squadra >= 0 and _ci_sono_gia(dove):
 		return
 	_notizia = dove
 	_eta_notizia = 0.0
+
+
+## Lì ci sono già in due dei suoi: se la vedono loro. Senza, uno scontro in mezzo alla mappa lo sentivano tutti e dodici, e finivano lì.
+const BASTANO := 2
+const LI_ACCANTO := 16.0
+
+
+func _ci_sono_gia(dove: Vector3) -> bool:
+	var quanti := 0
+	for altro in compagni:
+		if altro != self and is_instance_valid(altro) and altro.global_position.distance_to(dove) < LI_ACCANTO:
+			quanti += 1
+	return quanti >= BASTANO
 
 
 ## Chi spara avvisa il gruppo. Statica perché la chiama anche chi non è un
@@ -837,19 +1004,38 @@ func _gira_per_l_arena(delta: float) -> void:
 	if not caccia or in_gara() or bersaglio == null or not is_instance_valid(bersaglio):
 		return
 	_vissuto += delta
+	_aiuta_per = maxf(_aiuta_per - delta, 0.0)
+	if _riparo_per > 0.0:
+		_riparo_per -= delta
+		# Si torna a combattere con la vita piena, o quando si è aspettato abbastanza.
+		if _riparo_per <= 0.0 or _vita >= 0.999:
+			_riparo = Vector3.INF
+			_riparo_per = 0.0
+			ricomincia_il_cammino()
+	if appostato():
+		_posta_per -= delta
+		# Se ha qualcuno davanti finisce prima quello, ma non resta lì per sempre.
+		if _posta_per <= (-ANCORA_UN_PO if _vede else 0.0):
+			lascia_la_posta()
 	if a_posti:
 		_tregua = maxf(_tregua - delta, 0.0)
 		_arriva = maxf(_arriva - delta, 0.0)
 		_duello_da = _duello_da + delta if _gli_va_addosso() else 0.0
-		if _duello_da > float(giro.get("duello", DUELLO)):
+		if _duello_da > float(giro.get("duello", DUELLO)) and not _a_caccia():
 			_tregua = float(giro.get("tregua", TREGUA))
-			_eta_notizia = MEMORIA
+			_eta_notizia = SCADUTA
 	# Arrivato dov'era, o fin dove porta la strada: chi si è visto l'ultima volta a mezz'aria sopra uno
 	# scivolo non si raggiunge, e ci si restava fermi in cima ad aspettare.
-	if a_posti and not _vede and not radar and ha_notizia() \
+	if a_posti and not _vede and not radar and not _a_caccia() and ha_notizia() \
 			and (global_position.distance_to(_notizia) < PASSO_PRESO * 1.5 or (_eta_notizia > 1.0
 			and not _percorso.is_empty() and global_position.distance_to(_percorso[-1]) < PASSO_PRESO)):
-		_eta_notizia = MEMORIA
+		_eta_notizia = SCADUTA
+	if squadra >= 0:
+		# A SQUADRE non c'è ronda: si va dove manda `Squadre`, e finito uno scontro si riprende di lì.
+		if _mandato != Vector3.INF and _ronda != _mandato and not _gli_va_addosso() and not ha_notizia():
+			_ronda = _mandato
+			ricomincia_il_cammino()
+		return
 	if _gli_va_addosso() or ha_notizia():
 		_ronda = Vector3.ZERO
 		return
@@ -919,16 +1105,96 @@ var _arriva := 0.0
 func passa_di_qui(dove: Vector3) -> void:
 	_ronda = dove
 	_ronda_da = 0.0
-	_eta_notizia = MEMORIA
+	_eta_notizia = SCADUTA
 	_tregua = maxf(_tregua, 1.2)
 	_arriva = 1.2
 	ricomincia_il_cammino()
+
+
+# ------------------------------------------------------------------ a squadre
+
+## Il posto a cui lo manda la sua squadra.
+func vai_in(dove: Vector3) -> void:
+	_mandato = dove
+
+
+## Un compagno è sotto tiro qui vicino: per `per` secondi si va da chi gli spara.
+func accorri(da_chi: Node3D, per := 5.0) -> void:
+	_aiuta = da_chi
+	_aiuta_per = per
+	_tregua = 0.0
+	punta_a(da_chi)
+	_notizia = da_chi.global_position
+	_eta_notizia = 0.0
+
+
+## Chi sta andando ad aiutare, o nessuno.
+func aiuta() -> Node3D:
+	return _aiuta if _aiuta_per > 0.0 and is_instance_valid(_aiuta) else null
+
+
+## La vita è poca: si va lì, sparando a chi si vede, e ci si resta finché non è tornata.
+func riparati(dove: Vector3, da_dove: Vector3, per := 9.0) -> void:
+	_riparo = dove
+	_riparo_per = per
+	_minaccia = da_dove
+	_posta = Vector3.INF
+	_aiuta_per = 0.0
+	ricomincia_il_cammino()
+
+
+func al_riparo() -> bool:
+	return _riparo != Vector3.INF
+
+
+## **Chi si apposta** (tappa 26, pezzo 5): arrivato, tiene il posto per `per` secondi. Sta fermo, guarda il campo e tira a chi vede; esce solo da chi gli arriva sotto. Da lontano
+## tira più largo (`LARGO_DA`): non è un cecchino.
+const SULLA_POSTA := 1.6
+const GLI_ARRIVA_SOTTO := 9.0
+const ANCORA_UN_PO := 6.0
+const LARGO_DA := Vector2(14.0, 34.0)
+const LARGO_QUANTO := 2.2
+
+
+func apposta(dove: Vector3, verso: Vector3, per: float) -> void:
+	_posta = dove
+	_posta_verso = verso
+	_posta_per = per
+	_eta_notizia = SCADUTA
+
+
+func appostato() -> bool:
+	return _posta != Vector3.INF
+
+
+func lascia_la_posta() -> void:
+	_posta = Vector3.INF
+	ricomincia_il_cammino()
+
+
+## Appena rientrato: gli ordini di prima non valgono più.
+func dimentica_gli_ordini() -> void:
+	_riparo = Vector3.INF
+	_riparo_per = 0.0
+	_aiuta_per = 0.0
+	_mandato = Vector3.INF
+	_posta = Vector3.INF
+	_ronda = Vector3.ZERO
+	_eta_notizia = -1.0
+
+
+## Sta combattendo: ha davanti qualcuno a cui va addosso, o a cui tira dalla sua posta.
+func combatte() -> bool:
+	return bersaglio != null and is_instance_valid(bersaglio) and (_gli_va_addosso() or (_vede and appostato()))
 
 
 func _direzione_tattica(delta: float) -> Vector3:
 	var verso_lui := _meta() - global_position
 	verso_lui.y = 0.0
 	var distanza := verso_lui.length()
+	if (al_riparo() and distanza < 1.4) or (appostato() and distanza < 0.5 and not _gli_va_addosso()):
+		_stava_camminando = false
+		return Vector3.ZERO
 	if distanza < 0.01:
 		return Vector3.ZERO
 	verso_lui = verso_lui.normalized()
@@ -950,10 +1216,14 @@ func _direzione_tattica(delta: float) -> Vector3:
 	if strada != Vector3.ZERO:
 		return strada
 
+	if _esce > 0.0:
+		_esce -= delta
+		if _spazio_libero(verso_lui) > 1.2:
+			return verso_lui
 	var direzione := lato * _strafe
-	if distanza > DISTANZA_MASSIMA:
+	if distanza > _fin_dove():
 		direzione += verso_lui * 1.2
-	elif distanza < DISTANZA_MINIMA:
+	elif distanza < (SOTTO.x if da_vicino else DISTANZA_MINIMA):
 		direzione -= verso_lui * 1.2
 	if not lo_vede:
 		# Coperto: si sposta di lato per riaprirsi la linea, invece di restare lì
@@ -965,10 +1235,30 @@ func _direzione_tattica(delta: float) -> Vector3:
 	if direzione.length_squared() > 0.001:
 		direzione = direzione.normalized()
 		if _spazio_libero(direzione) < 1.2:
+			if squadra >= 0:
+				return _fuori_dall_angolo(verso_lui, lato)
 			_strafe = -_strafe
 			_cambio_strafe = randf_range(0.6, 1.2)
 			direzione = (lato * _strafe).normalized()
 	return direzione
+
+
+## A SQUADRE si cambia lato solo se è quello a essere chiuso, e se c'è poco posto da tutte e due le parti se ne esce andando avanti per `ESCE_PER` secondi. Girando a ogni
+## fotogramma, com'è nello SCONTRO, in un angolo si restava piantati anche venti secondi (`prova_squadre`, `prova_com`, 31/12/2026).
+const POCO_POSTO := 2.0
+const ESCE_PER := 0.5
+var _esce := 0.0
+
+
+func _fuori_dall_angolo(verso_lui: Vector3, lato: Vector3) -> Vector3:
+	var di_qua := _spazio_libero(lato * _strafe)
+	if di_qua < POCO_POSTO and _spazio_libero(lato * -_strafe) < POCO_POSTO:
+		_esce = ESCE_PER
+		return verso_lui
+	if di_qua < 1.2:
+		_strafe = -_strafe
+		_cambio_strafe = randf_range(0.6, 1.2)
+	return lato * _strafe
 
 
 # ------------------------------------------------------------------ il cammino
@@ -1144,7 +1434,7 @@ func _direzione_del_cammino(distanza: float, lo_vede: bool) -> Vector3:
 	# A tiro e in vista comanda la tattica: avvicinarsi ancora seguendo la strada
 	# vorrebbe dire camminargli addosso in linea retta, che è il modo più semplice
 	# di farsi anticipare.
-	if distanza <= DISTANZA_MASSIMA and lo_vede:
+	if distanza <= _fin_dove() and lo_vede:
 		return Vector3.ZERO
 	if not _uscita.is_empty():
 		var fuori := Vector3(_uscita[0].x - global_position.x, 0.0, _uscita[0].z - global_position.z)
@@ -1177,8 +1467,16 @@ func _prossimo_passo() -> Vector3:
 
 ## Se lo vede e gli va addosso: nella mappa di oggi, e nel poligono, è la stessa cosa.
 func _gli_va_addosso() -> bool:
-	return _vede and (not a_posti or not caccia or (_tregua <= 0.0
-			and bersaglio.global_position.distance_to(global_position) <= float(giro.get("addosso", ADDOSSO))))
+	return _vede and not al_riparo() and (not a_posti or not caccia or (_tregua <= 0.0
+			and bersaglio.global_position.distance_to(global_position) <= (GLI_ARRIVA_SOTTO if appostato() else float(giro.get("addosso", ADDOSSO)))))
+
+
+## Chi corre combatte da vicino: fra tanti e tanti metri.
+const SOTTO := Vector2(4.0, 8.0)
+
+
+func _fin_dove() -> float:
+	return SOTTO.y if da_vicino else DISTANZA_MASSIMA
 
 
 ## Se lo vede: la risposta di questo fotogramma, calcolata una volta sola.
@@ -1194,9 +1492,8 @@ func _al_bonus() -> bool:
 func _guarda_se_lo_vede() -> bool:
 	if bersaglio == null or not is_instance_valid(bersaglio):
 		return false
-	var esclusi: Array[RID] = [get_rid()]
 	var domanda := PhysicsRayQueryParameters3D.create(_bocca(),
-			_centro_del_bersaglio(), Strati.TIRO, esclusi)
+			_centro_del_bersaglio(), Strati.TIRO, _non_prende())
 	var esito := get_world_3d().direct_space_state.intersect_ray(domanda)
 	if esito.is_empty():
 		return false
@@ -1211,17 +1508,17 @@ func _mira_e_spara() -> void:
 	if not _al_bonus():
 		if bersaglio == null or not is_instance_valid(bersaglio) or not _lo_vede():
 			return
-	# Le tacche ci sono solo nello SCONTRO: è da lì che si sa di essere in un duello.
-	_ricarica = Giocatore.CADENZA * float(TARATURE[_livello]["ricarica_duello" if _quante_tacche >= 0
-			else "ricarica"])
+	_ricarica = _aspetta_il_turno()
+	if _ricarica > 0.0:
+		return
+	_ricarica = _fra_quanto()
 
 	var partenza := _bocca()
 	var verso := punto_di_mira() - partenza
 	if verso.length_squared() < 0.01:
 		return
-	var esclusi: Array[RID] = [get_rid()]
 	var dardo := Proiettile.lancia(get_parent(), partenza, _sbaglia(verso.normalized()),
-			esclusi, self)
+			_non_prende(), self)
 	dardo.colpito.connect(_su_colpo)
 	Suoni.sparo(partenza, false)
 	if _corpo != null:
@@ -1229,10 +1526,90 @@ func _mira_e_spara() -> void:
 	si_e_sparato(get_tree(), partenza, self)
 
 
+## Chi i suoi dardi attraversano: lui, e i compagni.
+func _non_prende() -> Array[RID]:
+	if amici.is_empty():
+		return [get_rid()]
+	return amici
+
+
+## **Ti vede, e ci mette un attimo** (tappa 26): il primo dardo di uno scontro con te arriva dopo i suoi riflessi, non nel fotogramma in cui spunti da un angolo.
+## Perso di vista per meno di `DI_VISTA` secondi (una colonna in mezzo) è ancora lo stesso scontro.
+const DI_VISTA := 1.0
+## A SQUADRE anche fra loro ci si accorge con calma, e più si sbaglia più si aspetta (`mano`): da vicino la mira larga da sola non cambia niente, si prende lo stesso.
+const RIFLESSI_FRA_SQUADRE := 0.4
+
+
+func _si_accorge(delta: float) -> void:
+	if bersaglio != _guardato:
+		_guardato = bersaglio
+		_perso_da = DI_VISTA
+	if not _vede:
+		_perso_da += delta
+		return
+	if _perso_da >= DI_VISTA and _vita >= 0.0:
+		_in_canna = 0
+		if bersaglio is Giocatore:
+			_ricarica = maxf(_ricarica, float(TARATURE[_livello]["riflessi_con_te"]))
+		elif squadra >= 0:
+			_ricarica = maxf(_ricarica, RIFLESSI_FRA_SQUADRE * mano)
+	_perso_da = 0.0
+
+
+## **A chi gioca si tira una raffica alla volta** (`Squadre.taratura`: `respiro`): quando arriva l'ultimo dardo di quella in corso, in secondi di fisica.
+static var _finisce_su_di_te := -100.0
+
+
+## Quanto manca al suo turno: niente, se ha già cominciato, o se tira a un altro.
+func _aspetta_il_turno() -> float:
+	if squadra < 0 or _in_canna > 0 or not bersaglio is Giocatore or _al_bonus():
+		return 0.0
+	return maxf(_finisce_su_di_te + float(Squadre.taratura["respiro"]) - _gli_arriva(), 0.0)
+
+
+## Quando arriva a chi gioca un dardo tirato adesso.
+func _gli_arriva() -> float:
+	return float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second + _bocca().distance_to(_centro_del_bersaglio()) / Proiettile.velocita
+
+
+## **Raffiche corte e pause umane** (tappa 26): nello SCONTRO due o tre dardi di fila e poi si fiata, un po' più o un po' meno ogni volta. In GARA e
+## nella PALLA un dardo alla volta, come prima. La vita si conta solo nello SCONTRO: è da lì che si sa di essere in un duello.
+func _fra_quanto() -> float:
+	var modi := _modi()
+	if _vita < 0.0:
+		return CADENZA * float(modi["ricarica"])
+	if _in_canna <= 0:
+		_in_canna = randi_range(modi["raffica"][0], modi["raffica"][1])
+		if squadra >= 0 and bersaglio is Giocatore:
+			_in_canna = mini(_in_canna, int(Squadre.taratura["raffica"]))
+	_in_canna -= 1
+	if squadra >= 0 and bersaglio is Giocatore:
+		_finisce_su_di_te = _gli_arriva() + _in_canna * float(modi["fra_dardi"])
+	var calma := mano if squadra >= 0 and not bersaglio is Giocatore else 1.0
+	return float(modi["fra_dardi"]) if _in_canna > 0 else randf_range(modi["pausa"][0], modi["pausa"][1]) * calma
+
+
+## Coi numeri di che livello spara. **Il rivale** (tappa 26): quando chi gioca scappa in classifica, il secondo si mette a caccia degli altri. Tira a loro
+## come uno del livello duro, sa dove sono come col RADAR, arriva più da lontano sui bottini e finito uno scontro non fa pausa. Con chi gioca resta quello di
+## sempre: serve a chi vince, per avere qualcuno che gli stia dietro.
+func _modi() -> Dictionary:
+	return TARATURE[TARATURE.size() - 1 if _a_caccia() else _livello]
+
+
+func _a_caccia() -> bool:
+	return rivale and _vita >= 0.0 and bersaglio != null and not bersaglio is Giocatore
+
+
 ## L'errore di mira: un cono attorno alla direzione giusta, largo quanto dice la
 ## taratura. È **questo** che separa facile da duro, insieme alla reazione.
 func _sbaglia(verso: Vector3) -> Vector3:
-	var apertura := deg_to_rad(float(TARATURE[_livello]["errore_gradi"]))
+	var modi := _modi()
+	var apertura := deg_to_rad(float(modi["errore_gradi"]))
+	if _vita >= 0.0:
+		apertura = deg_to_rad(float(modi["errore_duello"]) * (float(modi["errore_con_te"]) * (float(Squadre.taratura["su_di_te"]) if squadra >= 0 else 1.0)
+				if bersaglio is Giocatore and not _al_bonus() else mano))
+		if appostato() and bersaglio != null:
+			apertura *= remap(clampf(global_position.distance_to(bersaglio.global_position), LARGO_DA.x, LARGO_DA.y), LARGO_DA.x, LARGO_DA.y, 1.0, LARGO_QUANTO)
 	if apertura <= 0.0:
 		return verso
 	var asse := verso.cross(Vector3.UP)
@@ -1285,8 +1662,7 @@ func _costruisci() -> void:
 	# colore del corpo non può essere riservato — è quello della squadra — e in
 	# un'arena satura nessuna tinta va bene dappertutto (DECISIONI.md § B e 15).
 	if ALONE_ACCESO:
-		for contorno in _corpo.contorni(Color(0.03, 0.03, 0.06),
-				Color(ALONI[alone_scelto]["colore"]), SPESSORE_FILO):
+		for contorno in _corpo.contorni(Color(0.03, 0.03, 0.06), _tinta_dei_segni(), SPESSORE_FILO):
 			_contorni.append(contorno as Dictionary)
 	_corpo.prepara_a_diradarsi()
 
@@ -1304,7 +1680,7 @@ func _costruisci() -> void:
 	_targhetta.position = Vector3(0, ALTEZZA_CORPO + 0.62, 0)
 	_targhetta.outline_modulate = Color(0.04, 0.06, 0.18, 0.92)
 	# L'anello lime a terra (tappa 14).
-	_anello = Corpo.anello_a_terra(Color(ALONI[alone_scelto]["colore"]))
+	_anello = Corpo.anello_a_terra(_tinta_dei_segni(), squadra >= 0 and not con_te)
 	_aspetto.add_child(_anello)
 
 	# La canna del gioco: da qui parte il dardo, come sempre. Il lampo alla bocca lo
@@ -1312,6 +1688,11 @@ func _costruisci() -> void:
 	_canna = Node3D.new()
 	_canna.position = Vector3(0.52, ALTEZZA_OCCHI - 0.14, -0.9)
 	_aspetto.add_child(_canna)
+
+
+## Il lime degli avversari; a squadre il colore della sua.
+func _tinta_dei_segni() -> Color:
+	return Color(ALONI[alone_scelto]["colore"]) if squadra < 0 else Corpo.SEGNI[squadra]
 
 
 ## La targhetta col nome, come la porta ogni avversario. Sta in una funzione sola
@@ -1345,6 +1726,15 @@ func zittisci_il_nome(per: float) -> void:
 	_nome_zitto = maxf(_nome_zitto, per)
 
 
+## Se il suo corpo c'è da vedere: non col FANTASMA, e non dove il castello non lo disegna (`VistaCorpi`).
+func si_mostra() -> bool:
+	return not _fantasma and (_corpo == null or _corpo.si_vede())
+
+
+func nome_acceso() -> bool:
+	return _targhetta != null and _targhetta.visible
+
+
 ## Dove sta il nome sullo schermo, nelle coordinate di `unproject_position`, che sono
 ## quelle dei comandi. Il motore disegna un punto del carattere grande `pixel_size` metri;
 ## a misura fissa lo scala con la profondità, e allora la misura sullo schermo non dipende
@@ -1370,79 +1760,96 @@ func rettangolo_del_nome(camera: Camera3D) -> Rect2:
 	return Rect2(dove.x - misura.x * 0.5, dove.y - sopra, misura.x, misura.y)
 
 
-## **Le tacche** (tappa 15, blocco C; misure di Fable, 22/12/2026): quanti colpi reggo
-## ancora, in tre segmenti fra la testa e il nome, a misura fissa sullo schermo come lui.
-## Restano accese anche quando il nome tace: è nel momento del colpo che si devono leggere.
-## Un disegno per stato, fatto una volta e prestato a tutti; lo stesso tipo di materiale
-## del nome, quindi niente shader nuovo. Misure in punti del disegno: uno sul telefono ne
-## vale poco più di quattro. Fable le voleva da 7 × 3 punti: sullo scatto erano un filo, e
-## a 10 × 4 le tre insieme sono larghe quanto il nome.
-const TACCA := Vector2i(42, 17)
-const FRA_TACCHE := 8
-const BORDO_TACCA := 4
-const TELA_TACCHE := Vector2i(176, 40)
-const LAMPO_TACCA := 0.14
-const GRANDE_LAMPO := 1.6
-const TACCA_ACCESA := Color("99ff3d")
-const TACCA_NAVY := Color("0f1b3d")
+## **La barra della vita** (tappa 26, al posto delle tre tacche della tappa 15): quanto regge ancora, fra la testa e il nome, a
+## misura fissa sullo schermo come lui, larga quanto il nome. Resta accesa anche quando il nome tace: è nel momento del colpo che si
+## deve leggere. Un disegno per stato, fatti tutti prima (`prepara_le_barre`) e prestati a tutti: in partita si cambia solo quale si
+## mostra. Lo stesso tipo di materiale del nome, quindi niente shader nuovo. Misure in punti del disegno: uno sul telefono ne vale poco più di quattro.
+const BARRA := Vector2i(142, 17)
+const BORDO_BARRA := 4
+const TELA_BARRA := Vector2i(152, 28)
+## In quanti passi si vede: quattro per ogni colpo, ognuno poco più di un punto sul telefono.
+const PASSI_BARRA := Arena.COLPI_PER_USCIRE * 4
+const LAMPO_VITA := 0.16
+const BARRA_PIENA := Color("99ff3d")
+const BARRA_NAVY := Color("0f1b3d")
 ## Di quanto sale il nome per farle posto.
-const POSTO_TACCHE := 32.0
-static var _disegni_tacche := {}
+const POSTO_BARRA := 32.0
+static var _disegni_barra := {}
 
 
-## `quante` ne restano; -1 le toglie, e il nome torna al suo posto.
-func mostra_le_tacche(quante: int, appena_persa := false) -> void:
-	_quante_tacche = quante
-	if quante < 0:
-		if _tacche != null:
-			_tacche.visible = false
+## `quota` ne resta, da 0 a 1; meno di zero la toglie, e il nome torna al suo posto. `colpito`: il pezzo appena perso lampeggia.
+func mostra_la_vita(quota: float, colpito := false) -> void:
+	var prima := _passo_di(_vita)
+	_vita = quota
+	if quota < 0.0:
+		if _barra != null:
+			_barra.visible = false
 			_targhetta.offset.y = 0.0
 		return
-	if _tacche == null:
-		_tacche = striscia_di_tacche()
-		_aspetto.add_child(_tacche)
-	_lampo_tacca = LAMPO_TACCA if appena_persa else 0.0
-	_tacche.texture = disegno_delle_tacche(quante, appena_persa)
-	_tacche.position = _targhetta.position
-	_tacche.visible = _targhetta.visible
-	_targhetta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_targhetta.offset.y = POSTO_TACCHE
+	if con_te:
+		# Un compagno porta il suo nome e il suo segno nell'interfaccia (`CompagniVisiera`), che si vedono anche dietro ai muri.
+		return
+	if _barra == null:
+		_barra = barra_della_vita()
+		_aspetto.add_child(_barra)
+		_targhetta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		prima = -1
+	elif _passo_di(quota) == prima and not colpito:
+		return
+	_lampo_vita = LAMPO_VITA if colpito else 0.0
+	_barra.texture = disegno_della_barra(quota, colpito, squadra >= 0)
+	_barra.position = _targhetta.position
+	_barra.visible = _targhetta.visible or _barra.visible
+	_targhetta.offset.y = POSTO_BARRA
 
 
-## Il pezzo che le mostra. In una funzione sola perché lo usa anche l'ingresso, che lo
+## Il pezzo che la mostra. In una funzione sola perché lo usa anche l'ingresso, che lo
 ## scalda col nome prima della partita.
-static func striscia_di_tacche() -> Sprite3D:
+static func barra_della_vita() -> Sprite3D:
 	var striscia := Sprite3D.new()
-	striscia.texture = disegno_delle_tacche(Arena.COLPI_PER_USCIRE, false)
+	striscia.texture = disegno_della_barra(1.0, false)
 	striscia.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	striscia.fixed_size = true
 	striscia.pixel_size = 0.0007
 	striscia.shaded = false
 	striscia.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	striscia.offset = Vector2(0, TACCA.y * 0.5 + BORDO_TACCA)
+	striscia.offset = Vector2(0, BARRA.y * 0.5 + BORDO_BARRA)
 	return striscia
 
 
-## Accese lime col bordo navy, perse navy; col lampo l'ultima persa è bianca e più grande.
-static func disegno_delle_tacche(quante: int, lampo: bool) -> Texture2D:
-	var chiave := quante * 2 + (1 if lampo else 0)
-	if _disegni_tacche.has(chiave):
-		return _disegni_tacche[chiave]
-	var tela := Image.create(TELA_TACCHE.x, TELA_TACCHE.y, false, Image.FORMAT_RGBA8)
-	var largo := TACCA.x * Arena.COLPI_PER_USCIRE + FRA_TACCHE * (Arena.COLPI_PER_USCIRE - 1)
-	var da := (TELA_TACCHE - Vector2i(largo, TACCA.y)) / 2
-	for i in Arena.COLPI_PER_USCIRE:
-		var dentro := Rect2i(da + Vector2i(i * (TACCA.x + FRA_TACCHE), 0), TACCA)
-		tela.fill_rect(dentro.grow(BORDO_TACCA), TACCA_NAVY)
-		if i < quante:
-			tela.fill_rect(dentro, TACCA_ACCESA)
-	if lampo:
-		var persa := Rect2i(da + Vector2i(quante * (TACCA.x + FRA_TACCHE), 0), TACCA)
-		var grande := Vector2i(Vector2(TACCA) * GRANDE_LAMPO)
-		tela.fill_rect(Rect2i(persa.get_center() - grande / 2, grande), Color.WHITE)
+## In che passo si disegna: un filo di vita si vede sempre, e piena è solo quando è piena.
+static func _passo_di(quota: float) -> int:
+	if quota <= 0.0:
+		return 0 if quota == 0.0 else -1
+	return clampi(ceili(quota * PASSI_BARRA - 0.01), 1, PASSI_BARRA)
+
+
+## Tutti i disegni che serviranno, prima della partita.
+static func prepara_le_barre(a_squadre := false) -> void:
+	for passo in PASSI_BARRA + 1:
+		for colpito: bool in [false, true]:
+			disegno_della_barra(float(passo) / PASSI_BARRA, colpito, a_squadre)
+
+
+## Quella che resta lime su navy; col lampo il pezzo appena perso, quanto un colpo, è bianco.
+## A squadre è arancio, come chi la porta.
+static func disegno_della_barra(quota: float, colpito: bool, a_squadre := false) -> Texture2D:
+	var passo := maxi(_passo_di(quota), 0)
+	var chiave := passo * 2 + (1 if colpito else 0) + (1000 if a_squadre else 0)
+	if _disegni_barra.has(chiave):
+		return _disegni_barra[chiave]
+	var tela := Image.create(TELA_BARRA.x, TELA_BARRA.y, false, Image.FORMAT_RGBA8)
+	var dentro := Rect2i((TELA_BARRA - BARRA) / 2, BARRA)
+	tela.fill_rect(dentro.grow(BORDO_BARRA), BARRA_NAVY)
+	var fin_qui := BARRA.x * passo / PASSI_BARRA
+	if colpito:
+		var era := BARRA.x * mini(passo + PASSI_BARRA / Arena.COLPI_PER_USCIRE, PASSI_BARRA) / PASSI_BARRA
+		tela.fill_rect(Rect2i(dentro.position + Vector2i(fin_qui, 0), Vector2i(era - fin_qui, BARRA.y)), Color.WHITE)
+	if fin_qui > 0:
+		tela.fill_rect(Rect2i(dentro.position, Vector2i(fin_qui, BARRA.y)), Corpo.SEGNI[1] if a_squadre else BARRA_PIENA)
 	tela.generate_mipmaps()
-	_disegni_tacche[chiave] = ImageTexture.create_from_image(tela)
-	return _disegni_tacche[chiave]
+	_disegni_barra[chiave] = ImageTexture.create_from_image(tela)
+	return _disegni_barra[chiave]
 
 
 ## Il contorno, fotogramma per fotogramma: spessore fermo sullo schermo e
@@ -1486,10 +1893,10 @@ func _aggiorna_i_contorni() -> void:
 		# tutte le arene (tappa 12, D1): chi ci gioca si vede da lontano. Il contorno no.
 		var nome := clampf((PORTATA_NOMI_APERTA - distanza) / DISSOLVENZA_ALONE, 0.0, 1.0)
 		var corpo_in_vista := _corpo == null or _corpo.si_vede()
-		_targhetta.visible = nome > 0.0 and not _fantasma and corpo_in_vista and _nome_zitto <= 0.0 				and not _festa_senza_nome
-		if _tacche != null:
-			_tacche.visible = _quante_tacche >= 0 and nome > 0.0 and not _fantasma and not _festa
-			_tacche.modulate.a = maxf(nome, 0.51)
+		_targhetta.visible = nome > 0.0 and not _fantasma and not con_te and corpo_in_vista and _nome_zitto <= 0.0 				and not _festa_senza_nome
+		if _barra != null:
+			_barra.visible = _vita >= 0.0 and nome > 0.0 and not _fantasma and not _festa
+			_barra.modulate.a = maxf(nome, 0.51)
 		_targhetta.modulate.a = 0.95 * nome
 		_targhetta.outline_modulate.a = (0.92 if _anello != null else 0.85) * nome
 		if _anello != null:

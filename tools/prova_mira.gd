@@ -44,6 +44,9 @@ func _initialize() -> void:
 
 func _lavora() -> void:
 	seed(15)
+	# L'aiuto si misura col colpo preciso, uno alla volta: dall'anca, a raffica, il dardo scarta apposta (`prova_sparo`).
+	Preferenze.usa("user://prova_mira_%d.cfg" % OS.get_process_id())
+	Preferenze.scrivi("sparo", "uno")
 	await process_frame
 	var piano := StaticBody3D.new()
 	piano.collision_layer = Strati.OSTACOLO
@@ -72,6 +75,7 @@ func _lavora() -> void:
 	_conta("controprova: senza aiuto, dritto addosso, meno di uno su dieci", senza < 0.1,
 			"%.0f%%" % (senza * 100.0))
 	print("ROSSO: %d errori" % _errori if _errori > 0 else "VERDE: l'aiuto alla mira")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://prova_mira_%d.cfg" % OS.get_process_id()))
 	quit(1 if _errori > 0 else 0)
 
 

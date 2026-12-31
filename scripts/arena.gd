@@ -72,16 +72,17 @@ static var banco_scheda := false
 ## Le voci del banco, se l'indirizzo le sceglie (`?scheda=base,pieno`); vuoto, tutte.
 static var voci_banco: Array = []
 
-## **Nello SCONTRO si esce al terzo colpo** (tappa 15, blocco C, approvata il 22/12/2026).
-## Fino a qui ogni colpo rimandava a rinascere: chi giocava usciva sei volte al minuto, chi
-## colpiva vedeva sparire l'altro, e un duello non esisteva. I primi due adesso ti lasciano
-## dove sei — ci si gira, si schiva, si risponde — e valgono punti come sempre. Chi esce
-## lascia la pillola (`Pillole`). In GARA e nella PALLA basta un colpo, come prima.
-const COLPI_PER_USCIRE := 3
-## **A «facile», dopo un colpo che non ti fa uscire, hai questo tempo prima del seguente**
-## (secondi): quello che serve a girarsi e rispondere. Con gli otto decimi di tutti il pilota
-## prendeva colpi in fila dallo stesso avversario e usciva cinque volte al minuto (22/12/2026).
-const RESPIRO := 1.5
+## **La vita, nello SCONTRO** (tappa 26, 30/12/2026; Ludovico, dopo la sua partita del 29: «la vita dei personaggi troppo corta», una ogni trenta secondi).
+## Si esce al quinto colpo, e ogni dardo conta: dopo un colpo non c'è pace, una raffica si prende tutta. Chi sta `SENZA_COLPI` secondi senza prenderne la riprende
+## da solo, tutta in `TORNA_IN` secondi, finché qualcuno non lo colpisce di nuovo. È uguale per tutti. Chi esce lascia la pillola (`Pillole`).
+## In GARA e nella PALLA basta un colpo, come prima.
+const COLPI_PER_USCIRE := 5
+const SENZA_COLPI := 5.0
+const TORNA_IN := 2.0
+## Quanto vale un colpo dritto nello SCONTRO (di sponda il doppio), e quanto far uscire qualcuno: con la raffica se ne segnano molti di più, e una partita
+## deve finire coi numeri di prima. Eliminare vale quanto cinque colpi, così conviene finire chi si è cominciato. GARA e PALLA hanno i loro 25 e 50.
+const PUNTI_COLPO := 10
+const PUNTI_ELIMINAZIONE := 50
 
 ## **Chi gioca, quando esce, resta fuori un secondo** (tappa 20, C1, 26/12/2026). Fino a qui passava
 ## da una stanza all'altra fra un fotogramma e il seguente, e chi non sapeva le regole credeva che il
@@ -156,6 +157,8 @@ const PARTENZA_PROTETTA := 3.0
 const NOMI := ["BRACE", "QUARZO", "LAMPO", "NEBBIA", "TORO"]
 ## I quattro in più di chi gioca in dieci (tappa 24, provvisori): quanti ne entrano lo dice la mappa (`in_campo` in `Mappe`).
 const NOMI_IN_PIU := ["CORVO", "GELO", "DUNA", "MOSTO"]
+## E i due di quando si è in dodici (`Mappe.a_squadre`, `Mappe.in_dodici`), col corpo di un altro della loro squadra (`Corpo.PRESTATI`).
+const NOMI_DEI_DODICI := ["ONDA", "RAME"]
 
 ## Quante righe di classifica si vedono mentre si gioca, oltre alla tua.
 const PODIO := 3
@@ -305,6 +308,9 @@ var _turno_riscelta := 0
 ## classifica ci sono già tutti dal fischio d'inizio — è il **corpo** ad arrivare
 ## un attimo dopo, non il concorrente.
 var _in_arrivo: Array[Dictionary] = []
+var _rivale: Avversario = null
+## A SQUADRE (tappa 26, pezzo 4): punteggio, rientri, chi va dove. Vuoto nelle altre modalità.
+var _squadre: Squadre = null
 ## La sonda dei fotogrammi: in partita manda i numeri del telefono al Server 2.
 var _sonda: Sonda
 ## Come gioca chi gioca, dal VIA: colpi tirati, a segno su un concorrente, presi. Li manda
@@ -389,6 +395,9 @@ func _ready() -> void:
 	# fotogramma solo da secondi, e così il palco continua a muoversi.
 	_mappa = mappa
 	_pianta = carica_pianta(Mappe.pianta(_mappa))
+	(_pianta["partenze"] as Array).append_array(Mappe.partenze_in_piu(_mappa))
+	if Mappe.a_squadre(_mappa):
+		_pianta["partenze"] = Mappe.schieramento(_mappa)
 	# L'arena aperta (tappa 11): la stessa pianta, coi muri più bassi.
 	if bool(Mappe.dati(_mappa)["apertura"]):
 		_pianta = Apertura.apri(_pianta)
@@ -429,10 +438,13 @@ func _ready() -> void:
 	_segna_le_case_vuote()
 	_prepara_gli_anelli()
 	add_child(Scintille.new())
+	Proiettile.prepara(self)
+	Avversario.prepara_le_barre(Mappe.a_squadre(_mappa))
 	_potenziamenti = Potenziamenti.new()
 	_potenziamenti.name = "potenziamenti"
 	add_child(_potenziamenti)
 	_potenziamenti.concorrenti = _corpi_in_campo
+	_potenziamenti.insieme = _stessa_squadra
 	_potenziamenti.prepara(sfere_della_pianta())
 	_potenziamenti.preso.connect(_su_potenziamento_preso)
 	_potenziamenti.finito.connect(_su_potenziamento_finito)
@@ -460,7 +472,7 @@ func _ready() -> void:
 		if _sfida and not _finita and _conto <= 0.0:
 			_schivate += 1)
 	_giocatore.saltato.connect(func() -> void: _saltato = true)
-	_mettiti_alla_partenza(0)
+	_mettiti_alla_partenza(int(Mappe.dati(_mappa).get("comincia", 0)))
 
 	if _in_preparazione:
 		preparata.emit()
@@ -741,7 +753,6 @@ func entra_in_campo() -> void:
 	_comandi.lancio_richiesto.connect(_lancia_la_tua)
 	_comandi.uscita_richiesta.connect(torna_all_ingresso)
 
-	get_tree().node_added.connect(_su_nodo_nuovo)
 	_applica_regola()
 	_aggiorna_righe()
 
@@ -753,7 +764,10 @@ func entra_in_campo() -> void:
 		avvia_sfida()
 		# Il quadro di partita subito, non al primo giro: le scritte di prova dei comandi si disegnavano una volta prima di
 		# sparire, mai viste, e mandavano alla scheda 174 pagine di lettere nel fotogramma dell'ingresso.
-		_comandi.modalita_partita(tempo_scritto(), 1, 0)
+		if _squadre != null:
+			_comandi.partita_a_squadre(tempo_scritto(), _squadre.punti, 0, 1.0)
+		else:
+			_comandi.modalita_partita(tempo_scritto(), 1, 0)
 		if banco_scheda:
 			var banco := BancoScheda.new()
 			banco.arena = self
@@ -1107,14 +1121,22 @@ const STRADA_DAVANTI := 8.0
 const STRADA_LARGA := 0.8
 
 
-## Dove si guarda quando si comincia: il verso scritto nella pianta, se da lì **si corre dritto** (`STRADA_DAVANTI`) e la
+## **E si guarda il campo, non un muro** (tappa 26, la critica): di `SGUARDI` a ventaglio, trenta gradi per parte, più di `MURI_DAVANTI` che ne trovano uno entro
+## `MURO_VICINO` metri sono mezzo schermo di parete.
+const SGUARDI := 13
+const MURO_VICINO := 10.0
+const MURI_DAVANTI := 6
+
+
+## Dove si guarda quando si comincia: il verso scritto nella pianta, se da lì **si corre dritto** (`STRADA_DAVANTI`), la
 ## camera ha il suo posto alle spalle (tappa 18, passo 7: lo STADIO della PIANA comincia con la gradinata a un metro e
-## mezzo). Se no il più vicino alla strada che va in mezzo al campo, cercato di quindici gradi in quindici, largo e mai
-## verso un muro vicino. Quando tutto insieme non si può, vince la strada.
+## mezzo) e davanti c'è il campo. Se no, di quindici gradi in quindici, quello da cui se ne vede di più, e a pari merito il più vicino
+## alla strada che va in mezzo; largo, e mai verso un muro vicino. Quando tutto insieme non si può, vince la strada.
 func _verso_con_aria(dove: Vector3, giro: float) -> float:
 	var occhi := dove + Vector3(0, Giocatore.ALTEZZA_OCCHI - 0.4, 0)
 	var spazio := get_world_3d().direct_space_state
-	if _si_corre(dove, giro) and _braccio_libero(spazio, occhi, _davanti(giro)) > Giocatore.BRACCIO_TERZA - 0.05:
+	if _si_corre(dove, giro) and _braccio_libero(spazio, occhi, _davanti(giro)) > Giocatore.BRACCIO_TERZA - 0.05 \
+			and quanto_campo(occhi, giro).x <= MURI_DAVANTI:
 		return giro
 	var in_mezzo := Vector3.ZERO
 	for r in _rinascite:
@@ -1122,6 +1144,8 @@ func _verso_con_aria(dove: Vector3, giro: float) -> float:
 	var strada := Strada.da_a(self, dove, in_mezzo)
 	var al_campo := Strada.giro_verso(dove, Strada.a_metri(strada, STRADA_DAVANTI)) if strada.size() > 1 else giro
 	var di_ripiego := NAN
+	var meglio := -INF
+	var migliore := NAN
 	# Prima quelli che paiono liberi, che sono pochi; se lì non si corre, tutti gli altri.
 	for almeno in [STRADA_DAVANTI, 0.0]:
 		for k in 24:
@@ -1133,12 +1157,28 @@ func _verso_con_aria(dove: Vector3, giro: float) -> float:
 			var muro := PhysicsRayQueryParameters3D.create(occhi, occhi + verso * VISTA_LIBERA, Strati.SOLIDO, [_giocatore.get_rid()])
 			if _si_corre(dove + fianco, suo) and _si_corre(dove - fianco, suo) and spazio.intersect_ray(muro).is_empty() \
 					and _braccio_libero(spazio, occhi, verso) > Giocatore.BRACCIO_TERZA - 0.05:
-				return suo
+				var campo := quanto_campo(occhi, suo)
+				if campo.y - 2.0 * campo.x - 0.5 * k > meglio:
+					meglio = campo.y - 2.0 * campo.x - 0.5 * k
+					migliore = suo
 			if is_nan(di_ripiego):
 				di_ripiego = suo
+		if not is_nan(migliore):
+			return migliore
 		if not is_nan(di_ripiego):
 			return di_ripiego
 	return giro
+
+
+## Quanti sguardi del ventaglio trovano un muro vicino, e a quanti metri si vede in media (al massimo quaranta).
+func quanto_campo(occhi: Vector3, giro: float) -> Vector2:
+	var fuori := Vector2.ZERO
+	for k in SGUARDI:
+		var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(occhi,
+				occhi + _davanti(giro + lerpf(-30.0, 30.0, float(k) / (SGUARDI - 1))) * 40.0, Strati.SOLIDO, [_giocatore.get_rid()]))
+		var metri := 40.0 if urto.is_empty() else occhi.distance_to(urto["position"])
+		fuori += Vector2(float(metri < MURO_VICINO), metri / SGUARDI)
+	return fuori
 
 
 static func _davanti(giro: float) -> Vector3:
@@ -1256,20 +1296,29 @@ func _process(delta: float) -> void:
 					_cerca_un_verso()
 					for i in POSTI_A_FOTOGRAMMA:
 						_misura_un_posto()
+			_guarda_la_quiete()
+			if _squadre != null:
+				_squadre.pensa(delta)
 			_scegli_i_bersagli(delta)
+			_ridai_la_vita(delta)
 			if _gara:
 				_guarda_le_bandiere(delta)
 			if not _finita:
 				_scorre_il_tempo(delta)
 				_guarda_la_classifica(delta)
 				_di_quello_che_resta()
-	if _modo_partita and _sfida:
+	if _modo_partita and _sfida and _squadre != null:
+		_comandi.partita_a_squadre(tempo_scritto(), _squadre.punti, int(_concorrenti[0]["eliminazioni"]), quota_del_tempo())
+		_comandi.mirino_su(_compagno_nel_mirino())
+		_comandi.regola(_conto > 0.0 and not _finita)
+	elif _modo_partita and _sfida:
 		_comandi.modalita_partita(tempo_scritto(), maxi(posizione_mia(), 1), punteggi()[0],
 				_bandiera_scritta(), quota_del_tempo(), _ultimi)
 	if _comandi != null:
 		_segui_la_tua_bandiera(delta)
 		_segui_la_tua_palla()
 		_guida_verso_la_palla(delta)
+		_segui_il_punto_caldo(delta)
 		_segui_i_consigli(delta)
 	_segui_i_potenziamenti()
 	for tasto in SCORCIATOIE:
@@ -1347,6 +1396,8 @@ func _su_potenziamento_preso(chi: Node3D, tipo: String) -> void:
 		var riga := _riga_di(chi)
 		if riga < 0:
 			return
+		if tipo == "fulmine" and _stessa_squadra(chi, _giocatore):
+			return      # non ti rallenta
 		if tipo == "fulmine" and _cartello_del_colpo <= 0.0:
 			_comandi.annuncia("%s TI HA RALLENTATO" % String(_concorrenti[riga]["nome"]))
 		elif ANNUNCI_ALTRUI.has(tipo):
@@ -1371,7 +1422,7 @@ func _segui_i_potenziamenti() -> void:
 	if radar != _radar_acceso:
 		_radar_acceso = radar
 		for bot in avversari():
-			if bot.corpo() != null:
+			if bot.corpo() != null and not bot.con_te:
 				bot.corpo().radar(radar, Potenziamenti.TIPI["radar"]["colore"])
 	# Le pillole sotto il cronometro: tutti quelli che hai, con quanto ti resta.
 	var voci: Array = []
@@ -1444,6 +1495,8 @@ func _via() -> void:
 	_turno_riscelta = 0
 	for bot in avversari():
 		bot.punta_a(_chi_attaccare(bot))
+		if _squadre != null:
+			bot.proteggi(PROTEZIONE_TUA)
 	for i in _concorrenti.size():
 		_dai_il_traguardo(i)
 		var corpo: Node3D = _concorrenti[i]["corpo"]
@@ -1522,7 +1575,7 @@ func _guarda_la_classifica(delta: float) -> void:
 	_attesa_annuncio = maxf(_attesa_annuncio - delta, 0.0)
 	_cartello_del_colpo = maxf(_cartello_del_colpo - delta, 0.0)
 	# Quando il primo è arrivato il posto lo dice il traguardo; e mentre si è fuori parla quello.
-	if _ultimi or _fuori > 0.0:
+	if _ultimi or _fuori > 0.0 or _squadre != null:
 		return
 	var adesso := posizione_mia()
 	if adesso <= 0 or adesso == _posizione_annunciata or _attesa_annuncio > 0.0:
@@ -1599,7 +1652,8 @@ func avvia_sfida() -> void:
 		for s: Dictionary in sfere_della_pianta():
 			ronda.append((s["dove"] as Vector3) + Vector3(0, 0.4, 0))
 	Avversario.punti_di_ronda = ronda
-	Avversario.giro = Mappe.dati(_mappa).get("giro", {})
+	var a_squadre := _modalita == Modalita.SQUADRE and Mappe.a_squadre(_mappa)
+	Avversario.giro = Squadre.GIRO if a_squadre else Mappe.dati(_mappa).get("giro", {})
 	Avversario.posti_di_ronda.clear()
 	if not Avversario.giro.is_empty():
 		for dove in ronda:
@@ -1609,6 +1663,9 @@ func avvia_sfida() -> void:
 		bersaglio.metti_in_pausa(true)
 
 	_svuota_il_campo()
+	_squadre = Squadre.new(self, _concorrenti, float(Mappe.dati(_mappa)["squadre"]["confine"])) if a_squadre else null
+	_giocatore.amici = []
+	_comandi.a_squadre(a_squadre)
 	_bandiere.mostra(_gara)
 	_bandiere.segna(0)
 	var griglia := _bandiere.griglia()
@@ -1616,11 +1673,11 @@ func avvia_sfida() -> void:
 		_mettiti_in_griglia(POSTO_TUO)
 	else:
 		_mettiti_alla_partenza(_partenza)
-	_potenziamenti.escludi(FUORI_GARA if _gara else [])
+	_potenziamenti.escludi(FUORI_GARA if _gara else Squadre.FUORI_DI_QUI if a_squadre else [])
 	_potenziamenti.riparti()
 	for bonus in _bonus:
-		bonus.metti_da_parte(_gara)
-		if not _gara:
+		bonus.metti_da_parte(_gara or a_squadre)
+		if not _gara and not a_squadre:
 			# Il tempo parte dal VIA, non dal fischio: il conto alla rovescia si aggiunge.
 			bonus.accendi_fra(_conto + bonus.spento_per * PRIMA_ACCENSIONE_BONUS)
 	_palle.mostra(_palla)
@@ -1629,11 +1686,15 @@ func avvia_sfida() -> void:
 	_guida.riparti()
 	_strada.spegni()
 	_consigli.riparti(_modalita)
+	_quiete = _modo_partita and _in_duello() and _consigli.in_apertura() and not Preferenze.visto(PRIMA_PARTITA)
 	_saltato = false
+	_ha_mirato = false
 	_di_sponda = false
 	_bersagli_presi = 0
+	_colpito_alle = -100.0
 	_corso = 0.0
 	_girato = 0.0
+	_senza_arancio = 0.0
 	_dov_ero = Vector3.INF
 	_comandi.consiglia("")
 	# Quello che si diceva alla fine della partita di prima è finito con lei.
@@ -1643,9 +1704,9 @@ func avvia_sfida() -> void:
 		_palle.riparti()
 	_concorrenti.append({"nome": "TU", "corpo": _giocatore, "punti": 0, "bandiere": 0,
 			"quando": 0.0, "posto": POSTO_TUO, "colpito": 0, "segnate": [], "gol": 0,
-			"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
-			"arrivo": 0, "tempo": 0.0})
-	_mostra_le_tacche(0)
+			"punti_palle": 0, "vita": float(COLPI_PER_USCIRE), "senza_colpi": 0.0, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
+			"arrivo": 0, "tempo": 0.0, "squadra": 0 if a_squadre else -1, "uscite": 0})
+	_mostra_la_vita(0)
 
 	# **Entrano uno per fotogramma.** Costruire un corpo — mesh, materiali, i due
 	# gusci del contorno — costa tredici millesimi di secondo, e cinque tutti
@@ -1662,13 +1723,20 @@ func avvia_sfida() -> void:
 		if p != POSTO_TUO:
 			posti_liberi.append(p)
 	_in_arrivo.clear()
+	_rivale = null
+	# A SQUADRE ognuno parte coi suoi: chi gioca ha il primo dei posti blu.
+	var prossimo := [1, Modalita.PER_SQUADRA]
 	for i in quanti:
 		var posto := posti_liberi[i % posti_liberi.size()]
 		_concorrenti.append({"nome": String(nomi[i]), "corpo": null, "punti": 0, "bandiere": 0,
 				"quando": 0.0, "posto": posto, "colpito": 0, "segnate": [], "gol": 0,
-				"punti_palle": 0, "tacche": COLPI_PER_USCIRE, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
-				"arrivo": 0, "tempo": 0.0})
+				"punti_palle": 0, "vita": float(COLPI_PER_USCIRE), "senza_colpi": 0.0, "eliminazioni": 0, "a_segno": 0, "tiri": 0,
+				"arrivo": 0, "tempo": 0.0, "squadra": Corpo.squadra_di(String(nomi[i])) if a_squadre else -1, "uscite": 0})
 		var dove := _dove_partenza((_partenza + 1 + i) % quante)
+		if a_squadre:
+			var quale := Corpo.squadra_di(String(nomi[i]))
+			dove = _dove_partenza(prossimo[quale])
+			prossimo[quale] += 1
 		if _gara:
 			dove = griglia[posto] + Vector3(0, 0.4, 0)
 		_in_arrivo.append({"riga": _concorrenti.size() - 1, "dove": dove})
@@ -1695,7 +1763,13 @@ func avvia_sfida() -> void:
 
 ## Gli avversari di una mappa, coi loro nomi: cinque, dove non è detto altro.
 static func nomi_per(mappa_: String) -> Array:
-	return (NOMI + NOMI_IN_PIU).slice(0, int(Mappe.dati(mappa_).get("in_campo", NOMI.size() + 1)) - 1)
+	var tutti := NOMI + NOMI_IN_PIU + NOMI_DEI_DODICI
+	if not Mappe.a_squadre(mappa_):
+		return tutti.slice(0, Mappe.in_campo(mappa_) - 1)
+	var restano := [Modalita.PER_SQUADRA - 1, Modalita.PER_SQUADRA]
+	return tutti.filter(func(nome: String) -> bool:
+		restano[Corpo.squadra_di(nome)] -= 1
+		return restano[Corpo.squadra_di(nome)] >= 0)
 
 
 ## Uno solo per fotogramma, finché la coda non è vuota. Il bersaglio se lo
@@ -1707,14 +1781,20 @@ func _fai_entrare_il_prossimo() -> void:
 	var chi: Dictionary = _in_arrivo.pop_front()
 	# Il nome è anche la faccia: ogni concorrente ha il suo corpo (`Corpo.PERSONAGGI`).
 	var bot := Avversario.crea(self, chi["dove"], _livello,
-			String(_concorrenti[int(chi["riga"])]["nome"]))
+			String(_concorrenti[int(chi["riga"])]["nome"]), int(_concorrenti[int(chi["riga"])]["squadra"]))
 	# **Cerca, non sa** (blocco C): nella partita a sei l'avversario ti vede, ti
 	# ricorda o ti cerca. Nel poligono e nell'angolo resta lo sparring partner
 	# che ti sta addosso, che è quello che serve là.
 	bot.caccia = true
 	bot.preso_da.connect(_su_colpo_valido.bind(bot))
 	_concorrenti[int(chi["riga"])]["corpo"] = bot
-	_mostra_le_tacche(int(chi["riga"]))
+	_mostra_la_vita(int(chi["riga"]))
+	if _squadre != null:
+		# Si guarda verso il campo, come chi gioca; e quando ci sono tutti si sa chi sono i propri.
+		bot.rotation.y = deg_to_rad(-90.0 if bot.con_te else 90.0)
+		if _in_arrivo.is_empty():
+			_squadre.schiera()
+			_comandi.segui_i_compagni(avversari().filter(func(b: Avversario) -> bool: return b.con_te), avversari().filter(func(b: Avversario) -> bool: return not b.con_te))
 	if _gara:
 		# In griglia si guarda la prima bandiera, come chi gioca.
 		bot.rotation.y = deg_to_rad(Bandiere.giro_verso(bot.global_position, _bandiere.dove(0)))
@@ -1737,7 +1817,13 @@ func chiudi_sfida() -> void:
 	_in_arrivo.clear()
 	_svuota_il_campo()
 	_pillole.svuota()
-	_comandi.tacche(-1)
+	_spegni_la_vita()
+	if _squadre != null:
+		_squadre = null
+		_giocatore.amici = []
+		_comandi.a_squadre(false)
+		_potenziamenti.escludi([])
+		_potenziamenti.riparti()
 	for bersaglio in _bersagli:
 		bersaglio.metti_in_pausa(false)
 	# Chiusa una partita i bersagli bonus tornano accesi: quelli che la gara aveva messo da
@@ -1870,6 +1956,8 @@ func classifica() -> Array:
 				return float(a["manca"]) < float(b["manca"])
 			if int(a["bandiere"]) > 0 and float(a["quando"]) != float(b["quando"]):
 				return float(a["quando"]) < float(b["quando"])
+		elif _squadre != null and int(a["eliminazioni"]) != int(b["eliminazioni"]):
+			return int(a["eliminazioni"]) > int(b["eliminazioni"])
 		elif int(a["punti"]) != int(b["punti"]):
 			return int(a["punti"]) > int(b["punti"])
 		return int(a["ordine"]) < int(b["ordine"]))
@@ -1891,6 +1979,8 @@ func _quanto_manca(riga: Dictionary) -> float:
 ## prime due e te. A partita finita si mostrano tutte: l'ordine d'arrivo è la cosa per cui si è giocato. Nella PALLA chi ha
 ## tutti i colori si vede sempre: se segna la dorata è finita.
 func classifica_da_mostrare() -> Array:
+	if _squadre != null:
+		return []       # al suo posto c'è il punteggio delle due squadre
 	var righe := classifica()
 	if _finita or righe.size() <= PODIO:
 		return righe
@@ -1938,7 +2028,7 @@ func _scegli_i_bersagli(delta: float) -> void:
 	var quanti := _concorrenti.size() - 1
 	if quanti <= 0:
 		return
-	if Avversario.a_posti:
+	if Avversario.a_posti and _squadre == null and not _quiete:
 		_non_lasciarlo_solo(delta)
 	_prossima_riscelta -= delta
 	if _prossima_riscelta > 0.0:
@@ -2037,17 +2127,26 @@ func _non_lasciarlo_solo(delta: float) -> void:
 ## con la sola prima regola i colpi arrivavano appena presa una palla, da tutti, 5 su 8 da
 ## 12-18 metri.
 func _chi_attaccare(bot: Avversario) -> Node3D:
+	if _squadre != null:
+		return _squadre.chi_attaccare(bot)
 	var altri: Array = []
 	var mie := _bandiere_di(bot)
 	var entro := float(Avversario.TARATURE[bot.livello()]["solo_chi_porta"])
 	var solo_chi_porta := _palla and entro >= 0.0
+	var ti_puntano := 0
+	if _in_duello():
+		for altro in avversari():
+			ti_puntano += int(altro != bot and altro.bersaglio == _giocatore)
 	for riga in _concorrenti:
 		var corpo: Node3D = riga["corpo"]
 		if corpo == null or corpo == bot or not is_instance_valid(corpo) or not _in_gioco(riga):
 			continue
-		if _potenziamenti.ha(corpo, "fantasma"):
+		if _potenziamenti.ha(corpo, "fantasma") or (_quiete and corpo == _giocatore):
 			continue
 		if _gara and int(riga.get("bandiere", 0)) <= mie:
+			continue
+		# Nello SCONTRO non ti saltano addosso tutti insieme (tappa 26): quanti, lo dice il livello.
+		if corpo == _giocatore and ti_puntano >= int(Avversario.TARATURE[bot.livello()]["addosso_a_te"]):
 			continue
 		var quanto := bot.global_position.distance_to(corpo.global_position)
 		if solo_chi_porta and (_palle.portate_da(corpo).is_empty() or quanto > entro):
@@ -2071,6 +2170,8 @@ func _chi_attaccare(bot: Avversario) -> Node3D:
 			quanto_scelto = float(altri[i]["quanto"])
 			break
 	if scelto == null:
+		if bot.rivale and altri[0]["corpo"] == _giocatore and altri.size() > 1:
+			return altri[1]["corpo"] as Node3D
 		return altri[0]["corpo"] as Node3D
 
 	# Chi ce l'ha già davanti se lo tiene, se non è molto più lontano di quello
@@ -2118,7 +2219,7 @@ func _finisci_la_partita(per_traguardo := false, perche := "") -> void:
 		_tempo = 0.0
 	_sonda.fermati("traguardo")
 	_pillole.svuota()
-	_comandi.tacche(-1)
+	_spegni_la_vita()
 	_comandi.fuori({})
 	_fuori = 0.0
 	_giocatore.visible = true
@@ -2136,8 +2237,8 @@ func _finisci_la_partita(per_traguardo := false, perche := "") -> void:
 	# **Sotto il riquadro finale niente si muove più** (tappa 20, C1): in GARA e nella PALLA ci si
 	# muoveva ancora, coi tasti accesi.
 	_ferma_chi_gioca(true)
-	Suoni.fine_partita(mia == 1)
-	var dati := _racconta_la_fine(righe, maxi(mia, 1))
+	Suoni.fine_partita(_squadre.davanti() == Squadre.BLU if _squadre != null else mia == 1)
+	var dati := _racconta_le_squadre(perche == "TEMPO SCADUTO") if _squadre != null else _racconta_la_fine(righe, maxi(mia, 1))
 	# Dove ci sono le tribune lo scontro finisce con la festa, e la classifica arriva dopo.
 	if _festa_possibile():
 		_apri_la_festa(righe, maxi(mia, 1), dati)
@@ -2149,7 +2250,8 @@ func _finisci_la_partita(per_traguardo := false, perche := "") -> void:
 		_momento = MOMENTO
 		_comandi.annuncia("")
 		_comandi.festa(true)
-		_comandi.parola(perche, Esito.chi_ha_vinto(modalita(), righe, _dorata_di, _arrivati), MOMENTO, true)
+		_comandi.parola(perche, Esito.che_squadra_ha_vinto(_squadre.davanti()) if _squadre != null else
+				Esito.chi_ha_vinto(modalita(), righe, _dorata_di, _arrivati), MOMENTO, true)
 		return
 	_comandi.fine(dati)
 	Suoni.folla(false)
@@ -2207,6 +2309,15 @@ func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
 			"misura": misura_della_fine(modo), "coi_gol": _palla, "righe": tabella,
 			"su_di_te": Esito.su_di_te(modo, numeri, Preferenze.segna_la_partita(modo, numeri)),
 			"mappa": _mappa}
+
+
+## La fine A SQUADRE: chi ha vinto, le due colonne, e le righe su di te.
+func _racconta_le_squadre(a_tempo: bool) -> Dictionary:
+	var numeri := {"colpi": int(_concorrenti[0]["a_segno"]), "eliminazioni": int(_concorrenti[0]["eliminazioni"])}
+	var chi := _squadre.davanti()
+	return {"titolo": Esito.titolo_a_squadre(chi), "vince": chi, "motivo": Esito.motivo_a_squadre(_squadre.punti, a_tempo),
+			"squadre": _squadre.colonne(), "righe": [], "coi_gol": false, "misura": "",
+			"su_di_te": Esito.su_di_te(modalita(), numeri, Preferenze.segna_la_partita(modalita(), numeri)), "mappa": _mappa}
 
 
 ## Come si chiama la colonna del risultato: la prepara anche `LettereVisiera`.
@@ -2441,6 +2552,7 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 		_a_segno += 1
 	if chi_incassa == _giocatore:
 		_presi += 1
+		_colpito_alle = _orologio
 	var autore := _riga_di(chi_spara)
 	# I colpi a segno di tutti e sei, per la classifica finale (tappa 20, C1): solo quelli presi da un
 	# concorrente. I bersagli bonus danno punti, ma non sono qualcuno che hai colpito.
@@ -2451,21 +2563,27 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	if _gara:
 		_colpo_in_gara(chi_spara, chi_incassa)
 		return
-	# I punti doppi di chi spara (tappa 8, blocco H).
-	if _potenziamenti != null and _potenziamenti.ha(chi_spara, "doppio"):
-		punti *= 2
+	if _squadre != null:
+		_colpo_a_squadre(chi_spara, autore, chi_incassa)
+		return
 	var vittima := _riga_di(chi_incassa)
-	# Il terzo colpo, e quanto vale chi esce: il suo posto è quello che aveva **prima** di
+	# L'ultimo colpo, e quanto vale chi esce: il suo posto è quello che aveva **prima** di
 	# questo colpo, o chi butta fuori il primo lo troverebbe già secondo.
-	var esce := _perde_una_tacca(vittima)
+	var esce := _perde_vita(vittima)
 	if esce:
 		_segna_l_eliminazione(autore)
 	var pillola := 0
-	if esce and _a_tre_colpi() and vittima >= 0:
+	if esce and _in_duello() and vittima >= 0:
 		pillola = Pillole.valore_di(int(_concorrenti[vittima]["punti"]),
 				_concorrenti.map(func(r: Dictionary) -> int: return int(r["punti"])))
-	# Quante ne restano a te, in coda al cartello del colpo; nelle altre modalità niente.
-	var tue := int(_concorrenti[vittima]["tacche"]) if _a_tre_colpi() and vittima >= 0 else -1
+		punti += PUNTI_ELIMINAZIONE
+		if chi_spara == _giocatore:
+			_giocatore.premio = PUNTI_ELIMINAZIONE
+		# Rientra al prossimo giro: fino ad allora un altro dardo della stessa raffica non lo prende due volte.
+		chi_incassa.call("proteggi", PROTEZIONE)
+	# I punti doppi di chi spara (tappa 8, blocco H).
+	if _potenziamenti != null and _potenziamenti.ha(chi_spara, "doppio"):
+		punti *= 2
 	# Il LADRO di chi spara (tappa 11, blocco B): chi incassa perde i punti che il colpo
 	# dà a chi spara, mai sotto zero.
 	var rubati := 0
@@ -2481,22 +2599,21 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 			if not _modo_partita:
 				_comandi.annuncia(Comandi.annuncio_del_colpo(punti, muri))
 		elif chi_incassa == _giocatore and rubati > 0:
-			_comandi.annuncia("%s TI RUBA %d PUNTI" % [String(_concorrenti[autore]["nome"]), rubati], "", tue)
+			_comandi.annuncia("%s TI RUBA %d PUNTI" % [String(_concorrenti[autore]["nome"]), rubati])
 		elif chi_incassa == _giocatore:
-			_comandi.annuncia("TI HA COLPITO %s" % String(_concorrenti[autore]["nome"]), "", tue)
+			_comandi.annuncia("TI HA COLPITO %s" % String(_concorrenti[autore]["nome"]))
 		else:
 			# Un colpo fra due avversari: si sente da dove succede, sordo. È il
 			# rumore di una partita che va avanti anche dove non guardi.
 			Suoni.colpo_nel_mondo(chi_incassa.global_position)
 	elif chi_incassa == _giocatore:
-		_comandi.annuncia("TI HANNO COLPITO", "", tue)
+		_comandi.annuncia("TI HANNO COLPITO")
 	if chi_incassa == _giocatore:
 		_tieni_il_cartello()
 	_aggiorna_la_classifica()
+	if vittima >= 0:
+		_mostra_la_vita(vittima, true)
 	if not esce:
-		_mostra_le_tacche(vittima, true)
-		if chi_incassa == _giocatore and _livello == 0:
-			_giocatore.proteggi(RESPIRO)
 		return
 	if chi_incassa == _giocatore:
 		_uscite += 1
@@ -2512,41 +2629,156 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	_ricompari.call_deferred(chi_incassa, chi_spara)
 
 
-## Un'eliminazione a chi ha tirato: nello SCONTRO il terzo colpo, in GARA e nella PALLA ogni colpo,
+## A SQUADRE non ci sono punti: si contano gli eliminati. Fra compagni i dardi passano, quindi qui arrivano solo i colpi degli altri; chi colpisce si legge
+## dalla barra di chi è colpito, e chi ti colpisce dal bordo dello schermo.
+func _colpo_a_squadre(chi_spara: Object, autore: int, chi_incassa: Node3D) -> void:
+	var vittima := _riga_di(chi_incassa)
+	if vittima < 0 or autore < 0 or int(_concorrenti[autore]["squadra"]) == int(_concorrenti[vittima]["squadra"]):
+		return
+	var esce := _perde_vita(vittima)
+	if chi_spara != _giocatore and chi_incassa != _giocatore:
+		Suoni.colpo_nel_mondo(chi_incassa.global_position)
+	if esce:
+		_segna_l_eliminazione(autore)
+		if chi_spara == _giocatore:
+			_giocatore.premio = 1
+		chi_incassa.call("proteggi", PROTEZIONE_TUA)
+	_squadre.colpo(autore, vittima, esce)
+	_mostra_la_vita(vittima, true)
+	if chi_incassa == _giocatore:
+		_cartello_del_colpo = 1.6
+		_senza_arancio = 0.0
+	if not esce:
+		return
+	_uscite += int(chi_incassa == _giocatore)
+	if _squadre.arrivata() < 0:
+		_ricompari.call_deferred(chi_incassa, chi_spara)
+		return
+	if chi_incassa is Avversario:
+		# L'ultimo cade come gli altri, mentre la parola grande dice che è finita.
+		Scintille.uscita(chi_incassa.call("corpo"), _concorrenti[_riga_di(chi_incassa)]["nome"])
+		chi_incassa.global_position = _dove_ricomparire(chi_incassa)["dove"]
+	_finisci_la_partita(true, "%d ELIMINATI" % Modalita.TRAGUARDO)
+
+
+func _stessa_squadra(uno: Object, altro: Object) -> bool:
+	if _squadre == null or uno == null or altro == null:
+		return false
+	var a := _riga_di(uno)
+	var b := _riga_di(altro)
+	return a >= 0 and b >= 0 and int(_concorrenti[a]["squadra"]) == int(_concorrenti[b]["squadra"])
+
+
+func squadre() -> Squadre:
+	return _squadre
+
+
+## Il compagno che sta sotto al mirino, o niente: un raggio dalla camera, che si ferma sul primo muro o sul primo corpo.
+func _compagno_nel_mirino() -> String:
+	# Nel primo secondo in mezzo allo schermo c'è ancora «VIA!».
+	if _finita or _conto > 0.0 or _fuori > 0.0 or _orologio < 1.0:
+		return ""
+	var camera := _giocatore.camera()
+	var verso := -camera.global_transform.basis.z
+	var domanda := PhysicsRayQueryParameters3D.create(camera.global_position + verso * sfumato_fino(), camera.global_position + verso * Balistica.PORTATA_MIRA,
+			Strati.SOLIDO | Strati.COMBATTENTI, [_giocatore.get_rid()])
+	var bot := get_world_3d().direct_space_state.intersect_ray(domanda).get("collider") as Avversario
+	return Esito.nome(bot.personaggio) if bot != null and bot.con_te else ""
+
+
+## Un'eliminazione a chi ha tirato: nello SCONTRO il quinto colpo, in GARA e nella PALLA ogni colpo,
 ## perché lì ne basta uno per rimandare via chi lo prende.
 func _segna_l_eliminazione(autore: int) -> void:
 	if autore >= 0:
 		_concorrenti[autore]["eliminazioni"] = int(_concorrenti[autore].get("eliminazioni", 0)) + 1
 
 
-## La regola dei tre colpi vale solo nello SCONTRO.
-func _a_tre_colpi() -> bool:
+## La vita si conta solo nello SCONTRO.
+func _in_duello() -> bool:
 	return not _gara and not _palla
 
 
+## **Chi scappa ha qualcuno che gli sta dietro** (tappa 26): quando hai `FUGA` volte i punti del secondo, il secondo si mette a caccia (`Avversario._modi`), e
+## smette quando ti è di nuovo vicino. Chi gioca bene vince lo stesso, ma non da solo: senza, col doppio dei dardi a segno, si finiva a tre volte e mezza.
+const FUGA := 1.5
+const DI_NUOVO_VICINO := 1.35
+## I primi punti non sono una fuga.
+const FUGA_DA := 200
+
+
+func _chi_ti_sta_dietro() -> void:
+	var secondo := 1
+	for i in range(2, _concorrenti.size()):
+		if int(_concorrenti[i]["punti"]) > int(_concorrenti[secondo]["punti"]):
+			secondo = i
+	var tuoi := float(_concorrenti[0]["punti"])
+	var suoi := float(_concorrenti[secondo]["punti"])
+	if _rivale == null and tuoi >= maxf(FUGA_DA, suoi * FUGA):
+		_rivale = _concorrenti[secondo]["corpo"] as Avversario
+	elif _rivale != null and tuoi < suoi * DI_NUOVO_VICINO:
+		_rivale.rivale = false
+		_rivale = null
+	if _rivale != null:
+		_rivale.rivale = true
+
+
 ## Un colpo preso: se con questo si esce. Fuori dallo SCONTRO si esce sempre, al primo.
-func _perde_una_tacca(riga: int) -> bool:
-	if not _a_tre_colpi() or riga < 0:
+func _perde_vita(riga: int) -> bool:
+	if not _in_duello() or riga < 0:
 		return true
-	_concorrenti[riga]["tacche"] = int(_concorrenti[riga]["tacche"]) - 1
-	return int(_concorrenti[riga]["tacche"]) <= 0
+	_concorrenti[riga]["vita"] = float(_concorrenti[riga]["vita"]) - 1.0
+	_concorrenti[riga]["senza_colpi"] = 0.0
+	return float(_concorrenti[riga]["vita"]) <= 0.001
 
 
-## Le tacche che restano a un concorrente, dove si leggono: le tue sotto la targa in alto a
-## destra, quelle degli altri sotto il nome. `appena_persa` ne fa lampeggiare una.
-func _mostra_le_tacche(riga: int, appena_persa := false) -> void:
-	var quante := int(_concorrenti[riga]["tacche"]) if _a_tre_colpi() else -1
+## **La vita torna da sola** (tappa 26): dopo `SENZA_COLPI` secondi, per tutti allo stesso passo. Chi è fuori la ritrova piena quando rientra.
+func _ridai_la_vita(delta: float) -> void:
+	if not _in_duello():
+		return
+	if _squadre == null:
+		_chi_ti_sta_dietro()
+	for i in _concorrenti.size():
+		var riga: Dictionary = _concorrenti[i]
+		var vita := float(riga["vita"])
+		if vita <= 0.001 or vita >= COLPI_PER_USCIRE:
+			continue
+		var da := float(riga["senza_colpi"]) + delta
+		riga["senza_colpi"] = da
+		if da < SENZA_COLPI:
+			continue
+		if da - delta < SENZA_COLPI and riga["corpo"] == _giocatore:
+			Suoni.vita_che_torna()
+		riga["vita"] = minf(vita + delta * COLPI_PER_USCIRE / TORNA_IN, COLPI_PER_USCIRE)
+		_mostra_la_vita(i)
+
+
+## La vita di un concorrente, dove si legge: la tua in basso al centro, quella degli altri sotto il nome.
+## `colpito` fa lampeggiare il pezzo appena perso. E la regola va con lei: niente pace dopo un colpo, e un colpo vale meno.
+func _mostra_la_vita(riga: int, colpito := false) -> void:
+	var conta := _in_duello()
+	var quota := clampf(float(_concorrenti[riga]["vita"]) / COLPI_PER_USCIRE, 0.0, 1.0) if conta else -1.0
 	var corpo: Node3D = _concorrenti[riga]["corpo"]
+	if corpo == null:
+		return
+	corpo.set("pace", 0.0 if conta else Giocatore.IMMUNITA)
+	corpo.set("vale", PUNTI_COLPO if conta else Balistica.PUNTI_DIRETTO)
 	if corpo == _giocatore:
-		_comandi.tacche(quante)
+		_comandi.vita(quota, float(_concorrenti[riga]["senza_colpi"]) >= SENZA_COLPI)
 	elif corpo is Avversario:
-		(corpo as Avversario).mostra_le_tacche(quante, appena_persa)
+		(corpo as Avversario).mostra_la_vita(quota, colpito)
 
 
-## Quante tacche restano a un corpo: serve ai collaudi e al pilota.
-func tacche_di(corpo: Object) -> int:
+## Partita chiusa: la tua barra se ne va, e fuori dalla partita vale quello che vale in palestra.
+func _spegni_la_vita() -> void:
+	_comandi.vita(-1.0)
+	_giocatore.pace = Giocatore.IMMUNITA
+	_giocatore.vale = Balistica.PUNTI_DIRETTO
+
+
+## Quanti colpi regge ancora un corpo: serve ai collaudi e al pilota.
+func vita_di(corpo: Object) -> float:
 	var riga := _riga_di(corpo)
-	return int(_concorrenti[riga]["tacche"]) if riga >= 0 else 0
+	return float(_concorrenti[riga]["vita"]) if riga >= 0 else 0.0
 
 
 func pillole() -> Pillole:
@@ -2668,8 +2900,8 @@ func bersagli_bonus() -> Array[BersaglioBonus]:
 
 ## **La ricomparsa.** Nel nostro gioco un colpo non toglie la vita — dà venticinque
 ## punti a chi lo tira, cinquanta se di sponda — ma **sposta**: chi è stato
-## centrato ricompare da un'altra parte dell'arena. Dal 22/12/2026 nello SCONTRO succede
-## al terzo colpo (`COLPI_PER_USCIRE`), in GARA e nella PALLA al primo.
+## centrato ricompare da un'altra parte dell'arena. Nello SCONTRO succede al quinto
+## colpo (`COLPI_PER_USCIRE`), in GARA e nella PALLA al primo.
 ##
 ## È una regola nostra, del 26/08/2026, e discende dal 1999 in un punto solo: là
 ## chi veniva eliminato riappariva subito e mai vicino a chi lo aveva preso
@@ -2683,7 +2915,7 @@ func _ricompari(chi: Node3D, da: Object) -> void:
 		return
 	# Chi esce si gonfia e scoppia dov'era (tappa 18, passo 5): senza, chi ricompare dall'altra parte
 	# dell'arena compare e basta, e non si capisce che cosa è successo.
-	Scintille.uscita(chi.call("corpo"))
+	Scintille.uscita(chi.call("corpo"), _concorrenti[_riga_di(chi)]["nome"])
 	if chi == _giocatore:
 		_esci_per_un_po(da)
 		return
@@ -2703,14 +2935,20 @@ func _esci_per_un_po(da: Object) -> void:
 			bot.punta_a(_chi_attaccare(bot))
 	var autore := _riga_di(da)
 	var fatte := _bandiere_di(_giocatore)
-	var come := "Rientri con tre tacche piene."
+	var come := COME_RIENTRI
 	if _gara:
 		come = "Riparti dalla bandiera %d." % fatte if fatte > 0 else "Riparti dalla partenza."
 	elif _palla:
 		come = "Rientri lontano da tutti."
+	elif _squadre != null:
+		come = COME_RIENTRI_DAI_TUOI
 	_comandi.annuncia("")
 	_comandi.fuori({"chi": String(_concorrenti[autore]["nome"]) if autore >= 0 else "",
-			"come": come, "tacche": _a_tre_colpi(), "per": STACCO})
+			"come": come, "vita": _in_duello(), "per": STACCO})
+
+
+const COME_RIENTRI := "Rientri con la vita piena."
+const COME_RIENTRI_DAI_TUOI := "Rientri dalla parte dei tuoi, con la vita piena."
 
 
 ## Torna in campo, in un posto nuovo.
@@ -2739,11 +2977,15 @@ func _rientra(chi: Node3D) -> void:
 		(chi as Avversario).global_position = dove
 		(chi as Avversario).velocity = Vector3.ZERO
 		(chi as Avversario).ricomincia_il_cammino()
+		if _squadre != null:
+			(chi as Avversario).dimentica_gli_ordini()
+			_squadre.rientrato(chi)
 	if riga >= 0:
-		_concorrenti[riga]["tacche"] = COLPI_PER_USCIRE
-		_mostra_le_tacche(riga)
+		_concorrenti[riga]["vita"] = float(COLPI_PER_USCIRE)
+		_concorrenti[riga]["senza_colpi"] = 0.0
+		_mostra_la_vita(riga)
 	if chi.has_method("proteggi"):
-		chi.call("proteggi", PROTEZIONE_TUA if chi == _giocatore else PROTEZIONE)
+		chi.call("proteggi", PROTEZIONE_TUA if chi == _giocatore or _squadre != null else PROTEZIONE)
 	Scintille.ricomparsa(dove - Vector3(0, 0.4, 0), colore)
 
 
@@ -2758,6 +3000,8 @@ func imposta_modalita(quale: int) -> void:
 			_durata = DURATA_GARA
 		Modalita.PALLA:
 			_durata = DURATA_PALLA
+		Modalita.SQUADRE:
+			_durata = Squadre.DURATA
 		_:
 			_durata = DURATA_PARTITA
 
@@ -2786,12 +3030,20 @@ func _bandiere_di(corpo: Object) -> int:
 
 
 ## I numeri di chi gioca nella partita in corso, per la sonda.
+## `vita`: quanti secondi è durata in media una tua vita, solo nello SCONTRO (il secondo passato fuori non conta).
 func numeri_di_gioco() -> Dictionary:
-	return {"tiri": _tiri, "segno": _a_segno, "presi": _presi, "schivate": _schivate,
+	var numeri := {"tiri": _tiri, "segno": _a_segno, "presi": _presi, "schivate": _schivate,
 			"uscite": _uscite, "pillole": _pillole_prese,
 			"eliminazioni": int(_concorrenti[0].get("eliminazioni", 0)) if not _concorrenti.is_empty() else 0,
 			"punti": int(_concorrenti[0]["punti"]) if not _concorrenti.is_empty() else 0,
 			"posto": posizione_mia()}
+	if _in_duello():
+		numeri["vita"] = roundi((_orologio - STACCO * _uscite) / maxf(_uscite, 1.0))
+	if _squadre != null:
+		numeri["perlato"] = Modalita.PER_SQUADRA
+		numeri["blu"] = _squadre.punti[Squadre.BLU]
+		numeri["arancio"] = _squadre.punti[Squadre.ARANCIO]
+	return numeri
 
 
 ## Quante volte un corpo è stato colpito nella partita in corso: serve alla misura G0.
@@ -2893,7 +3145,7 @@ func _arriva(riga: int) -> void:
 	if sei_tu:
 		_guarda_arrivare_gli_altri()
 	elif _arrivati == 1:
-		_comandi.annuncia("%s È ARRIVATO: HAI %d SECONDI" % [String(r["nome"]), int(ULTIMI)], "", -1,
+		_comandi.annuncia("%s È ARRIVATO: HAI %d SECONDI" % [String(r["nome"]), int(ULTIMI)], "",
 				AVVISO_DEGLI_ULTIMI)
 	else:
 		_comandi.notizia("%s è arrivato %d°" % [Esito.nome(String(r["nome"])), _arrivati])
@@ -3044,6 +3296,23 @@ func _segui_la_tua_bandiera(delta: float) -> void:
 			NAN if _strada.dritto else _strada.giro)
 
 
+## **Dove si va, A SQUADRE** (30/12/2026): da `SENZA_VEDERNE` secondi non si vede un arancio, e un segno dice dove si combatte e a quanti metri. Se ne va appena se ne
+## vede uno, o appena si è colpiti: da lì in poi c'è altro da guardare.
+const SENZA_VEDERNE := 4.0
+var _senza_arancio := 0.0
+
+
+func _segui_il_punto_caldo(delta: float) -> void:
+	if _squadre == null:
+		return
+	_senza_arancio = 0.0 if not _sfida or _finita or _conto > 0.0 or _comandi.compagni().ne_vede_uno() else _senza_arancio + delta
+	var dove := _squadre.dove_si_combatte() if _senza_arancio >= SENZA_VEDERNE and _fuori <= 0.0 else Vector3.INF
+	if dove == Vector3.INF:
+		_comandi.punto_caldo(dove)
+		return
+	_comandi.punto_caldo(dove + Vector3(0, 2.6, 0), roundi(dove.distance_to(_giocatore.global_position)), _dietro_a_un_muro(dove + Vector3(0, 1.6, 0)))
+
+
 ## Fra la camera e quel punto c'è un muro. Un raggio a fotogramma.
 func _dietro_a_un_muro(punto: Vector3) -> bool:
 	var camera := get_viewport().get_camera_3d()
@@ -3107,7 +3376,7 @@ func _su_palla_in_porta(palla: Palla, autore: Node3D) -> void:
 	var dorata := palla.indice == Palla.DORATA
 	if autore == _giocatore:
 		if dorata and not aveva_le_sei:
-			_comandi.annuncia("GOL! +%d PUNTI" % punti, "Ti mancano dei colori: si continua.", -1, AVVISO_DEGLI_ULTIMI)
+			_comandi.annuncia("GOL! +%d PUNTI" % punti, "Ti mancano dei colori: si continua.", AVVISO_DEGLI_ULTIMI)
 		else:
 			_comandi.annuncia("GOL! +%d PUNTI" % punti)
 		Suoni.bandiera(true)
@@ -3146,7 +3415,7 @@ func _di_quello_che_resta() -> void:
 	if _da_dire.is_empty() or _fuori > 0.0 or _cartello_del_colpo > 0.0 or _comandi.testo_annunciato() != "":
 		return
 	var detto: Array = _da_dire.pop_front()
-	_comandi.annuncia(detto[0], detto[1], -1, AVVISO_DEGLI_ULTIMI)
+	_comandi.annuncia(detto[0], detto[1], AVVISO_DEGLI_ULTIMI)
 
 
 ## Il pulsante LANCIA (o T sul PC): parte la prima palla che porti fra quelle che non hai
@@ -3199,7 +3468,11 @@ func _segui_i_consigli(delta: float) -> void:
 		_girato += absf(angle_difference(_giro_di_prima, _giocatore.rotation.y))
 	_dov_ero = _giocatore.global_position
 	_giro_di_prima = _giocatore.rotation.y
+	_ha_mirato = _ha_mirato or _giocatore.in_mira() >= 1.0
 	_contro_un_muretto = _contro_un_muretto + delta if _davanti_a_un_muretto() else 0.0
+	# Mentre si combatte aspettano, e il loro tempo non passa (`Comandi.in_mischia`); quello appena seguito però lo dice subito.
+	if _comandi.in_mischia() and (_consigli.in_mostra() == "" or not _consiglio_seguito(_consigli.in_mostra())):
+		return
 	if _consigli.passa(delta, _consiglio_seguito, _e_il_momento):
 		_comandi.consiglio_fatto()
 		return
@@ -3207,11 +3480,33 @@ func _segui_i_consigli(delta: float) -> void:
 	_comandi.consiglia(detto[0], detto[1], detto[2])
 
 
+## **Il primo minuto** (tappa 26, la critica: fermo a leggere «Corri e guardati intorno», colpito dopo 6 secondi e fuori dopo 10). Nella prima partita in cui ci si
+## spara, su questo telefono, nessuno prende di mira chi gioca né lo va a cercare finché legge i consigli d'apertura e non ha ancora sparato, e al massimo per `QUIETE`
+## secondi dal VIA. Al suo primo dardo vale tutto come sempre: gli avversari sono gli stessi, e non diventano più facili.
+const QUIETE := 25.0
+const PRIMA_PARTITA := "prima partita"
+var _quiete := false
+
+
+func in_quiete() -> bool:
+	return _quiete
+
+
+func _guarda_la_quiete() -> void:
+	if _quiete and (_tiri > 0 or _orologio > QUIETE or not _consigli.in_apertura()):
+		_quiete = false
+		Preferenze.segna_visto(PRIMA_PARTITA)
+
+
 ## Le cose fatte in questa partita che spengono un consiglio e non stanno già in un altro conto.
 var _saltato := false
+var _ha_mirato := false
 var _di_sponda := false
 var _bersagli_presi := 0
 var _contro_un_muretto := 0.0
+## «Schiva i dardi» arriva a scontro finito: vale ancora per un po'.
+const COLPITO_DA_POCO := 8.0
+var _colpito_alle := -100.0
 
 
 func _consiglio_seguito(quale: String) -> bool:
@@ -3219,8 +3514,9 @@ func _consiglio_seguito(quale: String) -> bool:
 		"corri":
 			return _corso > 6.0 and _girato > 0.6
 		"spara":
-			return _tiri > 0
-		"cerchio":
+			# A raffica si insegna a tenere premuto: un tocco solo non basta.
+			return _ha_mirato if Preferenze.a_raffica() else _tiri > 0
+		"cerchio", "compagni":
 			return _a_segno > 0
 		"elimina":
 			return int(_righe_di(_giocatore).get("eliminazioni", 0)) > 0
@@ -3255,7 +3551,8 @@ func _e_il_momento(quale: String, gia_detto: bool) -> bool:
 		"cerchio":
 			return gia_detto or _comandi.dove_il_segno() != Vector2.INF
 		"elimina":
-			return gia_detto or Consigli.visto(_modalita, "cerchio")
+			# A squadre viene dopo quello sui compagni: «cerchio» lì non c'è, e fino al 30/12/2026 questo non si vedeva mai.
+			return gia_detto or Consigli.visto(_modalita, "cerchio" if _squadre == null else "compagni")
 		"ferma":
 			return _bandiere_di(_giocatore) >= 1
 		"traguardo":
@@ -3266,14 +3563,14 @@ func _e_il_momento(quale: String, gia_detto: bool) -> bool:
 			# lontano la palla finirebbe in mezzo al campo.
 			return not _palle.portate_da(_giocatore).is_empty() if quale == "porta" else _davanti_a_una_porta()
 		"schiva":
-			return gia_detto or _cartello_del_colpo > 0.0
+			return gia_detto or _orologio - _colpito_alle < COLPITO_DA_POCO
 		"salta":
 			return gia_detto or _contro_un_muretto > 0.4
 		"bersaglio":
-			return gia_detto or (not _gara and _bonus.any(func(b: BersaglioBonus) -> bool:
+			return gia_detto or (not _gara and _squadre == null and _bonus.any(func(b: BersaglioBonus) -> bool:
 				return b.acceso() and _ce_l_hai_davanti(b.centro(), 20.0, b)))
 		"sponda":
-			return gia_detto or (not _gara and _consigli_sulle_sponde())
+			return gia_detto or (not _gara and _squadre == null and _consigli_sulle_sponde())
 	return true
 
 
@@ -3457,6 +3754,8 @@ func palla_da_prendere(bot: Avversario) -> Palla:
 func _dove_ricomparire(chi_torna: Node3D) -> Dictionary:
 	if chi_torna == _giocatore:
 		return _dove_rientro_io()
+	if _squadre != null:
+		return _squadre.dove_rientra(chi_torna, int(_concorrenti[_riga_di(chi_torna)]["squadra"]), _rinascite)
 	var altri: Array[Node3D] = []
 	for riga in _concorrenti:
 		var altro: Node3D = riga["corpo"]
@@ -3489,7 +3788,10 @@ func _dove_ricomparire(chi_torna: Node3D) -> Dictionary:
 	return migliore
 
 
+## Quelli da cui stare lontano: tutti, o a squadre i sei di là.
 func _gli_altri() -> Array[Node3D]:
+	if _squadre != null:
+		return _squadre.contro(Squadre.BLU)
 	var altri: Array[Node3D] = []
 	for riga in _concorrenti:
 		var altro: Node3D = riga["corpo"]
@@ -3509,10 +3811,14 @@ func _dove_rientro_io() -> Dictionary:
 	for i in _rinascite.size():
 		if (_rinascite[i]["dove"] as Vector3).distance_to(_giocatore.global_position) < SCARTO_MINIMO:
 			continue
+		if _squadre != null and _squadre.occupato(i, _rinascite[i]["dove"], _giocatore):
+			continue
 		if _a_piedi[i] < 0.0:
 			_a_piedi[i] = _secondi_dal_piu_vicino(_rinascite[i]["dove"], altri)
 		if _a_piedi[i] >= LONTANO_A_PIEDI:
 			lontani.append([minf(_a_piedi[i], SECONDI_GUARDATI - 1.0) + randf() * 1.5, i])
+			if _squadre != null and _squadre.parte_di(_rinascite[i]["dove"]) == Squadre.BLU:
+				lontani[-1][0] += Squadre.DALLA_TUA_A_PIEDI
 		else:
 			vicini.append([_a_piedi[i], i])
 	var ordine := func(a: Array, b: Array) -> bool: return a[0] > b[0]
@@ -3530,6 +3836,8 @@ func _dove_rientro_io() -> Dictionary:
 		if visti == 0:
 			break
 	_a_piedi.clear()
+	if _squadre != null:
+		_squadre.occupa(migliore)
 	return _rinascite[migliore]
 
 
@@ -3572,7 +3880,8 @@ func _secondi_a_piedi(da: Vector3, a: Vector3) -> float:
 func _prepara_le_rinascite() -> void:
 	_rinascite.clear()
 	var partenze: Array = _pianta["partenze"]
-	for i in partenze.size():
+	# A SQUADRE si comincia tutti insieme, ma si rientra sparsi: le partenze non sono posti di rientro.
+	for i in partenze.size() if not Mappe.a_squadre(_mappa) else 0:
 		_rinascite.append({"dove": _dove_partenza(i), "giro": float(partenze[i]["giro"])})
 	# Una mappa a posti li ha scritti nella pianta: quattro per posto, le partenze comprese.
 	if _pianta.has("ricomparse"):
@@ -3808,15 +4117,15 @@ func _su_bersaglio_centrato(punti: int, muri: int) -> void:
 	_comandi.annuncia(Comandi.annuncio_del_colpo(punti, muri))
 
 
-func _su_nodo_nuovo(nodo: Node) -> void:
-	if nodo is Proiettile:
-		(nodo as Proiettile).rimbalzato.connect(_su_rimbalzo)
-		if (nodo as Proiettile).tiratore == _giocatore:
-			(nodo as Proiettile).rimbalzato.connect(func(_dove: Vector3, _normale: Vector3, _muri: int) -> void: _di_sponda = true)
-		# I colpi sparati da ognuno, dal VIA alla fine: per la classifica finale, «7 su 31».
-		var riga := _riga_di((nodo as Proiettile).tiratore)
-		if riga >= 0 and _sfida and not _finita and _conto <= 0.0:
-			_concorrenti[riga]["tiri"] = int(_concorrenti[riga].get("tiri", 0)) + 1
+## Lo chiama ogni dardo che parte (`Proiettile.lancia`).
+func dardo_partito(dardo: Proiettile) -> void:
+	dardo.rimbalzato.connect(_su_rimbalzo)
+	if dardo.tiratore == _giocatore:
+		dardo.rimbalzato.connect(func(_dove: Vector3, _normale: Vector3, _muri: int) -> void: _di_sponda = true)
+	# I colpi sparati da ognuno, dal VIA alla fine: per la classifica finale, «7 su 31».
+	var riga := _riga_di(dardo.tiratore)
+	if riga >= 0 and _sfida and not _finita and _conto <= 0.0:
+		_concorrenti[riga]["tiri"] = int(_concorrenti[riga].get("tiri", 0)) + 1
 
 
 # ------------------------------------------------------------------ gli anelli

@@ -21,7 +21,7 @@ extends SceneTree
 ## - che i suoni si carichino e la musica cambi;
 ## - che un colpo faccia schizzare le particelle;
 ## - che le palle colorate si prendano, facciano quello che dicono e ricompaiano;
-## - (tappa 11, blocco B) che un colpo valga 25 diretto e 50 di sponda, e che i sei
+## - (tappa 11, blocco B) che un colpo valga 25 diretto e 50 di sponda (nello SCONTRO 10 e 20: `prova_vita`), e che i sei
 ##   potenziamenti facciano il loro effetto e finiscano.
 ##
 ## Uso:  godot --headless --path . -s tools/prova_vivo.gd
@@ -639,7 +639,7 @@ func _l_arena() -> void:
 	bersaglio.incassa(0, giocatore)
 	await process_frame
 	var dopo := int((arena.call("punteggi") as Array)[0])
-	_conta("con i punti doppi un colpo diretto vale 50", dopo - prima == 50, "%d punti" % (dopo - prima))
+	_conta("con i punti doppi un colpo diretto vale 20", dopo - prima == 20, "%d punti" % (dopo - prima))
 
 	await _i_potenziamenti_nuovi(arena, giocatore, bots, potenziamenti)
 
@@ -671,7 +671,7 @@ func _i_colpi_di_gomma(scintille: Scintille, giocatore: Giocatore, bots: Array) 
 			floori(scoppio.anim_offset_min * 16.0) == int(Scintille.SCOPPI["TU"]))
 	var caduto := (scintille.get("_caduti") as Dictionary)[preso.personaggio] as Caduto
 	_conta("premessa: nessuno per terra", not caduto.a_terra())
-	Scintille.uscita(preso.corpo())
+	Scintille.uscita(preso.corpo(), preso.personaggio)
 	_conta("chi esce resta dov'era, e cade", caduto.a_terra())
 	await _aspetta(Caduto.DURATA + 0.25)
 	_conta("poi scoppia in palline e pezzi di gomma", not caduto.a_terra() and scintille.accese("botto") > 0)
@@ -691,6 +691,8 @@ func _niente_quadrati(scintille: Scintille, giocatore: Giocatore) -> void:
 	_conta("nessuna particella è un quadrato senza immagine", nudi.is_empty(), ", ".join(PackedStringArray(nudi.keys())))
 	var punto: MeshInstance3D = (giocatore.get("_linea") as LineaMira).get("_marcatore")
 	_conta("e il punto della mira nemmeno", (punto.material_override as StandardMaterial3D).albedo_texture != null)
+	# Con «Un colpo alla volta» il punto si vede sempre; a raffica solo in mira (`prova_sparo`).
+	Preferenze.prova("sparo", "uno")
 	var muro := StaticBody3D.new()
 	muro.collision_layer = Strati.OSTACOLO
 	var forma_muro := CollisionShape3D.new()
@@ -706,6 +708,7 @@ func _niente_quadrati(scintille: Scintille, giocatore: Giocatore) -> void:
 	var largo := (punto.mesh as QuadMesh).size.y * punto.global_basis.y.length() / (2.0 * distanza * tan(deg_to_rad(camera.fov) * 0.5))
 	_conta("(la premessa: il muro è vicino, e il punto si vede)", punto.visible and distanza < 5.5, "%.1f m" % distanza)
 	_conta("contro un muro vicino resta un punto: il %.1f %% dello schermo" % (largo * 100.0), largo < 0.035)
+	Preferenze.prova("sparo", "raffica")
 	muro.queue_free()
 	await process_frame
 
@@ -731,7 +734,7 @@ func _chi_cade_su_una_rampa(arena: Arena, scintille: Scintille, bots: Array) -> 
 			var prima := bot.global_transform
 			bot.global_position = giu["position"]
 			bot.rotation.y = deg_to_rad(giro)
-			Scintille.uscita(bot.corpo())
+			Scintille.uscita(bot.corpo(), bot.personaggio)
 			bot.global_transform = prima
 			await _aspetta(0.85)
 			for osso: String in ["head", "pelvis", "foot_l", "foot_r"]:
@@ -823,17 +826,17 @@ func _i_potenziamenti_nuovi(arena: Node, giocatore: Giocatore, bots: Array,
 			sua = i
 	preso = await _prendi_la_palla(giocatore, potenziamenti, "ladro")
 	_conta("passandoci sopra si prende il ladro", preso)
-	righe[sua]["punti"] = 30
+	righe[sua]["punti"] = 15
 	var miei := int(righe[mia]["punti"])
 	vittima.set("_immunita", 0.0)
 	vittima.incassa(0, giocatore)
 	_conta("col ladro il colpo toglie a chi lo incassa i punti che dà a te",
-			int(righe[sua]["punti"]) == 5 and int(righe[mia]["punti"]) == miei + 25,
+			int(righe[sua]["punti"]) == 5 and int(righe[mia]["punti"]) == miei + 10,
 			"lui %d, tu +%d" % [int(righe[sua]["punti"]), int(righe[mia]["punti"]) - miei])
 	vittima.set("_immunita", 0.0)
 	vittima.incassa(0, giocatore)
 	_conta("e chi incassa non scende sotto zero",
-			int(righe[sua]["punti"]) == 0 and int(righe[mia]["punti"]) == miei + 50,
+			int(righe[sua]["punti"]) == 0 and int(righe[mia]["punti"]) == miei + 20,
 			"lui %d, tu +%d" % [int(righe[sua]["punti"]), int(righe[mia]["punti"]) - miei])
 	await _scade(potenziamenti, giocatore, "ladro")
 	righe[sua]["punti"] = 30
@@ -848,9 +851,9 @@ func _i_potenziamenti_nuovi(arena: Node, giocatore: Giocatore, bots: Array,
 	giocatore.set("_immunita", 0.0)
 	giocatore.incassa(0, vittima)
 	var annuncio: String = giocatore.comandi.testo_annunciato()
-	_conta("un avversario col ladro ti toglie i punti", int(righe[mia]["punti"]) == 15,
+	_conta("un avversario col ladro ti toglie i punti", int(righe[mia]["punti"]) == 30,
 			"%d" % int(righe[mia]["punti"]))
-	_conta("e l'annuncio lo dice", annuncio == "%s TI RUBA 25 PUNTI" % vittima.personaggio, annuncio)
+	_conta("e l'annuncio lo dice", annuncio == "%s TI RUBA 10 PUNTI" % vittima.personaggio, annuncio)
 	effetti.erase(vittima.get_instance_id())
 	arena.set("_prossima_riscelta", Arena.RISCELTA)
 

@@ -69,26 +69,111 @@ var _scia: MeshInstance3D
 var _lampo: MeshInstance3D
 
 
-## Si lancia così: Proiettile.lancia(scena, canna, verso, esclusi, chi spara).
+## **I dardi si riusano** (tappa 26, la raffica): in partita non ne nasce e non ne muore nessuno. Quelli fermi stanno sotto la scena, spenti e
+## fuori dal gruppo; chi spara ne prende uno, e a fine corsa torna lì. L'arena ne prepara `PRONTI` mentre si costruisce; finiti quelli ne nasce
+## uno nuovo, che resta. Ogni volo ha il suo `numero`: chi deve ricordarsi di un dardo si tiene quello, perché l'oggetto dopo è un altro dardo.
+const PRONTI := 48
+static var _fermi: Array[Proiettile] = []
+static var _voli := {}           ## numero del volo → il dardo che lo sta facendo
+static var _ultimo_volo := 0
+var numero := 0                  ## zero: è fermo
+
+
+## Quelli che serviranno, fatti prima. Rende quanti ne ha dovuti fare.
+static func prepara(genitore: Node, quanti := PRONTI) -> int:
+	var gia := _fermi.filter(func(d: Proiettile) -> bool: return d.get_parent() == genitore).size()
+	for i in range(gia, quanti):
+		var dardo := Proiettile.new()
+		genitore.add_child(dardo)
+		_fermi.append(dardo)
+	return maxi(quanti - gia, 0)
+
+
+## Il dardo che sta facendo quel volo, o niente se è finito.
+static func del_volo(quale: int) -> Proiettile:
+	return _voli.get(quale)
+
+
+static func _uno_fermo(genitore: Node) -> Proiettile:
+	for i in range(_fermi.size() - 1, -1, -1):
+		var dardo := _fermi[i]
+		if dardo.get_parent() == genitore and not dardo.is_queued_for_deletion():
+			_fermi.remove_at(i)
+			return dardo
+	var nuovo := Proiettile.new()
+	genitore.add_child(nuovo)
+	return nuovo
+
+
+## Si lancia così: Proiettile.lancia(scena, canna, verso, esclusi, chi spara). Se la scena vuole saperlo ha un `dardo_partito(dardo)`.
 static func lancia(genitore: Node, origine: Vector3, verso: Vector3,
 		esclusi: Array[RID] = [], chi_spara: Object = null, vantaggio := 1.0) -> Proiettile:
-	var dardo := Proiettile.new()
+	var dardo := _uno_fermo(genitore)
 	dardo._vantaggio = vantaggio
 	dardo._verso = verso.normalized()
 	dardo._esclusi = esclusi
 	dardo.tiratore = chi_spara
-	genitore.add_child(dardo)
-	dardo.global_position = origine
-	dardo._coda = origine
+	dardo._parti(origine)
+	if genitore.has_method("dardo_partito"):
+		genitore.call("dardo_partito", dardo)
 	return dardo
 
 
 func _ready() -> void:
+	if _corpo != null:               # l'arena passa dalla vetrina allo schermo coi suoi dardi: sono già fatti
+		return
 	set_as_top_level(true)
+	_costruisci()
+	visible = false
+	set_process(false)
+
+
+func _parti(origine: Vector3) -> void:
+	_ultimo_volo += 1
+	numero = _ultimo_volo
+	_voli[numero] = self
+	_muri = 0
+	_vita = 0.0
+	_strada = 0.0
+	_rimandato = 0.0
+	di_raffica = false
+	_lampo_acceso = 0.0
+	_spegnimento = false
+	_dalla_bocca = Vector3.ZERO
+	global_position = origine
+	_coda = origine
+	_corpo.position = Vector3.ZERO
+	_corpo.visible = true
+	_scia.visible = false
+	_lampo.visible = false
+	visible = true
+	set_process(true)
 	# Chi deve schivare guarda qui: nessuno ha bisogno di annunciare un colpo,
 	# basta che il dardo esista (MIGLIORIE.md § 1, «ogni colpo avvisa»).
 	add_to_group(GRUPPO)
-	_costruisci()
+
+
+## A fine corsa: spento, fuori dal gruppo, e nessuno che l'ascolti più.
+func _riposa() -> void:
+	if numero == 0:
+		return
+	_voli.erase(numero)
+	numero = 0
+	remove_from_group(GRUPPO)
+	visible = false
+	set_process(false)
+	tiratore = null
+	_esclusi = []
+	for quale: Signal in [colpito, rimbalzato, spento]:
+		for filo: Dictionary in quale.get_connections():
+			quale.disconnect(filo["callable"])
+	_fermi.append(self)
+
+
+func _notification(cosa: int) -> void:
+	if cosa == NOTIFICATION_PREDELETE:
+		_voli.erase(numero)
+		_fermi.erase(self)
 
 
 ## **Il dardo si vede uscire dal blaster** (tappa 16, blocco A): parte sempre dalla canna del
@@ -137,11 +222,23 @@ func brilla_in(piani: Array[Plane]) -> bool:
 func aloni() -> Array[Dictionary]:
 	var tutti: Array[Dictionary] = []
 	if not _spegnimento:
-		tutti.append({"dove": _corpo.global_position, "largo": AloneDeiDardi.LARGO_DARDO * _corpo.scale.x, "luce": colore_riservato})
+		tutti.append({"dove": _corpo.global_position, "largo": minf(AloneDeiDardi.LARGO_DARDO * _corpo.scale.x, _alone_al_massimo()), "luce": colore_riservato})
 	if _lampo_acceso > 0.0:
 		var resta := _lampo_acceso / DURATA_LAMPO
 		tutti.append({"dove": _lampo.global_position, "largo": AloneDeiDardi.LARGO_SCOPPIO, "luce": colore_riservato.lerp(Color.WHITE, 0.35) * resta})
 	return tutti
+
+
+## **I dardi della raffica non abbagliano** (tappa 26): appena fuori dalla canna, a un passo dagli occhi, l'alone di uno copriva mezzo schermo, e cinque al
+## secondo erano un lampeggiante davanti a chi si mira. Vicino a chi guarda si vede grande al massimo così.
+const ALONE_DA_VICINO := 0.10    ## metri per ogni metro dalla camera
+## E nemmeno lui: a un metro dagli occhi era una palla gialla grande un sesto dello schermo, proprio sopra a chi si mira.
+const FRAZIONE_DA_VICINO := 0.045
+var di_raffica := false
+
+func _alone_al_massimo() -> float:
+	var camera := get_viewport().get_camera_3d() if di_raffica else null
+	return INF if camera == null else camera.global_position.distance_to(_corpo.global_position) * ALONE_DA_VICINO
 
 
 static func _dentro(qui: Vector3, piani: Array[Plane]) -> bool:
@@ -177,7 +274,7 @@ func _process(delta: float) -> void:
 		_lampo.visible = false
 
 	if _spegnimento and _lampo_acceso <= 0.0:
-		queue_free()
+		_riposa()
 
 
 ## Un fotogramma di volo. La distanza da coprire è velocità × tempo, e la
@@ -251,7 +348,7 @@ func _avanza(delta: float) -> void:
 			_accendi_lampo(tratto.a, Scintille.SCOPPIO_DI_SPONDA)
 			# Il suono sta qui e non nella scena: così ogni posto in cui si spara
 			# — poligono, angolo, arena — conta i muri allo stesso modo.
-			Suoni.rimbalzo(tratto.a, _muri)
+			Suoni.rimbalzo(tratto.a, _muri, di_raffica)
 			Scintille.rimbalzo(tratto.a, tratto.normale)
 			rimbalzato.emit(tratto.a, tratto.normale, _muri)
 	# L'ultimo tratto può finire nel vuoto: la posizione è già quella giusta.
@@ -264,8 +361,6 @@ func _spegni() -> void:
 	_corpo.visible = false
 	_scia.visible = false
 	spento.emit(global_position, _muri)
-	if _lampo_acceso <= 0.0:
-		queue_free()
 
 
 ## Il lampo al rimbalzo: più lungo e più largo di prima (era 0,09 s e 0,55 m),
@@ -313,7 +408,11 @@ func _aggiorna_dimensione() -> void:
 	var fattore := 1.0
 	if frazione < FRAZIONE_MINIMA:
 		fattore = minf(FRAZIONE_MINIMA / maxf(frazione, 0.00001), INGRANDIMENTO_MASSIMO)
+	elif di_raffica and frazione > FRAZIONE_DA_VICINO:
+		fattore = FRAZIONE_DA_VICINO / frazione
 	_corpo.scale = Vector3.ONE * fattore
+	_scia.scale.x = minf(fattore, 1.0)
+	_scia.scale.y = _scia.scale.x
 
 
 ## Le forme e i materiali del dardo, fatti **una volta sola** e prestati a tutti.

@@ -6,9 +6,9 @@ extends SceneTree
 ## a stare fermi prende, a metà volo si schiva; e tutto quello che un balzo non deve fare
 ## (partire due volte di fila, finire dall'altra parte dell'arena dopo una ricomparsa).
 ##
-## Il terzo colpo e la pillola, nell'arena vera (PARCO GONFIABILE): i primi due lasciano dove
-## si è, il terzo fa uscire e lascia la pillola giusta; in gara e nella palla basta ancora un
-## colpo; le tacche dicono sempre quello che conta l'arena.
+## Il quinto colpo e la pillola (tappa 26; erano tre dalla 15), nell'arena vera (PARCO GONFIABILE): i primi quattro lasciano dove
+## si è, il quinto fa uscire e lascia la pillola giusta; in gara e nella palla basta ancora un
+## colpo; le barre dicono sempre quello che conta l'arena. La vita che torna e il resto li prova `prova_vita`.
 ##
 ## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_duello.gd
 
@@ -47,7 +47,7 @@ func _lavora() -> void:
 	seed(15)
 	await process_frame
 	await _la_schivata()
-	await _il_terzo_colpo()
+	await _il_quinto_colpo()
 	# Uno script che inciampa salta il resto e arriva qui lo stesso: senza questa riga
 	# diceva «0 errori» dopo dieci prove saltate (22/12/2026).
 	_conta("le prove sono arrivate in fondo", _in_fondo)
@@ -165,9 +165,9 @@ func _la_schivata() -> void:
 	await process_frame
 
 
-# ------------------------------------------------------------------ il terzo colpo
+# ------------------------------------------------------------------ il quinto colpo
 
-func _il_terzo_colpo() -> void:
+func _il_quinto_colpo() -> void:
 	_conta("la pillola vale quanto era in alto chi esce: 100, 75, 50, 25, e 25 anche il quinto",
 			Pillole.valore_di(90, [90, 60, 40, 20, 10, 0]) == 100
 			and Pillole.valore_di(60, [90, 60, 40, 20, 10, 0]) == 75
@@ -186,31 +186,31 @@ func _il_terzo_colpo() -> void:
 	await _al_via(arena, Modalita.SCONTRO)
 	var bot := arena.avversari()
 	var lui := bot[0]
-	_conta("al via tutti hanno tre tacche, e le tue si vedono", arena.tacche_di(_tu) == 3
-			and arena.tacche_di(lui) == 3 and comandi.tacche_mostrate() == 3
-			and int(lui.get("_quante_tacche")) == 3)
+	_conta("al via tutti reggono cinque colpi, e la tua barra è piena", arena.vita_di(_tu) == 5.0
+			and arena.vita_di(lui) == 5.0 and comandi.vita_mostrata() == 1.0 and lui._vita == 1.0)
 
-	# Due colpi su di lui: resta dov'è, coi punti a chi spara.
+	# Quattro colpi su di lui: resta dov'è, coi punti a chi spara.
 	_posa(lui, Vector3(-22.0, 0.1, -8.0))
 	await physics_frame
 	var qui := lui.global_position
-	await _colpisci(lui, _tu)
-	await _colpisci(lui, _tu)
-	_conta("dopo due colpi è ancora lì, con una tacca", _lontano(lui, qui) < 6.0
-			and arena.tacche_di(lui) == 1 and int(lui.get("_quante_tacche")) == 1,
-			"spostato di %.1f m, %d tacche" % [_lontano(lui, qui), arena.tacche_di(lui)])
-	_conta("ogni colpo vale 25 come prima", int(arena.punteggi()[0]) == 50, str(arena.punteggi()))
+	for i in 4:
+		await _colpisci(lui, _tu)
+	_conta("dopo quattro colpi è ancora lì, e ne regge uno", _lontano(lui, qui) < 6.0
+			and arena.vita_di(lui) == 1.0 and is_equal_approx(lui._vita, 0.2),
+			"spostato di %.1f m, vita %.1f" % [_lontano(lui, qui), arena.vita_di(lui)])
+	_conta("ogni colpo vale 10", int(arena.punteggi()[0]) == 40, str(arena.punteggi()))
 	_conta("chi resta dov'è non lascia niente", arena.pillole().in_campo().is_empty())
 
-	# Il terzo: esce, ricompare intero, e la pillola sta dove stava. Vale 75: ha 60 punti, e
+	# Il quinto: esce, ricompare intero, e la pillola sta dove stava. Vale 75: ha 60 punti, e
 	# davanti a lui c'è uno solo.
 	_punti_di(arena, lui, 60)
 	_punti_di(arena, _tu, 200)
 	qui = lui.global_position
 	await _colpisci(lui, _tu)
-	_conta("il terzo colpo lo fa uscire: ricompare lontano con tre tacche",
-			_lontano(lui, qui) > 8.0 and arena.tacche_di(lui) == 3 and int(lui.get("_quante_tacche")) == 3,
-			"a %.1f m, %d tacche" % [_lontano(lui, qui), arena.tacche_di(lui)])
+	_conta("il quinto colpo lo fa uscire: ricompare lontano con la vita piena",
+			_lontano(lui, qui) > 8.0 and arena.vita_di(lui) == 5.0 and lui._vita == 1.0,
+			"a %.1f m, vita %.1f" % [_lontano(lui, qui), arena.vita_di(lui)])
+	_conta("e vale 60: il colpo, e i 50 dell'eliminazione", int(arena.punteggi()[0]) == 260, str(arena.punteggi()))
 	var campo := arena.pillole().in_campo()
 	_conta("e lascia una pillola da 75, sul pavimento dove stava", campo.size() == 1
 			and int(campo[0]["valore"]) == 75 and _in_piano(campo[0]["dove"], qui) < 1.0
@@ -234,20 +234,20 @@ func _il_terzo_colpo() -> void:
 		detto += " " + (voce["etichetta"] as Label).text if float(voce["vita"]) > 0.0 else ""
 	_conta("lo dice «+75 BOTTINO»", detto.contains("+75 BOTTINO"), detto)
 
-	# Tu: due colpi e sei ancora lì, il cartello dice quante te ne restano; il terzo ti sposta.
+	# Tu: quattro colpi e sei ancora lì, la barra dice quanto ti resta; il quinto ti sposta.
 	_posa(_tu, Vector3(-22.0, 0.1, -8.0))
 	await physics_frame
 	qui = _tu.global_position
-	await _colpisci(_tu, lui)
-	await _colpisci(_tu, lui)
-	_conta("due colpi non ti spostano, e ne resta una", _lontano(_tu, qui) < 6.0
-			and comandi.tacche_mostrate() == 1, "a %.1f m, %d" % [_lontano(_tu, qui), comandi.tacche_mostrate()])
+	for i in 4:
+		await _colpisci(_tu, lui)
+	_conta("quattro colpi non ti spostano, e ne reggi ancora uno", _lontano(_tu, qui) < 6.0
+			and is_equal_approx(comandi.vita_mostrata(), 0.2), "a %.1f m, %.2f" % [_lontano(_tu, qui), comandi.vita_mostrata()])
 	_conta("«TI HA COLPITO …» dice chi", comandi.testo_annunciato() == "TI HA COLPITO %s" % lui.personaggio,
 			comandi.testo_annunciato())
 	qui = _tu.global_position
 	_tu.schiva()
 	await _colpisci(_tu, lui)
-	_conta("il terzo ti butta fuori per un secondo, e lo schermo dice da chi", arena.fuori() and not _tu.visible
+	_conta("il quinto ti butta fuori per un secondo, e lo schermo dice da chi", arena.fuori() and not _tu.visible
 			and comandi.testo_di_fuori() == "Ti ha preso %s" % Esito.nome(lui.personaggio), comandi.testo_di_fuori())
 	var fuori_da := Time.get_ticks_msec()
 	while arena.fuori() and Time.get_ticks_msec() - fuori_da < 4000:
@@ -255,19 +255,18 @@ func _il_terzo_colpo() -> void:
 	for i in 12:
 		await physics_frame
 	_conta("poi rientri altrove, e la sonda lo conta", _tu.visible and _lontano(_tu, qui) > 8.0
-			and comandi.tacche_mostrate() == 3 and int(arena.numeri_di_gioco()["uscite"]) == 1
+			and comandi.vita_mostrata() == 1.0 and int(arena.numeri_di_gioco()["uscite"]) == 1
 			and int(arena.numeri_di_gioco()["pillole"]) == 1, str(arena.numeri_di_gioco()))
-	# I conti della classifica finale: tre colpi a testa, e il terzo butta fuori.
+	# I conti della classifica finale: cinque colpi a testa, e il quinto butta fuori.
 	var tue: Dictionary = arena._righe_di(_tu)
 	var sue: Dictionary = arena._righe_di(lui)
-	_conta("colpi a segno ed eliminazioni si contano per tutti", int(tue["a_segno"]) == 3
-			and int(tue["eliminazioni"]) == 1 and int(sue["a_segno"]) == 3 and int(sue["eliminazioni"]) == 1,
+	_conta("colpi a segno ed eliminazioni si contano per tutti", int(tue["a_segno"]) == 5
+			and int(tue["eliminazioni"]) == 1 and int(sue["a_segno"]) == 5 and int(sue["eliminazioni"]) == 1,
 			"tu %s e %s, lui %s e %s" % [tue["a_segno"], tue["eliminazioni"], sue["a_segno"], sue["eliminazioni"]])
-	# Il respiro del livello facile: il secondo colpo aspetta un secondo e mezzo.
+	# Nessun respiro dopo un colpo, nemmeno a «facile» (fino alla tappa 26 il secondo aspettava un secondo e mezzo).
 	_tu.set("_immunita", 0.0)
 	_tu.incassa(0, lui)
-	_conta("a «facile», preso un colpo, il seguente non vale per un secondo e mezzo",
-			float(_tu.get("_immunita")) > Giocatore.IMMUNITA and not _tu.incassa(0, lui),
+	_conta("preso un colpo, il seguente vale subito", float(_tu.get("_immunita")) == 0.0 and _tu.incassa(0, lui),
 			"%.1f s" % float(_tu.get("_immunita")))
 
 	# I colpi sparati si contano anche loro, per «3 su 5» nella classifica finale: due a vuoto a testa.
@@ -299,10 +298,10 @@ func _il_terzo_colpo() -> void:
 			arena.pillole().in_campo().size() == Pillole.IN_RISERVA)
 	arena.chiudi_sfida()
 	await process_frame
-	_conta("chiusa la partita spariscono, e le tacche con loro", arena.pillole().in_campo().is_empty()
-			and comandi.tacche_mostrate() == -1)
+	_conta("chiusa la partita spariscono, e la barra con loro", arena.pillole().in_campo().is_empty()
+			and comandi.vita_mostrata() < 0.0)
 
-	# Gara e palla: basta un colpo, senza tacche né pillola.
+	# Gara e palla: basta un colpo, senza barra né pillola.
 	for modo: int in [Modalita.GARA, Modalita.PALLA]:
 		await _al_via(arena, modo)
 		lui = arena.avversari()[0]
@@ -310,9 +309,9 @@ func _il_terzo_colpo() -> void:
 		await physics_frame
 		qui = lui.global_position
 		await _colpisci(lui, _tu)
-		_conta("%s: al primo colpo si riparte, senza tacche né pillola" % Modalita.NOMI[modo],
-				_lontano(lui, qui) > 8.0 and int(lui.get("_quante_tacche")) == -1
-				and comandi.tacche_mostrate() == -1 and arena.pillole().in_campo().is_empty(),
+		_conta("%s: al primo colpo si riparte, senza barra né pillola" % Modalita.NOMI[modo],
+				_lontano(lui, qui) > 8.0 and lui._vita < 0.0
+				and comandi.vita_mostrata() < 0.0 and arena.pillole().in_campo().is_empty(),
 				"a %.1f m" % _lontano(lui, qui))
 		arena.chiudi_sfida()
 		await process_frame
@@ -383,7 +382,7 @@ func _un_dardo(leva: Vector2, schiva: bool) -> bool:
 			_pollice.leva = leva
 			_pollice.balzo = true
 	_pollice.leva = Vector2.ZERO
-	if is_instance_valid(dardo):
+	if dardo.numero != 0:
 		dardo.queue_free()
 	return preso[0]
 

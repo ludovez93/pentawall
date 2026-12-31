@@ -32,7 +32,8 @@ const FIN_QUI := 730.0
 
 func _init() -> void:
 	super()
-	_fila = FilaVisiera.new(Modalita.parole(), Modalita.scelta(), X, X1, 130, 43, 21)
+	# Con tre parole erano 43 e 21: la quarta, «A squadre», a quella misura finiva sopra alle altre (30/12/2026).
+	_fila = FilaVisiera.new(Modalita.parole(), Modalita.scelta(), X, X1, 130, 34, 17)
 	_foglio_fila = foglio(func(p: Penna) -> void:
 		_fila.disegna(p, func(i: int) -> Color: return _parole[i].tinta(Visiera.SPENTA)))
 	for i in Modalita.NOMI.size():
@@ -117,7 +118,7 @@ func _disegna(p: Penna) -> void:
 		var sotto := _nota != "" and qui + p.larga(_nota, 13.5, Visiera.S_DESCRIZIONE) > FIN_QUI
 		if _nota != "" and not sotto:
 			p.scritta(_nota, qui, 199, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO)
-		p.scritta(_nota if sotto else String(dati.get("riga", "")), X, 216, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO if sotto else Visiera.SPENTA)
+		p.scritta(_nota if sotto else Mappe.riga(_mappa, Modalita.scelta()), X, 216, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO if sotto else Visiera.SPENTA)
 	var tinta := _bottone_mappa.tinta()
 	if _bottone_mappa.visible:
 		p.scritta("Cambia", 794, 204.5, 13.5, Visiera.S_PICCOLA, tinta, Penna.DESTRA)

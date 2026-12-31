@@ -333,8 +333,8 @@ func _la_scelta_della_mappa() -> void:
 	scelta.apri()
 	await _aspetta(1.0)
 	testi = await _testi(scelta)
-	_conta("nella scelta, dove non si gioca c'è scritto perché", testi.count("Per ora qui si gioca solo lo Scontro.") == Mappe.pronte().size() - 2
-			and testi.has("Per ora qui si gioca solo la Palla."), str(testi))
+	_conta("nella scelta, dove non si gioca c'è scritto perché", testi.has("Per ora qui si gioca solo lo Scontro.")
+			and testi.has("Per ora solo lo Scontro e A squadre.") and testi.has("Per ora qui si gioca solo la Palla."), str(testi))
 	await _tocca(scelta, "Il castello grande")
 	_conta("e toccate non rispondono", scelta.mappa_scelta() == "palestra" and Mappe.scelta() == "paese", Mappe.scelta())
 	scelta.chiudi()
@@ -342,6 +342,23 @@ func _la_scelta_della_mappa() -> void:
 	await _tocca(casa, "Scontro")
 	await _aspetta(0.6)
 	_conta("e tornando allo Scontro si ritrova", casa.mappa_mostrata() == "paese" and Arena.mappa == "paese")
+	# A SQUADRE (tappa 26): solo nel castello grande, che la Home propone da sé. E lo stesso castello, nello Scontro, è un'altra arena: si riprepara.
+	await _tocca(casa, "A squadre")
+	await _aspetta(0.6)
+	testi = await _testi(casa)
+	_conta("con A squadre si va nel castello grande, e si vede", casa.mappa_mostrata() == "castellone" and Arena.mappa == "castellone" and casa.bottone("Mappa") == null
+			and testi.has(Modalita.RIGHE[Modalita.SQUADRE]) and testi.has("Stanze, vicoli e mura, sei contro sei."), str(testi))
+	await _pronta(porta)
+	_conta("  e l'arena che si prepara è quella a squadre", (porta.get("_arena_pronta") as Arena).pianta()["partenze"].size() == Modalita.PER_SQUADRA * 2 and Mappe.in_divisa("castellone"))
+	Mappe.scegli("castellone")
+	await _tocca(casa, "Scontro")
+	await _aspetta(0.6)
+	await _pronta(porta)
+	_conta("  tornando allo Scontro nello stesso castello, è di nuovo quella di tutti contro tutti", Arena.mappa == "castellone" and not Mappe.in_divisa("castellone")
+			and (porta.get("_arena_pronta") as Arena).pianta()["partenze"].size() == 10)
+	Mappe.scegli("paese")
+	porta.call("_apri_la_mappa")
+	await _aspetta(0.6)
 
 	# Il castello per la PALLA non porta via il paese allo SCONTRO, e viceversa: ogni modalità ricorda la sua.
 	await _tocca(casa, "Palla")

@@ -21,8 +21,10 @@ const S_SCRITTA := {"peso": 640, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const S_SCRITTA_FORTE := {"peso": 740, "largo": 100, "lettere": 0.0, "parole": 0.0}
 const FONDO_SPENTO := Color(0, 0, 0, 0.22)
 
-## Grandezza dei bottoni: la voce di `Preferenze`, la parola, il centro del disegno e il suo raggio.
-const MISURE := [["piccoli", "Piccoli", 24.0, 17.0], ["normali", "Normali", 128.0, 21.0], ["grandi", "Grandi", 236.0, 25.0]]
+## Grandezza dei bottoni: la voce di `Preferenze`, la parola, il centro del disegno (da `DESTRA`) e il suo raggio.
+const MISURE := [["piccoli", "Piccoli", 24.0, 14.0], ["normali", "Normali", 130.0, 18.0], ["grandi", "Grandi", 240.0, 22.0]]
+## Le tre righe dei Comandi (tappa 26, con lo «Sparo»): dove sta la scritta di ognuna. Quello che si tocca sta sotto nelle prime due, di fianco nella terza.
+const RIGHE := [146.0, 240.0, 340.0]
 const VOLUMI := [["musica", "Musica", "Quella del menù e quella della partita."],
 		["effetti", "Effetti", "Dardi, colpi e pubblico."], ["voce", "Voce", "Quella che annuncia la partita."]]
 
@@ -139,17 +141,19 @@ func _scelta(sezione_: int, nome: String, x: float, y: float, w: float, h: float
 
 
 func _fai_i_comandi() -> void:
-	_mira = posa_cursore(CursoreVisiera.nuovo("Mira", 0.5, SegniVisiera.mirino), X, 190, LARGO)
+	_mira = posa_cursore(CursoreVisiera.nuovo("Mira", 0.5, SegniVisiera.mirino), X, RIGHE[0] + 25, LARGO)
 	_mira.tacca = Preferenze.MIRA_A_META
 	_mira.cambia.connect(func(v: float) -> void: Preferenze.prova("mira", Preferenze.mira_dal_cursore(v)))
 	_mira.lasciato.connect(func(v: float) -> void: Preferenze.scrivi("mira", Preferenze.mira_dal_cursore(v)))
 	_di[0].append(_mira)
-	_scelta(0, "Sinistra", DESTRA, 190, 128, 48, func() -> void: Preferenze.scrivi("mano", "sinistra"))
-	_scelta(0, "Destra", DESTRA + 137, 190, 128, 48, func() -> void: Preferenze.scrivi("mano", "destra"))
+	_scelta(0, "Sinistra", DESTRA, RIGHE[0] + 25, 128, 48, func() -> void: Preferenze.scrivi("mano", "sinistra"))
+	_scelta(0, "Destra", DESTRA + 137, RIGHE[0] + 25, 128, 48, func() -> void: Preferenze.scrivi("mano", "destra"))
+	_scelta(0, "A raffica", X, RIGHE[1] + 25, 132, 46, func() -> void: Preferenze.scrivi("sparo", "raffica"))
+	_scelta(0, "Un colpo alla volta", X + 133, RIGHE[1] + 25, 132, 46, func() -> void: Preferenze.scrivi("sparo", "uno"))
+	_scelta(0, "Spenta", DESTRA, RIGHE[1] + 25, 132, 46, func() -> void: _vibrazione(false))
+	_scelta(0, "Accesa", DESTRA + 133, RIGHE[1] + 25, 132, 46, func() -> void: _vibrazione(true))
 	for m: Array in MISURE:
-		_scelta(0, m[1], X + float(m[2]) - 44, 310, 88, 71, func() -> void: Preferenze.scrivi("bottoni", m[0]))
-	_scelta(0, "Spenta", DESTRA, 313, 132, 54, func() -> void: _vibrazione(false))
-	_scelta(0, "Accesa", DESTRA + 133, 313, 132, 54, func() -> void: _vibrazione(true))
+		_scelta(0, m[1], DESTRA + float(m[2]) - 44, RIGHE[2] - 23, 88, 71, func() -> void: Preferenze.scrivi("bottoni", m[0]))
 
 
 func _vibrazione(accesa: bool) -> void:
@@ -264,37 +268,40 @@ func _voce(p: Penna, x: float, base: float, titolo: String, riga: String) -> voi
 
 
 func _disegna_i_comandi(p: Penna) -> void:
-	_voce(p, X, 158.5, "Velocità della mira", "Quanto gira la visuale col pollice.")
-	_voce(p, DESTRA, 158.5, "Mano che spara", "I bottoni passano da quella parte.")
-	_telefono(p, DESTRA, "Sinistra", true, Preferenze.mancino())
-	_telefono(p, DESTRA + 137, "Destra", false, not Preferenze.mancino())
-	_voce(p, X, 280.5, "Grandezza dei bottoni", "Scegli quella comoda per i tuoi pollici.")
-	for m: Array in MISURE:
-		var sua: bool = String(Preferenze.leggi("bottoni")) == m[0]
-		var x := X + float(m[2])
-		p.tondo(x, 337, float(m[3]), Visiera.ORO if sua else FONDO_SPENTO)
-		p.anello(x, 337, float(m[3]), Visiera.ORO if sua else Visiera.CONTORNO, 2.0)
-		SegniVisiera.dardo(p, x, 337, float(m[3]), Visiera.SULL_ORO if sua else Visiera.BIANCO)
-		p.scritta(m[1], x, 380, 14, S_SCRITTA, Visiera.ORO if sua else Visiera.BIANCO, Penna.CENTRO)
+	_voce(p, X, RIGHE[0], "Velocità della mira", "Quanto gira la visuale col pollice.")
+	_voce(p, DESTRA, RIGHE[0], "Mano che spara", "I bottoni passano da quella parte.")
+	_telefono(p, DESTRA, RIGHE[0] + 26.5, "Sinistra", true, Preferenze.mancino())
+	_telefono(p, DESTRA + 137, RIGHE[0] + 26.5, "Destra", false, not Preferenze.mancino())
+	var raffica := Preferenze.a_raffica()
+	_voce(p, X, RIGHE[1], "Sparo", "Tocca e spari. Tieni premuto e miri." if raffica else "Il dardo parte quando alzi il dito.")
+	_doppio(p, X, RIGHE[1] + 26, LARGO, 44, "A raffica", "Un colpo alla volta", 0 if raffica else 1, 12.5)
 	var si_puo := Preferenze.si_puo_vibrare()
-	_voce(p, DESTRA, 280.5, "Vibrazione", "Un tocco quando colpisci o ti colpiscono." if si_puo
+	_voce(p, DESTRA, RIGHE[1], "Vibrazione", "Un tocco quando colpisci o ti colpiscono." if si_puo
 			else "Il browser di questo telefono non la fa.")
 	p.alfa = 1.0 if si_puo else 0.4
-	_doppio(p, DESTRA, 313, LARGO, 54, "Spenta", "Accesa", 1 if si_puo and bool(Preferenze.leggi("vibrazione")) else 0)
+	_doppio(p, DESTRA, RIGHE[1] + 26, LARGO, 44, "Spenta", "Accesa", 1 if si_puo and bool(Preferenze.leggi("vibrazione")) else 0)
 	p.alfa = 1.0
+	_voce(p, X, RIGHE[2] + 2, "Grandezza dei bottoni", "Scegli quella comoda per i tuoi pollici.")
+	for m: Array in MISURE:
+		var sua: bool = String(Preferenze.leggi("bottoni")) == m[0]
+		var x := DESTRA + float(m[2])
+		p.tondo(x, RIGHE[2] + 3, float(m[3]), Visiera.ORO if sua else FONDO_SPENTO)
+		p.anello(x, RIGHE[2] + 3, float(m[3]), Visiera.ORO if sua else Visiera.CONTORNO, 2.0)
+		SegniVisiera.dardo(p, x, RIGHE[2] + 3, float(m[3]), Visiera.SULL_ORO if sua else Visiera.BIANCO)
+		p.scritta(m[1], x, RIGHE[2] + 41, 14, S_SCRITTA, Visiera.ORO if sua else Visiera.BIANCO, Penna.CENTRO)
 
 
 ## Un telefono coi comandi al loro posto: il bottone del fuoco pieno, la leva dall'altra parte.
-func _telefono(p: Penna, x: float, nome: String, mancino: bool, suo: bool) -> void:
-	var forma := p.scatola(x + 1.5, 191.5, 125, 45, 11)
+func _telefono(p: Penna, x: float, y: float, nome: String, mancino: bool, suo: bool) -> void:
+	var forma := p.scatola(x + 1.5, y, 125, 45, 11)
 	p.pieno(forma, Visiera.ORO if suo else FONDO_SPENTO)
 	p.bordo(forma, Visiera.ORO if suo else Visiera.CONTORNO, 2.0)
 	var linea := Visiera.SULL_ORO if suo else Visiera.CONTORNO
 	var leva := x + (108.0 if mancino else 20.0)
-	p.anello(leva, 214, 8.5, linea, 2.0)
-	p.tondo(leva, 214, 3, linea)
-	p.tondo(x + (22.0 if mancino else 106.0), 214, 10.5, Visiera.SULL_ORO if suo else Visiera.BIANCO)
-	p.scritta(nome, x + (65.0 if mancino else 63.0), 219, 14, S_SCRITTA_FORTE if suo else S_SCRITTA,
+	p.anello(leva, y + 22.5, 8.5, linea, 2.0)
+	p.tondo(leva, y + 22.5, 3, linea)
+	p.tondo(x + (22.0 if mancino else 106.0), y + 22.5, 10.5, Visiera.SULL_ORO if suo else Visiera.BIANCO)
+	p.scritta(nome, x + (65.0 if mancino else 63.0), y + 27.5, 14, S_SCRITTA_FORTE if suo else S_SCRITTA,
 			Visiera.SULL_ORO if suo else Visiera.BIANCO, Penna.CENTRO)
 
 

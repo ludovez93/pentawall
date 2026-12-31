@@ -54,7 +54,7 @@ func _il_conto(come_prima: bool) -> Dictionary:
 	dita.preme = true
 	if come_prima:
 		tu.alla_partenza = false
-	tirati = 0
+	tirati = Proiettile._ultimo_volo
 	var qui := tu.global_position
 	var giro := tu.rotation.y
 	var loro := arena.avversari().map(func(b: Node3D) -> Vector3: return b.global_position)
@@ -62,6 +62,7 @@ func _il_conto(come_prima: bool) -> Dictionary:
 	while float(arena.conto_alla_rovescia()) > 0.05:
 		await physics_frame
 		piu = maxf(piu, tu.global_position.distance_to(qui))
+	tirati = Proiettile._ultimo_volo - tirati
 	var bot := arena.avversari()
 	return {"mosso": piu, "tirati": tirati, "girato": absf(angle_difference(giro, tu.rotation.y)),
 			"loro": range(bot.size()).reduce(func(m: float, i: int) -> float: return maxf(m, Vector2(bot[i].global_position.x - loro[i].x, bot[i].global_position.z - loro[i].z).length()), 0.0)}
@@ -82,7 +83,6 @@ func _lavora() -> void:
 			break
 	tu = arena.giocatore()
 	root.add_child(dita)
-	node_added.connect(func(n: Node) -> void: tirati += int(n is Proiettile))
 	print("LA PARTENZA FERMA E LA PROTEZIONE, %s, %s" % [o["mappa"], o["modo"]])
 
 	var prima := await _il_conto(true)
@@ -114,7 +114,7 @@ func _lavora() -> void:
 	for i in 20:
 		await physics_frame
 	var riga: Dictionary = (arena.get("_concorrenti") as Array)[0]
-	var tacche := int(riga["tacche"])
+	var vita := float(riga["vita"])
 	var dardo := _dardo_addosso()
 	var verso := dardo.verso()
 	var rimbalzato := false
@@ -123,13 +123,13 @@ func _lavora() -> void:
 	for i in 30:
 		await physics_frame
 		await process_frame
-		if is_instance_valid(dardo) and float(dardo.get("_rimandato")) > 0.0:
+		if dardo.numero != 0 and float(dardo.get("_rimandato")) > 0.0:
 			rimbalzato = dardo.verso().dot(verso) < 0.0
 		var pelle: ShaderMaterial = Umano._pelli["TU"]
 		chiaro = maxf(chiaro, float(pelle.get_shader_parameter(&"chiaro")))
 		largo = maxf(largo, float(tu.get("_largo_anello")))
 	_conta("un dardo gli rimbalza addosso e torna indietro", rimbalzato)
-	_conta("senza togliere tacche", int(riga["tacche"]) == tacche and not float(arena.get("_fuori")) > 0.0, "%d tacche" % riga["tacche"])
+	_conta("senza togliere vita", float(riga["vita"]) == vita and not float(arena.get("_fuori")) > 0.0, "%.1f colpi" % riga["vita"])
 	_conta("e la protezione si vede: il corpo si schiarisce, l'anello è largo", chiaro > 0.5 and largo > 1.2, "%.2f, %.2f" % [chiaro, largo])
 	while tu.immune():
 		await process_frame
@@ -139,6 +139,6 @@ func _lavora() -> void:
 	_dardo_addosso()
 	for i in 30:
 		await physics_frame
-	_conta("controprova: finita la protezione lo stesso dardo lo prende", int(riga["tacche"]) != tacche or float(arena.get("_fuori")) > 0.0, "%d tacche" % riga["tacche"])
+	_conta("controprova: finita la protezione lo stesso dardo lo prende", float(riga["vita"]) < vita or float(arena.get("_fuori")) > 0.0, "%.1f colpi" % riga["vita"])
 	print("ESITO: %s" % ("tutto verde" if rossi == 0 else "%d ROSSI" % rossi))
 	quit(int(rossi > 0))

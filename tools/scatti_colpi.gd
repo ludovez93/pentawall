@@ -92,7 +92,7 @@ func _lavora() -> void:
 			continue
 		var chi := _chi(voce[2])
 		await _uno_davanti(chi, voce[1])
-		_arena._concorrenti[_arena._riga_di(chi)]["tacche"] = 1
+		_arena._concorrenti[_arena._riga_di(chi)]["vita"] = 1.0
 		_arena._mostra_le_tacche(_arena._riga_di(chi))
 		await _riposa(4)
 		await _prendi(voce[0], func() -> void: _tu.spara(), 60)
@@ -101,14 +101,14 @@ func _lavora() -> void:
 		var chi := _chi("NEBBIA")
 		await _uno_davanti(chi, 8.0)
 		_piazza(_chi("LAMPO"), 13.0, 0.8, true)
-		_arena._concorrenti[_arena._riga_di(chi)]["tacche"] = 1
+		_arena._concorrenti[_arena._riga_di(chi)]["vita"] = 1.0
 		await _riposa(30)
 		await _prendi("dietro", func() -> void: _tu.spara(), 80)
 		for giro in 3:
 			# I pezzi volano a caso: una volta sola non dice niente.
 			_piazza(chi, 8.0, 0.8, true)
 			chi.set("_immunita", 0.0)
-			_arena._concorrenti[_arena._riga_di(chi)]["tacche"] = 1
+			_arena._concorrenti[_arena._riga_di(chi)]["vita"] = 1.0
 			await _riposa(30)
 			await _prendi("dietro%d" % (giro + 2), func() -> void: _tu.spara(), 80)
 	if _tocca("vasca_tonfo"):
@@ -142,7 +142,7 @@ func _lavora() -> void:
 			uno.set("_immunita", 0.0)
 			k += 1
 		for uno: Avversario in [_bot[0], _bot[2]]:
-			_arena._concorrenti[_arena._riga_di(uno)]["tacche"] = 1
+			_arena._concorrenti[_arena._riga_di(uno)]["vita"] = 1.0
 		_tu.set("_immunita", 0.0)
 		await _mira_a((_bot[0] as Node3D).global_position + Vector3(0, 1.0, 0))
 		await _prendi("sei", func() -> void:

@@ -75,8 +75,8 @@ static func segno(p: Penna, nome: String, cx: float, cy: float, k: float, colore
 		p.tondo(cx + 11 * k, cy, 6 * k, colore)
 
 
-## Il fuoco: vuoto con l'anello d'oro; tenendo premuto si riempie dal basso (`carica`), e il dardo parte quando
-## si lascia. Dopo il colpo l'anello si richiude da capo (`quota`, da uno a zero).
+## Il fuoco: vuoto con l'anello d'oro; tenendo premuto si riempie dal basso (`carica`): a raffica è pieno quando si è in mira, con un
+## colpo alla volta il dardo parte quando si lascia, e poi l'anello si richiude da capo (`quota`, da uno a zero).
 static func fuoco(tasto: Control, u: float, carica: float, quota: float) -> void:
 	var p := Penna.new(tasto, u)
 	var c := tasto.size.x * 0.5 / u
@@ -138,6 +138,17 @@ static func disegna_la_leva(p: Penna, centro_: Vector2, punta: Vector2, viva: bo
 
 
 ## Il mirino: bianco col bordo nero, si legge su qualunque muro.
+## **Sotto c'è un compagno** (`di`, il suo nome; A SQUADRE): al posto delle quattro tacche un cerchio blu con la sua punta in mezzo, e chi è. Cambia la forma, non solo
+## il colore. I dardi gli passano attraverso. Mentre si spara il nome non c'è (`di` vuoto).
+static func mirino_su_un_compagno(p: Penna, x: float, y: float, di: String) -> void:
+	p.anello(x, y, 14.0, Visiera.GOMMA, 6.0)
+	p.anello(x, y, 14.0, Corpo.SEGNI[0], 3.0)
+	CompagniVisiera.punta(p, x, y + 5.5)
+	if di == "":
+		return
+	p.scritta("%s è dei tuoi" % di, x, y + 38.0, 13.5, Visiera.S_FORTE, Visiera.BIANCO, Penna.CENTRO, true)
+
+
 static func mirino(p: Penna, x: float, y: float) -> void:
 	for passata in [[5.5, Visiera.GOMMA], [2.6, Color.WHITE]]:
 		for verso: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:

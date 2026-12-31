@@ -25,6 +25,8 @@ var _sullo_scivolo := {}
 var _cadute := {}
 var _scivoli := {}
 var _fuori := {}
+## Per chi si apposta: i secondi fermo in uno dei posti buoni della mappa, e quelli in campo. Contano dove sta e quanto si muove, non che cosa ha in mente.
+var _apposta := {}
 var _tracce: FileAccess
 var _prossima := 0.0
 
@@ -55,6 +57,11 @@ func segui(passo: float) -> void:
 		_secondi[nome][posto] = float(_secondi[nome].get(posto, 0.0)) + passo
 		if scrive:
 			_tracce.store_line("%s,%.2f,%.2f,%.2f,%.2f" % [nome, _tempo, qui.x, qui.y, qui.z])
+		if corpo is Avversario and _arena.squadre() != null and Squadre.MODI.get(nome) == Squadre.APPOSTA:
+			if not _apposta.has(nome):
+				_apposta[nome] = [0.0, 0.0]
+			_apposta[nome][1] += passo
+			_apposta[nome][0] += passo * float((corpo as Avversario).velocity.length() < 1.0 and _su_una_posta(qui))
 		if corpo is Avversario:
 			_guarda_se_e_fermo(nome, corpo as Avversario, passo)
 		if _prima.has(nome) and (_prima[nome] as Vector3).distance_to(qui) < 2.0:
@@ -69,6 +76,13 @@ func segui(passo: float) -> void:
 			_cadute[v["nome"]] = int(_cadute.get(v["nome"], 0)) + 1
 
 
+func _su_una_posta(qui: Vector3) -> bool:
+	for p: Array in Mappe.dati(_arena.mappa)["squadre"]["poste"]:
+		if Vector3(p[0], p[1], p[2]).distance_to(qui) < 2.0:
+			return true
+	return false
+
+
 ## Fermo: per più di `FERMO` secondi entro un metro. Si dice che cosa faceva per la maggior parte del
 ## tempo: «in duello» vede chi attacca; «aspetta» è arrivato dove l'aveva visto l'ultima volta, e lì
 ## non c'è più nessuno; «INCASTRATO» ha una strada da fare e non la fa.
@@ -77,6 +91,8 @@ func _guarda_se_e_fermo(nome: String, bot: Avversario, passo: float) -> void:
 	if not _ancora.has(nome) or (_ancora[nome]["dove"] as Vector3).distance_to(qui) > 1.0:
 		_ancora[nome] = {"dove": qui, "in duello": 0.0, "aspetta": 0.0, "INCASTRATO": 0.0, "detto": false}
 	var a: Dictionary = _ancora[nome]
+	if bot.appostato():
+		a["detto"] = true
 	var dove := bot.dove_cerca()
 	var cosa := "in duello" if bool(bot.get("_vede")) else ("aspetta" if Vector2(dove.x - qui.x, dove.z - qui.z).length() < 1.5
 			else "INCASTRATO")
@@ -138,6 +154,8 @@ func stampa() -> void:
 	print("avversari fermi più di %.0f s: %s" % [FERMO, "nessuno" if _fermi.is_empty() else ""])
 	for f in _fermi:
 		print("  FERMO %s" % f)
+	for nome: String in _apposta:
+		print("  APPOSTATO %s %.1f s su %.1f" % [nome, _apposta[nome][0], _apposta[nome][1]])
 	print("scivoli presi: %s · cadute: %s" % [str(_scivoli), str(_cadute)])
 	if not _fuori.is_empty():
 		print("CADUTI FUORI: %s" % str(_fuori))

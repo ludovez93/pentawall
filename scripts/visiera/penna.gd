@@ -309,6 +309,37 @@ func tacca(x: float, y: float, w: float, h: float, piena: bool, colore := Visier
 	bordo(forma, Visiera.GOMMA if piena else Color("d8d6d0"), 1.5)
 
 
+## Fra una tacca della vita e l'altra, e il fondo che le gira attorno.
+const FRA_LE_TACCHE := 3.0
+const CORNICE := 3.0
+
+
+## **La barra della vita**: la stessa visiera, lunga, su fondo navy, tagliata in cinque tacche, un colpo l'una, piene fin dove dice `quota` (da 0 a 1); `era`, fin
+## dove arrivava un attimo fa: quel pezzo è del colore `perso`. `filo` è il bordo.
+func barra(x: float, y: float, w: float, h: float, quota: float, colore := Visiera.BIANCO, filo := Visiera.GOMMA, era := 0.0, perso := Visiera.BIANCO) -> void:
+	var fuori := Visiera.sagoma(riquadro(x - CORNICE, y - CORNICE, w + CORNICE * 2.0, h + CORNICE * 2.0))
+	bordo(fuori, filo, 3.0)
+	pieno(fuori, Color(Visiera.NAVY, 0.92))
+	var forma := Visiera.sagoma(riquadro(x, y, w, h))
+	var quante := Arena.COLPI_PER_USCIRE
+	for i in quante:
+		var da := x + w * i / quante + (FRA_LE_TACCHE * 0.5 if i > 0 else -1.0)
+		var a := x + w * (i + 1) / quante - (FRA_LE_TACCHE * 0.5 if i < quante - 1 else -1.0)
+		var qui := minf(x + w * quota + (1.0 if quota >= 1.0 else 0.0), a)
+		if qui - da > 0.6:
+			_fetta(forma, da, qui, y, h, colore)
+		var fino := minf(x + w * era, a)
+		if fino - maxf(qui, da) > 0.6:
+			_fetta(forma, maxf(qui, da), fino, y, h, perso)
+
+
+func _fetta(forma: PackedVector2Array, da: float, a: float, y: float, h: float, colore: Color) -> void:
+	var taglio := riquadro(da, y - 1.0, a - da, h + 2.0)
+	for pezzo in Geometry2D.intersect_polygons(forma, PackedVector2Array([taglio.position, Vector2(taglio.end.x, taglio.position.y),
+			taglio.end, Vector2(taglio.position.x, taglio.end.y)])):
+		pieno(pezzo, colore)
+
+
 ## **Il posto dentro una visiera piccola**: il riflesso di una mappa, con lo stesso lampo di luce di quella grande. `luce`
 ## da 0 a 1; l'immagine va giù subito, sotto alle forme.
 func visierina(immagine: Texture2D, dove: Rect2, colore: Color, spesso: float, luce := 1.0) -> void:

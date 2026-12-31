@@ -1,7 +1,7 @@
 class_name Pillole
 extends Node3D
 
-## **La pillola** (tappa 15, blocco C, 22/12/2026): chi esce al terzo colpo lascia a terra
+## **La pillola** (tappa 15, blocco C, 22/12/2026): chi esce lascia a terra
 ## una capsula di punti, e vale di più quanto più era in alto in classifica. La prende
 ## chiunque ci passi sopra. È la rimonta del 1999 (`PointPickup`: 1000, 750, 500, 250, dieci
 ## secondi a terra), divisa per dieci come tutti i nostri punti; il numero sta scritto sopra,

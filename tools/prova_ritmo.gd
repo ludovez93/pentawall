@@ -3,9 +3,9 @@ extends SceneTree
 ## **La prima partita si può vincere?** (tappa 7, blocco C)
 ##
 ## Il piano lo dice con un metro: *un giocatore che mette a segno un colpo ogni
-## otto secondi deve finire nei primi tre*. Questo attrezzo fa girare una partita
-## intera senza schermo, accredita al giocatore un colpo diretto ogni otto
-## secondi e stampa la classifica finale.
+## tanto (`RITMO`) deve finire nei primi tre*. Questo attrezzo fa girare una partita
+## intera senza schermo, accredita al giocatore quei colpi diretti e stampa la
+## classifica finale.
 ##
 ## Non è un collaudo: è la **misura** che serve prima di girare una manopola. Se
 ## con quel ritmo non si finisce nei primi tre, si abbassa la cadenza del livello
@@ -21,11 +21,12 @@ extends SceneTree
 ## all'orologio (`LEARNED.md` § 17) e accelerarla misurerebbe un'altra cosa.
 ##
 ## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_ritmo.gd [-- <secondi fra due colpi> [ricarica]] [mappa=paese]
-##       (di serie 8; la tappa 12 misura 8, 16 e 24). `ricarica` prova un'altra cadenza degli
+##       (di serie `RITMO`; la tappa 12 misurava 8, 16 e 24). `ricarica` prova un'altra cadenza degli
 ##       avversari al posto di quella di `Avversario.TARATURE`, senza toccare il gioco.
 
-## Ogni quanto il giocatore mette a segno un colpo diretto, se non si dice altro.
-const RITMO := 8.0
+## Ogni quanto il giocatore mette a segno un colpo diretto, se non si dice altro. Dalla tappa 26 si spara a raffica e ogni dardo conta: il pilota che
+## gioca come Ludovico ne mette a segno una sessantina in tre minuti. Con un colpo alla volta erano uno ogni otto secondi.
+const RITMO := 3.3
 
 ## Quanto dura la partita misurata.
 const DURATA := 180.0
@@ -81,7 +82,7 @@ func _lavora() -> void:
 			# Ha appena sparato se la ricarica è risalita: gliela si allunga.
 			for bot: Avversario in arena.call("avversari"):
 				if float(bot.get("_ricarica")) > float(ricariche.get(bot, 0.0)):
-					bot.set("_ricarica", Giocatore.CADENZA * cadenza)
+					bot.set("_ricarica", Avversario.CADENZA * cadenza)
 				ricariche[bot] = bot.get("_ricarica")
 		var passati: float = DURATA - float(arena.call("tempo_rimasto"))
 		if float(arena.call("conto_alla_rovescia")) > 0.0:
@@ -117,14 +118,20 @@ func _lavora() -> void:
 	quit(0)
 
 
-## Un colpo diretto del giocatore su uno che è in campo: venticinque punti, gli
-## stessi che farebbe col pollice. Chi è appena stato colpito è immune, e allora
-## si prova con un altro — o il ritmo misurato non sarebbe quello dichiarato.
+## Un colpo diretto del giocatore su uno che è in campo: gli stessi punti che farebbe col
+## pollice. Sempre sullo stesso finché non esce, come chi gioca: sparsi a caso non farebbero
+## uscire nessuno. Chi è appena rientrato è protetto, e allora si passa a un altro.
+var _su_chi: Avversario = null
+
+
 func _un_colpo(arena: Node, giocatore: Node3D) -> bool:
 	var bersagli: Array = arena.call("avversari")
 	bersagli.shuffle()
-	for uno in bersagli:
-		if bool((uno as Avversario).call("incassa", 0, giocatore)):
+	if is_instance_valid(_su_chi):
+		bersagli.push_front(_su_chi)
+	for uno: Avversario in bersagli:
+		if uno.incassa(0, giocatore):
+			_su_chi = uno if float(arena.call("vita_di", uno)) > 0.5 else null
 			return true
 	return false
 

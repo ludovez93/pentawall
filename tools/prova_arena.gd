@@ -465,9 +465,9 @@ func _la_partita() -> void:
 	var attesa := Time.get_ticks_msec()
 	while giocatore.immune() and Time.get_ticks_msec() - attesa < 5000:
 		await physics_frame
-	# Dal 22/12/2026 nello scontro si esce al terzo colpo: gli altri due li prova
-	# `prova_duello`, qui si parte dall'ultima tacca.
-	_ultima_tacca(giocatore)
+	# Nello scontro si esce al quinto colpo: gli altri quattro li prova
+	# `prova_duello`, qui si parte dall'ultimo.
+	_ultimo_colpo(giocatore)
 	var prima := giocatore.global_position
 	_conta("il colpo di prova conta davvero", giocatore.incassa(0, bot),
 			"il giocatore era ancora immune")
@@ -477,7 +477,7 @@ func _la_partita() -> void:
 			"si è spostato di %.1f m" % spostato)
 	_conta("e non ricompare in faccia a chi l'ha preso", not _si_vedono(giocatore, bot))
 
-	# Un colpo a cinque muri vale 50, come uno a un muro (DECISIONI.md § 20), e non
+	# Un colpo a cinque muri vale 20, come uno a un muro (DECISIONI.md § 20), e non
 	# chiude la partita. Gli si ridà un bersaglio: su un avversario già fermo la prova
 	# qui sotto passerebbe senza dimostrare niente.
 	bot.punta_a(giocatore)
@@ -492,7 +492,7 @@ func _la_partita() -> void:
 	await process_frame
 	await process_frame
 	var punti: Array = _arena.call("punteggi")
-	_conta("un colpo a cinque muri vale 50 punti", int(punti[0]) == 50, "%s, preso: %s" % [punti, preso])
+	_conta("un colpo a cinque muri vale 20 punti", int(punti[0]) == 20, "%s, preso: %s" % [punti, preso])
 	_conta("ma non finisce la partita: si gioca a tempo (decisione 19)",
 			bot.bersaglio != null, "l'avversario ha gia' smesso")
 
@@ -556,7 +556,7 @@ func _la_partita_a_sei() -> void:
 	# Dove sta **prima** del colpo: la ricomparsa parte differita e si è già
 	# consumata al primo fotogramma buono, quindi misurarla dopo direbbe sempre
 	# zero (costato un giro il 27/08/2026).
-	_ultima_tacca(secondo)
+	_ultimo_colpo(secondo)
 	var prima := secondo.global_position
 	var attesa := Time.get_ticks_msec()
 	while secondo.call("incassa", 0, primo) == false and Time.get_ticks_msec() - attesa < 2000:
@@ -565,13 +565,13 @@ func _la_partita_a_sei() -> void:
 	var punti: Array = _arena.call("punteggi")
 	_conta("un colpo fra avversari non fa punti a te", int(punti[0]) == 0,
 			"il giocatore ha %d punti" % int(punti[0]))
-	_conta("li fa a chi ha sparato", int(punti[1]) == 25, "il migliore ne ha %d" % int(punti[1]))
+	_conta("li fa a chi ha sparato: i 10 del colpo e i 50 dell'eliminazione", int(punti[1]) == 60, "il migliore ne ha %d" % int(punti[1]))
 
 	var classifica: Array = _arena.call("classifica")
 	_conta("la classifica ha una riga per concorrente", classifica.size() == quanti + 1,
 			"%d righe" % classifica.size())
 	_conta("in testa c'è chi ha fatto punti", String(classifica[0]["nome"]) == "BRACE"
-			and int(classifica[0]["punti"]) == 25, str(classifica[0]))
+			and int(classifica[0]["punti"]) == 60, str(classifica[0]))
 	var mia := int(_arena.call("posizione_mia"))
 	_conta("la classifica ti trova", mia >= 1 and mia <= 6, "posizione %d" % mia)
 
@@ -1156,7 +1156,7 @@ func _la_rinascita_sicura() -> void:
 	var attesa := Time.get_ticks_msec()
 	while giocatore.immune() and Time.get_ticks_msec() - attesa < 3000:
 		await physics_frame
-	_ultima_tacca(giocatore)
+	_ultimo_colpo(giocatore)
 	var colpito := giocatore.incassa(0, bot)
 	await _rientrato()
 	var un_secondo := Time.get_ticks_msec() + 1000
@@ -1175,8 +1175,8 @@ func _la_rinascita_sicura() -> void:
 
 
 ## Il prossimo colpo lo fa uscire.
-func _ultima_tacca(chi: Node3D) -> void:
-	(_arena.call("_righe_di", chi) as Dictionary)["tacche"] = 1
+func _ultimo_colpo(chi: Node3D) -> void:
+	(_arena.call("_righe_di", chi) as Dictionary)["vita"] = 1.0
 
 
 func _visto_da(dove: Vector3, altri: Array[Node3D]) -> bool:

@@ -382,8 +382,16 @@ func _vai(dove: String) -> void:
 	for i in bots.size():
 		# Dove si gioca in dieci gli altri quattro stanno lontano: si pesa quello che si vede con cinque davanti, come nelle altre mappe. `tutti`: tutti davanti.
 		var fila := i if i < 5 or tutti_davanti else 0
-		(bots[i] as Node3D).global_position = v[0] + giro * Vector3([-1.6, 1.4, -3.2, 3.0, 0.4, -2.2, 2.3, -0.6, 1.0][fila], 0.0, [-5.0, -7.0, -8.5, -10.0, -12.0, -6.4, -5.6, -9.4, -11.0][fila]) if fila == i else Vector3(0, -80, 0)
+		(bots[i] as Node3D).global_position = v[0] + giro * Vector3([-1.6, 1.4, -3.2, 3.0, 0.4, -2.2, 2.3, -0.6, 1.0, -1.4, 3.4][fila], 0.0, [-5.0, -7.0, -8.5, -10.0, -12.0, -6.4, -5.6, -9.4, -11.0, -10.4, -8.0][fila]) if fila == i else Vector3(0, -80, 0)
 		(bots[i] as Node3D).rotation.y = deg_to_rad(v[1]) + PI
+
+
+## «dieci», nella prova in dodici: i due in più come se non ci fossero, per pesare dieci e dodici nella stessa pagina e nella stessa posa (tappa 26).
+func _i_due_in_piu(ci_sono: bool) -> void:
+	for bot: Node3D in (arena.call("avversari") as Array).slice(9):
+		if not ci_sono: # spegnerli non basta: `VistaCorpi` li riaccende a ogni fotogramma. Tornano col posto (`_vai`)
+			bot.global_position = Vector3(0, -80, 0)
+		bot.process_mode = Node.PROCESS_MODE_INHERIT if ci_sono else Node.PROCESS_MODE_DISABLED
 
 
 func _guarda(da_dove: String) -> void:
@@ -408,6 +416,10 @@ func _spegni(voce: String) -> void:
 		return
 	if voce == "tutti":
 		tutti_davanti = true
+		_vai(dove_sta) # chi guida dice prima il posto: senza rimetterli, davanti ne restavano cinque (visto il 30/12/2026)
+		return
+	if voce == "dieci":
+		_i_due_in_piu(false)
 		return
 	if voce == "occhi": # la prima persona, dallo stesso posto e con la stessa mira (tappa 25)
 		_guarda("occhi")
@@ -487,6 +499,9 @@ func _riaccendi(voce: String) -> void:
 		return
 	if voce == "tutti":
 		tutti_davanti = false
+		return
+	if voce == "dieci":
+		_i_due_in_piu(true)
 		return
 	if voce == "occhi":
 		_guarda("dietro")

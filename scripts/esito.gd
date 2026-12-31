@@ -69,6 +69,26 @@ static func chi_ha_vinto(modo: int, righe: Array, dorata := "", arrivati := 0) -
 	return "Hai vinto tu!" if bool(primo["tu"]) else "Vince %s." % nome(String(primo["nome"]))
 
 
+# ------------------------------------------------------------------ a squadre
+
+## `chi`: 0 i blu, come chi gioca, 1 gli arancio, meno uno nessuno.
+static func titolo_a_squadre(chi: int) -> String:
+	return "PAREGGIO" if chi < 0 else "AVETE VINTO!" if chi == 0 else "VINCONO GLI ARANCIO"
+
+
+static func che_squadra_ha_vinto(chi: int) -> String:
+	return "Pareggio: non vince nessuno." if chi < 0 else "Vincono i blu: avete vinto!" if chi == 0 else "Vincono gli arancio."
+
+
+static func motivo_a_squadre(punti: Array[int], a_tempo: bool) -> String:
+	if punti[0] == punti[1]:
+		return "Tempo scaduto: %d a %d, non ha vinto nessuno." % [punti[0], punti[1]]
+	var chi := "I blu" if punti[0] > punti[1] else "Gli arancio"
+	if a_tempo:
+		return "Tempo scaduto: %s sono davanti, %d a %d." % [chi.to_lower(), maxi(punti[0], punti[1]), mini(punti[0], punti[1])]
+	return "%s sono arrivati per primi a %d eliminati." % [chi, maxi(punti[0], punti[1])]
+
+
 ## Un tempo di gara ai decimi: «1:05,2».
 static func tempo(secondi: float) -> String:
 	var decimi := int(round(secondi * 10.0))
@@ -105,6 +125,9 @@ static func su_di_te(modo: int, numeri: Dictionary, prima: Dictionary) -> Array[
 		Modalita.PALLA:
 			fuori.append(_sul_conto("gol", int(numeri["gol"]), prima["gol"]))
 			fuori.append(_sul_conto("punti", int(numeri["punti"]), prima["punti"]))
+		Modalita.SQUADRE:
+			var detto := _sul_conto("eliminati", int(numeri["eliminazioni"]), prima["eliminazioni"])
+			fuori.append("1 eliminato" + detto.trim_prefix("1 eliminati") if detto.begins_with("1 eliminati") else detto)
 		_:
 			fuori.append(_sul_conto("punti", int(numeri["punti"]), prima["punti"]))
 	var piene: Array[String] = []

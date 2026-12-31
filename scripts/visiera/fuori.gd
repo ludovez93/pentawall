@@ -20,8 +20,8 @@ func _init() -> void:
 	col_casco("")
 
 
-## `chi`: il nome di chi ti ha preso, «TORO», o vuoto; `come`: la riga su come si rientra; `tacche`: se nella
-## partita si contano; `per`: quanto dura; `mappa`: quella che si gioca.
+## `chi`: il nome di chi ti ha preso, «TORO», o vuoto; `come`: la riga su come si rientra; `vita`: se nella
+## partita si conta; `per`: quanto dura; `mappa`: quella che si gioca.
 func racconta(dati: Dictionary) -> void:
 	_dati = dati
 	_col_casco = casco.mostra_di(String(dati["chi"]), String(dati.get("mappa", Mappe.DI_SERIE)))
@@ -56,9 +56,8 @@ func _disegna(p: Penna) -> void:
 	p.scritta("FUORI!", 452, 190, 82, Visiera.S_TITOLO)
 	p.scritta(dice(), 455, 246, 30, Visiera.S_SCELTA)
 	p.scritta(String(_dati["come"]), 455, 274, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
-	if bool(_dati["tacche"]):
-		for i in Arena.COLPI_PER_USCIRE:
-			p.tacca(455 + i * 62, 292, 54, 20, true)
+	if bool(_dati["vita"]):
+		p.barra(455, 292, 178, 20, 1.0)
 
 
 func _a_ogni_fotogramma(_delta: float) -> void:

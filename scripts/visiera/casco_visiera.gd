@@ -23,6 +23,9 @@ const GRANDI := {
 	"DUNA": {"immagine": "casco_grande_duna", "largo": 428.0, "lente": Vector3(0.80, 0.57, 0.95)},
 	"MOSTO": {"immagine": "casco_grande_mosto", "largo": 504.0, "lente": Vector3(1.0, 0.52, 0.66)},
 }
+## **A SQUADRE il casco di chi ti prende è arancio** (`casco_di_squadra.gdshader`), e la sua lente pure: di quanto si schiarisce ognuno. TORO ha il casco nero.
+const DI_SQUADRA := {"BRACE": 1.12, "LAMPO": 1.12, "TORO": -2.2, "DUNA": 1.05, "MOSTO": 1.3, "QUARZO": 1.3, "NEBBIA": 1.05, "CORVO": 1.2, "GELO": 1.05}
+const LENTE_DI_SQUADRA := Vector3(1.0, 0.72, 0.55)
 const GIRO := 9.0
 ## Quanto dura il cambio di mappa: il riflesso nuovo entra da destra, il casco sfuma.
 const CAMBIO := 0.35
@@ -69,6 +72,7 @@ func mostra(mappa: String) -> void:
 	_nuovo.visible = false
 	materiale().set_shader_parameter("passaggio", 0.0)
 	_casco.texture = Visiera.della_mappa("casco", mappa)
+	_casco.material = null
 	_riflesso.texture = Visiera.della_mappa("riflesso", mappa)
 
 
@@ -96,14 +100,36 @@ func mappa_mostrata() -> String:
 
 ## Il casco grande di un altro, con la mappa dove lo si è incontrato. Falso se quel casco non c'è.
 func mostra_di(chi: String, mappa: String) -> bool:
+	chi = Corpo.PRESTATI.get(chi, chi)
 	if not GRANDI.has(chi):
 		return false
 	_casco.texture = Visiera.immagine(GRANDI[chi]["immagine"])
 	_riflesso.texture = Visiera.della_mappa("riflesso", mappa)
 	_largo = GRANDI[chi]["largo"]
 	materiale().set_shader_parameter("tinta", GRANDI[chi]["lente"])
+	if Mappe.a_squadre(mappa):
+		_tingi(chi)
+	else:
+		_casco.material = null
 	disponi()
 	return true
+
+
+## Lo shader del casco a squadre resta vivo da una schermata all'altra: quello scaldato dietro la Home, liberato col casco di prova, si ricompilava al primo «FUORI!».
+static var _pelle_di_squadra: Shader = null
+
+
+func _tingi(chi: String) -> void:
+	if _casco.material == null:
+		if _pelle_di_squadra == null:
+			_pelle_di_squadra = load("res://scripts/visiera/casco_di_squadra.gdshader")
+		var pelle := ShaderMaterial.new()
+		pelle.shader = _pelle_di_squadra
+		_casco.material = pelle
+	var suo := Corpo.SQUADRE[Corpo.squadra_di(chi)]
+	(_casco.material as ShaderMaterial).set_shader_parameter("squadra", Vector3(suo.r, suo.g, suo.b))
+	(_casco.material as ShaderMaterial).set_shader_parameter("chiaro", DI_SQUADRA[chi])
+	materiale().set_shader_parameter("tinta", LENTE_DI_SQUADRA if Corpo.squadra_di(chi) == 1 else Vector3(0.72, 0.86, 1.0))
 
 
 func materiale() -> ShaderMaterial:

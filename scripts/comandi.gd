@@ -50,6 +50,9 @@ var _dito_sinistro := -1
 var _dito_destro := -1
 ## Il dito che tiene giù il fuoco: può essere lo stesso che mira, o un altro.
 var _dito_fuoco := -1
+## Il mouse vero che lo tiene giù (sul PC), e se da quando è sceso un dardo è già partito.
+var _topo_sul_fuoco := false
+var _topo_ha_sparato := false
 ## E quello che tiene giù LANCIA: anche la palla parte alzando il dito, dovunque sia arrivato.
 var _dito_lancia := -1
 var _centro_leva := Vector2.ZERO
@@ -78,6 +81,10 @@ var _pulsanti_di_scena := 0
 ## **Le schermate della Visiera** (tappa 20): il quadro in gioco, FUORI!, la pausa e la fine. Nascono con i
 ## comandi, spente, e qui si decide solo quando si aprono.
 var _quadro: QuadroVisiera
+## A SQUADRE: i segni dei compagni, chi si ha sotto al mirino, e se si gioca così.
+var _compagni: CompagniVisiera
+var _sotto_al_mirino := ""
+var _a_squadre := false
 var _fuori: VisieraFuori
 var _pausa: VisieraPausa
 var _impostazioni: VisieraImpostazioni
@@ -107,6 +114,10 @@ const DURATA_SALTO := 0.14
 const SALITA_ETICHETTA := 70.0   ## punti di schermo percorsi salendo
 const ETICHETTE_IN_RISERVA := 6  ## costruite all'apertura, mai in partita
 
+## **Si combatte**: si spara o si è colpiti, e per `MISCHIA` secondi dopo. Nel terzo di mezzo dello schermo restano il mirino, il segno del colpo, l'arco di chi ti spara
+## e i punti che hai preso: gli annunci vanno in alto e piccoli (`QuadroVisiera`), i consigli aspettano.
+const MISCHIA := 2.0
+var _mischia := 0.0
 var _marcatore := 0.0
 var _vignetta := 0.0
 var _verso_vignetta := Vector2(0, 1)
@@ -124,6 +135,9 @@ var _freccia_testo := ""
 var _freccia_coperta := false
 ## Il verso della prossima svolta, in gradi (`Strada.giro`): `NAN` se alla meta ci si va dritti.
 var _freccia_giro := NAN
+## A SQUADRE la meta è il posto dove si combatte: invece del disco una targa coi metri, che c'è anche in vista. Quanto è coperta, da 0 a 1, cambia piano.
+var _freccia_a_targa := false
+var _targa_coperta := 0.0
 ## Da che parte sta il disco della freccia che punta in su: a sinistra (−1) o a destra (1).
 var _freccia_disco := 1.0
 ## La PALLA (tappa 11, blocco D2): il pulsante LANCIA, e i sette pallini in alto — `0`
@@ -137,6 +151,11 @@ const MARGINE_FRECCIA := 110.0
 const RIQUADRO_FRECCIA := Vector2(186, 84)
 ## In su c'è meno posto: fra l'annuncio e il mirino.
 const FRECCIA_IN_SU := 50.0
+## Con la targa gira più larga, su un ovale: ai lati c'è posto fin quasi al bordo, e in basso agli angoli ci sono i pollici.
+const OVALE_TARGA := Vector2(300, 84)
+const TARGA_ALTA := 24.0
+const TARGA_SOPRA := 24.0
+const TARGA_CORPO := 16.0
 ## Di quanti punti di schermo l'etichetta parte sopra il colpo: grande (tappa 11), la
 ## scritta coprirebbe chi l'ha preso.
 const ALZA_ETICHETTE := 70.0
@@ -173,19 +192,28 @@ func _ready() -> void:
 func _notification(cosa: int) -> void:
 	if cosa == NOTIFICATION_PAUSED:
 		_lascia_tutto()
+	elif (cosa == NOTIFICATION_APPLICATION_FOCUS_OUT or cosa == NOTIFICATION_WM_WINDOW_FOCUS_OUT) and Preferenze.a_raffica():
+		# Il telefono è passato ad altro: il dito che teneva il fuoco potrebbe non dire mai che si è alzato.
+		_smetti_di_sparare()
+
+
+## Il fuoco non lo tiene più nessuno, e niente resta in coda. Per ricominciare il dito si deve riappoggiare.
+func _smetti_di_sparare() -> void:
+	_dito_fuoco = -1
+	_topo_sul_fuoco = false
+	_fuoco = false
+	_carica = 0.0
 
 
 func _lascia_tutto() -> void:
 	_dito_sinistro = -1
 	_dito_destro = -1
-	_dito_fuoco = -1
 	_dito_lancia = -1
 	_movimento = Vector2.ZERO
 	_mira = Vector2.ZERO
-	_fuoco = false
+	_smetti_di_sparare()
 	_salto = false
 	_schivata = false
-	_carica = 0.0
 	if _leva != null:
 		_leva.queue_redraw()
 
@@ -203,7 +231,9 @@ func _process(delta: float) -> void:
 		if _tempo_fischio <= 0.0:
 			_fischio.text = ""
 	_marcatore = maxf(_marcatore - delta, 0.0)
+	_muovi_la_mischia(delta)
 	_vignetta = maxf(_vignetta - delta, 0.0)
+	_muovi_la_vita(delta)
 	_muovi_chi_colpisce(delta)
 	if _in_partita:
 		_disponi_i_tasti()
@@ -215,6 +245,9 @@ func _process(delta: float) -> void:
 	if _in_partita and not _in_festa:
 		_quadro.fai_posto(_da_non_coprire())
 	_muovi_le_etichette(delta)
+	_targa_coperta = move_toward(_targa_coperta, float(_freccia_coperta), delta / 0.3)
+	if _in_partita and _a_squadre:
+		_compagni.occupati = _gia_scritto()
 	var voluto := 1.0 if _segno_punto != Vector3.INF and _segno_chi == _segno_visto else 0.0
 	_segno_quota = move_toward(_segno_quota, voluto,
 			delta / (SEGNO_APPARE if voluto > 0.0 else SEGNO_SPARISCE))
@@ -223,12 +256,37 @@ func _process(delta: float) -> void:
 	_disegno.queue_redraw()
 
 
+## Un dardo è partito, o ne è arrivato uno.
+func si_combatte() -> void:
+	_mischia = MISCHIA
+
+
+func in_mischia() -> bool:
+	return _mischia > 0.0
+
+
+## Il terzo di mezzo dello schermo, per largo e per alto.
+func terzo_di_mezzo() -> Rect2:
+	return Rect2(_disegno.size / 3.0, _disegno.size / 3.0)
+
+
+func _muovi_la_mischia(delta: float) -> void:
+	var prima := _quadro.mischia
+	# Col dito sul fuoco si sta già mirando, anche se il dardo parte quando lo si alza.
+	_mischia = MISCHIA if _dito_fuoco != -1 or _topo_sul_fuoco else maxf(_mischia - delta, 0.0)
+	_quadro.mischia = in_mischia()
+	_compagni.libero = terzo_di_mezzo() if in_mischia() else Rect2()
+	if _quadro.mischia != prima and _sotto_al_mirino != "":
+		_mirino.queue_redraw()
+
+
 ## Il fuoco si riempie mentre lo si tiene giù; si ridisegna solo se qualcosa si muove.
 func _muovi_il_fuoco(delta: float) -> void:
 	var prima := _carica
 	# Trascinando il dito esce dal cerchio e il colpo resta in canna: si guarda il dito, non il bottone (che vale per il mouse).
 	var giu := _dito_fuoco != -1 or _tasto_fuoco.button_pressed
-	_carica = minf(_carica + delta / RIEMPIE, 1.0) if giu else 0.0
+	# A raffica è pieno proprio quando si entra in mira.
+	_carica = minf(_carica + delta / (Giocatore.ATTESA_MIRA if Preferenze.a_raffica() else RIEMPIE), 1.0) if giu else 0.0
 	if _carica != prima or _quota_ricarica > 0.0 or _fuoco_acceso:
 		_tasto_fuoco.queue_redraw()
 	_fuoco_acceso = _carica > 0.0 or _quota_ricarica > 0.0
@@ -338,7 +396,7 @@ func _disegna_il_segno() -> void:
 		for i in quanti:
 			var qui := petto.move_toward(dove, libero * (float(i) + 0.5) / float(quanti))
 			p.tondo(qui.x, qui.y, 5.6, nero)
-			p.tondo(qui.x, qui.y, 3.7, Color(SEGNO_FILO, _segno_quota))
+			p.tondo(qui.x, qui.y, 3.7, Color(Corpo.SEGNI[1] if _a_squadre else SEGNO_FILO, _segno_quota))
 	var raggio := lerpf(SEGNO_RAGGIO, SEGNO_RAGGIO - 3.0, _segno_stretto) \
 			* lerpf(1.4, 1.0, _segno_quota)
 	var tratto := lerpf(4.6, 7.4, _segno_stretto)
@@ -382,20 +440,72 @@ func quota_schivata() -> float:
 	return _quota_schivata
 
 
-## **Le tue tacche** (tappa 15, blocco C): quanti colpi reggi ancora, sotto i tuoi punti in alto a destra. Le
-## disegna il quadro; `-1` le spegne (gara, palla, partita chiusa).
+## **La tua vita** (tappa 26): da 0 a 1, la barra in basso al centro la disegna il quadro; meno di zero la spegne (gara,
+## palla, partita chiusa). `torna`: si sta ricaricando. Quando è bassa lo dice anche il bordo dello schermo (`_disegna_la_vita`).
 ##
-## Nello SCONTRO i punti che salgono nascono più in alto: a dodici metri coprivano le tacche di chi è stato
-## colpito proprio mentre una lampeggia.
-const SOPRA_LE_TACCHE := 34.0
+## Nello SCONTRO i punti che salgono nascono più in alto: a dodici metri coprivano la barra di chi è stato
+## colpito proprio mentre lampeggia.
+const SOPRA_LA_BARRA := 34.0
+## Il bordo: quanto entra nello schermo, uguale sui quattro lati (in parti dell'altezza), quanto è acceso sul filo, quanto a un terzo della strada, e in quanto si
+## accende e si spegne. Fino al 30/12/2026 era un velo largo l'undici per cento per parte, che sbiadiva la scena finché la vita non tornava (Ludovico).
+const BORDO_ENTRA := 0.075
+const BORDO_ACCESO := 0.88
+const BORDO_A_UN_TERZO := 0.30
+const BORDO_TINTA := Color(0.78, 0.02, 0.05)
+const BORDO_CAMBIA := 0.25
+var _bordo := 0.0
+var _torna := 0.0
+var _batte := 0.0
 
 
-func tacche(quante: int) -> void:
-	_quadro.tacche = quante
+func vita(quota: float, torna := false) -> void:
+	_quadro.vita = quota
+	_quadro.torna = torna and quota < 1.0
 
 
-func tacche_mostrate() -> int:
-	return _quadro.tacche
+func vita_mostrata() -> float:
+	return _quadro.vita
+
+
+## Quanto è acceso il bordo adesso, da 0 a 1, e quanto è d'oro (la vita torna): lo legge il collaudo.
+func bordo_della_vita() -> Vector2:
+	return Vector2(_bordo, _torna)
+
+
+func _muovi_la_vita(delta: float) -> void:
+	var quota: float = _quadro.vita
+	var voluto := 0.0
+	if quota >= 0.0 and quota < 1.0 and not _fuori.visible:
+		# A due colpi dalla fine si accende, all'ultimo è pieno. Mentre torna si ritira con lei, fino in fondo.
+		voluto = (1.0 - quota) if _quadro.torna else (0.0 if quota > QuadroVisiera.VITA_BASSA + 0.001 else (1.0 if quota <= 0.2 else 0.65))
+	_bordo = move_toward(_bordo, voluto, delta / BORDO_CAMBIA)
+	_torna = move_toward(_torna, 1.0 if _quadro.torna else 0.0, delta / BORDO_CAMBIA)
+	_batte = fmod(_batte + delta * (1.5 if quota <= 0.2 else 1.0), 1.0) if _bordo > 0.0 else 0.0
+
+
+## **La vita bassa si vede senza guardare la barra**: un bordo rosso scuro, stretto, che sfuma in fretta e batte piano; la scena resta com'è. Il colpo appena
+## preso è un'altra cosa (`_disegna_la_vignetta`): forte, per mezzo secondo. Quando la vita torna il bordo diventa d'oro, smette di battere e si ritira.
+## Quattro lati di due strisce, che si toccano agli angoli: nessun disegno sopra a un altro.
+func _disegna_la_vita() -> void:
+	if _bordo <= 0.01:
+		return
+	var misura := _disegno.size
+	var tinta := BORDO_TINTA.lerp(Visiera.ORO, _torna)
+	var batte := lerpf(0.86 + 0.14 * cos(TAU * _batte), 1.0, _torna)
+	var quanto := BORDO_ACCESO * lerpf(1.0, 0.75, _torna) * _bordo * batte
+	var largo := misura.y * BORDO_ENTRA * lerpf(0.6, 1.0, _bordo)
+	var prima := 0.0
+	var tinte: Array[Color] = [Color(tinta, quanto), Color(tinta, quanto * BORDO_A_UN_TERZO), Color(tinta, 0.0)]
+	for passo in 2:
+		var dopo: float = [largo * 0.34, largo][passo]
+		var da := Rect2(Vector2.ZERO, misura).grow(-prima)
+		var a := Rect2(Vector2.ZERO, misura).grow(-dopo)
+		var fuori_ := [da.position, Vector2(da.end.x, da.position.y), da.end, Vector2(da.position.x, da.end.y)]
+		var qui := [a.position, Vector2(a.end.x, a.position.y), a.end, Vector2(a.position.x, a.end.y)]
+		for i in 4:
+			var k := (i + 1) % 4
+			_disegno.draw_polygon(PackedVector2Array([fuori_[i], fuori_[k], qui[k], qui[i]]), PackedColorArray([tinte[passo], tinte[passo], tinte[passo + 1], tinte[passo + 1]]))
+		prima = dopo
 
 
 ## Il marcatore sul mirino: un colpo è andato a segno.
@@ -406,6 +516,7 @@ func segna_il_colpo() -> void:
 ## Un colpo incassato, e da che parte dello schermo è arrivato (destra positiva,
 ## giù positivo: davanti è in alto, dietro in basso).
 func colpo_incassato_da(verso: Vector2) -> void:
+	si_combatte()
 	_vignetta = DURATA_VIGNETTA
 	_verso_vignetta = verso if verso.length_squared() > 0.01 else Vector2(0, 1)
 
@@ -491,9 +602,35 @@ func _disegna_chi_colpisce() -> void:
 
 ## I punti che salgono dal punto d'impatto: «+50 DI SPONDA». Le etichette sono
 ## sei, in riserva; la settima riusa la più vecchia.
-func punti_dal_mondo(dove: Vector3, punti: int, muri: int, bonus := false) -> void:
-	scritta_dal_mondo(dove,
-			TESTO_FERMATO if senza_punti and not bonus else testo_del_colpo(punti, muri, bonus))
+## **Una raffica è una scritta sola** (tappa 26): cinque numeri al secondo sopra la stessa testa non si leggono. `chi`: su chi si somma; finché la sua
+## scritta è accesa il numero cresce lì, e quando esce dice «+100 ELIMINATO».
+func punti_dal_mondo(dove: Vector3, punti: int, muri: int, bonus := false, chi: Object = null, eliminato := false) -> void:
+	if chi == null:
+		scritta_dal_mondo(dove,
+				TESTO_FERMATO if senza_punti and not bonus else testo_del_colpo(punti, muri, bonus))
+		return
+	if _a_squadre:
+		# Lì non ci sono punti: i colpi si leggono dalla barra di chi li prende, e si scrive solo quello che conta.
+		if eliminato:
+			scritta_dal_mondo(dove, UNO_IN_PIU)
+		return
+	var quale := chi.get_instance_id()
+	var somma := punti
+	for i in _etichette_volanti.size():
+		var voce: Dictionary = _etichette_volanti[i]
+		if int(voce.get("chi", 0)) == quale and float(voce["vita"]) > 0.0:
+			somma += int(voce["somma"])
+			_prossima_etichetta = i
+	var testo := "+%d %s" % [somma, ELIMINATO] if eliminato else testo_del_colpo(somma, muri)
+	var ultima: Dictionary = _etichette_volanti[_prossima_etichetta] if not _etichette_volanti.is_empty() else {}
+	scritta_dal_mondo(dove, testo)
+	if not ultima.is_empty():
+		ultima["chi"] = quale if not eliminato else 0
+		ultima["somma"] = somma
+
+
+const ELIMINATO := "ELIMINATO"
+const UNO_IN_PIU := "+1 ELIMINATO"
 
 
 ## Una scritta qualunque che sale da un punto del mondo: i punti di un colpo, o una pillola.
@@ -504,6 +641,7 @@ func scritta_dal_mondo(dove: Vector3, testo: String) -> void:
 	_prossima_etichetta = (_prossima_etichetta + 1) % _etichette_volanti.size()
 	voce["punto"] = dove
 	voce["vita"] = VITA_ETICHETTA
+	voce["chi"] = 0
 	var etichetta: Label = voce["etichetta"]
 	# I punti da soli grandi, quelli con una parola accanto più piccoli: il carattere è largo.
 	etichetta.add_theme_font_size_override("font_size", PUNTI_GRANDI if testo.length() <= 5 else PUNTI_CON_PAROLA)
@@ -555,7 +693,7 @@ func _muovi_le_etichette(delta: float) -> void:
 		var dove: Vector2 = camera.unproject_position(voce["punto"])
 		etichetta.position = dove - etichetta.size * 0.5 \
 				- Vector2(0.0, ALZA_ETICHETTE + SALITA_ETICHETTA * quota
-				+ (SOPRA_LE_TACCHE if _quadro.tacche >= 0 else 0.0))
+				+ (SOPRA_LA_BARRA if _quadro.vita >= 0.0 else 0.0))
 		etichetta.modulate.a = clampf((1.0 - quota) * 2.2, 0.0, 1.0)
 		# I punti saltano (tappa 14): nascono grandi una volta e mezza e tornano alla loro
 		# misura in poco più di un decimo di secondo.
@@ -591,22 +729,26 @@ func _zittisci_i_nomi_sotto(camera: Camera3D) -> void:
 		if float(voce["vita"]) > 0.0 and etichetta.visible:
 			# Un poco più larga: un nome che ci entra al prossimo fotogramma tace già adesso.
 			scritte.append(etichetta.get_global_rect().grow(8.0))
-	var ingombro := _ingombro_delle_scritte()
-	if ingombro.has_area():
-		scritte.append(ingombro)
-	if scritte.is_empty():
-		return
+	for ingombro: Rect2 in [_ingombro_delle_scritte(), _quadro.ingombro_della_notizia()]:
+		if ingombro.has_area():
+			scritte.append(ingombro)
+	# Anche fra loro (30/12/2026: «BRAMOSTO»): di due nomi nello stesso posto resta quello di chi è più vicino. A SQUADRE se ne legge comunque uno solo (`CompagniVisiera`).
+	var in_ordine: Array = []
 	for nodo in get_tree().get_nodes_in_group(Avversario.GRUPPO):
 		var avversario := nodo as Avversario
-		if avversario == null:
-			continue
-		var nome := avversario.rettangolo_del_nome(camera)
+		if avversario != null and avversario.visible and not avversario.con_te and avversario.si_mostra():
+			var lontano := camera.global_position.distance_to(avversario.global_position)
+			if lontano < Avversario.PORTATA_NOMI_APERTA:
+				in_ordine.append([lontano, avversario])
+	in_ordine.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for voce: Array in in_ordine:
+		var nome := (voce[1] as Avversario).rettangolo_del_nome(camera)
 		if not nome.has_area():
 			continue
-		for scritta in scritte:
-			if scritta.intersects(nome):
-				avversario.zittisci_il_nome(NOME_SOTTO_UNA_SCRITTA)
-				break
+		if scritte.any(func(r: Rect2) -> bool: return r.intersects(nome)):
+			(voce[1] as Avversario).zittisci_il_nome(NOME_SOTTO_UNA_SCRITTA)
+		elif not _a_squadre:
+			scritte.append(nome)
 
 
 ## Quello che si sta seguendo con gli occhi, e una scritta grande non deve coprire: il cerchio dell'anticipo, il numero della
@@ -631,6 +773,19 @@ func _da_non_coprire() -> Array[Rect2]:
 				/ maxf(camera.global_position.distance_to(_freccia_meta), 1.0)
 		cose.append(Rect2(camera.unproject_position(_freccia_meta), Vector2.ZERO).grow(alto * 0.5 + 4.0))
 	return cose
+
+
+## A SQUADRE, dove i nomi dei compagni non devono andare: la targa del punto caldo, la riga degli eliminati e le scritte al centro.
+func _gia_scritto() -> Array[Rect2]:
+	var fuori_: Array[Rect2] = []
+	for ingombro: Rect2 in [_ingombro_delle_scritte(), _quadro.ingombro_della_notizia()]:
+		if ingombro.has_area():
+			fuori_.append(ingombro.grow(2.0))
+	var segnalino := dove_il_segnalino()
+	if _freccia_a_targa and segnalino != Vector2.INF:
+		var targa := posto_della_targa(Penna.new(_disegno, _u), segnalino / _u - Vector2(0, TARGA_SOPRA))
+		fuori_.append(Rect2(targa.position * _u, targa.size * _u).grow(4.0))
+	return fuori_
 
 
 ## Quanto è alto, in metri, il numero in cima all'asta (`Bandiere._asta`).
@@ -707,30 +862,41 @@ func _mira_col_dito(dito: int, dove: Vector2) -> void:
 ## **Si mira anche da questo bottone** (tappa 20): il dito che ci si appoggia fa quello che fa il bottone, e trascinando
 ## gira la visuale. Il motore continua a dare al bottone il dito che ci è partito sopra, anche quando ne esce.
 func _si_mira_da(tasto: Button) -> Button:
-	# Il finto mouse arriva prima del dito: il bottone comincia sempre «col mouse», e il dito, se c'è, lo dice subito dopo.
-	tasto.button_down.connect(func() -> void: tasto.set_meta("col_dito", false))
 	tasto.gui_input.connect(func(evento: InputEvent) -> void: _dito_su_un_tasto(tasto, evento))
 	return tasto
 
 
 func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 	if evento is InputEventScreenDrag:
-		_mira_col_dito(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenDrag).position)
+		var dove := tasto.get_global_transform_with_canvas() * (evento as InputEventScreenDrag).position
+		if _dito_destro == -1 and evento.index == _dito_fuoco and Preferenze.a_raffica():
+			# Mirava un altro dito, che si è alzato: chi tiene premuto il fuoco prende la visuale da dov'è, senza salto.
+			_comincia_a_mirare(evento.index, dove)
+		_mira_col_dito(evento.index, dove)
+	elif evento is InputEventMouseButton and evento.pressed:
+		# Vero o finto: quello finto arriva prima del suo dito, che lo dice subito dopo. Il secondo dito finto mouse non ne ha, e per lui il
+		# «giù» del bottone arriva dopo: non si guarda quello.
+		tasto.set_meta("col_dito", false)
 	elif evento is InputEventScreenTouch and evento.pressed:
 		tasto.set_meta("col_dito", true)
 		_comincia_a_mirare(evento.index, tasto.get_global_transform_with_canvas() * (evento as InputEventScreenTouch).position)
 		if tasto.has_meta("fuoco"):
 			# L'ultimo arrivato: se il telefono si è perso l'alzata di uno di prima, il fuoco non resta muto.
 			_dito_fuoco = evento.index
+			# **A raffica il dardo parte adesso** (tappa 26); quanto a lungo si tiene lo legge chi gioca (`fuoco_tenuto`).
+			_fuoco = _fuoco or Preferenze.a_raffica()
 		elif tasto.has_meta("lancia"):
 			_dito_lancia = evento.index
 	elif evento is InputEventScreenTouch:
 		if evento.index == _dito_destro:
 			_dito_destro = -1
 		if evento.index == _dito_fuoco:
-			# **Il colpo parte qui, dovunque sia arrivato il dito.** Un tocco che il telefono si riprende (una notifica) no.
 			_dito_fuoco = -1
-			_fuoco = _fuoco or not evento.canceled
+			if Preferenze.a_raffica():
+				_fuoco = _fuoco and not evento.canceled
+			else:
+				# **Un colpo alla volta: parte qui, dovunque sia arrivato il dito.** Un tocco che il telefono si riprende (una notifica) no.
+				_fuoco = _fuoco or not evento.canceled
 		if evento.index == _dito_lancia:
 			_dito_lancia = -1
 			if not evento.canceled:
@@ -740,8 +906,24 @@ func _dito_su_un_tasto(tasto: Button, evento: InputEvent) -> void:
 ## Il bottone ha detto «premuto». Col dito il colpo l'ha già deciso `_dito_su_un_tasto`, e il finto mouse del telefono non
 ## deve farne partire un altro: né quando il dito si alza, né quando il bottone sparisce sotto il dito (chi viene preso col
 ## pollice sul fuoco: il motore glielo dà per premuto, e il colpo restava in coda per il rientro). Col mouse vero il colpo è questo.
-func _fuoco_dal_bottone() -> void:
-	if not _tasto_fuoco.get_meta("col_dito", false):
+func _fuoco_dal_bottone(tasto: Button) -> void:
+	if not tasto.get_meta("col_dito", false) and not (Preferenze.a_raffica() and _topo_ha_sparato):
+		_fuoco = true
+
+
+## A raffica anche il mouse spara quando scende. Si guarda alla fine del giro degli eventi: il finto mouse del telefono arriva prima
+## del suo dito, e lì il dito l'ha già detto.
+func _topo_sul_bottone(tasto: Button, giu: bool) -> void:
+	if not giu:
+		_topo_sul_fuoco = false
+		return
+	_topo_ha_sparato = false
+	if not Preferenze.a_raffica():
+		return
+	await get_tree().process_frame
+	if is_instance_valid(tasto) and tasto.button_pressed and not tasto.get_meta("col_dito", false):
+		_topo_sul_fuoco = true
+		_topo_ha_sparato = true
 		_fuoco = true
 
 
@@ -766,6 +948,11 @@ func fuoco_richiesto() -> bool:
 	var valore := _fuoco
 	_fuoco = false
 	return valore
+
+
+## Il fuoco è tenuto giù adesso, da un dito o dal mouse sul bottone. Da quanto, lo conta chi gioca: dal VIA, o da quando è in campo.
+func fuoco_tenuto() -> bool:
+	return _dito_fuoco != -1 or _topo_sul_fuoco
 
 
 func salto_richiesto() -> bool:
@@ -839,13 +1026,10 @@ func _disegna_il_segnalino(dove: Vector2) -> void:
 
 
 ## **Quello che riguarda te**, al centro, uno alla volta: cosa è appena successo. `dettaglio` è la riga sotto («150 PUNTI»
-## sotto alla parola grande, «Se segna la dorata, è finita.» sotto a un annuncio); `tacche`, quante te ne restano, le aggiorna
-## nel quadro. Le cose degli altri sono `notizia`.
-func annuncia(testo: String, dettaglio := "", quante := -1, durata := QuadroVisiera.VITA_ANNUNCIO) -> void:
+## sotto alla parola grande, «Se segna la dorata, è finita.» sotto a un annuncio). Le cose degli altri sono `notizia`.
+func annuncia(testo: String, dettaglio := "", durata := QuadroVisiera.VITA_ANNUNCIO) -> void:
 	_testo_avviso = testo
 	_tempo_avviso = durata if testo != "" else 0.0
-	if quante >= 0:
-		tacche(quante)
 	# Uno alla volta: il VIA! lascia il posto a quello che succede dopo.
 	if testo != "" and _tempo_fischio > 0.0:
 		_tempo_fischio = minf(_tempo_fischio, 0.1)
@@ -876,6 +1060,15 @@ func testo_della_notizia() -> String:
 ## Il consiglio della prima volta (`Consigli`): che cosa fare, perché, e il tasto da mostrare. Vuoto, si spegne.
 func consiglia(che: String, perche := "", tasto := "") -> void:
 	_quadro.consiglia(che, perche, tasto)
+
+
+## La regola di una partita a squadre, mentre il conto scende.
+func regola(accesa: bool) -> void:
+	_quadro.regola(accesa)
+
+
+func testo_della_regola() -> String:
+	return _quadro.testo_della_regola()
 
 
 func consiglio_fatto() -> void:
@@ -951,7 +1144,7 @@ func _accendi_i_comandi(accesi: bool, lascia := true) -> void:
 		return
 	if lascia:
 		_lascia_tutto()
-	var da_spegnere: Array = [_disegno, _leva, _mirino]
+	var da_spegnere: Array = [_disegno, _leva, _mirino, _compagni]
 	for figlio in get_children():
 		if figlio is Button:
 			da_spegnere.append(figlio)
@@ -963,17 +1156,15 @@ func _accendi_i_comandi(accesi: bool, lascia := true) -> void:
 
 # ------------------------------------------------------------------ fuori, pausa, fine
 
-## **FUORI!** (`VisieraFuori`): `dati` è `{"chi", "come", "tacche", "per"}`; vuoto, si torna in campo.
+## **FUORI!** (`VisieraFuori`): `dati` è `{"chi", "come", "vita", "per"}`; vuoto, si torna in campo.
 func fuori(dati: Dictionary) -> void:
 	# Le dita già giù continuano a comandare leva e mira, ma quello che stavano per fare è finito lì: niente colpo in coda.
-	_dito_fuoco = -1
+	_smetti_di_sparare()
 	_dito_lancia = -1
 	_tempo_destro = TEMPO_COLPO
 	_mira = Vector2.ZERO
-	_fuoco = false
 	_salto = false
 	_schivata = false
-	_carica = 0.0
 	if dati.is_empty():
 		if _fuori.visible:
 			_fuori.chiudi()
@@ -982,6 +1173,7 @@ func fuori(dati: Dictionary) -> void:
 		return
 	_quadro.visible = false
 	_vignetta = 0.0
+	_mischia = 0.0
 	_chi_colpisce.clear()
 	_spegni_i_punti()
 	_accendi_i_comandi(false, false)
@@ -1003,11 +1195,12 @@ func metti_in_pausa() -> void:
 		return
 	_lascia_tutto()
 	_spegni_i_punti()
-	_pausa.ferma(_mappa(), _quadro.tempo, "Sei %d° con %s." % [_quadro.posto, _quadro.sotto.get_slice(" su ", 0)])
+	_pausa.ferma(_mappa(), _quadro.tempo, "Blu %d, Arancio %d." % [_quadro.squadre[0], _quadro.squadre[1]] if _a_squadre
+			else "Sei %d° con %s." % [_quadro.posto, _quadro.sotto.get_slice(" su ", 0)])
 	# Sotto il velo si vede il campo, non i comandi. Fuori e arrivo hanno già spento i loro.
 	_spenti_dalla_pausa.clear()
 	for figlio in get_children():
-		if (figlio is Button or figlio in [_quadro, _disegno, _mirino, _leva, _fischio]) and (figlio as CanvasItem).visible:
+		if (figlio is Button or figlio in [_quadro, _disegno, _mirino, _leva, _fischio, _compagni]) and (figlio as CanvasItem).visible:
 			(figlio as CanvasItem).visible = false
 			_spenti_dalla_pausa.append(figlio)
 	get_tree().paused = true
@@ -1160,6 +1353,7 @@ func spegni_la_classifica() -> void:
 
 
 func _disegna() -> void:
+	_disegna_la_vita()
 	_disegna_la_vignetta()
 	_disegna_chi_colpisce()
 	_disegna_la_freccia()
@@ -1187,6 +1381,8 @@ func _disegna_il_mirino() -> void:
 	var w := Visiera.largo(_mirino.size)
 	if _guarda:
 		tocca_per_la_classifica(p, w)
+	elif _sotto_al_mirino != "":
+		TastiVisiera.mirino_su_un_compagno(p, w * 0.5, Visiera.ALTO * 0.5, _sotto_al_mirino if not in_mischia() else "")
 	else:
 		TastiVisiera.mirino(p, w * 0.5, Visiera.ALTO * 0.5)
 	p.posa()
@@ -1248,6 +1444,8 @@ func _costruisci() -> void:
 	add_child(_disegno)
 	_mirino = _foglio(_disegna_il_mirino)
 	_leva = _foglio(_disegna_la_leva)
+	_compagni = CompagniVisiera.new()
+	add_child(_compagni)
 
 	# Le etichette dei punti che salgono dal colpo: nascono qui, spente, e in
 	# partita cambiano solo testo e posizione.
@@ -1287,8 +1485,12 @@ func _costruisci() -> void:
 	_quadro = QuadroVisiera.new()
 	add_child(_quadro)
 
-	_si_mira_da(_pulsante("FUOCO", Vector2(-190, -190), Vector2(150, 150), Color(0.95, 0.3, 0.35),
-			_fuoco_dal_bottone)).set_meta("fuoco", true)
+	var fuoco := _si_mira_da(_pulsante("FUOCO", Vector2(-190, -190), Vector2(150, 150), Color(0.95, 0.3, 0.35),
+			func() -> void: pass))
+	fuoco.set_meta("fuoco", true)
+	fuoco.pressed.connect(_fuoco_dal_bottone.bind(fuoco))
+	fuoco.button_down.connect(_topo_sul_bottone.bind(fuoco, true))
+	fuoco.button_up.connect(_topo_sul_bottone.bind(fuoco, false))
 	_si_mira_da(_pulsante("SALTA", Vector2(-352, -150), Vector2(112, 112), Color(0.2, 0.6, 1.0),
 			func() -> void: _salto = true))
 	_pulsante("VISUALE", Vector2(-160, -330), Vector2(120, 96), Color(0.35, 0.4, 0.55),
@@ -1457,6 +1659,45 @@ func modalita_partita(tempo: String, posizione: int, punti: int, sotto := "", re
 	_quadro.ultimi = ultimi
 
 
+## **A SQUADRE** (tappa 26, pezzo 4): si accende e si spegne con la partita.
+func a_squadre(si: bool) -> void:
+	_a_squadre = si
+	# Quelli della partita di prima se ne stanno andando.
+	_compagni.segui([])
+	if not si:
+		_quadro.squadre = []
+		_quadro.regola(false)
+		mirino_su("")
+
+
+## Al posto della classifica e dei punti: i punti delle due squadre, e quanti ne hai eliminati tu: «Tu 14».
+func partita_a_squadre(tempo: String, punti: Array[int], eliminati: int, resta: float) -> void:
+	modalita_partita(tempo, eliminati, 0, TU, resta)
+	_quadro.squadre = punti
+
+
+const TU := "Tu"
+
+
+func segui_i_compagni(chi: Array, contro: Array) -> void:
+	_compagni.segui(chi, contro)
+
+
+func compagni() -> CompagniVisiera:
+	return _compagni
+
+
+## Il compagno che si ha sotto al mirino; vuoto, nessuno.
+func mirino_su(chi: String) -> void:
+	if chi != _sotto_al_mirino:
+		_sotto_al_mirino = chi
+		_mirino.queue_redraw()
+
+
+func sotto_al_mirino() -> String:
+	return _sotto_al_mirino
+
+
 ## **La freccia della GARA** (tappa 11, blocco D1): quando la prossima bandiera è fuori
 ## dallo schermo, attorno al mirino una freccia nel suo colore dice da che parte girarsi, col
 ## numero accanto. Quando è nello schermo ma dietro un muro (`coperta`), sopra il punto dove
@@ -1468,21 +1709,45 @@ func modalita_partita(tempo: String, posizione: int, punti: int, sotto := "", re
 ## dritto davanti, di lato è la svolta, in giù è dietro. Fino a qui diceva dove sta la meta, e portava contro i muri.
 func freccia(meta: Vector3, colore := Color.WHITE, testo := "", coperta := false, giro := NAN) -> void:
 	_freccia_meta = meta
+	_freccia_a_targa = false
 	_freccia_giro = giro
 	_freccia_colore = colore
 	_freccia_testo = testo
 	_freccia_coperta = coperta
 
 
-## Il segnalino della bandiera coperta, se c'è: il punto dello schermo sopra cui sta.
+## **Dove si va, A SQUADRE** (`Squadre.dove_si_combatte`): la stessa freccia, con due dardi incrociati e i metri su una targa navy, che non è il colore di
+## nessuna squadra. In vista la targa sta sopra al posto, piena; dietro ai muri ci sta lo stesso, più tenue; fuori dallo schermo sta accanto alla freccia.
+func punto_caldo(dove: Vector3, metri := 0, coperto := false) -> void:
+	if dove == Vector3.INF:
+		freccia(dove)
+		return
+	if not _freccia_a_targa:
+		_targa_coperta = float(coperto)
+	freccia(dove, Visiera.BIANCO, "%d m" % metri, coperto)
+	_freccia_a_targa = true
+
+
+## Come si vede adesso il segno del punto caldo: «», «in vista», «coperto», «fuori»; per i collaudi.
+func punto_caldo_mostrato() -> String:
+	if not _freccia_a_targa or not _disegno.is_visible_in_tree():
+		return ""
+	if dove_il_segnalino() != Vector2.INF:
+		return "coperto" if _freccia_coperta else "in vista"
+	return "fuori" if dove_la_freccia() != Vector2.INF else ""
+
+
+## Il segnalino della bandiera coperta, se c'è: il punto dello schermo sopra cui sta. La targa delle squadre c'è anche in vista.
 ## `Vector2.INF` quando non c'è.
 func dove_il_segnalino() -> Vector2:
-	if _freccia_meta == Vector3.INF or not _freccia_coperta or _disegno == null:
+	if _freccia_meta == Vector3.INF or not (_freccia_coperta or _freccia_a_targa) or _disegno == null:
 		return Vector2.INF
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or camera.is_position_behind(_freccia_meta):
 		return Vector2.INF
 	var punto := camera.unproject_position(_freccia_meta)
+	if _freccia_a_targa and _nel_mezzo_dello_scontro(punto / _u - Vector2(0, TARGA_SOPRA)):
+		return Vector2.INF
 	return punto if _si_vede_li(punto) else Vector2.INF
 
 
@@ -1521,7 +1786,12 @@ func dove_la_freccia() -> Vector2:
 		verso = Vector2(-verso.x, absf(verso.y) + misura.y * 0.5)
 	if verso.length_squared() < 1.0:
 		verso = Vector2(0, 1)
-	return centro + _sul_riquadro(verso.normalized(), misura)
+	verso = verso.normalized()
+	if _freccia_a_targa:
+		var ovale := Vector2(OVALE_TARGA.x, FRECCIA_IN_SU if verso.y < 0.0 else OVALE_TARGA.y) * Visiera.unita(misura)
+		var qui := centro + verso / (verso / ovale).length()
+		return Vector2.INF if _nel_mezzo_dello_scontro(_dietro_la_freccia(qui, verso)) else qui
+	return centro + _sul_riquadro(verso, misura)
 
 
 static func _sul_riquadro(verso: Vector2, misura: Vector2) -> Vector2:
@@ -1532,6 +1802,12 @@ static func _sul_riquadro(verso: Vector2, misura: Vector2) -> Vector2:
 func _disegna_la_freccia() -> void:
 	var segnalino := dove_il_segnalino()
 	var dove := dove_la_freccia()
+	if _freccia_a_targa and segnalino != Vector2.INF:
+		var q := Penna.new(_disegno, _u)
+		q.alfa = lerpf(1.0, 0.72, _targa_coperta)
+		_targa(q, segnalino / _u - Vector2(0, TARGA_SOPRA), true)
+		q.posa()
+		return
 	# Il segnalino proprio dietro alla freccia che punta in su: resta la freccia, col suo disco.
 	if segnalino != Vector2.INF and (dove == Vector2.INF or (segnalino - Vector2(0, 46.0)).distance_to(dove) > 84.0):
 		_disegna_il_segnalino(segnalino)
@@ -1551,12 +1827,46 @@ func _disegna_la_freccia() -> void:
 	p.bordo(PackedVector2Array([punta, destra, incavo, sinistra]), Color(Visiera.GOMMA, 0.9), 12.0)
 	p.pieno(PackedVector2Array([punta, destra, incavo]), Visiera.BIANCO)
 	p.pieno(PackedVector2Array([punta, incavo, sinistra]), Visiera.BIANCO)
-	if _freccia_testo != "" and segnalino == Vector2.INF:
+	if _freccia_a_targa:
+		p.posa()
+		p = Penna.new(_disegno, _u)
+		_targa(p, _dietro_la_freccia(dove, verso), false)
+	elif _freccia_testo != "" and segnalino == Vector2.INF:
 		# Il disco sta dietro alla freccia; quando punta in su lì c'è il mirino, e le passa di fianco.
 		if absf(verso.x) > 0.35:
 			_freccia_disco = -signf(verso.x)
 		_disco(p, dove + (-verso * 64.0).lerp(Vector2(_freccia_disco * 66.0, 6.0), smoothstep(0.35, 0.75, -verso.y)))
 	p.posa()
+
+
+## La targa del posto dove si combatte, col centro in `dove`, in punti: i due dardi, i metri e, se sta sopra al posto, la punta che lo indica.
+func _targa(p: Penna, dove: Vector2, con_la_punta: bool) -> void:
+	var posto := posto_della_targa(p, dove)
+	var forma := Visiera.sagoma(p.riquadro(posto.position.x, posto.position.y, posto.size.x, posto.size.y))
+	var punta := PackedVector2Array([p.punto(dove.x - 7.0, posto.end.y - 2.0), p.punto(dove.x + 7.0, posto.end.y - 2.0), p.punto(dove.x, posto.end.y + 9.0)])
+	p.bordo(forma, Visiera.BIANCO, 3.4)
+	if con_la_punta:
+		p.bordo(punta, Visiera.BIANCO, 3.4)
+		p.pieno(punta, Visiera.NAVY)
+	p.pieno(forma, Visiera.NAVY)
+	SegniVisiera.scontro(p, posto.position.x + 18.0, dove.y, 8.5, Visiera.BIANCO)
+	p.scritta(_freccia_testo, posto.position.x + 31.0, dove.y + TARGA_CORPO * 0.36, TARGA_CORPO, Visiera.S_FORTE)
+
+
+## Accanto alla freccia, in punti: di lato le sta di fianco, sopra e sotto dalla parte del mirino.
+func _dietro_la_freccia(dove: Vector2, verso: Vector2) -> Vector2:
+	return dove / _u - verso * lerpf(24.0, 50.0, absf(verso.x))
+
+
+## La targa in quel punto starebbe nel terzo di mezzo mentre si combatte: allora non c'è.
+func _nel_mezzo_dello_scontro(dove: Vector2) -> bool:
+	return in_mischia() and terzo_di_mezzo().intersects(Rect2(dove * _u, Vector2.ZERO).grow_individual(42.0 * _u, TARGA_ALTA * 0.5 * _u, 42.0 * _u, (TARGA_ALTA * 0.5 + 9.0) * _u))
+
+
+func posto_della_targa(p: Penna, dove: Vector2) -> Rect2:
+	# Di due misure sole, per due e per tre cifre: non balla mentre i metri calano.
+	var w := 31.0 + p.larga("88 m" if _freccia_testo.length() < 5 else "888 m", TARGA_CORPO, Visiera.S_FORTE) + 12.0
+	return Rect2(dove.x - w * 0.5, dove.y - TARGA_ALTA * 0.5, w, TARGA_ALTA)
 
 
 ## Il disco nero con l'anello nel colore della bandiera e il suo numero dentro.
@@ -1648,8 +1958,9 @@ func _scalda_le_schermate() -> void:
 				muro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				muro.size = Vector2(2, 2)
 				angolo.add_child(muro)]
-	# Solo di chi è in campo: ogni casco grande sono tre megabyte di immagine.
-	for chi: String in Arena.nomi_per(Arena.mappa).filter(func(n: String) -> bool: return CascoVisiera.GRANDI.has(n)):
+	# Solo di chi è in campo, e a squadre solo degli avversari, che sono gli unici a buttarti fuori: ogni casco grande sono tre megabyte di immagine.
+	var a_squadre_ := Mappe.a_squadre(Arena.mappa)
+	for chi: String in Arena.nomi_per(Arena.mappa).filter(func(n: String) -> bool: return CascoVisiera.GRANDI.has(n) and not (a_squadre_ and Corpo.squadra_di(n) == 0)):
 		cose.append(func() -> void: casco.mostra_di(chi, mappa))
 	for come in cose:
 		come.call()

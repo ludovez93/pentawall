@@ -31,6 +31,18 @@ const PERSONAGGI := {
 ## `assets/castello24/divise`, li fa `divise.py`), fatti sul corpo di un altro: la trama della stoffa e lo scoppio sono ancora i suoi. Il casco grande di «FUORI!» è il loro (`caschi_grandi.py`).
 const FATTI_SU := {"CORVO": "TORO", "GELO": "QUARZO", "DUNA": "LAMPO", "MOSTO": "NEBBIA"}
 
+## **Le due squadre della prova in dodici** (tappa 26, pezzo 1): blu e arancio, sei e sei, con chi gioca fra i blu. Le divise sono quelle di sempre,
+## tinte dallo shader del castello (`SQUADRE`, `umano_castello.gdshader`): nessuna immagine in più. `DIVISA`: di che squadra è ognuno, e quanto è
+## chiara la sua stoffa colorata, così chi ha la tuta nera e chi ce l'ha bianca escono dello stesso colore. TU ha già il suo blu.
+const SQUADRE: Array[Color] = [Color("2a62ff"), Color("f24a14")]
+const DIVISA := {"QUARZO": [0, 0.14], "NEBBIA": [0, 0.30], "CORVO": [0, 0.25], "GELO": [0, 0.65],
+	"BRACE": [1, 0.17], "LAMPO": [1, 0.24], "TORO": [1, 0.16], "DUNA": [1, 0.95], "MOSTO": [1, 0.48]}
+## I due che entrano in più, e di chi hanno corpo, casco e scoppio.
+const PRESTATI := {"ONDA": "QUARZO", "RAME": "LAMPO"}
+## **I colori dei segni A SQUADRE** (tappa 26, pezzo 4): contorno, anello, nome, barra, punteggio. Gli stessi due della divisa, più chiari, perché stanno sopra
+## alla pietra e non al sole. Il lime degli avversari qui non c'è: chi è arancio è contro di te.
+const SEGNI: Array[Color] = [Color("4da0ff"), Color("ff5a26")]
+
 ## L'altezza della capsula del giocatore e dell'avversario, che è quella dei colpi: 1,8 metri per tutti. I corpi vanno da
 ## 1,65 a 1,88 (`Umano.STATURA`), e casco e ornamenti stanno fuori apposta.
 const ALTEZZA_CORPO := 1.8
@@ -131,13 +143,22 @@ static func crea(nome: String) -> Corpo:
 
 ## Di chi è il corpo che porta quel nome: il suo, se ce l'ha.
 static func corpo_di(nome: String) -> String:
+	nome = PRESTATI.get(nome, nome)
 	return nome if PERSONAGGI.has(nome) else "BRACE"
 
 
 ## I colori della squadra di un concorrente: servono a chi disegna intorno a lui
 ## (la targhetta col nome, le particelle del colpo).
 static func colore_di(nome: String) -> Color:
+	if DIVISA.has(corpo_di(nome)) and Mappe.in_divisa(Arena.mappa):
+		return SQUADRE[squadra_di(nome)]
 	return PERSONAGGI[corpo_di(nome)]["tuta"]
+
+
+## Di che squadra è chi porta quel nome: 0 blu, come chi gioca, 1 arancio.
+static func squadra_di(nome: String) -> int:
+	var suo := corpo_di(nome)
+	return int(DIVISA[suo][0]) if DIVISA.has(suo) else 0
 
 
 func _process(delta: float) -> void:
@@ -183,7 +204,7 @@ func aggiorna(_velocita: Vector3, _a_terra: bool, _pendenza: float, _delta: floa
 
 ## Lo sparo: il blaster scalcia, il busto va indietro con lui e dalla bocca esce uno sbuffo d'aria (non per chi gioca dagli occhi: lo
 ## sbuffo è alla bocca delle sue `Braccia`).
-func spara(_con_lo_sbuffo := true) -> void:
+func spara(_con_lo_sbuffo := true, _quanto := 0.0) -> void:
 	pass
 
 
@@ -376,9 +397,11 @@ func fantasma(acceso: bool) -> void:
 
 ## **Il corpo a puntini** (tappa 18, passo 7): quando la camera di chi gioca gli finisce addosso, il corpo si
 ## consuma da vicino a lontano invece di sparire di colpo. 0 è pieno; con 1 sparisce quello che sta a meno di
-## 2,2 m dalla camera, e mezzo metro oltre è pieno. È lo stesso puntinato dei muri (`Arena._sfuma_da_vicino`),
+## 2,2 m dalla camera (`SPARISCE`), e mezzo metro oltre è pieno. È lo stesso puntinato dei muri (`Arena._sfuma_da_vicino`),
 ## su una copia dei suoi materiali: chi non ci si trova mai tiene i suoi, che non scartano pixel. La copia non
 ## ha contorno.
+const SPARISCE := 2.2
+
 func dirada(quanto: float) -> void:
 	if e_fantasma() or _modello == null:
 		return
@@ -388,7 +411,7 @@ func dirada(quanto: float) -> void:
 		_pieni.clear()
 		return
 	for pezzo: MeshInstance3D in _radi:
-		(_radi[pezzo] as ShaderMaterial).set_shader_parameter(&"sparisce", 2.2 * quanto)
+		(_radi[pezzo] as ShaderMaterial).set_shader_parameter(&"sparisce", SPARISCE * quanto)
 		if not _pieni.has(pezzo):
 			_pieni[pezzo] = pezzo.material_override
 			pezzo.material_override = _radi[pezzo]
@@ -494,7 +517,9 @@ func _costruisci() -> void:
 ## avversario e bianco sotto chi gioca. Da lontano un avversario era una figurina contro
 ## le rocce: l'anello dice «qui c'è qualcuno» prima che si legga il corpo. Senza luce e
 ## senza ombra, lo stesso tipo di pelle degli anelli del rimbalzo: niente da compilare.
-static func anello_a_terra(colore: Color) -> MeshInstance3D:
+##
+## `a_pezzi`: quattro archi invece di un cerchio intero. A SQUADRE lo portano gli avversari, così si distinguono dai compagni anche senza il colore.
+static func anello_a_terra(colore: Color, a_pezzi := false) -> MeshInstance3D:
 	if _forma_anello == null:
 		_forma_anello = TorusMesh.new()
 		_forma_anello.inner_radius = 0.66
@@ -508,7 +533,7 @@ static func anello_a_terra(colore: Color) -> MeshInstance3D:
 	pelle.disable_receive_shadows = true
 	var anello := MeshInstance3D.new()
 	anello.name = "AnelloATerra"
-	anello.mesh = _forma_anello
+	anello.mesh = _anello_a_pezzi() if a_pezzi else _forma_anello
 	anello.material_override = pelle
 	anello.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	anello.scale = Vector3(1.0, 0.12, 1.0)
@@ -517,6 +542,28 @@ static func anello_a_terra(colore: Color) -> MeshInstance3D:
 
 
 static var _forma_anello: TorusMesh = null
+static var _forma_a_pezzi: ArrayMesh = null
+
+
+## I triangoli dell'anello intero, senza quelli di quattro fette; un poco più largo, perché è vuoto a metà.
+static func _anello_a_pezzi() -> ArrayMesh:
+	if _forma_a_pezzi != null:
+		return _forma_a_pezzi
+	var intero := _forma_anello.get_mesh_arrays()
+	var punti: PackedVector3Array = intero[Mesh.ARRAY_VERTEX]
+	var facce: PackedInt32Array = intero[Mesh.ARRAY_INDEX]
+	var tenute := PackedInt32Array()
+	for i in range(0, facce.size(), 3):
+		var mezzo := (punti[facce[i]] + punti[facce[i + 1]] + punti[facce[i + 2]]) / 3.0
+		if fposmod(atan2(mezzo.z, mezzo.x), TAU / 4.0) < TAU / 4.0 * 0.66:
+			tenute.append_array(facce.slice(i, i + 3))
+	for i in punti.size():
+		punti[i] *= Vector3(1.08, 1.0, 1.08)
+	intero[Mesh.ARRAY_VERTEX] = punti
+	intero[Mesh.ARRAY_INDEX] = tenute
+	_forma_a_pezzi = ArrayMesh.new()
+	_forma_a_pezzi.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, intero)
+	return _forma_a_pezzi
 
 
 func _animazione(nome: String) -> AnimationNodeAnimation:

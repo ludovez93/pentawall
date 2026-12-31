@@ -11,6 +11,9 @@ var _erano := {}
 ## I caratteri delle scritte che stanno nel mondo: si ricercano una volta ogni trenta, che l'arena ha migliaia di nodi.
 var _nel_mondo := {}
 var _giri := 0
+## Acceso, dice anche quali lettere sono nate e in che quarto di punto: costa, solo per cercare un difetto.
+var quali := false
+var _lette := {}
 
 
 func ricomincia() -> void:
@@ -72,7 +75,19 @@ func _adesso() -> Dictionary:
 				var misura: Vector2i = c["size_px"]
 				var scala := float(c.get("viewport_oversampling", 0.0))
 				var chiave := "%s, corpo %d%s%s" % [stile, misura.x, " col contorno" if misura.y > 0 else "", "" if scala > 0.0 else " nel mondo"]
+				if quali:
+					_segna(rid, misura, chiave)
 				var prima: Array = fuori.get(chiave, [0, 0, 0.0, false])
 				fuori[chiave] = [maxi(int(c["glyphs"]), prima[0]), misura.x, scala,
 						prima[3] or scala > 0.0 or _nel_mondo.has("%s %d" % [rid, misura.x])]
 	return fuori
+
+
+func _segna(rid: RID, misura: Vector2i, chiave: String) -> void:
+	var ts := TextServerManager.get_primary_interface()
+	for g in ts.font_get_glyph_list(rid, misura):
+		var questa := "%s %s %d" % [rid, misura, g]
+		if not _lette.has(questa):
+			_lette[questa] = true
+			if not _erano.is_empty():
+				print("        nata: «%s», quarto %d, %s" % [char(ts.font_get_char_from_glyph_index(rid, misura.x, g & 0xffffff)), (g >> 27) & 3, chiave])

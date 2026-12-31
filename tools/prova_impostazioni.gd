@@ -103,12 +103,14 @@ func _la_mira() -> void:
 func _le_scelte() -> void:
 	for prova: Array in [["Sinistra", "mano", "sinistra"], ["Destra", "mano", "destra"], ["Piccoli", "bottoni", "piccoli"],
 			["Grandi", "bottoni", "grandi"], ["Normali", "bottoni", "normali"], ["Spenta", "vibrazione", false],
-			["Accesa", "vibrazione", true]]:
+			["Accesa", "vibrazione", true], ["Un colpo alla volta", "sparo", "uno"], ["A raffica", "sparo", "raffica"]]:
 		var prima := Preferenze.giro
 		await _tocca(_s, prova[0])
 		_conta("%s: vale subito, e resta" % prova[0], Preferenze.giro > prima and _riletta(prova[1]) == prova[2], str(_riletta(prova[1])))
 		if prova[1] == "vibrazione":
 			_conta("e il telefono %s" % ("vibra" if prova[2] else "non vibra"), Preferenze.vibra(1) == prova[2])
+		if prova[1] == "sparo":
+			_conta("e c'è scritto che cosa fa", (await _testi(_s)).has("Tocca e spari. Tieni premuto e miri." if prova[2] == "raffica" else "Il dardo parte quando alzi il dito."))
 	# Il browser dell'iPhone non sa vibrare: la voce lo dice e non si accende.
 	Preferenze._vibra_qui = 0
 	await _tocca(_s, "Spenta")

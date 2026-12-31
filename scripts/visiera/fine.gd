@@ -30,6 +30,15 @@ const S_PRIMA_STRETTA := {"peso": 740, "largo": 100, "lettere": 0.0, "parole": 0
 ## Le righe della tabella: la tua, e le altre.
 const S_TUA := {"peso": 800, "largo": 112, "lettere": 0.0, "parole": 0.0}
 const S_ALTRI := {"peso": 560, "largo": 104, "lettere": 0.0, "parole": 0.0}
+## **A SQUADRE** (tappa 26, pezzo 4): due colonne, una per squadra, coi nomi, gli eliminati e le uscite di ognuno. Dove comincia ognuna, quant'è larga, e le righe.
+const X_SQUADRE: Array[float] = [250.0, 544.0]
+const LARGA := 268.0
+const TESTA := 130.0
+const PRIMA_A_SQUADRE := 161.0
+const RIGA_A_SQUADRE := 24.5
+const CORPO_A_SQUADRE := 16.0
+const C_ELIMINATI := 206.0
+const S_COLONNA := {"peso": 600, "largo": 100, "lettere": 0.0, "parole": 0.0}
 ## Le righe entrano una dopo l'altra, dall'ultima alla prima.
 const FRA_LE_RIGHE := 0.06
 const ENTRA := 0.18
@@ -80,7 +89,12 @@ func dati() -> Dictionary:
 
 
 static func corpo_della_riga(quante: int) -> float:
-	return CORPO_IN_TANTI if quante > 6 else CORPO_RIGA
+	return CORPO_IN_TANTI * stretta(quante) if quante > 6 else CORPO_RIGA
+
+
+## Oltre le dieci righe si stringono ancora: l'ultima finisce sempre dov'era la decima, sopra ai due bottoni.
+static func stretta(quante: int) -> float:
+	return 9.0 / maxf(9.0, quante - 1.0)
 
 
 func _righe(p: Penna) -> void:
@@ -93,6 +107,10 @@ func _disegna(p: Penna) -> void:
 		return
 	p.scritta(String(_dati["titolo"]), X, 62, 43, Visiera.S_TITOLO)
 	p.scritta(String(_dati["motivo"]), X, 95, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
+	if _dati.has("squadre"):
+		_le_squadre(p)
+		_su_di_te(p)
+		return
 	var coi_gol := bool(_dati["coi_gol"])
 	var colonne := [[String(_dati["misura"]), "valore", C_PUNTI_COI_GOL if coi_gol else C_MISURA],
 			["Eliminazioni", "eliminazioni", C_ELIMINAZIONI], ["Colpi a segno", "colpi", C_COLPI]]
@@ -107,7 +125,7 @@ func _disegna(p: Penna) -> void:
 	for i in righe.size():
 		var r: Dictionary = righe[i]
 		var tu := bool(r["tu"])
-		var b := PRIMA_IN_TANTI + i * RIGA_IN_TANTI if tanti else PRIMA_RIGA + i * RIGA
+		var b := PRIMA_IN_TANTI + i * RIGA_IN_TANTI * stretta(righe.size()) if tanti else PRIMA_RIGA + i * RIGA
 		p.alfa = smoothstep(0.0, ENTRA, eta - FRA_LE_RIGHE * (righe.size() - 1 - i))
 		var stile := S_TUA if tu else S_ALTRI
 		var tinta := Visiera.BIANCO if tu else Color("d3d1cc")
@@ -121,6 +139,40 @@ func _disegna(p: Penna) -> void:
 			var detto := "%d su %d" % [int(r["colpi"]), int(r.get("tiri", r["colpi"]))] if c[1] == "colpi" else str(r[c[1]])
 			p.scritta(detto, c[2], b, corpo, stile, tinta, Penna.DESTRA)
 	p.alfa = 1.0
+	_su_di_te(p)
+
+
+## Le due squadre, una accanto all'altra: chi ha vinto ha la targa col bordo d'oro, e tu sei la riga d'oro.
+func _le_squadre(p: Penna) -> void:
+	for quale in 2:
+		var squadra: Dictionary = _dati["squadre"][quale]
+		var x := X_SQUADRE[quale]
+		var targa := Visiera.sagoma(p.riquadro(x, TESTA - 22.0, 58, 29))
+		p.pieno(targa, Corpo.SQUADRE[quale])
+		if int(_dati["vince"]) == quale:
+			p.bordo(targa, Visiera.ORO, 3.0)
+		p.scritta("%d" % int(squadra["punti"]), x + 29.0, TESTA + 1.5, 25, Visiera.S_TITOLO, Visiera.BIANCO, Penna.CENTRO)
+		p.scritta(String(squadra["nome"]), x + 66.0, TESTA, 14.5, Visiera.S_TITOLETTO)
+		p.scritta("Eliminati", x + C_ELIMINATI, TESTA, 13, S_COLONNA, Visiera.SPENTA, Penna.DESTRA)
+		p.scritta("Uscite", x + LARGA, TESTA, 13, S_COLONNA, Visiera.SPENTA, Penna.DESTRA)
+		p.righe(x, x + LARGA, TESTA + 9.0, Visiera.RIGA_SPENTA)
+		var righe: Array = squadra["righe"]
+		for i in righe.size():
+			var r: Dictionary = righe[i]
+			var tu := bool(r["tu"])
+			var b := PRIMA_A_SQUADRE + i * RIGA_A_SQUADRE
+			var stile := S_TUA if tu else S_ALTRI
+			var tinta := Visiera.BIANCO if tu else Color("d3d1cc")
+			p.alfa = smoothstep(0.0, ENTRA, eta - FRA_LE_RIGHE * (righe.size() - 1 - i))
+			if tu:
+				p.righe(x, x + LARGA, b + 5.5, Visiera.ORO, 1.5)
+			p.scritta(String(r["nome"]), x, b, CORPO_A_SQUADRE, stile, Visiera.ORO if tu else tinta)
+			p.scritta(str(r["eliminati"]), x + C_ELIMINATI, b, CORPO_A_SQUADRE, stile, tinta, Penna.DESTRA)
+			p.scritta(str(r["uscite"]), x + LARGA, b, CORPO_A_SQUADRE, stile, tinta, Penna.DESTRA)
+		p.alfa = 1.0
+
+
+func _su_di_te(p: Penna) -> void:
 	var tue: Array = _dati["su_di_te"]
 	for i in tue.size():
 		if i == 0:

@@ -608,7 +608,7 @@ func _poi_lo_scontro_di_sempre() -> void:
 	var tu := _arena.giocatore()
 	bot.incassa(0, tu)
 	await process_frame
-	_conta("e un colpo vale 25 punti", int(_arena.punteggi()[0]) == 25, str(_arena.punteggi()))
+	_conta("e un colpo vale 10 punti", int(_arena.punteggi()[0]) == 10, str(_arena.punteggi()))
 	_conta("e l'etichetta dice i punti", not tu.comandi.senza_punti)
 	_arena.chiudi_sfida()
 	await process_frame

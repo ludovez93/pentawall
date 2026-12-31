@@ -103,6 +103,10 @@ func _process(delta: float) -> void:
 		# Mentre cade si adagia sulla scala.
 		global_basis = _dritto * Basis(Vector3.RIGHT, _pende * smoothstep(0.15, 0.6, DURATA - _vita))
 	_corpo.aggiorna(Vector3.ZERO, true, 0.0, delta)
+	# Dagli occhi, chi cade addosso alla camera non si disegna finché è in piedi (`Giocatore._consuma_chi_e_addosso`).
+	var camera := get_viewport().get_camera_3d() if Scintille.dagli_occhi else null
+	_corpo.visible = camera == null or _vita < DURATA * 0.4 or Vector2(camera.global_position.x - global_position.x,
+			camera.global_position.z - global_position.z).length() > Giocatore.DENTRO
 
 
 func _spegni() -> void:

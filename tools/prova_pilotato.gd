@@ -51,7 +51,13 @@ extends SceneTree
 ## `dal_fuoco` (SCONTRO, tappa 20): il pollice destro sta **solo sul bottone del fuoco**: lo tiene giù, trascina per girare e
 ## mirare, e alzarlo è sparare. Se il dito finisce lo schermo si alza e si riappoggia sul bottone, e quello è un colpo
 ## buttato, come per chi gioca.
+## **Si spara a raffica** (tappa 26), come di serie nel gioco: quando il mirino gli è quasi addosso il pollice destro va sul bottone d'oro, lo tiene giù e
+## segue l'avversario trascinando; si alza quando quello sparisce o gli scappa. `uno` gioca con «Un colpo alla volta», com'era: i due modi si
+## confrontano dalla stessa versione. In fondo dice quanto dura un avversario.
+## `come_lui` (tappa 26, la vita) gioca come Ludovico: ci mette mezzo secondo ad accorgersi di qualcuno, gira la visuale più piano, la mira gli balla
+## attorno al bersaglio, e schiva una volta su cinque, e mentre spara si sposta di lato solo a tratti. I numeri sono presi dalla sua partita del 29/12/2026 (88 dardi, 17 a segno, 18 presi, fuori 6 volte).
 ## `dagli_occhi` gioca in prima persona (tappa 25), con una scelta sua: quella del PC non si tocca.
+## `squadre` al posto di `scontro` gioca A SQUADRE nel castello grande (tappa 26, pezzo 4), cinque minuti o fino al traguardo; `fermo`: non tocca niente.
 ## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA e per la GARA:
 ## si va dove dice la freccia, e nient'altro.
 ## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da
@@ -94,6 +100,9 @@ const CENTRATO := 14.0
 
 var _modo := "gara"
 var _senza_leva := false
+## A SQUADRE; e `fermo`: il pilota non tocca niente, per sapere quanto valgono le due squadre senza di lui.
+var _a_squadre := false
+var _fermo_sempre := false
 var _arena: Arena
 var _tu: Giocatore
 var _comandi: Comandi
@@ -107,6 +116,31 @@ var _mira_percorso := 0.0
 ## Il pollice destro solo sul fuoco: fra quanti fotogrammi ci si riappoggia, e quante volte ha finito lo schermo.
 var _dal_fuoco := false
 var _riappoggia_fra := 0
+## A raffica: il pollice destro sta tenendo giù il fuoco; da quanto il mirino è lontano; se in questo fotogramma si sta tirando a qualcuno.
+const COMINCIA_DA := 34.0        ## punti dal mirino: chi gioca comincia a sparare un attimo prima di averlo centrato
+const SCAPPATO := 90.0
+var _a_raffica := true
+var _sul_fuoco := false
+var _scappa := 0.0
+var _tira := false
+## `come_lui`: quanto ci mette ad accorgersi di chi gli compare davanti, quanto trascina al massimo in un fotogramma, di quanti metri sbaglia (la
+## deviazione), ogni quanto si corregge, e quante volte schiva.
+const SE_NE_ACCORGE := 0.55
+const PASSO_LENTO := 15.0
+const SBAGLIA := 1.35
+const SI_CORREGGE := 0.45
+const SCHIVA_UNA_SU := 5
+var _come_lui := false
+var _sbaglia_di := SBAGLIA
+var _lo_guarda_da := 0.0
+var _guardato: Avversario = null
+var _sbaglio := Vector3.ZERO
+var _sbaglio_nuovo := Vector3.ZERO
+var _prossimo_sbaglio := 0.0
+## Per avversario, da quando chi gioca lo colpisce; e quanto ci ha messo a farlo uscire.
+var _primo_colpo := {}
+var _abbattuti: Array[float] = []
+var _mie_eliminazioni := 0
 var _finito_lo_schermo := 0
 ## I dardi partiti davvero, e quelli andati a segno: contano anche i colpi buttati.
 var _dardi := 0
@@ -146,6 +180,9 @@ var _colpito := 0
 # Le misure della tappa 12: i colpi presi (`{"t", "chi"}`), la prima bandiera, i punti dai
 # dischi per nome, i secondi con un avversario in vista entro 15 e 40 m.
 var _presi: Array[Dictionary] = []
+## Nello SCONTRO e a squadre (tappa 26, la critica): i colpi presi di fila da quando la vita era piena, `[secondo, chi, metri]`; e quanto è passato dal primo al quarto.
+var _di_fila: Array[Array] = []
+var _al_quarto: Array[float] = []
 var _prima_bandiera := -1.0
 var _dai_dischi := {}
 var _in_vista_15 := 0.0
@@ -174,9 +211,15 @@ func _initialize() -> void:
 func _lavora() -> void:
 	var argomenti := Mappe.argomenti()
 	_modo = argomenti[0] if argomenti.size() > 0 else "gara"
+	# A SQUADRE si gioca come nello SCONTRO, ma si tira solo agli arancio (tappa 26, pezzo 4).
+	_a_squadre = _modo == "squadre"
+	if _a_squadre:
+		_modo = "scontro"
+	var modi := {"gara": Modalita.GARA, "palla": Modalita.PALLA, "scontro": Modalita.SQUADRE if _a_squadre else Modalita.SCONTRO}
 	var mappa := Mappe.da_riga()
-	if mappa == "" or not (Mappe.dati(mappa)["modi"] as Array).has(
-			{"gara": Modalita.GARA, "palla": Modalita.PALLA, "scontro": Modalita.SCONTRO}[_modo]):
+	if _a_squadre and mappa == Mappe.DI_SERIE:
+		mappa = "castellone"
+	if mappa == "" or not (Mappe.dati(mappa)["modi"] as Array).has(modi[_modo]):
 		printerr("mappa e modalità non vanno insieme: %s, %s" % [mappa, _modo])
 		quit(1)
 		return
@@ -193,15 +236,31 @@ func _lavora() -> void:
 	if argomenti.has("prima_volta"):
 		Preferenze.usa("user://pilota_prima_volta.cfg")
 		Preferenze.ricomincia()
+	_a_raffica = not argomenti.has("uno") and not argomenti.has("dal_fuoco")
+	if not argomenti.has("prima_volta"):
+		# Le sue scelte, non quelle del PC: e non è la prima volta che gioca.
+		Preferenze.usa("user://pilota_scelte_%d.cfg" % OS.get_process_id())
+		Preferenze.segna_visto("benvenuto")
+		for m: int in Consigli.TESTI:
+			for quale: String in Consigli.di(m):
+				Preferenze.segna_visto(Consigli.chiave(m, quale))
 	if argomenti.has("dagli_occhi"):
-		Preferenze.usa("user://pilota_occhi.cfg")
 		Preferenze.scrivi("visuale", "occhi")
+	Preferenze.scrivi("sparo", "raffica" if _a_raffica else "uno")
 	_dal_fuoco = argomenti.has("dal_fuoco")
+	_come_lui = argomenti.has("come_lui")
+	for a in argomenti:
+		if a.begins_with("sbaglia="):
+			_sbaglia_di = float(a.trim_prefix("sbaglia="))
 	_non_spara = argomenti.has("non_spara")
 	_non_schiva = argomenti.has("non_schiva")
 	_con_avversari = _modo == "gara" and argomenti.has("avversari")
 	var modalita_di_prima := Modalita.scelta()
-	var quale: int = {"gara": Modalita.GARA, "palla": Modalita.PALLA, "scontro": Modalita.SCONTRO}[_modo]
+	var quale: int = modi[_modo]
+	_fermo_sempre = argomenti.has("fermo")
+	for a in argomenti:
+		if Squadre.taratura.has(a.get_slice("=", 0)):
+			Squadre.taratura[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	Input.emulate_mouse_from_touch = false
 	# Senza finestra il gioco è lo stesso e la vista è un quadrato: le si dà la forma dell'iPhone 17 Pro. Dopo un fotogramma:
 	# prima, il motore la rimette com'era, e i tasti finiscono in un angolo che sul telefono non c'è (26/12/2026).
@@ -251,6 +310,8 @@ func _lavora() -> void:
 	_comandi = _arena.get("_comandi")
 	_tu.preso_da.connect(_su_colpo_preso)
 	_tu.sparato.connect(func(_muri: int) -> void: _dardi += 1)
+	for b in _arena.avversari():
+		b.preso_da.connect(_su_colpo_dato.bind(b))
 	for bonus in _arena.bersagli_bonus():
 		bonus.preso.connect(_su_disco.bind(bonus))
 	if _modo == "palla":
@@ -266,6 +327,11 @@ func _lavora() -> void:
 		for chi: Avversario in _arena.avversari():
 			chi.process_mode = Node.PROCESS_MODE_DISABLED
 			chi.global_position = Vector3(0, -80, 0)
+	for a in argomenti:
+		if a.begins_with("livello="):       # 0 facile, che è quello di serie; 1 medio, 2 duro
+			_arena.set("_livello", int(a.trim_prefix("livello=")))
+			for b in _arena.avversari():
+				b.imposta_livello(int(a.trim_prefix("livello=")))
 	_diario("VIA, sullo schermo %d × %d" % [root.size.x, root.size.y])
 	_lettere.ricomincia()
 	process_frame.connect(func() -> void: _lettere.guarda(root))
@@ -274,11 +340,11 @@ func _lavora() -> void:
 
 	# I due pollici giù, come chi comincia a giocare.
 	_appoggia_la_mira()
-	if not _senza_leva:
+	if not _senza_leva and not _fermo_sempre:
 		_tocco(DITO_LEVA, _punto(LEVA), true)
 		_leva_giu = true
 
-	var limite: float = _limite if _limite > 0.0 else float(TEMPI[_modo])
+	var limite: float = _limite if _limite > 0.0 else Squadre.DURATA + 5.0 if _a_squadre else float(TEMPI[_modo])
 	while _rosso == "" and not _verde and _tempo < limite:
 		var passo := root.get_process_delta_time()
 		_tempo += passo
@@ -299,7 +365,7 @@ func _lavora() -> void:
 		if not _verde:
 			_rosso = "nessun gol in %.0f s (%d lanci)" % [_tempo, _lanci]
 	if _rosso == "" and _modo == "scontro":
-		_verde = _a_segno > 0
+		_verde = _a_segno > 0 or _fermo_sempre
 		if not _verde:
 			_rosso = "nessun colpo a segno in %.0f s (%d colpi)" % [_tempo, _colpi]
 	if _rosso == "" and _con_avversari and not _verde and bool(_arena.get("_finita")):
@@ -314,7 +380,8 @@ func _lavora() -> void:
 				float(_arena.get("_tempo")), ", ".join(PackedStringArray(bandiere))]
 	if _rosso == "" and not _verde:
 		_rosso = "non finita in %d secondi" % int(limite)
-	if _rosso == "" and _senza_corpo > NASCOSTO_AL_MASSIMO * _tempo / 60.0:
+	# Quanto può restare nascosto è tarato su chi mira giusto: `come_lui`, che da vicino gira piano e sbaglia, si inquadra male da solo.
+	if _rosso == "" and not _come_lui and _senza_corpo > NASCOSTO_AL_MASSIMO * _tempo / 60.0:
 		_verde = false
 		_rosso = "il personaggio nascosto per %.1f s su %.0f (al massimo %.1f)" % [_senza_corpo, _tempo,
 				NASCOSTO_AL_MASSIMO * _tempo / 60.0]
@@ -364,7 +431,17 @@ func _fai_la_pausa() -> void:
 		_leva_giu = true
 
 
+## Per quanti secondi ognuno degli altri ha avuto davanti quello a cui mira.
+var _visti := {}
+## Quanti dardi in volo insieme, al massimo: ne devono bastare `Proiettile.PRONTI`.
+var _in_volo := 0
+
+
 func _un_fotogramma(passo: float) -> void:
+	_in_volo = maxi(_in_volo, Proiettile._voli.size())
+	for b in _arena.avversari():
+		if b._vede:
+			_visti[b.personaggio] = float(_visti.get(b.personaggio, 0.0)) + passo
 	_lascia_il_tasto()
 	if _riappoggia_fra > 0:
 		_riappoggia_fra -= 1
@@ -381,6 +458,7 @@ func _un_fotogramma(passo: float) -> void:
 		_diario("in %s, verso %s, a %.1f m/s" % [_dove(_tu.global_position),
 				_dove(_meta) if _meta != Vector3.INF else "niente",
 				Vector2(_tu.velocity.x, _tu.velocity.z).length()])
+	_tira = false
 	match _modo:
 		"gara":
 			_gara(passo)
@@ -388,8 +466,13 @@ func _un_fotogramma(passo: float) -> void:
 			_segue_la_freccia(passo)
 		"palla":
 			_palla(passo)
+		"scontro" when _fermo_sempre:
+			_conta_chi_si_vede(passo)
 		"scontro":
 			_scontro(passo)
+	if _sul_fuoco and not _tira:
+		_pollice_sul_fuoco(false)
+	_conta_le_uscite()
 
 
 # ------------------------------------------------------------------ le tre partite
@@ -656,9 +739,19 @@ func _tira_a(bersaglio: Avversario) -> void:
 	# **Legge il segno d'anticipo** (tappa 15), come chi gioca: mira lì e preme quando si
 	# accende. Senza segno mira al corpo, come ha sempre fatto.
 	var segno: Vector3 = _tu.segno()
-	var scarto := _metti_nel_mirino(segno if segno != Vector3.INF
-			else bersaglio.global_position + Vector3(0, 1.1, 0), true)
-	var adesso: bool = _tu.sul_segno() if segno != Vector3.INF else scarto.length() < CENTRATO
+	if _come_lui and not _ci_arriva(bersaglio):
+		return
+	var scarto := _metti_nel_mirino((segno if segno != Vector3.INF
+			else bersaglio.global_position + Vector3(0, 1.1, 0)) + _sbaglio, true)
+	if _a_raffica:
+		_tira = true
+		_scappa = _scappa + root.get_process_delta_time() if scarto.length() > SCAPPATO else 0.0
+		if not _sul_fuoco and scarto.length() < COMINCIA_DA and _mira_giu:
+			_pollice_sul_fuoco(true)
+		elif _sul_fuoco and _scappa > 0.3:
+			_pollice_sul_fuoco(false)
+		return
+	var adesso: bool = _tu.sul_segno() if segno != Vector3.INF and not _come_lui else scarto.length() < CENTRATO
 	if adesso and _ricarica <= 0.0 and _tasto_su_fra == 0:
 		_colpi += 1
 		_ricarica = 0.45
@@ -668,6 +761,51 @@ func _tira_a(bersaglio: Avversario) -> void:
 			_premi(_pulsante("FUOCO"))
 
 
+## **Chi gioca non è una macchina**: ci mette un attimo ad accorgersi di qualcuno, e la mira gli balla attorno. Falso finché non se n'è accorto.
+func _ci_arriva(bersaglio: Avversario) -> bool:
+	var passo := root.get_process_delta_time()
+	if bersaglio != _guardato:
+		_guardato = bersaglio
+		_lo_guarda_da = 0.0
+	_lo_guarda_da += passo
+	_prossimo_sbaglio -= passo
+	if _prossimo_sbaglio <= 0.0:
+		_prossimo_sbaglio = SI_CORREGGE * randf_range(0.6, 1.4)
+		var di_lato := _tu.camera().global_basis.x
+		_sbaglio_nuovo = di_lato * randfn(0.0, _sbaglia_di) + Vector3.UP * randfn(0.0, _sbaglia_di * 0.6)
+	_sbaglio = _sbaglio.lerp(_sbaglio_nuovo, minf(passo * 6.0, 1.0))
+	return _lo_guarda_da > SE_NE_ACCORGE
+
+
+## Il pollice destro passa dallo schermo al bottone d'oro, o torna: si alza, e un decimo dopo è di là.
+func _pollice_sul_fuoco(si: bool) -> void:
+	if _mira_giu:
+		_tocco(DITO_MIRA, _mira_punto, false)
+	_mira_giu = false
+	_sul_fuoco = si
+	_scappa = 0.0
+	_colpi += int(si)
+	_riappoggia_fra = 4
+
+
+## Quanto ci mette chi gioca a far uscire un avversario, dal primo colpo che gli dà.
+func _conta_le_uscite() -> void:
+	if _modo != "scontro":
+		return
+	var mie := int(_arena._righe_di(_tu).get("eliminazioni", 0))
+	if mie > _mie_eliminazioni and not _primo_colpo.is_empty():
+		_mie_eliminazioni = mie
+		var ultimo: Object = _primo_colpo.keys().reduce(func(a: Variant, b: Object) -> Object: return b if a == null or _primo_colpo[b][1] > _primo_colpo[a][1] else a, null)
+		_abbattuti.append(float(_primo_colpo[ultimo][1]) - float(_primo_colpo[ultimo][0]))
+		_primo_colpo.erase(ultimo)
+
+
+func _su_colpo_dato(chi: Object, _punti: int, _muri: int, a_chi: Avversario) -> void:
+	if chi == _tu:
+		var da: float = _primo_colpo[a_chi][0] if _primo_colpo.has(a_chi) and _tempo - float(_primo_colpo[a_chi][1]) < 8.0 else _tempo
+		_primo_colpo[a_chi] = [da, _tempo]
+
+
 ## Nello SCONTRO, dal 22/12/2026, chi è colpito resta lì e il duello dura: il pollice
 ## sinistro va di lato, cambiando verso ogni secondo scarso, e tiene le distanze. Prima il
 ## pilota camminava dritto addosso a chi gli sparava, e finiva a tre metri.
@@ -675,6 +813,9 @@ func _di_fianco(bersaglio: Avversario) -> void:
 	if not _leva_giu:
 		return
 	var lato := 1.0 if fmod(_tempo, 1.7) < 0.85 else -1.0
+	# Chi gioca, con la mira a cui badare, di lato va a tratti: due secondi su cinque.
+	if _come_lui and fmod(_tempo, 5.1) > 2.0:
+		lato *= 0.15
 	var lontano := bersaglio.global_position.distance_to(_tu.global_position)
 	var avanti := -0.4 if lontano > 12.0 else (0.5 if lontano < 7.0 else 0.0)
 	_trascina(DITO_LEVA, _punto(LEVA) + Vector2(lato * 0.85, avanti) * Comandi.RAGGIO_LEVA)
@@ -753,8 +894,16 @@ func _schiva_se_serve(passo: float) -> void:
 	_allarme = RIFLESSI if _allarme < 0.0 else _allarme - passo
 	if _allarme <= 0.0 and _leva_giu:
 		_allarme = -1.0
+		if _come_lui and randi() % SCHIVA_UNA_SU != 0:
+			_allarme = 1.0
+			return
 		_di_lato = 2
 		_trascina(DITO_LEVA, _punto(LEVA) + Vector2(Comandi.RAGGIO_LEVA * (1.0 if randf() < 0.5 else -1.0), 0))
+
+
+## Quelli contro cui si gioca: tutti, o gli arancio.
+func _nemici() -> Array[Avversario]:
+	return _arena.avversari().filter(func(b: Avversario) -> bool: return not b.con_te)
 
 
 func _scontro(passo: float) -> void:
@@ -765,7 +914,7 @@ func _scontro(passo: float) -> void:
 	if _di_lato > 0:
 		return
 	var bersaglio: Avversario = null
-	for chi in _arena.avversari():
+	for chi in _nemici():
 		if chi.global_position.y < SOTTO_L_ARENA:
 			continue
 		if bersaglio == null or chi.global_position.distance_to(_tu.global_position) \
@@ -782,7 +931,8 @@ func _scontro(passo: float) -> void:
 			if (p["dove"] as Vector3).distance_to(_tu.global_position) < 18.0:
 				_vai_a(p["dove"])
 				return
-		_vai_a(_una_sfera() if _posti != null else bersaglio.global_position)
+		# A squadre si va dove si combatte: verso l'arancio più vicino, non in giro per sfere.
+		_vai_a(_una_sfera() if _posti != null and not _a_squadre else bersaglio.global_position)
 		return
 	_tira_a(bersaglio)
 
@@ -804,7 +954,7 @@ func _una_sfera() -> Vector3:
 				meno = stato
 				_sfera = dove
 	if _sfera == Vector3.INF:
-		return _arena.avversari()[0].global_position
+		return _nemici()[0].global_position
 	return _sfera
 
 
@@ -820,6 +970,8 @@ func _su_colpo_preso(chi: Object, _punti: int, _muri: int) -> void:
 	var metri := (chi as Node3D).global_position.distance_to(_tu.global_position) \
 			if chi is Node3D else -1.0
 	_presi.append({"t": _tempo, "chi": nome, "prima": _arena.bandiere_di(_tu) == 0})
+	if _modo == "scontro":
+		_conta_di_fila(nome, metri)
 	var bandiere := ""
 	if _modo == "gara":
 		bandiere = ", bandiere: TU %d, %s %d" % [_arena.bandiere_di(_tu), nome, _arena.bandiere_di(chi)]
@@ -831,6 +983,26 @@ func _su_colpo_preso(chi: Object, _punti: int, _muri: int) -> void:
 		if suo != null and _modo == "gara":
 			mirava += " (%d bandiere)" % _arena.bandiere_di(suo)
 	_diario("COLPITO DA %s a %.1f m%s%s" % [nome, metri, bandiere, mirava])
+
+
+## **Da piena a un colpo dalla fine** (tappa 26, la critica: «in 0,8 secondi»): dal primo al quarto colpo, contati sui passi della fisica, e chi li ha dati. Se in mezzo la
+## vita ha ricominciato a tornare è un'altra storia, e non si conta.
+func _conta_di_fila(nome: String, metri: float) -> void:
+	var adesso := float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second
+	if not _di_fila.is_empty() and adesso - float(_di_fila[-1][0]) >= Arena.SENZA_COLPI:
+		_di_fila.clear()
+	var resta := _arena.vita_di(_tu)
+	if resta >= Arena.COLPI_PER_USCIRE - 1.001:
+		_di_fila.clear()
+	elif _di_fila.is_empty():
+		return
+	_di_fila.append([adesso, nome, metri])
+	if resta > 1.001 or _di_fila.size() < 4:
+		return
+	_al_quarto.append(adesso - float(_di_fila[0][0]))
+	_diario("DI FILA %.2f s dal primo al quarto: %s" % [_al_quarto[-1], ", ".join(PackedStringArray(_di_fila.map(
+			func(c: Array) -> String: return "%s %.1f m +%.2f" % [c[1], c[2], float(c[0]) - float(_di_fila[0][0])])))])
+	_di_fila.clear()
 
 
 ## Un bersaglio bonus preso da chiunque. Prima del VIA un disco non si lascia prendere
@@ -850,7 +1022,7 @@ func _su_disco(chi: Object, punti: int, bonus: BersaglioBonus) -> void:
 func _conta_chi_si_vede(passo: float) -> void:
 	var camera := _tu.camera()
 	var vicino := INF
-	for chi in _arena.avversari():
+	for chi in _nemici():
 		var mezzo := chi.global_position + Vector3(0, Avversario.ALTEZZA_CORPO * 0.5, 0)
 		if not camera.is_position_in_frustum(mezzo) or not _si_vede(mezzo, chi):
 			continue
@@ -859,8 +1031,10 @@ func _conta_chi_si_vede(passo: float) -> void:
 		_in_vista_15 += passo
 	if vicino <= Avversario.PORTATA_NOMI_APERTA:
 		_in_vista_40 += passo
+	if _posti != null:
+		_dove_non_si_vede(vicino <= Avversario.PORTATA_NOMI_APERTA, passo)
 	var accanto := vicino < INF
-	for chi in _arena.avversari():
+	for chi in _nemici():
 		accanto = accanto or chi.global_position.distance_to(_tu.global_position) <= Avversario.PORTATA_ALONE
 	_da_solo = 0.0 if accanto else _da_solo + passo
 	if _da_solo > _da_solo_massimo:
@@ -868,6 +1042,22 @@ func _conta_chi_si_vede(passo: float) -> void:
 		_da_solo_dove = "a %.0f s in %s" % [_tempo, _dove(_tu.global_position)]
 	if _posti != null:
 		_posti.segui(passo)
+
+
+## Posto per posto, i secondi in cui non si vede un avversario e quelli passati lì; e perché: si è fuori, non c'è nessuno vicino, o c'è ma lo copre un muro o le spalle.
+var _senza_vedere := {}
+var _perche_no := {"fuori": 0.0, "nessuno entro 20 m": 0.0, "vicino, ma coperto o alle spalle": 0.0}
+
+
+func _dove_non_si_vede(si_vede: bool, passo: float) -> void:
+	var posto := Posti.posto_di(_arena.pianta(), _tu.global_position)
+	var conto: Array = _senza_vedere.get_or_add(posto, [0.0, 0.0])
+	conto[1] += passo
+	if si_vede:
+		return
+	conto[0] += passo
+	var vicini := _nemici().any(func(chi: Avversario) -> bool: return chi.global_position.distance_to(_tu.global_position) < 20.0)
+	_perche_no["fuori" if _arena.fuori() else "vicino, ma coperto o alle spalle" if vicini else "nessuno entro 20 m"] += passo
 
 
 ## **Il problema 5 di `PROBLEMI.md`** (tappa 13, blocco A): quanto schermo copre un solido
@@ -1263,7 +1453,7 @@ func _leva(spinta: float) -> void:
 
 
 func _appoggia_la_mira() -> void:
-	if _dal_fuoco:
+	if _dal_fuoco or _sul_fuoco:
 		var fuoco := _pulsante("FUOCO")
 		if fuoco == null or not fuoco.visible:
 			_riappoggia_fra = 2
@@ -1290,12 +1480,12 @@ func _alza_dal_fuoco() -> void:
 func _trascina_la_mira(quanto: Vector2) -> void:
 	if not _mira_giu:
 		return
-	quanto = quanto.limit_length(PASSO_MASSIMO)
+	quanto = quanto.limit_length(PASSO_LENTO if _come_lui else PASSO_MASSIMO)
 	if quanto.length() < 0.5:
 		return
 	var dove := _mira_punto + quanto
 	var riquadro := Rect2(RIQUADRO_MIRA.position * _vista, RIQUADRO_MIRA.size * _vista)
-	if _dal_fuoco:
+	if _dal_fuoco or _sul_fuoco:
 		# Fin dove arriva un pollice partito dall'angolo: a destra e in basso c'è il bordo.
 		riquadro = Rect2(Vector2(0.55, 0.30) * _vista, Vector2(0.45, 0.70) * _vista).grow(-6.0)
 		if not riquadro.has_point(dove):
@@ -1420,6 +1610,7 @@ func _registra() -> void:
 
 func _fine(errore: String, modalita_di_prima: int) -> void:
 	_finito = true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pilota_scelte_%d.cfg" % OS.get_process_id()))
 	if errore != "":
 		_rosso = errore
 	Modalita.scegli(modalita_di_prima)
@@ -1450,11 +1641,33 @@ func _fine(errore: String, modalita_di_prima: int) -> void:
 		"scontro":
 			print("colpi %d, a segno %d · dardi partiti %d%s" % [_colpi, _a_segno, _dardi,
 					" · solo dal bottone del fuoco, schermo finito %d volte" % _finito_lo_schermo if _dal_fuoco else ""])
+			var uscite := 0
+			for riga: Dictionary in _arena.get("_concorrenti"):
+				uscite += int(riga.get("eliminazioni", 0))
+			uscite -= int(_arena.numeri_di_gioco()["uscite"])
+			print("%s · un avversario dura in media %.0f s (%d usciti in %.0f s, %d in campo) · dal primo colpo di TU a fuori %.1f s in media (%d eliminati)" % [
+					"a raffica" if _a_raffica else "un colpo alla volta", _tempo * _arena.avversari().size() / maxf(uscite, 1.0), uscite, _tempo,
+					_arena.avversari().size(), _abbattuti.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / maxf(_abbattuti.size(), 1.0), _abbattuti.size()])
 			print("schivate %d · uscite di TU %d · pillole prese %d" % [_schivate,
 					int(_arena.numeri_di_gioco()["uscite"]), int(_arena.numeri_di_gioco()["pillole"])])
+			print("numeri: %s" % JSON.stringify(_arena.numeri_di_gioco()))
+			var loro := [0, 0]
+			for riga: Dictionary in (_arena.get("_concorrenti") as Array).slice(1):
+				loro = [loro[0] + int(riga["a_segno"]), loro[1] + int(riga["tiri"])]
+			print("gli altri: %d a segno su %d" % loro)
+			print("dardi in volo insieme, al massimo: %d (pronti %d)" % [_in_volo, Proiettile.PRONTI])
+			if _a_squadre:
+				print("SQUADRE blu %d, arancio %d in %.0f s: %s" % [_arena.squadre().punti[0], _arena.squadre().punti[1], _arena.orologio(), "pari" if _arena.squadre().davanti() < 0 else Squadre.NOMI[_arena.squadre().davanti()]])
+				for colonna: Dictionary in _arena.squadre().colonne():
+					print("  %s: %s" % [colonna["nome"], ", ".join(PackedStringArray((colonna["righe"] as Array).map(func(r: Dictionary) -> String: return "%s %d-%d" % [r["nome"], r["eliminati"], r["uscite"]])))])
+			for riga: Dictionary in _arena.get("_concorrenti"):
+				print("  %s%s: %d punti, %d a segno su %d, %d eliminati, lo vedeva %.0f s" % [riga["nome"], " (rivale)" if riga["corpo"] is Avversario and riga["corpo"].get("rivale") == true else "",
+						riga["punti"], riga["a_segno"], riga["tiri"], riga["eliminazioni"], float(_visti.get(riga["nome"], 0.0))])
 			print("il tempo più lungo senza un avversario in vista o entro 15 m: %.1f s, %s" % [_da_solo_massimo, _da_solo_dove])
 			if _posti != null:
 				_posti.stampa()
+			if not _senza_vedere.is_empty():
+				print("SENZA VEDERNE %s · %s" % [JSON.stringify(_perche_no), JSON.stringify(_senza_vedere)])
 			print("un avversario sullo schermo: entro 15 m per %.1f s, entro 40 m per %.1f s, su %.1f s"
 					% [_in_vista_15, _in_vista_40, _tempo])
 	if _modo != "gara" and _arena != null:

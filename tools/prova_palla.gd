@@ -441,6 +441,8 @@ func _la_linea_si_accende() -> void:
 	var tu := _arena.giocatore()
 	var comandi: Comandi = tu.comandi
 	var linea: LineaMira = tu.get("_linea")
+	# Con «Un colpo alla volta»: a raffica la linea c'è solo in mira (`prova_sparo`).
+	Preferenze.prova("sparo", "uno")
 	_arena.avvia_sfida()
 	await _entrano_tutti(5)
 	await _il_via()
@@ -460,6 +462,7 @@ func _la_linea_si_accende() -> void:
 	await _attendi(func() -> bool: return linea.accesa() <= 0.0, 2000)
 	_conta("la linea di mira si accende col fuoco premuto, e si spegne lasciandolo", spenta == 0.0 and accesa == 1.0
 			and linea.accesa() == 0.0, "%.1f, %.1f, %.1f" % [spenta, accesa, linea.accesa()])
+	Preferenze.prova("sparo", "raffica")
 	_arena.chiudi_sfida()
 	await process_frame
 

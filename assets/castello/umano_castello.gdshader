@@ -10,6 +10,9 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 uniform sampler2D pelle : filter_linear_mipmap, repeat_disable;
 uniform sampler2D trama : filter_linear_mipmap, repeat_disable;
 uniform sampler2D cielo : filter_linear_mipmap, repeat_enable;
+#ifdef SQUADRE
+uniform vec4 divisa = vec4(0.0); // il colore della squadra, e quanto si schiarisce la stoffa di chi la porta; zero: resta la sua (`Corpo.DIVISA`)
+#endif
 uniform float chiaro = 0.0; // chi è protetto: un velo chiaro, più forte sul contorno (`Corpo.al_riparo`)
 const float PENDE = 0.7; // la pendenza che riempie il canale, come in `pelli_castello.py`
 uniform float basso_adesso = 0.0; // per disegnare l'ombra di questo fotogramma; `vivo_basso` e `quadro_vivo` qui sono quelli di un fotogramma fa
@@ -62,6 +65,11 @@ void fragment() {
 #endif
 		vec4 t = texture(pelle, UV);
 		vec4 r = texture(trama, UV);
+#ifdef SQUADRE
+		// Prende il colore la stoffa, e quello che è già colorato; bianchi, neri e metalli restano i suoi.
+		float tinto = max(smoothstep(0.6, 0.9, r.a), smoothstep(0.10, 0.25, max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b)))) * step(0.01, divisa.a);
+		t.rgb = mix(t.rgb, divisa.rgb * clamp(dot(t.rgb, vec3(0.30, 0.59, 0.11)) * divisa.a, 0.16, 1.15), tinto);
+#endif
 		vec3 verso = CAMERA_POSITION_WORLD - mondo;
 		float lontano = length(verso);
 		verso /= lontano;

@@ -148,7 +148,7 @@ func _disegna_i_nomi(p: Penna) -> void:
 			p.scritta(nota, X if sotto else qui, _y(i) + lerpf(61.0, 69.0, cresce) * k if sotto else base, 12.5,
 					Visiera.S_DESCRIZIONE, Visiera.TESTO if vale else Visiera.SPENTA)
 		# I caratteri calano meno delle righe: sotto i 12 punti non si legge.
-		p.scritta(String(dati.get("riga", "")) if vale else Mappe.perche_no(_mappe[i]), X, _y(i) + lerpf(46.0, 54.0, cresce) * k,
+		p.scritta(Mappe.riga(_mappe[i], _modo) if vale else Mappe.perche_no(_mappe[i]), X, _y(i) + lerpf(46.0, 54.0, cresce) * k,
 				maxf(13.5 * k, 12.0), Visiera.S_DESCRIZIONE,
 				Visiera.SPENTA if not vale else Visiera.TESTO if sua else Visiera.DESCRIZIONE)
 

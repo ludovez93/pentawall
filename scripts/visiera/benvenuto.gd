@@ -33,7 +33,7 @@ func _disegna(p: Penna) -> void:
 		_telefono(p, x, 118, i)
 		p.scritta(GESTI[i][0], x, 198, 20, Visiera.S_NOME)
 		p.scritta(GESTI[i][1], x, 215, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
-	p.scritta("Tieni premuto, trascina per mirare, lascia.", X, 234, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	p.scritta("Un tocco spara. Tieni premuto: miri e spari a raffica." if Preferenze.a_raffica() else "Tieni premuto, trascina per mirare, lascia.", X, 234, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 	var tinta := _al_menu.tinta()
 	SegniVisiera.avanti(p, X + p.scritta("Vai al menù", X, 266, 15, Visiera.S_PICCOLA, tinta) + 4.0, 267, tinta)
 

@@ -512,11 +512,11 @@ func _forza_del_colpo() -> float:
 	return (1.0 - exp(-e / 0.018)) * exp(-e / 0.15) * cos(TAU * e / 0.66) / 0.62
 
 
-func spara(con_lo_sbuffo := true) -> void:
+func spara(con_lo_sbuffo := true, quanto := 0.0) -> void:
 	_da_quando_non_tira = 0.0
 	_rinculo = 1.0
 	if con_lo_sbuffo:
-		Scintille.sparo(bocca(), _assetto.bocca_in_mira(Vector3.ZERO)[1])
+		Scintille.sparo(bocca(), _assetto.bocca_in_mira(Vector3.ZERO)[1], quanto)
 
 
 func colpito(da: Object = null) -> void:

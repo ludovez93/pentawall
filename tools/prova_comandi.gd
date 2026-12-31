@@ -93,6 +93,11 @@ func _initialize() -> void:
 
 
 func _lavora() -> void:
+	# **Queste prove parlano di «Un colpo alla volta»** (tappa 26): il colpo che parte quando il dito si alza. La raffica, che parte quando
+	# scende, ha le sue: `prova_sparo`. Con un file suo: la scelta del PC non si tocca.
+	Preferenze.usa("user://prova_comandi_%d.cfg" % OS.get_process_id())
+	Preferenze.ricomincia()
+	Preferenze.scrivi("sparo", "uno")
 	_comandi = Comandi.new()
 	root.add_child(_comandi)
 	await process_frame
@@ -697,6 +702,15 @@ func _si_mira_dai_bottoni() -> void:
 	_conta("LANCIA: la palla parte alzando il dito, una volta sola, e un tocco annullato non la lancia", mentre == 0 and alzato == 1
 			and lanci[0] == 1, "%d, %d, %d" % [mentre, alzato, lanci[0]])
 
+	# Correndo il dito sul bottone è il secondo, e il motore gliela racconta in un altro ordine: prima il dito, poi «giù», senza finto mouse. Fino al
+	# 30/12/2026 lì «LANCIA» partiva due volte, e chi ne portava due le buttava tutte e due (trovato con la raffica: un tocco, due dardi).
+	lanci[0] = 0
+	await _dal_motore(MotoreWeb.GIU, SINISTRO, leva)
+	await _dal_motore(MotoreWeb.GIU, DESTRO, centro["LANCIA"])
+	await _dal_motore(MotoreWeb.SU, DESTRO, centro["LANCIA"])
+	await _dal_motore(MotoreWeb.SU, SINISTRO, leva)
+	_conta("LANCIA, con l'altro pollice sulla leva: una palla sola", lanci[0] == 1, "%d" % lanci[0])
+
 	# Un dito alla volta comanda la mira.
 	_azzera_il_chiesto()
 	await _dal_motore(MotoreWeb.GIU, DESTRO, libero)
@@ -753,6 +767,7 @@ func _si_mira_dai_bottoni() -> void:
 	await _dai_bottoni_in_ogni_mano(passo)
 	_le_parole_del_gesto()
 	await _le_scritte_fanno_posto()
+	await _il_centro_libero()
 	_comandi.lancia(false)
 
 
@@ -829,7 +844,7 @@ func _il_finto_mouse_non_gioca() -> void:
 func _il_colpo_in_canna_si_perde(fuoco: Vector2, passo: Vector2) -> void:
 	var casi := {
 		"la pausa": [func() -> void: _comandi.metti_in_pausa(), func() -> void: _comandi.riprendi()],
-		"FUORI!": [func() -> void: _comandi.fuori({"chi": "TORO", "come": "Rientri.", "tacche": true, "per": 1.0}),
+		"FUORI!": [func() -> void: _comandi.fuori({"chi": "TORO", "come": "Rientri.", "vita": true, "per": 1.0}),
 				func() -> void: _comandi.fuori({})],
 		"la fine della partita": [func() -> void: _comandi.festa(true), func() -> void: _comandi.festa(false)],
 	}
@@ -855,7 +870,7 @@ func _il_colpo_in_canna_si_perde(fuoco: Vector2, passo: Vector2) -> void:
 	# Al rientro il pollice rimasto giù riprende a girare da dov'è: senza salto, e senza sparare.
 	_azzera_il_chiesto()
 	await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
-	_comandi.fuori({"chi": "TORO", "come": "Rientri.", "tacche": true, "per": 1.0})
+	_comandi.fuori({"chi": "TORO", "come": "Rientri.", "vita": true, "per": 1.0})
 	await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo * 2)
 	_comandi.fuori({})
 	await _dal_motore(MotoreWeb.MUOVE, DESTRO, fuoco + passo * 3)
@@ -871,7 +886,7 @@ func _il_colpo_in_canna_si_perde(fuoco: Vector2, passo: Vector2) -> void:
 		_azzera_il_chiesto()
 		lanci[0] = 0
 		await _dal_motore(MotoreWeb.GIU, DESTRO, tasto.get_global_rect().get_center())
-		_comandi.fuori({"chi": "TORO", "come": "Rientri.", "tacche": true, "per": 1.0})
+		_comandi.fuori({"chi": "TORO", "come": "Rientri.", "vita": true, "per": 1.0})
 		tasto.pressed.emit()
 		_leggi_il_chiesto()
 		_comandi.fuori({})
@@ -887,6 +902,7 @@ func _dai_bottoni_in_ogni_mano(passo: Vector2) -> void:
 	var di_prima := Preferenze.file
 	Preferenze.usa("user://prova_trascina.cfg")
 	Preferenze.ricomincia()
+	Preferenze.scrivi("sparo", "uno")
 	var schermo := root.get_visible_rect().size
 	var storti := PackedStringArray()
 	for mano: String in ["destra", "sinistra"]:
@@ -921,6 +937,8 @@ func _dai_bottoni_in_ogni_mano(passo: Vector2) -> void:
 ## Una scritta grande non copre quello che si sta seguendo: si sposta sotto al mirino, una volta sola, e solo se lì è libero.
 func _le_scritte_fanno_posto() -> void:
 	var quadro: QuadroVisiera = _comandi.get("_quadro")
+	# Fuori da uno scontro: le prove di prima hanno appena toccato il fuoco.
+	await create_timer(2.2).timeout
 	_comandi.annuncia("BANDIERA 3 PRESA!")
 	var in_alto := quadro.ingombro()
 	var numero := Rect2(in_alto.get_center(), Vector2.ZERO).grow(30.0)
@@ -957,25 +975,89 @@ func _le_scritte_fanno_posto() -> void:
 	_comandi.annuncia("")
 
 
+## Mentre si spara o si è colpiti, e per due secondi dopo, nel terzo di mezzo dello schermo non si scrive niente (30/12/2026): gli annunci in alto e piccoli, la parola
+## grande senza spiegazione, i consigli aspettano.
+func _il_centro_libero() -> void:
+	var quadro: QuadroVisiera = _comandi.get("_quadro")
+	var di_prima := root.size
+	var schermi: Array[Vector2i] = [Vector2i(854, 390), Vector2i(667, 375)]
+	var dentro := PackedStringArray()
+	var alti := PackedFloat32Array()
+	var consiglio: Control = quadro.get("_consiglio")
+	for schermo in schermi:
+		root.size = schermo
+		await process_frame
+		await process_frame
+		var tutto := root.get_visible_rect().size
+		var u := tutto.y / Visiera.ALTO
+		var mezzo := Rect2(tutto / 3.0, tutto / 3.0)
+		for sfere: Array in [[], [{"testo": "Turbo 7", "colore": Color.WHITE}]]:
+			_comandi.potenziamenti(sfere)
+			for detto: Array in [["TI HA COLPITO QUARZO", ""], ["QUARZO TI RUBA 100 PUNTI", ""], ["QUARZO SEGNA LA DORATA", "Ma gli mancano dei colori: si continua."], ["SEI PRIMO!", "150 PUNTI"]]:
+				_comandi.annuncia("")
+				_comandi.annuncia(detto[0], detto[1])
+				_comandi.colpo_incassato_da(Vector2(0, -1))
+				await process_frame
+				# Quello che la mandava sotto al mirino: un cerchio dell'anticipo lì dove sta.
+				quadro.fai_posto([Rect2(quadro.ingombro().get_center(), Vector2.ZERO).grow(20.0)] as Array[Rect2])
+				await process_frame
+				var suo := quadro.ingombro()
+				if suo.intersects(mezzo) or suo.position.y < 57.0 * u or not suo.has_area():
+					dentro.append("%s a %s: %s" % [detto[0], schermo, suo])
+				if detto[1] == "":
+					alti.append(suo.size.y / u)
+	_conta("in mezzo a uno scontro gli annunci stanno sotto all'orologio, e il terzo di mezzo è libero", dentro.is_empty(), "; ".join(dentro))
+	_conta("  e sono piccoli", Array(alti).max() <= 24.0, str(Array(alti).max()))
+	_comandi.potenziamenti([])
+	_comandi.annuncia("")
+	_comandi.consiglia("Prova", "Un consiglio qualunque.")
+	await create_timer(0.3).timeout
+	var subito := consiglio.visible
+	await create_timer(1.0).timeout
+	var a_meta := consiglio.visible
+	await create_timer(1.2).timeout
+	_conta("  il consiglio aspetta due secondi dall'ultimo colpo", not subito and not a_meta and consiglio.visible, "%s %s %s" % [subito, a_meta, consiglio.visible])
+	# E col dito sul fuoco, da quando si appoggia.
+	var fuoco := (_comandi.get("_tasto_fuoco") as Button).get_global_rect().get_center()
+	await _dal_motore(MotoreWeb.GIU, DESTRO, fuoco)
+	await process_frame
+	await process_frame
+	var tenendo := consiglio.visible
+	await _dal_motore(MotoreWeb.SU, DESTRO, fuoco)
+	_conta("  e si nasconde appena si appoggia il dito sul fuoco", not tenendo)
+	await create_timer(2.3).timeout
+	_comandi.consiglia("")
+	_comandi.annuncia("BANDIERA 3 PRESA!")
+	await process_frame
+	_conta("  finito lo scontro un annuncio torna grande", quadro.ingombro().size.y > 40.0 * root.get_visible_rect().size.y / Visiera.ALTO, str(quadro.ingombro().size))
+	_comandi.annuncia("")
+	root.size = di_prima
+	await process_frame
+
+
 ## Il gesto si dice in una riga, e ci sta: nel benvenuto larga quanto GIOCA, nel consiglio fra i due pollici, anche coi bottoni
 ## grandi (SALTA è quello che arriva più in mezzo) sull'iPhone 17 Pro, largo 874 punti.
 func _le_parole_del_gesto() -> void:
 	var p := Penna.new(_comandi.get("_disegno"), root.get_visible_rect().size.y / Visiera.ALTO)
-	var riga := p.larga("Tieni premuto, trascina per mirare, lascia.", 13.5, Visiera.S_DESCRIZIONE)
 	var benvenuto := FileAccess.get_file_as_string("res://scripts/visiera/benvenuto.gd")
-	_conta("il benvenuto lo dice in una riga, e ci sta", benvenuto.contains("Tieni premuto, trascina per mirare, lascia.") and riga <= 372.0,
-			"%.0f punti su 372" % riga)
-	_conta("e il consiglio della prima volta pure", String(Consigli.testo(Modalita.SCONTRO, "spara")[0]).contains("trascina per mirare"))
+	for modo: Array in [["uno", "Tieni premuto, trascina per mirare, lascia.", "trascina per mirare"],
+			["raffica", "Un tocco spara. Tieni premuto: miri e spari a raffica.", "miri e spari a raffica"]]:
+		Preferenze.prova("sparo", modo[0])
+		var riga := p.larga(modo[1], 13.5, Visiera.S_DESCRIZIONE)
+		_conta("%s: il benvenuto lo dice in una riga, e ci sta" % modo[0], benvenuto.contains(modo[1]) and riga <= 372.0, "%.0f punti su 372" % riga)
+		_conta("e il consiglio della prima volta pure", String(Consigli.testo(Modalita.SCONTRO, "spara")[0]).contains(modo[2]))
 	# Tutti i consigli stanno fra i pollici, e si leggono: sull'iPhone coi bottoni grandi, e a 667 × 375 con quelli normali.
 	var strette := PackedStringArray()
 	var di_prima := String(Preferenze.leggi("bottoni"))
 	for schermo: Array in [[874.0, "normali"], [874.0, "grandi"], [715.0, "normali"]]:
 		Preferenze.prova("bottoni", schermo[1])
-		for modo in Modalita.NOMI.size():
-			for quale in Consigli.di(modo):
-				var posto := QuadroVisiera.posto_del_consiglio(p, Consigli.testo(modo, quale), schermo[0])
-				if posto.z < 0.9:
-					strette.append("%s a %.0f, %s: %.2f" % [quale, schermo[0], schermo[1], posto.z])
+		for sparo: String in ["raffica", "uno"]:
+			Preferenze.prova("sparo", sparo)
+			for modo in Modalita.NOMI.size():
+				for quale in Consigli.di(modo):
+					var posto := QuadroVisiera.posto_del_consiglio(p, Consigli.testo(modo, quale), schermo[0])
+					if posto.z < 0.9:
+						strette.append("%s (%s) a %.0f, %s: %.2f" % [quale, sparo, schermo[0], schermo[1], posto.z])
 	Preferenze.prova("bottoni", di_prima)
 	_conta("e tutti i consigli stanno fra i due pollici, anche a 667 × 375, senza farsi piccoli", strette.is_empty(), "; ".join(strette))
 	var lunghe := PackedStringArray()
@@ -988,7 +1070,7 @@ func _le_parole_del_gesto() -> void:
 ## **FUORI!** (tappa 20, C1): i tasti spariscono per un secondo, ma il pollice che spingeva la leva è ancora lì, e al
 ## rientro spinge ancora; se si alza mentre si è fuori, la leva torna a zero.
 func _fuori_per_un_secondo() -> void:
-	var dati := {"chi": "TORO", "come": "Rientri con tre tacche piene.", "tacche": true, "per": 1.0}
+	var dati := {"chi": "TORO", "come": Arena.COME_RIENTRI, "vita": true, "per": 1.0}
 	_apri()
 	_manda(MotoreWeb.GIU, [[SINISTRO, Vector2(200, 500)]])
 	_manda(MotoreWeb.MUOVE, [[SINISTRO, Vector2(280, 500)]])
@@ -1049,6 +1131,7 @@ func _le_preferenze() -> void:
 	var di_prima := Preferenze.file
 	Preferenze.usa("user://prova_preferenze.cfg")
 	Preferenze.ricomincia()
+	Preferenze.scrivi("sparo", "uno")
 	await process_frame
 	await process_frame
 	var schermo := root.get_visible_rect().size
@@ -1210,6 +1293,7 @@ func _conta(nome: String, esito: bool, dettaglio: String = "") -> bool:
 
 
 func _chiudi() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://prova_comandi_%d.cfg" % OS.get_process_id()))
 	print("")
 	if _errori == 0:
 		print("COMANDI: %d prove, tutte passate." % _prove)

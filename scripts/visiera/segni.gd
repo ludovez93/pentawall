@@ -203,6 +203,23 @@ static func colpo(p: Penna, x: float, y: float, colore: Color) -> void:
 		p.linea(_su(p, [verso * (5.0 if a % 2 == 0 else 5.7), verso * 10.0], Vector2(x, y)), colore, 2.2)
 
 
+## Lì si combatte: due dardi incrociati, in un tondo di raggio `r`.
+static func scontro(p: Penna, x: float, y: float, r: float, colore: Color) -> void:
+	for verso: float in [-PI * 0.25, -PI * 0.75]:
+		for forma: Array in [[Vector2(-12, -2.6), Vector2(3, -2.6), Vector2(3, 2.6), Vector2(-12, 2.6)], PUNTA]:
+			p.pieno(_su(p, forma, Vector2(x, y), r / 13.0, verso), colore)
+
+
+## La vita: un cuore, largo due volte `r`, col bordo nero. Sta accanto alla sua barra.
+static func cuore(p: Penna, x: float, y: float, r: float, colore: Color) -> void:
+	var forma := PackedVector2Array()
+	for i in 28:
+		var a := TAU * i / 28.0
+		forma.append(p.punto(x + r * pow(sin(a), 3.0), y - r * (13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a) + 2.0) / 16.0))
+	p.bordo(forma, Visiera.GOMMA, 3.4)
+	p.pieno(forma, colore)
+
+
 static func voce(p: Penna, x: float, y: float, colore: Color) -> void:
 	p.pieno(_su(p, [Vector2(-9, -3.5), Vector2(-5, -3.5), Vector2(3, -8), Vector2(3, 8), Vector2(-5, 3.5), Vector2(-9, 3.5)],
 			Vector2(x, y)), colore)

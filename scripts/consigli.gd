@@ -20,9 +20,14 @@ const FRA_DUE := 4.0
 const TESTI := {
 	Modalita.SCONTRO: [
 		["corri", "Corri e guardati intorno", "Pollice %s per correre, %s per girarti."],
-		["spara", "Tieni premuto, trascina per mirare, lascia", "È il bottone d’oro: il dardo parte quando alzi il dito."],
+		["spara", "Tieni premuto: miri e spari a raffica", "Trascina il dito per girarti. Un tocco: un dardo solo."],
 		["cerchio", "Mira al cerchio bianco", "Il dardo ci mette un attimo: il cerchio è dove sarà."],
-		["elimina", "Colpisci gli altri: 25 punti a colpo", "Al terzo escono e lasciano un bottino: prendilo."]],
+		["elimina", "Colpisci gli altri: 10 punti a colpo", "Al quinto escono: 50 punti, e un bottino da prendere."]],
+	Modalita.SQUADRE: [
+		["corri", "Corri e guardati intorno", "Pollice %s per correre, %s per girarti."],
+		["spara", "Tieni premuto: miri e spari a raffica", "Trascina il dito per girarti. Un tocco: un dardo solo."],
+		["compagni", "Segui il segno coi metri: lì si combatte", "La punta blu dice dove sono i tuoi, anche dietro ai muri."],
+		["elimina", "Cinque colpi, e un arancio è fuori", "Vince la prima squadra a %d eliminati." % Modalita.TRAGUARDO]],
 	Modalita.GARA: [
 		["bandiera", "Segui la freccia fino alla bandiera 1", "Sono sette, e si toccano in ordine."],
 		["ferma", "Colpisci chi ti sta davanti", "Torna alla sua ultima bandiera. Vale anche per te."],
@@ -32,12 +37,17 @@ const TESTI := {
 		["porta", "Portala verso la porta", "Adesso la freccia ti porta lì."],
 		["lancia", "Guarda la porta e tocca LANCIA", "Con tutti e sei i colori, la dorata chiude la partita."]],
 }
+## Con «Un colpo alla volta» si spara come prima, e si dice come prima (tappa 26).
+const SPARA_UNO := ["spara", "Tieni premuto, trascina per mirare, lascia", "È il bottone d’oro: il dardo parte quando alzi il dito."]
 const A_OCCASIONE := [
 	["schiva", "Schiva i dardi", "Questo bottone: un balzo dalla parte dove corri.", "SCHIVATA"],
 	["salta", "Qui si salta", "Questo bottone, correndo avanti.", "SALTA"],
 	["bersaglio", "Colpisci il bersaglio", "Quelli accesi valgono 100, 200 o 400 punti."],
 	["sponda", "Tira sul pannello turchese", "Il dardo rimbalza: di sponda un colpo vale il doppio."],
 ]
+
+## I primi due, con cui comincia chi non ha mai giocato: finché si leggono, nella prima partita nessuno lo prende di mira (`Arena.in_quiete`).
+const APERTURA: Array[String] = ["corri", "spara"]
 
 ## I primi nove si chiamavano per numero: chi li ha già visti sul suo telefono non li rivede.
 const NUMERI := {"corri": 1, "spara": 2, "elimina": 3, "bandiera": 1, "ferma": 2, "traguardo": 3, "prendi": 1, "porta": 2, "lancia": 3}
@@ -59,7 +69,7 @@ static func chiave(modo_: int, quale: String) -> String:
 	for uno: Array in A_OCCASIONE:
 		if uno[0] == quale:
 			return "sempre " + quale
-	return "%s %s" % [Modalita.NOMI[modo_].to_lower(), NUMERI.get(quale, quale)]
+	return "%s %s" % [Modalita.CHIAVI[modo_], NUMERI.get(quale, quale)]
 
 
 static func visto(modo_: int, quale: String) -> bool:
@@ -78,6 +88,8 @@ static func di(modo_: int) -> Array[String]:
 static func testo(modo_: int, quale: String) -> Array:
 	for uno: Array in TESTI[modo_] + A_OCCASIONE:
 		if uno[0] == quale:
+			if quale == "spara" and not Preferenze.a_raffica():
+				uno = SPARA_UNO
 			var riga := String(uno[2])
 			if riga.contains("%s"):
 				riga = riga % (["destro", "sinistro"] if Preferenze.mancino() else ["sinistro", "destro"])
@@ -96,6 +108,11 @@ func riparti(modo_: int) -> void:
 
 func in_mostra() -> String:
 	return _in_mostra
+
+
+## Se quelli d'apertura si stanno ancora leggendo: nessuno dei due è stato fatto, o ha già stancato.
+func in_apertura() -> bool:
+	return APERTURA.any(func(quale: String) -> bool: return not visto(modo, quale) and float(_riposa.get(quale, 0.0)) <= 0.0)
 
 
 ## Un fotogramma. `seguito` e `momento` li risponde l'arena, per nome. Rende `true` se quello in mostra è appena stato fatto.

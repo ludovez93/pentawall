@@ -354,7 +354,7 @@ func riga(motivo := "") -> String:
 	testo += "&qualita=%s" % String(Preferenze.leggi("qualita"))
 	# La modalità (tappa 11, blocco D): una gara e uno scontro non pesano uguale.
 	if arena != null and arena.has_method("modalita"):
-		testo += "&modo=%s" % Modalita.NOMI[int(arena.call("modalita"))].to_lower()
+		testo += "&modo=%s" % Modalita.CHIAVI[int(arena.call("modalita"))]
 	# La mappa (tappa 17): i fotogrammi di due mappe non si confrontano.
 	if arena != null and arena.has_method("mappa_aperta"):
 		testo += "&mappa=%s" % String(arena.call("mappa_aperta"))

@@ -25,6 +25,10 @@ var _segmenti: Array[MeshInstance3D] = []
 var _marcatore: MeshInstance3D
 var _colore := Color(1.0, 0.62, 0.24)
 var _accesa := 0.0
+## Quanto si vede tutta, 0-1 (`mostra`), e per quanti fotogrammi ancora si disegna senza che si veda: il motore prepara il suo programma la prima volta che
+## la disegna, e senza questi lo farebbe alla prima raffica.
+var _velata := 1.0
+var _da_scaldare := 20
 
 
 func _ready() -> void:
@@ -70,6 +74,14 @@ func accendi(quanto: float) -> void:
 		segmento.scale.y = _spessa()
 
 
+## **Quanto si vede la linea** (tappa 26). A raffica c'è solo in mira: dall'anca il dardo scarta di qualche grado, e una linea dritta direbbe una bugia.
+func mostra(quanto: float) -> void:
+	if quanto == _velata:
+		return
+	_velata = quanto
+	_tingi()
+
+
 func accesa() -> float:
 	return _accesa
 
@@ -82,18 +94,19 @@ func _tingi() -> void:
 	var viva := _colore.lerp(Color.WHITE, 0.45 * _accesa)
 	for i in _segmenti.size():
 		(_segmenti[i].material_override as StandardMaterial3D).albedo_color = Disegno.velo(Color(viva,
-				lerpf(0.55 if i == 0 else 0.85, 1.0, _accesa)))
+				lerpf(0.55 if i == 0 else 0.85, 1.0, _accesa) * _velata))
 	if _marcatore != null:
-		(_marcatore.material_override as StandardMaterial3D).albedo_color = Disegno.velo(Color(viva, lerpf(0.9, 1.0, _accesa)))
+		(_marcatore.material_override as StandardMaterial3D).albedo_color = Disegno.velo(Color(viva, lerpf(0.9, 1.0, _accesa) * _velata))
 
 
 ## `dalla_bocca`: dove si vede la bocca del blaster in mano al corpo (tappa 16). Cambia solo
 ## da dove si disegna il primo tratto: dove batte il colpo lo dice sempre la traiettoria.
 ## `occhi`: chi guarda dagli occhi (tappa 25). Un rimbalzo che gli torna addosso era una striscia larga un palmo davanti al mirino: si ferma prima.
 func aggiorna(tratti: Array, dalla_bocca := Vector3.INF, occhi := Vector3.INF) -> void:
-	if tratti.is_empty():
+	if tratti.is_empty() or (_velata <= 0.0 and _da_scaldare <= 0):
 		nascondi()
 		return
+	_da_scaldare = maxi(_da_scaldare - 1, 0)
 
 	for i in _segmenti.size():
 		var segmento := _segmenti[i]

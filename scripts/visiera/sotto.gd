@@ -14,6 +14,8 @@ const COLONNA := 168.0
 
 var titolo := ""
 var riga := ""
+## Quante colonne: tre, o quattro più strette (`VisieraClassifica`).
+var colonne := 3
 var _indietro: BottoneVisiera
 
 
@@ -38,8 +40,8 @@ func _righe(p: Penna) -> void:
 func _disegna(p: Penna) -> void:
 	SegniVisiera.testata(p, titolo, X, 27)
 	p.scritta(riga, X, 104, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
-	for i in 3:
-		_colonna(p, i, X + i * PASSO)
+	for i in colonne:
+		_colonna(p, i, X + i * (PASSO if colonne == 3 else (X1 - X + PASSO - COLONNA - 9.0) / colonne))
 
 
 ## Da riscrivere: la colonna `i`, che comincia a `x`.

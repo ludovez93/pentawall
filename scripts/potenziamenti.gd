@@ -56,6 +56,9 @@ static var disponibili: Array[Vector3] = []
 ## Chi deve poter raccogliere: lo dà l'arena, perché i concorrenti li conosce lei.
 var concorrenti: Callable = func() -> Array: return []
 
+## Se due corpi stanno dalla stessa parte: il FULMINE di uno non frena i suoi (A SQUADRE, `Squadre`). Lo dà l'arena.
+var insieme: Callable = func(_uno: Object, _altro: Object) -> bool: return false
+
 ## `{"tipo", "dove", "nodo", "attesa"}` per sfera; `attesa` > 0 vuol dire «non c'è».
 var _sfere: Array[Dictionary] = []
 ## Gli effetti in corso: `{id del corpo: {"doppio": secondi, "turbo": secondi}}`.
@@ -134,7 +137,7 @@ func resto(chi: Object, tipo: String) -> float:
 func rallentato(chi: Object) -> float:
 	var quanto := 0.0
 	for chiave in _effetti:
-		if chi != null and int(chiave) != chi.get_instance_id():
+		if chi != null and int(chiave) != chi.get_instance_id() and not insieme.call(chi, instance_from_id(int(chiave))):
 			quanto = maxf(quanto, float((_effetti[chiave] as Dictionary).get("fulmine", 0.0)))
 	return quanto
 
@@ -249,17 +252,20 @@ func _applica(corpo: Node3D, tipo: String, acceso: bool) -> void:
 ## Le velocità di tutti: il TURBO spinge chi ce l'ha, il FULMINE frena tutti gli altri,
 ## e insieme si moltiplicano.
 func _aggiorna_le_spinte() -> void:
-	var col_fulmine := -1
+	# Possono averlo in due insieme, uno per squadra: chi corre è frenato se almeno uno dei due non è dei suoi.
+	var col_fulmine: Array[int] = []
 	for chiave in _effetti:
 		if float((_effetti[chiave] as Dictionary).get("fulmine", 0.0)) > 0.0:
-			col_fulmine = int(chiave)
+			col_fulmine.append(int(chiave))
 	for corpo in concorrenti.call():
 		if not (corpo is Node3D) or not is_instance_valid(corpo) or not ("spinta" in corpo):
 			continue
 		var chiave := (corpo as Node3D).get_instance_id()
 		var spinta := SPINTA_TURBO if ha(corpo, "turbo") else 1.0
-		if col_fulmine >= 0 and col_fulmine != chiave:
-			spinta *= FRENO_FULMINE
+		for altro in col_fulmine:
+			if altro != chiave and not insieme.call(corpo, instance_from_id(altro)):
+				spinta *= FRENO_FULMINE
+				break
 		corpo.set("spinta", spinta)
 		if spinta != 1.0:
 			_spinte[chiave] = true

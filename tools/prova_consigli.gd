@@ -7,7 +7,8 @@ extends SceneTree
 ## - nella PALLA (27/12/2026): «tocca LANCIA» solo con la palla in mano, e non mentre quella lanciata vola; e di un bottone che
 ##   ha solo il disegno si mostra il disegno, non si dice dove sta: con la palla in mano il più in alto è LANCIA;
 ## - rallentati dal FULMINE di un altro: i secondi sotto l'orologio, e l'anello ai piedi;
-## - le notizie di una partita non restano all'inizio di quella dopo.
+## - le notizie di una partita non restano all'inizio di quella dopo;
+## - nella prima partita, finché si leggono i consigli d'apertura e non si spara, nessuno prende di mira chi gioca (tappa 26, la critica).
 ##
 ## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_consigli.gd
 
@@ -40,6 +41,7 @@ func _lavora() -> void:
 	await _la_palla()
 	await _rallentato()
 	await _le_notizie_vecchie()
+	await _il_primo_minuto()
 	_conta("le prove sono arrivate in fondo", true)
 	print("\nCONSIGLI: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
@@ -110,7 +112,9 @@ func _a_occasione() -> void:
 		await process_frame
 	_tu.call("incassa", 0, _arena.avversari()[0])
 	await _secondi(0.4)
-	_conta("al primo colpo preso: «Schiva i dardi»", _comandi.testo_del_consiglio() == "Schiva i dardi", _comandi.testo_del_consiglio())
+	_conta("appena colpiti nessun consiglio: si combatte", _comandi.testo_del_consiglio() == "" , _comandi.testo_del_consiglio())
+	await _secondi(2.2)
+	_conta("poi, dopo il primo colpo preso: «Schiva i dardi»", _comandi.testo_del_consiglio() == "Schiva i dardi", _comandi.testo_del_consiglio())
 	# Mentre c'è lui un altro aspetta, anche se è il suo momento.
 	var bersaglio := _arena.bersagli_bonus()[0]
 	bersaglio.riparti()
@@ -252,11 +256,39 @@ func _rallentato() -> void:
 
 func _le_notizie_vecchie() -> void:
 	_comandi.notizia("Quarzo ruba i punti")
-	_comandi.annuncia("TI HA COLPITO TORO", "", -1, 5.0)
+	_comandi.annuncia("TI HA COLPITO TORO", "", 5.0)
 	_arena.rigioca()
 	await process_frame
 	_conta("la partita nuova comincia senza le notizie di quella prima", _comandi.testo_della_notizia() == ""
 			and _comandi.testo_annunciato() == "", "«%s», «%s»" % [_comandi.testo_della_notizia(), _comandi.testo_annunciato()])
+
+
+## Uno a sette metri, in vista, e tutti gli altri lontani: in una partita qualunque sceglie chi gioca.
+func _il_primo_minuto() -> void:
+	Preferenze.ricomincia()
+	await _parti()
+	var bot := await _uno_che_corre()
+	_conta("(la premessa: chi gioca è il più vicino, e lo si vede)", _arena._si_vedono(bot, _tu) and _arena.avversari().all(func(b: Avversario) -> bool:
+			return b == bot or b.global_position.distance_to(bot.global_position) > 20.0))
+	_conta("la prima partita: chi legge «%s» non lo prende di mira nessuno" % _comandi.testo_del_consiglio(),
+			_comandi.testo_del_consiglio() != "" and _arena._chi_attaccare(bot) != _tu)
+	await _finche(func() -> bool: return Consigli.visto(Modalita.SCONTRO, "corri"), 14.0)
+	_conta("e nemmeno al secondo consiglio", _arena._chi_attaccare(bot) != _tu, _comandi.testo_del_consiglio())
+	_tu.sparato.emit(0)
+	await _secondi(0.1)
+	_conta("al suo primo dardo vale tutto come sempre", _arena._chi_attaccare(bot) == _tu)
+	Preferenze.segna_visto("non serve")
+	await _parti()
+	bot = await _uno_che_corre()
+	_conta("e nella seconda partita dal VIA, anche coi consigli ancora da leggere", _comandi.testo_del_consiglio() != "" and _arena._chi_attaccare(bot) == _tu,
+			_comandi.testo_del_consiglio())
+	Preferenze.ricomincia()
+	await _parti()
+	bot = await _uno_che_corre()
+	var prima := _arena._chi_attaccare(bot)
+	_arena.set("_orologio", 25.1)
+	await _secondi(0.1)
+	_conta("chi non fa niente ha venticinque secondi, non di più", prima != _tu and _arena._chi_attaccare(bot) == _tu)
 
 
 # ------------------------------------------------------------------ gli attrezzi

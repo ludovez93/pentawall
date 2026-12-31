@@ -60,6 +60,7 @@ func _lavora() -> void:
 		await _la_mira()
 		await _lo_stesso_bersaglio()
 		await _il_segno()
+		await _i_corpi_addosso()
 		await _fuori_e_dentro()
 		await _la_palla()
 	await _le_porte(mappa if mappa != "" else "castellone")
@@ -67,7 +68,7 @@ func _lavora() -> void:
 		await _le_scale()
 	for f in [Mappe.file, Preferenze.file]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
-	_conta("le prove sono arrivate in fondo", _in_fondo == (2 if mappa != "" else 9 if solo == "" else 1), str(_in_fondo))
+	_conta("le prove sono arrivate in fondo", _in_fondo == (2 if mappa != "" else 10 if solo == "" else 1), str(_in_fondo))
 	print("\nPRIMA PERSONA: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
 
@@ -141,11 +142,11 @@ func _uno(gradi: float, metri: float) -> Avversario:
 	return b
 
 
-## Tre tacche e nessuna protezione: il colpo che arriva si conta, e non è quello che manda fuori.
+## Vita piena e nessuna protezione: il colpo che arriva si conta, e non è quello che manda fuori.
 func _piene() -> void:
 	_tu.set("_immunita", 0.0)
 	for c: Dictionary in _arena.get("_concorrenti"):
-		c["tacche"] = Arena.COLPI_PER_USCIRE
+		c["vita"] = float(Arena.COLPI_PER_USCIRE)
 
 
 func _conta(cosa: String, esito: bool, dettaglio := "") -> void:
@@ -377,6 +378,60 @@ func _chi_c_e_davanti() -> String:
 
 
 # ------------------------------------------------------------------ il segno
+
+## **Un corpo addosso agli occhi non riempie mai lo schermo** (tappa 26, la critica: schegge blu in un compagno, nero dentro a Corvo). Uno si avvicina di dieci centimetri a
+## fotogramma, di fronte e di traverso, e si chiede alla sua pelle da quanti metri in poi si disegna: subito, nel fotogramma in cui ci arriva.
+func _i_corpi_addosso() -> void:
+	await _guarda("occhi")
+	var bot := _uno(0.0, 4.0)
+	await _giri(3)
+	_conta("a quattro metri è pieno, col suo contorno", _si_disegna_da(bot) == 0.0)
+	for gradi: float in [0.0, 50.0]:
+		var vicini := PackedStringArray()
+		var restano := PackedStringArray()
+		var guardati := 0
+		for k in 41:
+			var metri := 2.0 - 0.05 * k
+			_uno(gradi, metri)
+			await process_frame
+			await process_frame
+			var da := _si_disegna_da(bot)
+			guardati += 1
+			if metri > 1.04 and da != 0.0:
+				vicini.append("%.2f m: %.2f" % [metri, da])
+			# Oltre il suo mezzo un corpo arriva a quarantacinque centimetri: più in là restano i piedi, sotto lo schermo.
+			if metri <= 0.8 and da < metri + 0.45:
+				restano.append("%.2f m: %.2f" % [metri, da])
+		_conta("un corpo che arriva a %.0f gradi è intero fino a un passo" % gradi, vicini.is_empty() and guardati == 41, ", ".join(vicini.slice(0, 4)))
+		_conta("e a ottanta centimetri dagli occhi non ne resta niente", restano.is_empty(), ", ".join(restano.slice(0, 4)))
+	_uno(0.0, 2.6)
+	await _giri(20)
+	_conta("un avversario davanti alla canna resta pieno", _si_disegna_da(bot) == 0.0)
+	bot.con_te = true
+	await _giri(20)
+	_conta("un compagno lì è trasparente: si vede chi c'è dietro", absf(_si_disegna_da(bot) - 2.5) < 0.1, "%.2f" % _si_disegna_da(bot))
+	_uno(35.0, 2.6)
+	await _giri(20)
+	_conta("e di lato è pieno", _si_disegna_da(bot) == 0.0, "%.2f" % _si_disegna_da(bot))
+	bot.con_te = false
+	_uno(0.0, 0.5)
+	await _giri(2)
+	Preferenze.scrivi("visuale", "dietro")
+	await _giri(30)
+	_conta("tornati da dietro, chi era addosso è di nuovo intero", _si_disegna_da(bot) == 0.0, "%.2f" % _si_disegna_da(bot))
+	_via(bot)
+	_in_fondo += 1
+
+
+## Da quanti metri dagli occhi in poi si disegna un corpo; zero, è tutto lì con la sua pelle.
+func _si_disegna_da(b: Avversario) -> float:
+	if (b.corpo().get("_pieni") as Dictionary).is_empty():
+		return 0.0
+	var meno := INF
+	for m: ShaderMaterial in (b.corpo().get("_radi") as Dictionary).values():
+		meno = minf(meno, float(m.get_shader_parameter(&"sparisce")))
+	return meno
+
 
 func _il_segno() -> void:
 	await _guarda("occhi")

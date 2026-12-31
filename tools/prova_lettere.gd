@@ -16,7 +16,9 @@ const ContaLettere := preload("res://tools/conta_lettere.gd")
 const AL_MASSIMO := 4
 ## Quello che si scrive solo fuori dalla partita, coi pulsanti di prova.
 const DI_PROVA := ["SOLO LE SPONDE", "RIMBALZA TUTTO", "DARDO %d m/s", "ARENA", "GARA", "PARTITA"]
-const CASI := [[Modalita.SCONTRO, "paese"], [Modalita.SCONTRO, "palestra"], [Modalita.GARA, "palestra"], [Modalita.PALLA, "palestra"]]
+## Gli ultimi due sono la modalità e la mappa con cui si era aperta la Home prima di cambiare idea: le lettere comuni non devono restare indietro.
+const CASI := [[Modalita.SCONTRO, "paese"], [Modalita.SCONTRO, "palestra"], [Modalita.GARA, "palestra"], [Modalita.PALLA, "palestra"], [Modalita.SQUADRE, "castellone"],
+		[Modalita.SCONTRO, "palestra", Modalita.SQUADRE, "castellone"], [Modalita.SCONTRO, "palestra", Modalita.SCONTRO, "castellone"]]
 
 var _errori := 0
 var _prove := 0
@@ -48,8 +50,8 @@ func _lavora() -> void:
 	await process_frame
 	root.size = misura
 	for caso: Array in CASI:
-		if solo == "" or solo == String(Modalita.NOMI[caso[0]]).to_lower():
-			await _una_partita(caso[0], caso[1])
+		if solo == "" or solo == Modalita.CHIAVI[caso[0]]:
+			await _una_partita(caso[0], caso[1], caso[2] if caso.size() > 2 else -1, caso[3] if caso.size() > 3 else "")
 	if solo == "":
 		_le_frasi_del_codice()
 	for f in [Mappe.file, Preferenze.file]:
@@ -60,18 +62,24 @@ func _lavora() -> void:
 	quit(1 if _errori > 0 else 0)
 
 
-func _una_partita(modo: int, mappa: String) -> void:
-	var nome := "%s, %s" % [Modalita.NOMI[modo], mappa]
+func _una_partita(modo: int, mappa: String, venendo_da := -1, dalla_mappa := "") -> void:
+	var nome := "%s, %s%s" % [Modalita.NOMI[modo], mappa, "" if venendo_da < 0 else ", venendo da %s, %s" % [Modalita.NOMI[venendo_da], dalla_mappa]]
 	if is_instance_valid(current_scene):
 		current_scene.queue_free()
 		await _passano(4)
 	_si_ricomincia_da_zero()
+	if venendo_da >= 0:
+		Modalita.scegli(venendo_da)
+		Arena.mappa = dalla_mappa
+		LettereVisiera.prepara(root)
+		await _finche(func() -> bool: return not root.has_node("lettere"), 120.0)
 	Modalita.scegli(modo)
 	Mappe._scelta = mappa
 	Preferenze.ricomincia()
 	Preferenze.segna_visto("benvenuto")
 	change_scene_to_file("res://scenes/ingresso.tscn")
 	await _finche(func() -> bool: return current_scene is Ingresso and current_scene.get("_arena_pronta") != null and not root.has_node("lettere"), 120.0)
+	_conta_lettere.quali = OS.get_cmdline_user_args().has("elenco") and venendo_da == Modalita.SQUADRE
 	_conta_lettere.ricomincia()
 	current_scene.call("_comincia")
 	await _finche(_in_campo, 60.0)
@@ -90,8 +98,12 @@ func _una_partita(modo: int, mappa: String) -> void:
 	print("  %s: fra GIOCA e il VIA nate %d lettere" % [nome, _conta_lettere.quante()])
 	if OS.get_cmdline_user_args().has("elenco"):
 		_stampa()
+	_conta_lettere.quali = OS.get_cmdline_user_args().has("elenco") and venendo_da == Modalita.SQUADRE
 	_conta_lettere.ricomincia()
-	await _la_partita(modo)
+	if modo == Modalita.SQUADRE:
+		await _la_partita_a_squadre()
+	else:
+		await _la_partita(modo)
 	var in_partita := _conta_lettere.quante()
 	await _le_fini(modo)
 	_conta("%s: dopo il VIA non nasce quasi nessuna lettera" % nome, in_partita <= AL_MASSIMO, "%d" % in_partita)
@@ -136,6 +148,7 @@ func _la_partita(modo: int) -> void:
 		_comandi.consiglia("")
 	_arena.process_mode = Node.PROCESS_MODE_INHERIT
 	_comandi.process_mode = Node.PROCESS_MODE_INHERIT
+	await _gli_annunci_in_piccolo(modo)
 	# L'orologio, secondo per secondo, coi suoi avvisi.
 	_arena.set("_avvisi_dati", 0)
 	var durata := int(float(_arena.get("_durata")))
@@ -215,6 +228,146 @@ func _la_partita(modo: int) -> void:
 		await _le_bandiere(righe)
 	elif modo == Modalita.PALLA:
 		await _le_palle(tu, bot, righe)
+
+
+## Gli annunci di una modalità detti mentre si combatte: in piccolo, sotto all'orologio, ai nomi o alle sfere.
+func _gli_annunci_in_piccolo(modo: int) -> void:
+	var detti := LettereVisiera.cartelli(modo)
+	for testo: String in detti:
+		# PUNTI DOPPI è nell'elenco di tutte, ma in GARA e a squadre non c'è in campo.
+		if testo in Comandi.PAROLE and modo in [Modalita.GARA, Modalita.SQUADRE]:
+			continue
+		_comandi.call("si_combatte")
+		_comandi.annuncia(testo, detti[testo])
+		await _passano(2)
+	_conta("(detti in piccolo)", _comandi.get("_quadro").call("in_piccolo"))
+	_comandi.annuncia("")
+	_comandi.set("_mischia", 0.0)
+
+
+## A SQUADRE (tappa 26, pezzo 4): i due punteggi, i compagni e il mirino su di loro, le notizie, i sorpassi, chi ti prende.
+func _la_partita_a_squadre() -> void:
+	var tu := _arena.giocatore()
+	var bot := _arena.avversari()
+	var righe: Array = _arena.get("_concorrenti")
+	var squadre := _arena.squadre()
+	_arena.set("_prossima_riscelta", 1.0e9)
+	for b in bot:
+		b.punta_a(null)
+		b.process_mode = Node.PROCESS_MODE_DISABLED
+	_arena.process_mode = Node.PROCESS_MODE_DISABLED
+	_comandi.process_mode = Node.PROCESS_MODE_ALWAYS
+	for quale in Consigli.di(Modalita.SQUADRE):
+		var detto := Consigli.testo(Modalita.SQUADRE, quale)
+		_comandi.consiglia(detto[0], detto[1], detto[2])
+		await _passano(2)
+		_comandi.consiglia("")
+	for b in bot:
+		if b.con_te:
+			_comandi.mirino_su(Esito.nome(b.personaggio))
+			await _passano(2)
+	_comandi.mirino_su("")
+	_arena.process_mode = Node.PROCESS_MODE_INHERIT
+	_comandi.process_mode = Node.PROCESS_MODE_INHERIT
+	await _gli_annunci_in_piccolo(Modalita.SQUADRE)
+	_arena.set("_avvisi_dati", 0)
+	for s in range(299, 5, -3):
+		_arena.set("_tempo", float(s) - 0.5)
+		await _passano(2 if s % 30 < 3 else 1)
+	_arena.set("_tempo", 200.0)
+	# I compagni attorno, da vicino e da lontano, dietro ai muri e no, mentre la visuale gira.
+	var i := 0
+	for b in bot:
+		b.global_position = tu.global_position + Vector3(sin(i * 1.3), 0, cos(i * 1.3)) * (4.0 + 5.0 * i)
+		i += 1
+	for k in 48:
+		tu.rotation.y = TAU * k / 16.0
+		await _passano(2)
+	# E il posto dove si combatte, vicino e lontano, coi metri che cambiano.
+	for k in 60:
+		tu.rotation.y = TAU * k / 20.0
+		_arena.set("_senza_arancio", 10.0)
+		squadre._mischie = [[tu.global_position + Vector3(sin(k * 0.7), 0, cos(k * 0.7)) * (11.0 + 2.3 * k), squadre._orologio + 60.0]] as Array[Array]
+		squadre._punto_da = -100.0
+		await _passano(2)
+	squadre._mischie.clear()
+	# I punteggi, e chi passa in testa.
+	for giro in 90:
+		squadre.punti.assign([_caso.randi_range(0, 39), _caso.randi_range(0, 39)])
+		righe[0]["eliminazioni"] = _caso.randi_range(0, 24)
+		await _passano(2)
+	for quale in 2:
+		for quanti: Array in [[20, 19], [Modalita.TRAGUARDO - 6, 3]]:
+			squadre.punti.assign([quanti[1], quanti[1]])
+			squadre.punti[quale] = quanti[0]
+			squadre._in_testa = 1 - quale
+			squadre._detto_in_testa = -100.0
+			squadre._detto_quasi = [false, false]
+			var autore: int = 2 if quale == 0 else 1
+			_comandi.annuncia("")
+			squadre.colpo(autore, 1 if quale == 0 else 2, true)
+			await _passano(4)
+	# Chi elimina chi: ognuno con ognuno, quando sta per finire e quando c'entra chi gioca.
+	for a in righe.size():
+		for v in righe.size():
+			if int(righe[a]["squadra"]) != int(righe[v]["squadra"]) and v != 0:
+				for in_due: bool in [false, true]:
+					squadre.punti.assign([Modalita.TRAGUARDO - 3, 5] if not in_due else [5, 5])
+					squadre._colpiti_da_te = {v: squadre._orologio} if in_due else {}
+					squadre.colpo(a, v, true)
+					await _passano(1)
+	squadre.punti.assign([3, 3])
+	for b in bot:
+		if not b.con_te:
+			for colpo in 5:
+				tu.set("_immunita", 0.0)
+				_arena.call("_su_colpo_valido", b, 10, 0, tu)
+			await _si_rientra()
+			for colpo in 5:
+				b.set("_immunita", 0.0)
+				tu.call("_su_colpo", b, b.global_position, Vector3.UP, 0)
+				await _passano(2)
+			squadre.punti.assign([3, 3])
+	for tipo: String in Potenziamenti.TIPI:
+		if tipo in Squadre.FUORI_DI_QUI:
+			continue
+		_dai(tipo, tu)
+		for resto in range(int(Potenziamenti.TIPI[tipo]["durata"]), 0, -1):
+			_restano(tu, tipo, resto)
+			await _passano(2)
+		_arena.get("_potenziamenti").call("riparti")
+	for b in bot:
+		_arena.set("_cartello_del_colpo", 0.0)
+		_dai("fulmine", b)
+		await _passano(3)
+	_arena.get("_potenziamenti").call("riparti")
+
+
+## La fine a squadre: chi vince, a tempo e al traguardo, coi conti più vari.
+func _le_fini_a_squadre() -> void:
+	for giro in 6:
+		_arena.rigioca()
+		await _dopo_il_via()
+		var squadre := _arena.squadre()
+		if giro < 3:
+			squadre.punti.assign([[21, 18], [18, 21], [20, 20]][giro])
+			_arena.set("_tempo", 0.01)
+		else:
+			var quale := giro % 2
+			squadre.punti.assign([12, 12])
+			squadre.punti[quale] = Modalita.TRAGUARDO
+			_arena.call("_finisci_la_partita", true, "%d ELIMINATI" % Modalita.TRAGUARDO)
+		await _la_fine_e_la_classifica()
+	var fine: VisieraFine = _comandi.get("_fine")
+	for giro in 120:
+		if giro % 40 == 0:
+			Preferenze.ricomincia()
+		_conti_a_caso(Modalita.SQUADRE, giro)
+		if giro % 40 == 0:
+			_arena.get("_concorrenti")[0]["eliminazioni"] = 1
+		_arena.squadre().punti.assign([_caso.randi_range(0, 40), _caso.randi_range(0, 40)])
+		fine.racconta(_arena.call("_racconta_le_squadre", giro % 2 == 0))
+		await _passano(2)
 
 
 func _le_bandiere(righe: Array) -> void:
@@ -304,6 +457,9 @@ func _la_freccia_gira() -> void:
 
 ## La fine, tante volte: prima quelle vere, dal tempo che scade alla classifica; poi la classifica coi conti più vari.
 func _le_fini(modo: int) -> void:
+	if modo == Modalita.SQUADRE:
+		await _le_fini_a_squadre()
+		return
 	for giro in 8:
 		_arena.rigioca()
 		await _dopo_il_via()
@@ -348,14 +504,17 @@ func _si_rientra() -> void:
 func _conti_a_caso(modo: int, giro: int) -> void:
 	var righe: Array = _arena.get("_concorrenti")
 	var arrivati := 0 if giro % 4 == 1 else _caso.randi_range(0, 6)
-	var ordine := range(6)
-	for i in 6:
-		var j := _caso.randi_range(i, 5)
+	var quanti := 6 if modo != Modalita.SQUADRE else righe.size()
+	var ordine := range(quanti)
+	for i in quanti:
+		var j := _caso.randi_range(i, quanti - 1)
 		var t: int = ordine[i]
 		ordine[i] = ordine[j]
 		ordine[j] = t
-	for i in 6:
+	for i in quanti:
 		var r: Dictionary = righe[ordine[i]]
+		if modo == Modalita.SQUADRE:
+			r["uscite"] = _caso.randi_range(0, 24)
 		# Ogni tanto a pari punti, e ogni tanto tutti a zero.
 		r["punti"] = 0 if giro % 16 == 5 else 25 * _caso.randi_range(0, 4 if giro % 5 == 2 else 60)
 		if giro % 7 == 3 and i < 3:
@@ -391,10 +550,11 @@ func _restano(a_chi: Node3D, tipo: String, secondi: int) -> void:
 
 func _le_frasi_del_codice() -> void:
 	var cartelli := []
-	var chiama := RegEx.create_from_string("_comandi\\.(annuncia|notizia|parola)\\(|_dillo\\(|_finisci_la_partita\\(")
-	var testo := FileAccess.get_file_as_string("res://scripts/arena.gd")
-	for trovato in chiama.search_all(testo):
-		cartelli.append_array(_fra_virgolette(_fino_alla_chiusa(testo, trovato.get_end())))
+	var chiama := RegEx.create_from_string("comandi\\.(annuncia|notizia|parola)\\(|_dillo\\(|_finisci_la_partita\\(")
+	for file in ["res://scripts/arena.gd", "res://scripts/squadre.gd"]:
+		var testo := FileAccess.get_file_as_string(file)
+		for trovato in chiama.search_all(testo):
+			cartelli.append_array(_fra_virgolette(_fino_alla_chiusa(testo, trovato.get_end())))
 	for voce: Dictionary in Arena.AVVISI_TEMPO:
 		cartelli.append(voce["cosa"])
 	cartelli.append_array(Arena.ANNUNCI_ALTRUI.values())

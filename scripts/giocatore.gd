@@ -112,12 +112,27 @@ const LENTEZZA_PRIMA := 1.0
 const TEMPO_CAMBIO := 0.16
 
 const SCATTO_CAMPO := 2.5       ## gradi di campo in meno al colpo a segno
-const CADENZA := 0.42           ## fuoco manuale: un tocco, un colpo (DECISIONI.md 6)
+const CADENZA := 0.42           ## «un colpo alla volta»: quanto passa fra un dardo e l'altro
+## **Lo sparo a raffica** (tappa 26, 29/12/2026: «ci vuole un sistema di puntamento come cod, che spari senza mirare e se tieni premuto con le armi
+## automatiche si mira e spara allo stesso tempo»). Il dito scende: un dardo subito, dall'anca, un po' largo. Se resta giù `ATTESA_MIRA`
+## secondi si entra in mira — campo stretto, camera sulla spalla o lanciadardi all'occhio, passo più lento — e i dardi vanno dritti nel mirino
+## finché si tiene. Si alza, e si è di nuovo larghi.
+const CADENZA_RAFFICA := 0.2    ## secondi: cinque dardi al secondo
+const ATTESA_MIRA := 0.2
+const ENTRA_IN_MIRA := 0.15
+const ESCE_DALLA_MIRA := 0.10
+const APERTURA_ANCA := 2.5      ## gradi: a dieci metri sta tutto in un corpo, a venticinque ne esce metà
+const INGRANDISCE := 1.4        ## quante volte più grande si vede, in mira, quello che si ha davanti
+const BRACCIO_MIRA := 2.5       ## metri: la camera da dietro, in mira
+const PASSO_IN_MIRA := 0.8
+const RINCULO_VISTA := 0.6      ## gradi di campo a ogni dardo della raffica: il centro dello schermo resta dov'è
+const DURATA_RINCULO := 0.12
+const LINEA_A_RAFFICA := 0.35   ## quanto si accende la linea di mira, a raffica
 const PENDENZA_MASSIMA := 1.4   ## radianti di inclinazione della testa (~80°)
 
 ## Quando si viene colpiti: 25 punti a chi ha sparato, 50 se di sponda, come per i
 ## bersagli e per gli avversari — il conto del gioco è uno solo (`Balistica`).
-const IMMUNITA := 0.8           ## secondi di pace dopo un colpo incassato
+const IMMUNITA := 0.8           ## secondi di pace dopo un colpo incassato; nello SCONTRO non c'è (`pace`)
 const CONTRACCOLPO := 3.4       ## m/s di spinta all'indietro
 
 ## **I segnali di velocità e del colpo** (tappa 7, blocco B). La corsa a 7,62 m/s
@@ -186,12 +201,27 @@ var _giro_scelte := -1
 ## gira degli stessi gradi, qualunque sia il campo con cui si guarda.
 var _campo_della_mira := CAMPO_TERZA
 var _ricarica := 0.0
+## La raffica: se è scelta; da quanto si tiene il fuoco (−1: non si tiene); un tocco che aspetta la ricarica, e per quanto; se si è in mira, e
+## a che punto è il passaggio, 0-1; il rinculo della vista che si sta spegnendo; il mouse del PC, e un suo clic non ancora letto.
+var _a_raffica := true
+var _tiene_da := -1.0
+var _in_canna := 0.0
+var _in_mira := false
+var _stretta := 0.0
+var _rinculo := 0.0
+var _topo_giu := false
+var _topo_ha_cliccato := false
 var _schivata := 0.0            ## secondi che mancano alla fine del balzo
 var _ricarica_schivata := 0.0
 var _verso_schivata := Vector3.ZERO
 var _anello_a_terra: MeshInstance3D
 var _su_dell_anello := Vector3.UP
 var _immunita := 0.0
+## Quanta pace si ha dopo un colpo, e quanto vale un colpo dritto. Li cambia l'arena: nello SCONTRO ogni dardo conta, e vale meno (`Arena._mostra_la_vita`).
+var pace := IMMUNITA
+var vale := Balistica.PUNTI_DIRETTO
+## I punti in più del colpo appena dato, se ha fatto uscire qualcuno: li mette l'arena, e si leggono nel numero che sale.
+var premio := 0
 var _sensibilita_mouse := 0.0022
 var _corsa := 0.0               ## 0 fermo, 1 a piena velocità, lisciato
 var _prossimo_passo := 0.0
@@ -277,7 +307,13 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if not _col_mouse_preso():
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 		elif evento.button_index == MOUSE_BUTTON_LEFT:
-			spara()
+			if _a_raffica:
+				_topo_giu = true
+				_topo_ha_cliccato = true
+			else:
+				spara()
+	elif evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT:
+		_topo_giu = false
 
 
 ## Il primo clic prende il mouse, da lì in poi il mouse mira e spara. Senza schermo non si prende mai: il collaudo lo dice lui.
@@ -292,11 +328,12 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_segui_la_scelta()
-	_ricarica = maxf(_ricarica - delta, 0.0)
+	# Sotto zero di un fotogramma al massimo: il resto va al dardo dopo, e la raffica tiene i cinque al secondo.
+	_ricarica = maxf(_ricarica - delta, -delta if _in_mira else 0.0)
 	_immunita = maxf(_immunita - delta, 0.0)
-	# L'anello della ricarica attorno al tasto rosso (tappa 14).
+	# L'anello della ricarica attorno al tasto rosso (tappa 14). A raffica no: si richiuderebbe cinque volte al secondo.
 	if comandi != null and comandi.has_method("ricarica"):
-		comandi.call("ricarica", _ricarica / CADENZA)
+		comandi.call("ricarica", 0.0 if _a_raffica else _ricarica / CADENZA)
 	_ricarica_schivata = maxf(_ricarica_schivata - delta, 0.0)
 	if comandi != null and comandi.has_method("ricarica_schivata"):
 		comandi.call("ricarica_schivata", _ricarica_schivata / RICARICA_SCHIVATA)
@@ -351,6 +388,9 @@ func _segui_la_scelta() -> void:
 	if _giro_scelte == Preferenze.giro:
 		return
 	_giro_scelte = Preferenze.giro
+	if Preferenze.a_raffica() != _a_raffica:
+		_a_raffica = not _a_raffica
+		_smetti_di_sparare()
 	if Preferenze.in_prima_persona() != _scelta_prima:
 		_scelta_prima = not _scelta_prima
 		_in_prima = _scelta_prima
@@ -362,6 +402,7 @@ func visuale_subito() -> void:
 	if not is_processing():          # è fuori, o alla festa: la ritrova quando torna
 		return
 	_mescola = 1.0 if _in_prima else 0.0
+	_smetti_di_sparare()
 	_braccia.ricomincia(false)
 	_rimetti_la_camera()
 
@@ -393,28 +434,93 @@ func in_prima_persona() -> bool:
 func previsione() -> Array:
 	var tiro := _soluzione_di_tiro()
 	return Balistica.traiettoria(get_world_3d().direct_space_state, tiro[0], tiro[1],
-			Balistica.PORTATA_MIRA, Balistica.MURI_MASSIMI, [get_rid()])
+			Balistica.PORTATA_MIRA, Balistica.MURI_MASSIMI, _non_prende())
 
 
-## Il colpo. Due righe, ed è tutto il sistema di mira del gioco:
-## dove guardo (camera) → da dove parte (canna) → in che verso va.
+## **I compagni** (tappa 26, A SQUADRE): i corpi, per la fisica, che i dardi di chi gioca attraversano. Li mette l'arena; vuoto, si gioca tutti contro tutti.
+var amici: Array[RID] = []
+
+
+func _non_prende() -> Array[RID]:
+	if amici.is_empty():
+		return [get_rid()]
+	return amici
+
+
+## Il fuoco, a ogni passo della fisica, dopo la mira: il dardo va dove si sta mirando adesso.
+func _leggi_il_fuoco(delta: float) -> void:
+	var tocco: bool = comandi != null and comandi.has_method("fuoco_richiesto") and comandi.call("fuoco_richiesto")
+	if not _a_raffica:
+		if tocco:
+			spara()
+		return
+	tocco = tocco or _topo_ha_cliccato
+	_topo_ha_cliccato = false
+	if alla_partenza:
+		# Il dito già giù al VIA comincia da lì, come se fosse sceso in quel momento.
+		_tiene_da = -1.0
+		_in_canna = 0.0
+		return
+	if _topo_giu or (comandi != null and comandi.has_method("fuoco_tenuto") and comandi.call("fuoco_tenuto")):
+		tocco = tocco or _tiene_da < 0.0
+		_tiene_da = maxf(_tiene_da, 0.0) + delta
+	else:
+		_tiene_da = -1.0
+	# Chi tocca prima che sia pronto non perde il colpo: parte appena può, mai più in fretta della raffica.
+	_in_canna = CADENZA_RAFFICA if tocco else maxf(_in_canna - delta, 0.0)
+	_in_mira = _tiene_da > ATTESA_MIRA
+	if _ricarica <= 0.0 and (_in_canna > 0.0 or _in_mira):
+		_in_canna = 0.0
+		_tira(CADENZA_RAFFICA + minf(_ricarica, 0.0), 0.0 if _in_mira else APERTURA_ANCA)
+		_rinculo = 1.0
+
+
+## In mira o no, e quanto: 0 larghi, 1 in mira. Il collaudo e chi disegna.
+func in_mira() -> float:
+	return smoothstep(0.0, 1.0, _stretta)
+
+
+## Chi esce di campo, si ferma o è alla festa non spara e non mira più: per ricominciare il dito si riappoggia.
+func _smetti_di_sparare() -> void:
+	_tiene_da = -1.0
+	_in_canna = 0.0
+	_in_mira = false
+	_stretta = 0.0
+	_rinculo = 0.0
+	_topo_giu = false
+	_topo_ha_cliccato = false
+	_ricarica = maxf(_ricarica, 0.0)
+
+
+## Un colpo, dritto dove si guarda, se è pronto.
 func spara() -> bool:
 	if _ricarica > 0.0 or alla_partenza:
 		return false
-	_ricarica = CADENZA
+	_tira(CADENZA, 0.0)
+	return true
+
+
+## Il colpo. Due righe, ed è tutto il sistema di mira del gioco:
+## dove guardo (camera) → da dove parte (canna) → in che verso va. `apertura`: di quanti gradi può scartare, dall'anca.
+func _tira(attesa: float, apertura: float) -> void:
+	_ricarica = attesa
 	var tiro := _soluzione_di_tiro()
 	var partenza: Vector3 = tiro[0]
 	var verso: Vector3 = tiro[1]
-	var dardo := Proiettile.lancia(get_parent(), partenza, verso, [get_rid()], self,
+	if apertura > 0.0:
+		var di_lato := verso.cross(Vector3.UP if absf(verso.y) < 0.99 else Vector3.RIGHT).normalized()
+		verso = verso.rotated(di_lato, deg_to_rad(apertura) * sqrt(randf())).rotated(verso, randf() * TAU)
+	var dardo := Proiettile.lancia(get_parent(), partenza, verso, _non_prende(), self,
 			Proiettile.VANTAGGIO_DI_CHI_GIOCA)
 	dardo.colpito.connect(_su_colpo)
-	Suoni.sparo(partenza, true)
+	dardo.di_raffica = _a_raffica
+	Suoni.sparo(partenza, true, _a_raffica)
 	if _corpo != null:
-		_corpo.spara(not dagli_occhi())
+		_corpo.spara(not dagli_occhi(), SBUFFO_A_RAFFICA if _a_raffica else 0.0)
 		if _si_vede_una_bocca():
 			dardo.si_vede_da(_bocca_che_si_vede())
 	if dagli_occhi():
-		Scintille.sparo(_bocca_che_si_vede(), verso, SBUFFO_DAGLI_OCCHI)
+		Scintille.sparo(_bocca_che_si_vede(), verso, lerpf(SBUFFO_DAGLI_OCCHI, SBUFFO_IN_MIRA, in_mira()))
 		_braccia.spara()
 	# Chi spara si fa sentire: gli avversari che stanno cercando hanno una
 	# notizia (tappa 7, blocco C). Si passa dal gruppo e non dalla classe, così
@@ -422,8 +528,9 @@ func spara() -> bool:
 	# due classi che si nominano a vicenda sono un ciclo.
 	for chi in get_tree().get_nodes_in_group(&"avversari"):
 		chi.call("senti_sparo", partenza, self)
+	if comandi != null and comandi.has_method("si_combatte"):
+		comandi.call("si_combatte")
 	sparato.emit(0)
-	return true
 
 
 func salta() -> void:
@@ -480,6 +587,7 @@ func _spazio_verso(verso: Vector3) -> float:
 func ferma() -> void:
 	velocity = Vector3.ZERO
 	_schivata = 0.0
+	_smetti_di_sparare()
 
 
 ## Il corpo si piega dove salta, e si raddrizza prima di toccare terra.
@@ -561,11 +669,11 @@ func in_festa(accesa: bool) -> void:
 func incassa(muri: int, da: Object = null) -> bool:
 	if _immunita > 0.0:
 		return false
-	_immunita = IMMUNITA
+	_immunita = pace
 	_protetto_per = 0.0
 	if _corpo != null:
 		_corpo.colpito(da)
-	var valgono := Balistica.punti_del_colpo(muri)
+	var valgono := Balistica.punti_del_colpo(muri, vale)
 	incassato.emit(valgono, muri)
 	preso_da.emit(da, valgono, muri)
 	# Il colpo incassato si **sente** (sordo) e si **vede dal lato da cui arriva**:
@@ -652,6 +760,7 @@ func _mostra_la_protezione() -> void:
 func _su_colpo(corpo: Object, punto: Vector3, _normale: Vector3, muri: int) -> void:
 	if corpo == null or corpo == self or not corpo.has_method("incassa"):
 		return
+	premio = 0
 	var valido: bool = corpo.call("incassa", muri, self)
 	if not valido:
 		return
@@ -671,8 +780,10 @@ func _su_colpo(corpo: Object, punto: Vector3, _normale: Vector3, muri: int) -> v
 			comandi.call("punti_dal_mondo", punto,
 					(corpo as BersaglioBonus).valore * moltiplicatore_punti, muri, true)
 		else:
+			var dritto: Variant = corpo.get("vale")
 			comandi.call("punti_dal_mondo", punto,
-					Balistica.punti_del_colpo(muri) * moltiplicatore_punti, muri)
+					(Balistica.punti_del_colpo(muri, int(dritto) if dritto != null else Balistica.PUNTI_DIRETTO) + premio) * moltiplicatore_punti,
+					muri, false, corpo if premio > 0 or float(corpo.get("pace") if dritto != null else 1.0) <= 0.0 else null, premio > 0)
 
 
 func _leggi_comandi(delta: float) -> void:
@@ -682,8 +793,8 @@ func _leggi_comandi(delta: float) -> void:
 			var scala := _campo_della_mira / CAMPO_TERZA
 			var giro := _accompagna(Vector2(-mira.x * scala, -mira.y * scala))
 			gira(giro.x, giro.y)
-		if comandi.call("fuoco_richiesto"):
-			spara()
+	_leggi_il_fuoco(delta)
+	if comandi != null and comandi.has_method("mira_consumata"):
 		if comandi.call("salto_richiesto"):
 			salta()
 		if comandi.has_method("schivata_richiesta") and comandi.call("schivata_richiesta"):
@@ -725,7 +836,7 @@ func _muovi(delta: float) -> void:
 	if verso.length_squared() > 1.0:
 		verso = verso.normalized()
 
-	var massima := VELOCITA * (LENTEZZA_PRIMA if _in_prima else 1.0) * spinta
+	var massima := VELOCITA * (LENTEZZA_PRIMA if _in_prima else 1.0) * lerpf(1.0, PASSO_IN_MIRA, in_mira()) * spinta
 	var voluta := verso * massima
 	var presa := 1.0 if is_on_floor() else CONTROLLO_ARIA
 	var piano := Vector3(velocity.x, 0.0, velocity.z)
@@ -790,6 +901,15 @@ func _aggiorna_camera(delta: float) -> void:
 	if not is_equal_approx(_mescola, bersaglio):
 		_mescola = move_toward(_mescola, bersaglio, delta / TEMPO_CAMBIO)
 	var quota := smoothstep(0.0, 1.0, _mescola)
+	_stretta = move_toward(_stretta, 1.0 if _in_mira else 0.0, delta / (ENTRA_IN_MIRA if _in_mira else ESCE_DALLA_MIRA))
+	var stretta := in_mira()
+	# In mira la camera viene avanti lungo il suo braccio: la linea di vista resta la stessa, quindi il mirino non si sposta di un punto, e un
+	# posto più vicino sulla stessa strada non può stare in un muro. Chi ha già il braccio corto resta dov'è.
+	var avanti := 0.0
+	if stretta > 0.0:
+		var braccio := _braccio.get_hit_length()
+		avanti = (braccio - minf(braccio, BRACCIO_MIRA)) * stretta
+		_camera.position.z = braccio - avanti
 	# I muri a ridosso della camera si diradano solo in terza persona (`Arena.sfuma`), solo
 	# quando si guarda da questa camera (non da quella di un attrezzo), e mai fin dove arriva
 	# il pavimento che si vede: 35 cm prima, perché sul pavimento c'è roba (il tappeto di
@@ -804,7 +924,7 @@ func _aggiorna_camera(delta: float) -> void:
 		Arena.avvicina(_camera.global_position)
 	_metti_la_spalla()
 	# Quello che la camera ha scavalcato — un davanzale, il telaio di una sponda — non si disegna: comincia dal filo del muro.
-	_camera.near = _comincia_da if quota == 0.0 else PIANO_VICINO
+	_camera.near = maxf(_comincia_da - avanti, PIANO_VICINO) if quota == 0.0 else PIANO_VICINO
 	if quota == 0.0 and Arena.salta_fino_a > 0.0 and _camera.current:
 		_camera.near = _salta_quello_addosso(delta)
 	# Il campo si allarga di qualche grado in corsa e torna fermo da fermi: è il
@@ -826,6 +946,17 @@ func _aggiorna_camera(delta: float) -> void:
 	else:
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
+	if stretta > 0.0:
+		# Il pollice gira meno solo per quanto si stringe il campo: lo stesso trascinamento porta il mirino alla stessa distanza sullo schermo.
+		var largo := tan(deg_to_rad(_camera.fov) * 0.5)
+		var in_fondo := tan(deg_to_rad(lerpf(CAMPO_TERZA, CAMPO_PRIMA, quota)) * 0.5) / INGRANDISCE
+		var adesso := lerpf(largo, minf(in_fondo, largo), stretta)
+		_camera.fov = rad_to_deg(2.0 * atan(adesso))
+		_campo_della_mira *= adesso / largo
+	# Il rinculo della raffica: la vista si allarga di un filo e torna. Il centro non si muove, e il mirino nemmeno.
+	if _rinculo > 0.0:
+		_rinculo = maxf(_rinculo - delta / DURATA_RINCULO, 0.0)
+		_camera.fov += RINCULO_VISTA * _rinculo * _rinculo
 	# L'atterraggio: giù di colpo, su in un quinto di secondo.
 	if _atterraggio > 0.0:
 		_atterraggio = maxf(_atterraggio - delta / 0.22, 0.0)
@@ -853,7 +984,10 @@ func _aggiorna_camera(delta: float) -> void:
 	# Dove c'è un sole che lo fotografa (`AltoLivello`) il corpo resta in scena, e a terra c'è la sua ombra; altrove non si calcola nemmeno.
 	_corpo_visibile.visible = AltoLivello.acceso() >= 0 if da_dentro else _rado < 1.0
 	_corpo.dirada(_rado)
-	_dirada_chi_copre(delta, not da_dentro and _camera.current)
+	if da_dentro and _camera.current:
+		_consuma_chi_e_addosso(delta)
+	else:
+		_dirada_chi_copre(delta, not da_dentro and _camera.current)
 	_canna.position = Vector3(0.38, -0.24, -0.85).lerp(Vector3(0.30, -0.26, -1.05), quota)
 	if da_dentro != _braccia.visible:
 		_braccia.visible = da_dentro
@@ -863,7 +997,7 @@ func _aggiorna_camera(delta: float) -> void:
 	if da_dentro:
 		var carica := float(comandi.call("carica_del_fuoco")) if comandi != null and comandi.has_method("carica_del_fuoco") else 0.0
 		_braccia.aggiorna(delta, global_transform.basis.inverse() * velocity, is_on_floor(), _corsa, rotation.y, _pendenza, _camera.fov,
-				Vector2(_camera.h_offset, _camera.v_offset), carica > 0.0)
+				Vector2(_camera.h_offset, _camera.v_offset), carica > 0.0, stretta)
 
 
 ## Si guarda dagli occhi: le braccia si vedono, il corpo no.
@@ -873,6 +1007,9 @@ func dagli_occhi() -> bool:
 
 ## Quanto è grande lo sbuffo dello sparo visto dagli occhi: è a novanta centimetri, non a quattro metri.
 const SBUFFO_DAGLI_OCCHI := 0.32
+## In mira la bocca sta sotto al mirino, e ne escono cinque al secondo. Da dietro, a raffica, uno più piccolo: due di fila facevano una nuvola.
+const SBUFFO_IN_MIRA := 0.16
+const SBUFFO_A_RAFFICA := 0.6
 
 func _si_vede_una_bocca() -> bool:
 	return dagli_occhi() or (_corpo != null and _corpo.is_visible_in_tree())
@@ -917,6 +1054,39 @@ func _dirada_chi_copre(delta: float, attivo: bool) -> void:
 		var largo := 0.3 if chi.call("diradato") else 0.0
 		chi.call("dirada", attivo and suo.length() < COPRE_FINO_A + largo
 				and suo.dot(avanti) < mio - 0.6 + largo, delta)
+
+
+## **Dagli occhi, un corpo addosso** (tappa 26, la critica: la camera entrava in un compagno e si vedevano le schegge del suo contorno, in Corvo e lo schermo era nero).
+## Fino a `ADDOSSO` metri, in piano, è intero: un avversario a un passo è un bersaglio. Da lì si consuma da vicino a lontano, e già a ottanta centimetri non ne resta
+## niente davanti agli occhi: prima di riempire lo schermo. Conta solo dov'è, non il tempo: chi arriva correndo fa un quarto di metro a fotogramma. È lo stesso
+## puntinato di chi sta fra la camera e chi gioca, già compilato.
+const ADDOSSO := 1.0
+const DENTRO := 0.6
+const CONSUMA := Vector2(0.15, 2.4)  ## metri dalla camera entro cui i suoi punti non si disegnano: ad `ADDOSSO`, e a `DENTRO`
+## **Un compagno davanti alla canna si fa trasparente**: chi sta nel mirino entro tanti metri, e si vede chi c'è dietro. `A_META`: di quanto davanti al suo mezzo comincia
+## a vedersi. Di schiena e casco resta un puntino su quattro; le gambe, che dagli occhi sono più lontane, si vedono, e si capisce che c'è.
+const COPRE_LA_CANNA := 3.4
+const LARGO_COMPAGNO := 0.75
+const A_META := 0.1
+
+func _consuma_chi_e_addosso(delta: float) -> void:
+	var occhio := _camera.global_position
+	var avanti := -_camera.global_transform.basis.z
+	for chi: Node3D in get_tree().get_nodes_in_group(&"avversari"):
+		var suo := chi.global_position - occhio
+		if absf(suo.y + ALTEZZA_CORPO * 0.5) > ALTEZZA_CORPO * 0.5 + 0.9:
+			chi.call("consuma", 0.0, false, delta)
+			continue
+		var lontano := Vector2(suo.x, suo.z).length()
+		var metri := 0.0
+		if lontano < ADDOSSO:
+			metri = lerpf(CONSUMA.y, CONSUMA.x, clampf((lontano - DENTRO) / (ADDOSSO - DENTRO), 0.0, 1.0))
+		var copre := false
+		if chi.get("con_te") and lontano < COPRE_LA_CANNA:
+			var petto := suo + Vector3(0, ALTEZZA_DEL_PETTO + 0.3, 0)
+			var lungo := petto.dot(avanti)
+			copre = lungo > 0.0 and (petto - avanti * lungo).length() < LARGO_COMPAGNO
+		chi.call("consuma", metri, copre, delta, lontano - A_META)
 
 
 ## **Il pavimento non si dirada** (tappa 13, blocco A). Di solito il pavimento più vicino
@@ -1314,7 +1484,7 @@ func _spalla_libera(testa: Transform3D, spalla: Vector2) -> Vector3:
 ## farebbe un'altra.
 func _soluzione_di_tiro() -> Array:
 	var spazio := get_world_3d().direct_space_state
-	var mirato := Balistica.punto_mirato(spazio, _camera, Balistica.PORTATA_MIRA, [get_rid()])
+	var mirato := Balistica.punto_mirato(spazio, _camera, Balistica.PORTATA_MIRA, _non_prende())
 	var partenza := _bocca(spazio)
 	# **La mira converge alla distanza del segno**, non sul muro dietro: la canna sta di
 	# fianco alla camera, e mirando a un muro lontano il dardo passava fino a mezzo metro
@@ -1424,11 +1594,13 @@ func _bocca(spazio: PhysicsDirectSpaceState3D) -> Vector3:
 ## La linea di mira si ricalcola ogni fotogramma con la stessa funzione che
 ## userà il dardo: se le due divergessero, il gioco mentirebbe.
 func _aggiorna_linea() -> void:
+	_linea.mostra(in_mira() if _a_raffica else 1.0)
 	var tiro := _soluzione_di_tiro()
 	var tratti := Balistica.traiettoria(get_world_3d().direct_space_state, tiro[0], tiro[1],
-			Balistica.PORTATA_MIRA, Balistica.MURI_MASSIMI, [get_rid()])
+			Balistica.PORTATA_MIRA, Balistica.MURI_MASSIMI, _non_prende())
 	if comandi != null and comandi.has_method("carica_del_fuoco"):
-		_linea.accendi(comandi.call("carica_del_fuoco"))
+		# A raffica resta sottile: i dardi le corrono dentro, e piena coprirebbe chi si mira.
+		_linea.accendi(float(comandi.call("carica_del_fuoco")) * (LINEA_A_RAFFICA if _a_raffica else 1.0))
 	_linea.aggiorna(tratti, _bocca_che_si_vede() if _si_vede_una_bocca() else Vector3.INF, _camera.global_position if dagli_occhi() else Vector3.INF)
 
 

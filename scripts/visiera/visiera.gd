@@ -21,6 +21,8 @@ const CONTORNO := Color("8f8d8b")
 const RIGA_SPENTA := Color("6b6864")
 const SULL_ORO := Color("14110a")
 const GOMMA := Color("08080a")
+## Il fondo di quello che dice come va in partita, e non è di nessuna squadra: la vita, il segno di dove si combatte.
+const NAVY := Color("0f1b3d")
 ## **L'unico colore acceso**: vuol dire «scelto» o «tocca qui».
 const ORO := Color("ffbe1f")
 
