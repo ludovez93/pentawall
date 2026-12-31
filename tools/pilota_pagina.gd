@@ -25,6 +25,8 @@ var _cambiando := false
 
 ## Nella pagina i castelli stanno in un pacchetto a parte: prima arriva quello, poi si gioca.
 func _initialize() -> void:
+	await process_frame
+	print("PAGINA motore di fisica: ", await load("res://tools/prova_motore.gd").adesso(root))
 	for a in OS.get_cmdline_user_args():
 		var mappa := a.trim_prefix("mappa=")
 		if a.begins_with("mappa=") and Pacchetto.c_e(mappa) and not Mappe.pronta(mappa):
