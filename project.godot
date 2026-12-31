@@ -33,6 +33,10 @@ window/stretch/aspect="expand"
 ; Jolt, il secondo motore di fisica che sta gia' dentro Godot (tappa 28, 31/12/2026): muoversi contro un muro di triangoli costa un quarto.
 ; Se il nome e' sbagliato Godot torna zitto al motore vecchio: lo controlla `tools/prova_motore.gd`.
 3d/physics_engine="Jolt Physics"
+; Gli spigoli delle scatole vivi, come li aveva il motore di prima. Di suo Jolt li arrotonda di 4 centimetri: fra due pezzi di muro affiancati nasceva un
+; solco dove chi striscia si impuntava (da 7,2 a 0,6 m/s per un passo), agli spigoli del castello grande ci si appendeva di nuovo (210 volte su 2.714
+; invece di 12), e la camera passava attraverso gli angoli.
+jolt_physics_3d/collisions/collision_margin_fraction=0.0
 
 [rendering]
 
