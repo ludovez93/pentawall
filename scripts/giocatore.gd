@@ -247,9 +247,11 @@ var _braccio: SpringArm3D
 ## Dove starà la camera rispetto agli occhi, nei prossimi momenti: `[fra quanto, dove, con la testa dove]`.
 var _arriva: Array[Array] = []
 var _voluta := Vector3.ZERO     ## dove porta la leva, in m/s
-## Quello che alla camera non importa: chi gioca, e i solidi sottili. E la domanda di sempre, già pronta.
+## Quello che alla camera non importa: chi gioca, e i solidi sottili. E le domande di sempre, già pronte: nel PAESE sono duecentosessanta, e rifare l'elenco ogni volta costava.
 var _non_la_ferma: Array[RID] = []
 var _in_mezzo := PhysicsRayQueryParameters3D.new()
+var _dietro := PhysicsRayQueryParameters3D.new()
+var _corsa_che_scavalca := PhysicsShapeQueryParameters3D.new()
 var _camera: Camera3D
 var _spalla := SPALLE[0]        ## dove sta la spalla della camera adesso
 var _spalla_voluta := SPALLE[0]
@@ -1431,7 +1433,7 @@ func _dietro_la_spalla(testa: Transform3D, posto: Vector3) -> Vector3:
 		var fino_a := DENTRO_CASA
 		if _alle_spalle(da, testa.basis.z):
 			fino_a = posto.z + OLTRE_LA_SPONDA
-			posto.z = minf(BRACCIO_TERZA * _corre(da, testa.basis.z * BRACCIO_TERZA, _braccio.shape, Arena.camera_passa), fino_a)
+			posto.z = minf(BRACCIO_TERZA * _corre(da, testa.basis.z * BRACCIO_TERZA, _braccio.shape, true), fino_a)
 		if posto.z < fino_a - 0.05:
 			posto.z = maxf(posto.z, minf(_dentro_una_casa(testa, posto), fino_a))
 	return posto
@@ -1439,8 +1441,9 @@ func _dietro_la_spalla(testa: Transform3D, posto: Vector3) -> Vector3:
 
 ## Se quello che ferma il braccio si può scavalcare, ed è girato verso chi gioca: di sbieco la camera ne vedrebbe la costa.
 func _alle_spalle(da: Vector3, indietro: Vector3) -> bool:
-	var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + indietro * DENTRO_CASA,
-			Strati.SOLIDO, _non_la_ferma))
+	_dietro.from = da
+	_dietro.to = da + indietro * DENTRO_CASA
+	var urto := get_world_3d().direct_space_state.intersect_ray(_dietro)
 	if urto.is_empty() or not Arena.camera_passa.has(urto["rid"]):
 		return false
 	# Una sponda è sottile: anche di traverso la camera ci passa dietro. Un muro di cinta no.
@@ -1518,15 +1521,12 @@ func _posto_che_vede(testa: Transform3D, spalla: Vector2) -> Vector3:
 ## Quanta strada fa una sfera prima di toccare un solido: da 0 a 1. Si ferma **un centimetro prima**: da lì ne parte
 ## un'altra, e una sfera che nasce a contatto il motore la fa passare. La domanda è sempre la stessa, che si riempie:
 ## se ne fanno una decina a ogni passo.
-func _corre(da: Vector3, quanto: Vector3, sfera: Shape3D, oltre: Array[RID] = []) -> float:
-	_corsa_libera.shape = sfera
-	_corsa_libera.transform = Transform3D(Basis.IDENTITY, da)
-	_corsa_libera.motion = quanto
-	if not oltre.is_empty():
-		_corsa_libera.exclude = _non_la_ferma + oltre
-	var libera := get_world_3d().direct_space_state.cast_motion(_corsa_libera)[0]
-	if not oltre.is_empty():
-		_corsa_libera.exclude = _non_la_ferma
+func _corre(da: Vector3, quanto: Vector3, sfera: Shape3D, scavalca := false) -> float:
+	var corsa := _corsa_che_scavalca if scavalca else _corsa_libera
+	corsa.shape = sfera
+	corsa.transform = Transform3D(Basis.IDENTITY, da)
+	corsa.motion = quanto
+	var libera := get_world_3d().direct_space_state.cast_motion(corsa)[0]
 	return libera if libera >= 1.0 else maxf(libera - 0.01 / maxf(quanto.length(), 0.01), 0.0)
 
 
@@ -1792,6 +1792,10 @@ func _costruisci() -> void:
 	_corsa_libera.exclude = _non_la_ferma
 	_in_mezzo.collision_mask = Strati.SOLIDO | Strati.VISUALE
 	_in_mezzo.exclude = _non_la_ferma + Arena.camera_passa
+	_corsa_che_scavalca.collision_mask = Strati.SOLIDO | Strati.VISUALE
+	_corsa_che_scavalca.exclude = _in_mezzo.exclude
+	_dietro.collision_mask = Strati.SOLIDO
+	_dietro.exclude = _non_la_ferma
 	_braccio.shape = sfera
 	_testa.add_child(_braccio)
 
