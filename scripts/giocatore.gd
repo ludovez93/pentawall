@@ -112,6 +112,9 @@ const ESCE_DA_CASA := 20.0       ## m/s
 const OLTRE_LA_SPONDA := 1.5     ## metri dietro a una sponda (si dirada fino a 1,8)
 ## I posti in più dove il muro è di traverso: bassi e di fianco. Il casco di una persona non riempie lo schermo.
 const SPALLE_BASSE: Array[Vector2] = [Vector2(-0.6, 0.15), Vector2(0.6, 0.15), Vector2(-1.2, 0.42), Vector2(0.4, 0.3)]
+## **Con un muro a mezzo metro dalla schiena** (1/01/2027: nel castello grande due secondi al minuto senza il casco, nel bosco sette) da tutti i posti di `SPALLE` il casco esce dal basso: qui la camera
+## scende e si stringe, e lo tiene in un angolo. Più vicino di trentacinque centimetri non c'è posto da cui si veda, e il corpo si dirada.
+const SPALLE_AL_MURO: Array[Vector2] = [Vector2(0.6, 0.15), Vector2(-0.6, 0.15), Vector2(0.4, 0.2), Vector2(-0.4, 0.2)]
 ## Dal mezzo della testa della capsula agli occhi: da lì ogni solido sta ad almeno `RAGGIO_CORPO`.
 const COLLO := ALTEZZA_OCCHI - ALTEZZA_CORPO + RAGGIO_CORPO
 ## Il campo in terza persona (tappa 11, blocco C2): con 75 gradi un corpo a quindici metri
@@ -1392,13 +1395,14 @@ func _cerca(teste: Array[Transform3D]) -> void:
 		_voto_migliore = _voto_della_spalla(_migliore, teste) + 0.2
 		if _voto_migliore > 0.4:
 			_nascosto_da = 0.0
-	var spalle := SPALLE if Arena.case_vuote.is_empty() else SPALLE + SPALLE_BASSE
+	var spalle := SPALLE + SPALLE_AL_MURO if Arena.case_vuote.is_empty() else SPALLE + SPALLE_BASSE + SPALLE_AL_MURO
 	var attesa := ATTESA_SPALLA
-	if spalle != SPALLE:
+	if not Arena.case_vuote.is_empty():
 		attesa = ATTESA_FRA_LE_CASE if _nascosto_da < NASCOSTO_DAVVERO else ATTESA_SE_NASCOSTO
 	for posto: Vector2 in spalle.slice(_cercate, _cercate + 4):
 		var di_la := (posto.x < 0.0) != (_spalla_voluta.x < 0.0)
-		if di_la and _dal_cambio < attesa:
+		# Dall'altra parte non ci si va passando in basso: a metà strada il casco starebbe sul mirino.
+		if di_la and (_dal_cambio < attesa or SPALLE_AL_MURO.has(posto)):
 			continue
 		var svantaggio := 0.25 * posto.distance_to(_spalla) + (ALTRA_SPALLA if di_la else 0.0)
 		var suo := _voto_della_spalla(posto, teste, _voto_migliore + svantaggio) - svantaggio
@@ -1556,8 +1560,9 @@ func _voto_da(spalla: Vector2, testa: Transform3D) -> float:
 	var lontano := posto.z - qui.z
 	if lontano < 0.1 or posto.distance_to(qui) < CASCO_ADDOSSO + 0.05:
 		return 0.0
-	# Tutto sul piano dell'inquadratura a un metro: mezzo schermo in su è la tangente di mezzo campo.
-	var mezzo := tan(deg_to_rad(CAMPO_TERZA * 0.5))
+	# Tutto sul piano dell'inquadratura a un metro: mezzo schermo in su è la tangente di mezzo campo. **Quello di chi mira**, che è più stretto (1/01/2027): col campo largo un posto a mezzo metro
+	# dal muro pareva buono, si cominciava a sparare e il casco usciva dal basso. E scegliere il posto quando si preme il fuoco sposterebbe il mirino da sotto il pollice.
+	var mezzo := tan(deg_to_rad(CAMPO_TERZA * 0.5)) / INGRANDISCE
 	var vista := get_viewport().get_visible_rect().size
 	var largo := mezzo * vista.x / vista.y
 	var dove := Vector2(qui.x - posto.x, qui.y - posto.y) / lontano

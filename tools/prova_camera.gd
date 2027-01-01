@@ -12,6 +12,7 @@ extends SceneTree
 ##   addosso si salta, ma un muro mai. Quanto resta coperto lo conta `tools/camera_dentro.gd`, che è lungo.
 ## - **correndo accanto a un palo** la camera saltava avanti di due metri in un fotogramma, e accanto a uno stipite anche di tre (1/01/2027). Pali, aste e ringhiere non la spostano, e un
 ##   muro la sposta piano (`tools/salti_camera.gd`).
+## - **con le spalle a un muro, sparando**, il casco usciva dal basso dello schermo (1/01/2027): a mezzo metro dal muro deve restarci.
 ##
 ## La partita sta in un `SubViewport` della forma del telefono: senza schermo la finestra di Godot è quadrata, e la
 ## camera sceglie la spalla dalla forma dell'inquadratura.
@@ -30,6 +31,8 @@ const CAMBI_AL_MASSIMO := 2
 const NASCOSTO_AL_MASSIMO := 0.08
 ## Di lato di quanto dev'essere la camera per dire da che spalla sta.
 const DI_LATO := 0.15
+## Con le spalle al muro, in quanti casi il casco può mancare: dove anche di fianco c'è un muro.
+const SENZA_CASCO := 0.1
 
 var _prove := 0
 var _errori := 0
@@ -42,6 +45,10 @@ var _salti: Salti
 ## I comandi del telefono, senza telefono: solo la leva.
 class Dita extends Node:
 	var leva := Vector2.ZERO
+	var fuoco := false
+
+	func fuoco_tenuto() -> bool:
+		return fuoco
 
 	func movimento() -> Vector2:
 		return leva
@@ -100,6 +107,7 @@ func _lavora() -> void:
 	for i in PUNTI:
 		punti.append(NavigationServer3D.map_get_random_point(_arena.get_world_3d().navigation_map, 1, true) + Vector3(0, 0.2, 0))
 	await _di_lato(punti)
+	await _spalle_al_muro(punti)
 	await _alla_rinascita(punti)
 	await _quello_addosso_si_salta(punti)
 	print("%d prove, %d errori" % [_prove, _errori])
@@ -253,6 +261,46 @@ func _di_lato(punti: Array[Vector3]) -> void:
 ## Dove sta la camera rispetto agli occhi: a destra, in su, indietro.
 func _dove_sta() -> Vector3:
 	return (_tu.get("_testa") as Node3D).global_transform.affine_inverse() * _tu.camera().global_position
+
+
+# ------------------------------------------------------------------ con le spalle al muro
+
+## Quanto resta fra la schiena e il muro, in metri: più vicino di venti centimetri non c'è un posto da cui si veda, e il corpo si dirada.
+const DAL_MURO: Array[float] = [0.3, 0.45, 0.6]
+
+## Fermi con un muro dietro, dritti e di sbieco, prima larghi e poi in mira: il casco sta nello schermo. Col codice di prima ne mancava uno su quattro (90 su 346 nelle tre mappe senza case).
+func _spalle_al_muro(punti: Array[Vector3]) -> void:
+	var guardati := 0
+	var guai := PackedStringArray()
+	for dove in punti:
+		var su := dove + Vector3.UP * 1.0
+		for k in 4:
+			var verso := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 4.0)
+			var muro := _spazio().intersect_ray(PhysicsRayQueryParameters3D.create(su, su + verso * 6.0, Strati.SOLIDO, _salti.sottili))
+			if muro.is_empty() or absf((muro["normal"] as Vector3).y) > 0.3:
+				continue
+			var via := ((muro["normal"] as Vector3) * Vector3(1, 0, 1)).normalized()
+			var qui: Vector3 = muro["position"] + via * (Giocatore.RAGGIO_CORPO + DAL_MURO[(guardati + k) % 3])
+			var giu := _spazio().intersect_ray(PhysicsRayQueryParameters3D.create(qui, qui + Vector3.DOWN * 2.0, Strati.SOLIDO))
+			if giu.is_empty() or (giu["normal"] as Vector3).y < 0.7 or _solido((giu["position"] as Vector3) + Vector3.UP * 1.0, 0.45):
+				continue
+			_mettiti((giu["position"] as Vector3) + Vector3.UP * 0.05, rad_to_deg(atan2(-via.x, -via.z)) + [0.0, 25.0, -25.0][guardati % 3])
+			_tu.set("_camera_nuova", 0.0)
+			for passo in 70:
+				_dita.fuoco = passo > 30
+				await physics_frame
+				await process_frame
+				if passo == 30 or passo == 69:
+					var no: String = InVista.perche_no(_tu)
+					if no != "" and not InVista.INGOMBRA.has(no):
+						guai.append("%s %s in %s" % [no, "in mira" if passo > 30 else "larghi", _tu.global_position.snappedf(0.1)])
+			_dita.fuoco = false
+			guardati += 1
+			if guardati % 3 == 0:
+				break
+	_conta("(la premessa: un muro dietro si trova)", guardati >= PUNTI * 0.5, str(guardati))
+	_conta("con le spalle a un muro, fermi e in mira, il casco resta nello schermo: %d volte no su %d" % [guai.size(), guardati * 2],
+			guai.size() <= guardati * 2 * SENZA_CASCO, ", ".join(guai.slice(0, 5)))
 
 
 # ------------------------------------------------------------------ alla rinascita
