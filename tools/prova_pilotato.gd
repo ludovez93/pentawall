@@ -56,6 +56,11 @@ extends SceneTree
 ## confrontano dalla stessa versione. In fondo dice quanto dura un avversario.
 ## `come_lui` (tappa 26, la vita) gioca come Ludovico: ci mette mezzo secondo ad accorgersi di qualcuno, gira la visuale più piano, la mira gli balla
 ## attorno al bersaglio, e schiva una volta su cinque, e mentre spara si sposta di lato solo a tratti. I numeri sono presi dalla sua partita del 29/12/2026 (88 dardi, 17 a segno, 18 presi, fuori 6 volte).
+## `segue_il_segno` (A SQUADRE, tappa 28) **non sa dove sono gli arancio**: tira a chi vede, si volta verso chi lo colpisce, va dove ne ha visto uno un attimo prima, e se no
+## dove dice il segno coi metri, come chi gioca. Senza, il pilota va dritto dall'arancio più vicino anche attraverso la mappa, e la gente la trova in altri posti.
+## `mai_fuori`: l'ultimo colpo non lo prende. Ludovico il 1/01/2027 in cinque minuti non è mai uscito (29 colpi presi, 11 eliminati), e la gente gli si radunava attorno; il pilota,
+## che esce ogni minuto, ricomincia ogni volta da un posto vuoto.
+## `calca=<file>`: chi ha attorno, ogni mezzo secondo, e perché (`diario_calca.gd`).
 ## `dagli_occhi` gioca in prima persona (tappa 25), con una scelta sua: quella del PC non si tocca.
 ## `squadre` al posto di `scontro` gioca A SQUADRE nel castello grande (tappa 26, pezzo 4), dieci minuti o fino al traguardo; `fermo`: non tocca niente.
 ## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA e per la GARA:
@@ -192,6 +197,8 @@ var _limite := 0.0
 # nessuno in vista o vicino.
 const DiarioPosti := preload("res://tools/diario_posti.gd")
 var _posti: DiarioPosti
+const DiarioCalca := preload("res://tools/diario_calca.gd")
+var _calca: DiarioCalca
 ## Le lettere nate dopo il VIA (`LettereVisiera`): in partita non ne deve nascere quasi nessuna.
 const ContaLettere := preload("res://tools/conta_lettere.gd")
 var _lettere := ContaLettere.new()
@@ -249,6 +256,8 @@ func _lavora() -> void:
 	Preferenze.scrivi("sparo", "raffica" if _a_raffica else "uno")
 	_dal_fuoco = argomenti.has("dal_fuoco")
 	_come_lui = argomenti.has("come_lui")
+	_segue_il_segno = argomenti.has("segue_il_segno")
+	_mai_fuori = argomenti.has("mai_fuori")
 	for a in argomenti:
 		if a.begins_with("sbaglia="):
 			_sbaglia_di = float(a.trim_prefix("sbaglia="))
@@ -337,6 +346,9 @@ func _lavora() -> void:
 	process_frame.connect(func() -> void: _lettere.guarda(root))
 	if Posti.e_a_posti(_arena.pianta()):
 		_posti = DiarioPosti.new(_arena)
+	for a in argomenti:
+		if a.begins_with("calca="):
+			_calca = DiarioCalca.new(_arena, a.trim_prefix("calca="))
 
 	# I due pollici giù, come chi comincia a giocare.
 	_appoggia_la_mira()
@@ -913,6 +925,9 @@ func _scontro(passo: float) -> void:
 	_schiva_se_serve(passo)
 	if _di_lato > 0:
 		return
+	if _segue_il_segno:
+		_come_chi_gioca(passo)
+		return
 	var bersaglio: Avversario = null
 	for chi in _nemici():
 		if chi.global_position.y < SOTTO_L_ARENA:
@@ -935,6 +950,49 @@ func _scontro(passo: float) -> void:
 		_vai_a(_una_sfera() if _posti != null and not _a_squadre else bersaglio.global_position)
 		return
 	_tira_a(bersaglio)
+
+
+## **Chi gioca non sa dove sono gli arancio** (tappa 28): vede quelli sullo schermo, sa da che parte gli arriva un colpo, si ricorda per `SE_LO_RICORDA` secondi dov'era
+## l'ultimo, e per il resto va dietro al segno coi metri.
+const TIRA_FINO_A := 24.0
+const SE_LO_RICORDA := 4.0
+var _segue_il_segno := false
+var _mai_fuori := false
+var _era_li := Vector3.INF
+var _era_li_da := 100.0
+
+
+func _come_chi_gioca(passo: float) -> void:
+	_era_li_da += passo
+	if _mai_fuori:
+		_arena._righe_di(_tu)["vita"] = maxf(float(_arena._righe_di(_tu)["vita"]), 1.01)
+	var davanti: Avversario = null
+	for chi in _nemici():
+		if not _tu.camera().is_position_in_frustum(chi.global_position + Vector3(0, 1.1, 0)) or not _si_vede(chi.global_position + Vector3(0, 1.1, 0), chi):
+			continue
+		# Chi ha già davanti se lo tiene, se non è molto più lontano.
+		if davanti == null or _quanto_pesa(chi) < _quanto_pesa(davanti):
+			davanti = chi
+	if davanti != null:
+		_era_li = davanti.global_position
+		_era_li_da = 0.0
+		if davanti.global_position.distance_to(_tu.global_position) < TIRA_FINO_A:
+			_tira_a(davanti)
+		else:
+			_vai_a(davanti.global_position)
+		return
+	if _era_li_da < SE_LO_RICORDA and _era_li.distance_to(_tu.global_position) > 2.0:
+		_vai_a(_era_li)
+		return
+	var segno := _arena.squadre().dove_si_combatte()
+	if segno != Vector3.INF:
+		_vai_a(segno)
+	elif _meta != Vector3.INF:
+		_cammina()
+
+
+func _quanto_pesa(chi: Avversario) -> float:
+	return chi.global_position.distance_to(_tu.global_position) * (0.7 if chi == _guardato else 1.0)
 
 
 ## Nelle mappe a posti, quando non c'è nessuno davanti, si va a prendere una sfera, come chi gira la
@@ -970,6 +1028,9 @@ func _su_colpo_preso(chi: Object, _punti: int, _muri: int) -> void:
 	var metri := (chi as Node3D).global_position.distance_to(_tu.global_position) \
 			if chi is Node3D else -1.0
 	_presi.append({"t": _tempo, "chi": nome, "prima": _arena.bandiere_di(_tu) == 0})
+	if chi is Node3D:
+		_era_li = (chi as Node3D).global_position
+		_era_li_da = 0.0
 	if _modo == "scontro":
 		_conta_di_fila(nome, metri)
 	var bandiere := ""
@@ -1042,6 +1103,8 @@ func _conta_chi_si_vede(passo: float) -> void:
 		_da_solo_dove = "a %.0f s in %s" % [_tempo, _dove(_tu.global_position)]
 	if _posti != null:
 		_posti.segui(passo)
+	if _calca != null:
+		_calca.segui(passo)
 
 
 ## Posto per posto, i secondi in cui non si vede un avversario e quelli passati lì; e perché: si è fuori, non c'è nessuno vicino, o c'è ma lo copre un muro o le spalle.

@@ -12,6 +12,7 @@ extends "res://tools/prova_pilotato.gd"
 ## raffica, dieci a toccare e ritoccare dall'anca e dieci con «Un colpo alla volta» più in fretta che si può, a giro: un segno dice in quale si è. I fotogrammi si confrontano nella stessa partita.
 ## `tocchi` (tappa 26): il pilota alza le mani e toglie gli avversari, e le dita sono quelle del browser (`tappa26/attrezzi/tocchi.js`): un segno per ogni dardo, con
 ## quanto si è in mira, dove si guarda e quanto spinge la leva, e uno quando si entra in mira e se ne esce.
+## `conti` (tappa 28): ogni minuto quanti nodi, oggetti e risorse ci sono, e quanti suoni stanno suonando: in dieci minuti non devono crescere.
 ## `visuale_dopo`: la visuale si cambia dalla pausa dopo dieci secondi, e di nuovo ogni otto (sul PC senza finestra: `-- scontro visuale_dopo`).
 
 const OGNI := 8.0
@@ -66,6 +67,10 @@ func _un_fotogramma(passo: float) -> void:
 	if _arena.fuori() != _era_fuori:
 		_era_fuori = not _era_fuori
 		_segno("fuori" if _era_fuori else "rientro")
+	if Mappe.argomenti().has("conti") and int(_tempo / 60.0) != int((_tempo - passo) / 60.0):
+		_segno("conti nodi %d oggetti %d risorse %d suoni %d" % [Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
+				Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), root.find_children("*", "AudioStreamPlayer3D", true, false).filter(func(s: AudioStreamPlayer3D) -> bool: return s.playing).size()
+				+ root.find_children("*", "AudioStreamPlayer", true, false).filter(func(s: AudioStreamPlayer) -> bool: return s.playing).size()], true)
 	if _comandi.vita_mostrata() >= 0.0 and _comandi.vita_mostrata() <= QuadroVisiera.VITA_BASSA:
 		_segno("vita bassa")
 	if _comandi.bordo_della_vita().y > 0.5:

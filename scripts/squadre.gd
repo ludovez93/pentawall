@@ -66,8 +66,9 @@ const LO_PERDE := 60.0
 ## Quanto sta dietro, e di quanto gli taglia la strada quando è lontano, in secondi.
 const DIETRO := 3.0
 const GLI_TAGLIA := 2.0
-## Da quanti metri si sente sparare, e ci si va: chi corre da più lontano degli altri.
-const ORECCHIO := {CORRE: 40.0, SEGUE: 26.0, APPOSTA: 26.0}
+## Da quanti metri si sente sparare, e ci si va: chi corre da più lontano degli altri. Erano 40 e 26, finché ci andavano tutti quelli che sentivano; da quando ce ne vanno al massimo
+## due (`Avversario.ci_sono_gia`, tappa 28) si sente da più lontano, se no fra uno scontro e l'altro si girava a vuoto.
+const ORECCHIO := {CORRE: 54.0, SEGUE: 40.0, APPOSTA: 40.0}
 const TIENE := Vector2(10.0, 20.0)
 ## Si va più volentieri dove, fra `UN_TIRO` metri, c'è uno scontro che ha sentito, fino a `SENTE` metri: chi si apposta serve lì, non dove non passa nessuno.
 const DOVE_SI_SPARA := 30.0
@@ -78,7 +79,7 @@ const POSTA_LONTANA := 60.0
 ## A tanti metri un posto è raggiunto; e dopo tanti secondi si cambia comunque.
 const ARRIVATO := 4.0
 const PAZIENZA := 35.0
-## Chi è sotto tiro è aiutato da chi sta entro tanti metri, due al massimo.
+## Chi è sotto tiro è aiutato da chi sta entro tanti metri, due al massimo per ognuno che gli spara; e da lontano solo se lì non sono già in due (`Avversario.ci_sono_gia`).
 const AIUTO := 36.0
 const AIUTANO := 2
 ## Sotto a tanta vita, preso un colpo, ci si va a riparare quante volte su cento, e fin dove.
@@ -225,6 +226,9 @@ func _manda(giro: Dictionary) -> void:
 	var qui := bot.global_position
 	if int(giro["modo"]) == SEGUE:
 		var capo := _chi_segue(giro)
+		# Se il suo è finito dove ce ne sono già, e lui non è ancora lì, per adesso va per conto suo.
+		if capo != null and capo.global_position.distance_to(qui) > Avversario.LI_ACCANTO and bot.ci_sono_gia(capo.global_position):
+			capo = null
 		if capo != null:
 			giro["meta"] = Vector3.INF
 			giro["posto"] = ""
@@ -515,6 +519,9 @@ func _chiama_aiuto(di: Node3D, da_chi: Node3D, quale: int) -> void:
 				vicini.append([lontano, bot])
 	vicini.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for voce: Array in vicini.slice(0, maxi(AIUTANO - gia, 0)):
+		# Chi è già lì dà una mano; da più lontano si va solo se lì in due non ci sono.
+		if float(voce[0]) > Avversario.LI_ACCANTO and (voce[1] as Avversario).ci_sono_gia(di.global_position):
+			return
 		(voce[1] as Avversario).accorri(da_chi)
 
 

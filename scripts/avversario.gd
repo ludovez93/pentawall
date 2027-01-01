@@ -659,11 +659,12 @@ func _guarda_il_bersaglio(delta: float) -> void:
 		# Lo vede: notizia fresca. E se l'ha appena ritrovato si riparte
 		# dall'occhiata, o lo scarto fra dove l'aveva lasciato e dove sta adesso
 		# diventerebbe una velocità da trenta metri al secondo.
+		if not _vedeva:
+			_passa_oltre = squadra >= 0 and bersaglio.global_position.distance_to(global_position) > LI_ACCANTO and ci_sono_gia(bersaglio.global_position)
+			_prima_occhiata = true
 		if _gli_va_addosso():
 			_notizia = bersaglio.global_position
 			_eta_notizia = 0.0
-		if not _vedeva:
-			_prima_occhiata = true
 		_vedeva = true
 	var adesso := bersaglio.global_position
 	if _prima_occhiata:
@@ -969,23 +970,33 @@ func senti_sparo(dove: Vector3, chi: Object) -> void:
 		return
 	if global_position.distance_to(dove) > (orecchio if orecchio > 0.0 else float(giro.get("addosso", ADDOSSO)) if a_posti else ORECCHIO):
 		return
-	if squadra >= 0 and _ci_sono_gia(dove):
+	if squadra >= 0 and ci_sono_gia(dove):
 		return
 	_notizia = dove
 	_eta_notizia = 0.0
 
 
-## Lì ci sono già in due dei suoi: se la vedono loro. Senza, uno scontro in mezzo alla mappa lo sentivano tutti e dodici, e finivano lì.
+## Lì ci sono già in due dei suoi, **o ci stanno andando**: se la vedono loro. Senza, uno scontro in mezzo alla mappa lo sentivano tutti e dodici, e finivano lì. Fino alla
+## tappa 28 si contava solo chi era già arrivato: allo stesso sparo partivano tutti insieme, perché lì non c'era ancora nessuno (Ludovico, 1/01/2027: «momenti di calca»).
 const BASTANO := 2
 const LI_ACCANTO := 16.0
 
 
-func _ci_sono_gia(dove: Vector3) -> bool:
+func ci_sono_gia(dove: Vector3) -> bool:
 	var quanti := 0
 	for altro in compagni:
-		if altro != self and is_instance_valid(altro) and altro.global_position.distance_to(dove) < LI_ACCANTO:
+		if altro != self and is_instance_valid(altro) and (altro.global_position.distance_to(dove) < LI_ACCANTO or (altro is Avversario and (altro as Avversario).ci_va(dove))):
 			quanti += 1
 	return quanti >= BASTANO
+
+
+## **A chi vede da lontano, in mezzo a due dei suoi, tira e basta**: non gli va incontro, e continua per la sua strada. Si decide quando lo si vede, e non si cambia idea a metà.
+var _passa_oltre := false
+
+
+## Sta andando lì, chiamato da un compagno o da uno sparo.
+func ci_va(dove: Vector3) -> bool:
+	return ha_notizia() and not al_riparo() and _notizia.distance_to(dove) < LI_ACCANTO
 
 
 ## Chi spara avvisa il gruppo. Statica perché la chiama anche chi non è un
@@ -1181,6 +1192,7 @@ func dimentica_gli_ordini() -> void:
 	_posta = Vector3.INF
 	_ronda = Vector3.ZERO
 	_eta_notizia = -1.0
+	_passa_oltre = false
 
 
 ## Sta combattendo: ha davanti qualcuno a cui va addosso, o a cui tira dalla sua posta.
@@ -1467,7 +1479,7 @@ func _prossimo_passo() -> Vector3:
 
 ## Se lo vede e gli va addosso: nella mappa di oggi, e nel poligono, è la stessa cosa.
 func _gli_va_addosso() -> bool:
-	return _vede and not al_riparo() and (not a_posti or not caccia or (_tregua <= 0.0
+	return _vede and not al_riparo() and not (_passa_oltre and bersaglio.global_position.distance_to(global_position) > LI_ACCANTO) and (not a_posti or not caccia or (_tregua <= 0.0
 			and bersaglio.global_position.distance_to(global_position) <= (GLI_ARRIVA_SOTTO if appostato() else float(giro.get("addosso", ADDOSSO)))))
 
 
