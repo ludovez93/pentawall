@@ -754,6 +754,16 @@ func _dove_ci_si_incontra(squadre: Squadre) -> void:
 	squadre._orologio += Squadre.CAMBIA_POSTO + 0.1
 	la = _posto_indicato()
 	_conta("  se l'arancio cambia strada il segno va dall'altro", Squadre._lontani(la, tre[2]) < Squadre.UN_POSTO, str(la))
+	# Uno che ci va da molto più lontano di chi gioca: ci si arriverebbe per primi, e non c'è nessuno.
+	var lontano := _arancio()[0]
+	var stava := lontano.global_position
+	lontano.global_position = _tu.global_position + Vector3(400.0, 0, 0)
+	arancio["chi"] = lontano
+	arancio["meta"] = tre[1]
+	squadre.set("_punto_da", -100.0)
+	_conta("  non dove si arriverebbe per primi, ad aspettare", Squadre._lontani(_posto_indicato(), tre[2]) < Squadre.UN_POSTO, str(_posto_indicato()))
+	lontano.global_position = stava
+	arancio["chi"] = null
 	# Uno scontro vicino vale di più, uno dall'altra parte della mappa no.
 	arancio["meta"] = tre[1]
 	altro["meta"] = tre[1]

@@ -636,17 +636,20 @@ func davanti() -> int:
 ## ogni `CAMBIA_POSTO` secondi, e solo per uno più vicino di un bel po': il segno non saltella.
 ##
 ## **Se non combatte nessuno, dove ci si incontrerà** (1/01/2027). Prima era la meta del compagno più vicino, che arrivato cambia strada: il segno andava avanti e indietro fra due posti
-## vuoti, e chi lo seguiva girava anche un minuto e mezzo. Adesso è uno dei posti di rientro, che sono sempre quelli: il più vicino dove sta andando un arancio, meglio se ci va anche uno
-## dei suoi (`_dove_ci_si_incontra`). Si tiene finché non è smentito: ci si è arrivati, o lì non ci va e non c'è più nessun arancio. Uno scontro lontano vale meno di un incontro vicino.
+## vuoti, e chi lo seguiva girava anche un minuto e mezzo. Adesso è uno dei posti di rientro, che sono sempre quelli: il più vicino dove sta andando un arancio che ci
+## arriverà insieme a lui, meglio se ci va anche uno dei suoi (`_dove_ci_si_incontra`). Si tiene finché non è smentito: ci si è arrivati, o lì non ci va e non c'è più nessun arancio. Uno scontro lontano vale meno di un incontro vicino.
 const CAMBIA_POSTO := 3.0
 const UN_POSTO := 14.0
 const PIU_VICINO := 0.7
 ## Più vicino di così ci si è già.
 const CI_SEI := 9.0
-## Quanti metri in più vale un posto dove ci si incontrerà soltanto, e in meno se ci va anche uno dei suoi; e in più per ognuno oltre a tre, di tutte e due le squadre: la calca no.
+## Quanti metri in più vale un posto dove ci si incontrerà soltanto, e in meno se ci va anche uno dei suoi; e in più, anche se ci si combatte, per ognuno
+## oltre a tre, di tutte e due le squadre: la calca no.
 const NON_ANCORA := 20.0
 const CON_UNO_DEI_TUOI := 10.0
 const IN_TANTI := 15.0
+## Chi ci sta andando conta se ci arriva insieme a chi gioca: di tanti metri più lontano o più vicino, al massimo. Se no uno dei due arriva e non c'è nessuno. Chi ci si apposta aspetta.
+const INSIEME_A_TE := Vector2(-25.0, 15.0)
 var _punto := Vector3.INF
 var _punto_da := -100.0
 
@@ -667,41 +670,66 @@ func dove_si_combatte() -> Vector3:
 	var nuovo := _il_mucchio(tu, colpi, 2)
 	if nuovo == Vector3.INF:
 		nuovo = _il_mucchio(tu, colpi, 1)
-	var quanto := _lontani(nuovo, tu) if nuovo != Vector3.INF else INF
-	var incontro := _dove_ci_si_incontra(tu)
+	var tutti := _chi_va_dove()
+	var quanto := _lontani(nuovo, tu) + _di_troppo(nuovo, tutti) if nuovo != Vector3.INF else INF
+	var incontro := _dove_ci_si_incontra(tu, tutti)
 	if incontro[1] < quanto:
 		nuovo = incontro[0]
 		quanto = incontro[1]
 	_punto_da = _orologio
 	if _punto != Vector3.INF and _lontani(_punto, tu) > CI_SEI:
-		var ancora := 0.0 if colpi.any(func(c: Vector3) -> bool: return _lontani(c, _punto) < UN_POSTO) else NON_ANCORA if _ci_vanno(ARANCIO, _punto) > 0 else INF
+		var ancora := 0.0 if colpi.any(func(c: Vector3) -> bool: return _lontani(c, _punto) < UN_POSTO) else NON_ANCORA if _ci_vanno(ARANCIO, _punto, tutti) > 0 else INF
 		if quanto > (_lontani(_punto, tu) + ancora) * PIU_VICINO:
 			return _punto
 	_punto = nuovo
 	return _punto
 
 
-## Dei posti di rientro, dove sta andando un arancio, o dove sta appostato: il più vicino, e quanto costa.
-func _dove_ci_si_incontra(tu: Vector3) -> Array:
+## Dei posti di rientro, il più vicino dove si incontrerà un arancio, e quanto costa. Se non se ne incontra nessuno, il più vicino dove ce n'è uno.
+func _dove_ci_si_incontra(tu: Vector3, tutti: Array[Array]) -> Array:
 	var meglio := [Vector3.INF, INF]
-	for r: Dictionary in _arena._rinascite:
-		var lontano := _lontani(r["dove"], tu)
-		var loro := _ci_vanno(ARANCIO, r["dove"]) if lontano > CI_SEI else 0
-		if loro > 0:
-			var tuoi := _ci_vanno(BLU, r["dove"])
-			var quanto := lontano + NON_ANCORA - (CON_UNO_DEI_TUOI if tuoi > 0 else 0.0) + IN_TANTI * maxi(loro + tuoi - 3, 0)
-			if quanto < meglio[1]:
-				meglio = [r["dove"], quanto]
+	for insieme: bool in [true, false]:
+		for r: Dictionary in _arena._rinascite:
+			var lontano := _lontani(r["dove"], tu)
+			var loro := _ci_vanno(ARANCIO, r["dove"], tutti, tu if insieme else Vector3.INF) if lontano > CI_SEI else 0
+			if loro > 0:
+				var quanto := lontano + NON_ANCORA - (CON_UNO_DEI_TUOI if _ci_vanno(BLU, r["dove"], tutti) > 0 else 0.0) + _di_troppo(r["dove"], tutti)
+				if quanto < meglio[1]:
+					meglio = [r["dove"], quanto]
+		if meglio[1] < INF:
+			break
 	return meglio
 
 
-## Quanti di una squadra, chi gioca escluso, stanno andando lì o ci sono. Chi segue un compagno una meta non ce l'ha: conta dove sta.
-func _ci_vanno(quale: int, la: Vector3) -> int:
-	var quanti := 0
+## Quanti metri in più costa un posto dove sono già in tanti: chi gioca farebbe calca.
+static func _di_troppo(la: Vector3, tutti: Array[Array]) -> float:
+	return IN_TANTI * maxi(_ci_vanno(BLU, la, tutti) + _ci_vanno(ARANCIO, la, tutti) - 3, 0)
+
+
+## Chi è in campo, chi gioca escluso: `[squadra, dove sta, dove va, se quando arriva ci resta]`. Chi ha appena combattuto cambierà strada, e chi segue un compagno una meta non ce l'ha:
+## di loro conta dove stanno.
+func _chi_va_dove() -> Array[Array]:
+	var fuori: Array[Array] = []
 	for giro in _giri:
-		if int(giro["squadra"]) == quale and ((giro["meta"] != Vector3.INF and _lontani(giro["meta"], la) < UN_POSTO) \
-				or (giro["chi"] != null and _lontani((giro["chi"] as Node3D).global_position, la) < UN_POSTO and _arena._in_gioco(_arena._righe_di(giro["chi"])))):
-			quanti += 1
+		var chi: Node3D = giro["chi"]
+		if chi == null or _arena._in_gioco(_arena._righe_di(chi)):
+			fuori.append([int(giro["squadra"]), chi.global_position if chi != null else giro["meta"], Vector3.INF if giro.get("combatteva", false) else giro["meta"],
+					int(giro.get("modo", APPOSTA)) == APPOSTA])
+	return fuori
+
+
+## Quanti di una squadra ci vanno o ci sono. Con `tu`, solo quelli che ci arrivano quando ci arriva lui.
+static func _ci_vanno(quale: int, la: Vector3, tutti: Array[Array], tu := Vector3.INF) -> int:
+	var quanti := 0
+	for voce in tutti:
+		if voce[0] != quale:
+			continue
+		var suo := _lontani(voce[1], la)
+		if tu == Vector3.INF or voce[2] == Vector3.INF:
+			quanti += int(suo < UN_POSTO or (voce[2] != Vector3.INF and _lontani(voce[2], la) < UN_POSTO))
+		elif _lontani(voce[2], la) < UN_POSTO:
+			var prima := suo - _lontani(tu, la)
+			quanti += int(prima < INSIEME_A_TE.y and (voce[3] or prima > INSIEME_A_TE.x))
 	return quanti
 
 
