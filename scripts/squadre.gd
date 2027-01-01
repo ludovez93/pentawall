@@ -11,7 +11,9 @@ extends RefCounted
 ## **Che cosa resta in campo**: TURBO, FANTASMA, RADAR e FULMINE, che servono a una squadra (il FULMINE rallenta solo gli altri). Bottini, bersagli bonus, LADRO e
 ## PUNTI DOPPI no: danno punti, e qui si contano solo gli eliminati.
 
-const DURATA := 300.0
+## **Dieci minuti** (Ludovico, 1/01/2027: «10 minuti, poi se non bastano vincono quelli con più punti»); erano cinque, e ai quaranta non ci si arrivava mai. Pari allo
+## scadere è pareggio, com'era: la fine lo dice.
+const DURATA := 600.0
 const BLU := 0
 const ARANCIO := 1
 const NOMI: Array[String] = ["BLU", "ARANCIO"]
@@ -122,7 +124,7 @@ const ALLA_FINE := 30.0
 const IN_DUE := 6.0
 
 ## Durante il 3-2-1, in ogni partita: chi sei e che cosa fai. I consigli vengono dopo.
-const REGOLA: Array[String] = ["Sei dei ", "BLU", ": elimina gli ", "ARANCIO"]
+const REGOLA: Array[String] = ["Sei dei ", "BLU", ": elimina gli ", "ARANCIO", ", avete %d minuti" % int(DURATA / 60.0)]
 
 var punti: Array[int] = [0, 0]
 

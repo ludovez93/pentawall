@@ -27,7 +27,7 @@ const TESTI := {
 		["corri", "Corri e guardati intorno", "Pollice %s per correre, %s per girarti."],
 		["spara", "Tieni premuto: miri e spari a raffica", "Trascina il dito per girarti. Un tocco: un dardo solo."],
 		["compagni", "Segui il segno coi metri: lì si combatte", "La punta blu dice dove sono i tuoi, anche dietro ai muri."],
-		["elimina", "Cinque colpi, e un arancio è fuori", "Vince la prima squadra a %d eliminati." % Modalita.TRAGUARDO]],
+		["elimina", "Cinque colpi, e un arancio è fuori", "Vince chi arriva a %d, o chi ne ha di più alla fine." % Modalita.TRAGUARDO]],
 	Modalita.GARA: [
 		["bandiera", "Segui la freccia fino alla bandiera 1", "Sono sette, e si toccano in ordine."],
 		["ferma", "Colpisci chi ti sta davanti", "Torna alla sua ultima bandiera. Vale anche per te."],

@@ -653,7 +653,7 @@ func _disegna_la_regola() -> void:
 		larghe.append(p.larga(Squadre.REGOLA[i], REGOLA_CORPO, Visiera.S_TITOLO if di_squadra else Visiera.S_NOME) + (18.0 if di_squadra else 0.0))
 		tutto += larghe[-1]
 	var x := _mezzo() - tutto * 0.5
-	var forma := Visiera.sagoma(p.riquadro(x - 24.0, REGOLA_Y, tutto + 40.0, REGOLA_ALTA))
+	var forma := Visiera.sagoma(p.riquadro(x - 24.0, REGOLA_Y, tutto + 48.0, REGOLA_ALTA))
 	p.pieno(forma, Color(Visiera.GOMMA, 0.78))
 	p.bordo(forma, Visiera.CONTORNO, 2.0)
 	for i in Squadre.REGOLA.size():

@@ -21,7 +21,7 @@ const NOMI: Array[String] = ["SCONTRO", "GARA", "PALLA", "A SQUADRE"]
 const CHIAVI: Array[String] = ["scontro", "gara", "palla", "squadre"]
 ## Che cosa si fa, in una riga: sta sulla Home, sotto alla parola.
 const RIGHE: Array[String] = ["Tre minuti: vince chi fa più punti.", "Sette bandiere, in ordine.", "Prendi le palle e fai gol.",
-		"Blu contro arancio: vince chi arriva a %d eliminati." % TRAGUARDO]
+		"Dieci minuti: vince chi arriva a %d, o ne elimina di più." % TRAGUARDO]
 const SCONTRO := 0
 const GARA := 1
 const PALLA := 2

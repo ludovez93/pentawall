@@ -57,7 +57,7 @@ extends SceneTree
 ## `come_lui` (tappa 26, la vita) gioca come Ludovico: ci mette mezzo secondo ad accorgersi di qualcuno, gira la visuale più piano, la mira gli balla
 ## attorno al bersaglio, e schiva una volta su cinque, e mentre spara si sposta di lato solo a tratti. I numeri sono presi dalla sua partita del 29/12/2026 (88 dardi, 17 a segno, 18 presi, fuori 6 volte).
 ## `dagli_occhi` gioca in prima persona (tappa 25), con una scelta sua: quella del PC non si tocca.
-## `squadre` al posto di `scontro` gioca A SQUADRE nel castello grande (tappa 26, pezzo 4), cinque minuti o fino al traguardo; `fermo`: non tocca niente.
+## `squadre` al posto di `scontro` gioca A SQUADRE nel castello grande (tappa 26, pezzo 4), dieci minuti o fino al traguardo; `fermo`: non tocca niente.
 ## `prima_volta` gioca come su un telefono nuovo: coi consigli, e senza record. `solo_freccia` vale per la PALLA e per la GARA:
 ## si va dove dice la freccia, e nient'altro.
 ## Con `video` salva un fotogramma per giro in `scatti/pilotato-<modo>-5/`, da

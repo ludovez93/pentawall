@@ -74,7 +74,7 @@ func _si_sceglie() -> bool:
 	_conta("la scelta resta sul telefono", Modalita.scelta() == Modalita.SQUADRE and Modalita.a_squadre() and Mappe.a_squadre(MAPPA) and not Mappe.a_squadre("palestra"))
 	_conta("sono sei per squadra, chi gioca compreso", Arena.nomi_per(MAPPA).size() == Modalita.PER_SQUADRA * 2 - 1
 			and Arena.nomi_per(MAPPA).filter(func(n: String) -> bool: return Corpo.squadra_di(n) == 0).size() == Modalita.PER_SQUADRA - 1)
-	_conta("la riga della Home dice il traguardo, e quella della mappa sei contro sei", Modalita.RIGHE[3].contains(str(Modalita.TRAGUARDO)) and Mappe.riga(MAPPA, 3).contains("sei contro sei")
+	_conta("la riga della Home dice i dieci minuti e il traguardo, e quella della mappa sei contro sei", Modalita.RIGHE[3].contains(str(Modalita.TRAGUARDO)) and Modalita.RIGHE[3].begins_with("Dieci minuti") and is_equal_approx(Squadre.DURATA, 600.0) and Mappe.riga(MAPPA, 3).contains("sei contro sei")
 			and Mappe.riga(MAPPA, 0).contains("in dieci"))
 	Modalita.scegli(modo)
 	Mappe._scelta = quale
@@ -103,7 +103,7 @@ func _la_regola() -> bool:
 		var frase := ""
 		var dove := Rect2()
 		for s: Dictionary in Penna.registro:
-			if String(s["testo"]) in ["Sei dei ", "BLU", ": elimina gli ", "ARANCIO"]:
+			if String(s["testo"]) in ["Sei dei ", "BLU", ": elimina gli ", "ARANCIO", ", avete 10 minuti"]:
 				frase += s["testo"]
 				dove = s["riquadro"] if not dove.has_area() else dove.merge(s["riquadro"])
 		var u := Visiera.unita(root.get_visible_rect().size)
@@ -111,8 +111,8 @@ func _la_regola() -> bool:
 		var libero := dove.position.y > 57.0 * u and dove.end.y < 125.0 * u and root.get_visible_rect().encloses(dove)
 		letto.append([frase, libero, _arena.conto_alla_rovescia() > 0.0, _comandi.testo_del_consiglio()])
 	Penna.registro.clear()
-	_conta("durante il 3-2-1 si legge «Sei dei BLU: elimina gli ARANCIO», in ogni partita, e nessun consiglio", letto.all(func(q: Array) -> bool:
-		return q == ["Sei dei BLU: elimina gli ARANCIO", true, true, ""]), str(letto))
+	_conta("durante il 3-2-1 si legge «Sei dei BLU: elimina gli ARANCIO, avete 10 minuti», in ogni partita, e nessun consiglio", letto.all(func(q: Array) -> bool:
+		return q == ["Sei dei BLU: elimina gli ARANCIO, avete 10 minuti", true, true, ""]), str(letto))
 	root.size = di_prima
 	while _arena.conto_alla_rovescia() > 0.0 or _arena.avversari().size() < Arena.nomi_per(Arena.mappa).size():
 		await process_frame
@@ -135,7 +135,7 @@ func _chi_c_e() -> bool:
 			and miei.all(func(b: Avversario) -> bool: return b._barra == null))
 	await _passano(0.2)
 	_conta("  e il nome nel mondo solo gli arancio", miei.all(func(b: Avversario) -> bool: return not b._targhetta.visible))
-	_conta("si gioca cinque minuti, a %d eliminati" % Modalita.TRAGUARDO, is_equal_approx(float(_arena.get("_durata")), 300.0) and _arena.squadre() != null and _arena.squadre().punti == [0, 0])
+	_conta("si gioca dieci minuti, a %d eliminati" % Modalita.TRAGUARDO, is_equal_approx(float(_arena.get("_durata")), 600.0) and _arena.squadre() != null and _arena.squadre().punti == [0, 0])
 	return true
 
 
