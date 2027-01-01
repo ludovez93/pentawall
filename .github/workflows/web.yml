@@ -125,6 +125,15 @@ jobs:
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_prima.gd
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_prima.gd -- mappa=palestra
 
+      - name: Collauda lo sparo
+        run: |
+          set -euo pipefail
+          # La tappa 26: un tocco un dardo subito, tenuto si mira e si spara a raffica; VIA, notifica, FUORI!, due pollici, mancini, mouse, e «Un colpo alla
+          # volta» com'era. Trenta secondi di raffica non fanno nascere niente.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_sparo.gd
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_sparo.gd -- modo=gara
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_sparo.gd -- modo=palla
+
       - name: Collauda le mappe
         run: |
           set -euo pipefail
@@ -188,9 +197,9 @@ jobs:
             if XDG_DATA_HOME="$HOME/castellone/$nome" "$GODOT" --headless "$@" --path . -s "tools/prova_$nome.gd" -- mappa=castellone > "build/castellone/$nome.txt" 2>&1
             then echo 0; else echo 1; fi > "build/castellone/$nome.esito"
           }
-          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60; prova prima --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe; prova vivo) & wait
+          (prova gradini --fixed-fps 60) & (prova camera --fixed-fps 60; prova partenze --fixed-fps 60; prova prima --fixed-fps 60) & (prova freccia --fixed-fps 60; prova arena; prova mappe; prova vivo; prova sparo --fixed-fps 60; prova vita --fixed-fps 60) & wait
           rosse=0
-          for nome in gradini camera partenze freccia arena mappe vivo prima; do
+          for nome in gradini camera partenze freccia arena mappe vivo prima sparo vita; do
             echo "== $nome"
             cat "build/castellone/$nome.txt"
             [ "$(cat "build/castellone/$nome.esito")" = 0 ] || { echo "ROSSA: $nome"; rosse=1; }
@@ -252,9 +261,21 @@ jobs:
         run: |
           set -euo pipefail
           # La tappa 15: la schivata fa andare a vuoto un dardo da dodici metri, nello
-          # scontro si esce al terzo colpo, chi esce lascia la pillola giusta, e in gara e
+          # scontro si esce al quinto colpo, chi esce lascia la pillola giusta, e in gara e
           # nella palla basta ancora un colpo.
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_duello.gd
+          # La tappa 26: cinque colpi, ogni dardo conta, la vita torna da sola, la barra e il bordo dicono il vero, i punti, le raffiche degli avversari;
+          # e una raffica su tre con tutto il resto non fa nascere niente.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_vita.gd
+
+      - name: Collauda la partita a squadre
+        run: |
+          set -euo pipefail
+          # La tappa 26: sei blu contro sei arancio nel castello grande. I dardi passano fra compagni, contano gli eliminati, si rientra dalla propria
+          # parte e mai in due nello stesso posto, i compagni si vedono dietro ai muri e giocano davvero, e la fine dice chi ha vinto.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_squadre.gd
+          # Come si muovono i compagni e gli arancio: ognuno per sé, e i tre modi di fare.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_com.gd
 
       - name: Collauda l'aspetto
         run: |
