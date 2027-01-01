@@ -4,7 +4,8 @@ extends RefCounted
 ## lui, dove sono gli altri undici, quali vede sullo schermo e **che cosa stanno facendo**: è quello che dice perché sono arrivati lì. Si accende con `calca=<file>` in una
 ## partita a squadre di `prova_pilotato.gd`; `tappa28/attrezzi/calca.py` ne fa i conti, e `prova_calca.gd` guarda gli stessi numeri.
 ##
-## Una riga per volta: `t;x;y;z;fuori;giro;segno` e poi, per ognuno in campo, `;nome,x,y,z,si vede,stato`. Lo stato: `te` combatte con chi gioca, `altri` con un altro,
+## Una riga per volta: `t;x;y;z;fuori;giro;segno` (`1` se sono più di quattro secondi che non si vede un arancio, poi `:x,y,z:` del posto che indica e `scontro` o `giro`, se lì si
+## combatte o ci si va soltanto) e poi, per ognuno in campo, `;nome,x,y,z,si vede,stato`. Lo stato: `te` combatte con chi gioca, `altri` con un altro,
 ## `aiuta` un compagno sotto tiro, `sente` è andato a vedere chi spara, `sente te` e chi spara è lì da te, `segue`, `segue te`, `posta`, `riparo`, `giro` va in un posto per conto suo.
 
 const OGNI := 0.5
@@ -30,13 +31,23 @@ func segui(passo: float) -> void:
 	_prossima += OGNI
 	var tu := _arena.giocatore()
 	var qui := tu.global_position
-	var riga := "%.1f;%.1f;%.1f;%.1f;%d;%.0f;%d" % [_tempo, qui.x, qui.y, qui.z, int(_arena.fuori()), rad_to_deg(tu.rotation.y), int(_arena._senza_arancio >= Arena.SENZA_VEDERNE)]
+	var riga := "%.1f;%.1f;%.1f;%.1f;%d;%.0f;%d%s" % [_tempo, qui.x, qui.y, qui.z, int(_arena.fuori()), rad_to_deg(tu.rotation.y), int(_arena._senza_arancio >= Arena.SENZA_VEDERNE), _segno()]
 	for bot in _arena.avversari():
 		if not _arena._in_gioco(_arena._righe_di(bot)):
 			continue
 		var la := bot.global_position
 		riga += ";%s,%.1f,%.1f,%.1f,%d,%s" % [bot.personaggio, la.x, la.y, la.z, int(si_vede(_arena, bot)), stato(_arena, bot)]
 	_file.store_line(riga)
+
+
+func _segno() -> String:
+	var squadre := _arena.squadre()
+	if squadre == null or squadre._punto == Vector3.INF:
+		return ""
+	var la: Vector3 = squadre._punto
+	var si_spara := squadre._mischie.any(func(m: Array) -> bool: return Squadre._lontani(m[0], la) < Squadre.UN_POSTO) \
+			or _arena.avversari().any(func(b: Avversario) -> bool: return b.combatte() and b.bersaglio != _arena.giocatore() and Squadre._lontani(b.global_position, la) < Squadre.UN_POSTO)
+	return ":%.1f,%.1f,%.1f:%s" % [la.x, la.y, la.z, "scontro" if si_spara else "giro"]
 
 
 ## Sullo schermo, e senza un muro davanti: il mezzo del corpo o la testa.

@@ -715,14 +715,57 @@ func _il_segno_non_saltella() -> bool:
 	squadre._giri.clear()
 	squadre.set("_punto_da", -100.0)
 	_conta("  se nessuno combatte e nessuno va da nessuna parte, niente", _posto_indicato() == Vector3.INF)
-	squadre._giri.append({"squadra": 1, "chi": null, "meta": qui + Vector3(15.0, 0, 0)})
-	squadre._giri.append({"squadra": 0, "chi": null, "meta": qui + Vector3(50.0, 0, 0)})
-	squadre.set("_punto_da", -100.0)
-	_conta("  se nessuno combatte si va dove vanno i compagni, non dove vanno gli arancio", _posto_indicato().distance_to(qui + Vector3(50.0, 0, 0)) < 0.1, str(_posto_indicato()))
+	await _dove_ci_si_incontra(squadre)
 	squadre.schiera()
 	squadre.set("_punto_da", -100.0)
 	_tutti_a_posto()
 	return true
+
+
+## **Se nessuno combatte, dove sta andando un arancio** (1/01/2027): prima era la meta del compagno più vicino, che cambia di continuo, e chi seguiva il segno girava a vuoto fino a un minuto e
+## mezzo. Dei posti di rientro il più vicino, e si tiene finché non è smentito.
+func _dove_ci_si_incontra(squadre: Squadre) -> void:
+	var posti: Array = _arena._rinascite.map(func(r: Dictionary) -> Vector3: return r["dove"])
+	posti.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(_tu.global_position) < b.distance_to(_tu.global_position))
+	# Tre posti lontani fra loro: uno vicino, dove vanno solo i suoi, e due dove vanno gli arancio.
+	var tre: Array[Vector3] = []
+	for dove: Vector3 in posti:
+		if dove.distance_to(_tu.global_position) > 15.0 and tre.all(func(q: Vector3) -> bool: return Squadre._lontani(q, dove) > 40.0):
+			tre.append(dove)
+	var blu := {"squadra": 0, "chi": null, "meta": tre[0]}
+	var arancio := {"squadra": 1, "chi": null, "meta": tre[1] + Vector3(4.0, 0, 3.0)}
+	var altro := {"squadra": 1, "chi": null, "meta": tre[2]}
+	squadre._giri.assign([blu, arancio, altro])
+	squadre.set("_punto_da", -100.0)
+	var la := _posto_indicato()
+	_conta("  se nessuno combatte si va dove sta andando un arancio, non dove va un compagno da solo", Squadre._lontani(la, arancio["meta"]) < Squadre.UN_POSTO, "%s, e l'arancio va in %s" % [la, arancio["meta"]])
+	_conta("  indica un posto della mappa, sempre quelli, non dove sta l'arancio", posti.has(la) and la.distance_to(arancio["meta"]) > 1.0, str(la))
+	# I compagni cambiano strada ogni due secondi, per venti: il segno no.
+	var cambi := 0
+	for k in 10:
+		blu["meta"] = tre[0] if k % 2 == 0 else tre[2]
+		squadre._orologio += 2.0
+		var adesso := _posto_indicato()
+		cambi += int(adesso.distance_to(la) > 0.01)
+		la = adesso
+	_conta("  i compagni cambiano idea ogni due secondi e il segno resta dov'è", cambi == 0, "%d cambi in venti secondi" % cambi)
+	# L'arancio che ci andava cambia strada: lì non c'è più niente.
+	arancio["meta"] = tre[2]
+	squadre._orologio += Squadre.CAMBIA_POSTO + 0.1
+	la = _posto_indicato()
+	_conta("  se l'arancio cambia strada il segno va dall'altro", Squadre._lontani(la, tre[2]) < Squadre.UN_POSTO, str(la))
+	# Uno scontro vicino vale di più, uno dall'altra parte della mappa no.
+	arancio["meta"] = tre[1]
+	altro["meta"] = tre[1]
+	_si_combatte_in([_tu.global_position + Vector3(0, 0, 20.0)])
+	_conta("  uno scontro vicino vale più di un incontro", _posto_indicato().distance_to(_tu.global_position + Vector3(0, 0, 20.0)) < 2.0, str(_posto_indicato()))
+	_si_combatte_in([_tu.global_position + Vector3(300.0, 0, 0)])
+	_conta("  uno dall'altra parte della mappa no", Squadre._lontani(_posto_indicato(), tre[1]) < Squadre.UN_POSTO, str(_posto_indicato()))
+	squadre._mischie.clear()
+	squadre._giri.clear()
+	squadre.set("_punto", Vector3.INF)
+	squadre.set("_punto_da", -100.0)
+	await process_frame
 
 
 func _posto_indicato() -> Vector3:

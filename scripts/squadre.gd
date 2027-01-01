@@ -632,20 +632,31 @@ func davanti() -> int:
 # ------------------------------------------------------------------ dove si combatte
 
 ## **Dove si va, per chi gioca** (30/12/2026; il critico: 65 secondi di corsa dietro ai compagni senza vedere un arancio): il posto dove si combatte più vicino a lui, mai un
-## avversario preciso. Sono i colpi degli ultimi otto secondi e chi sta sparando adesso, a mucchi di `UN_POSTO` metri; un colpo solo conta se non c'è di meglio. Se non
-## combatte nessuno, dove stanno andando i suoi. Cambia al massimo ogni `CAMBIA_POSTO` secondi, e solo per uno più vicino di un bel po': il segno non saltella.
+## avversario preciso. Sono i colpi degli ultimi otto secondi e chi sta sparando adesso, a mucchi di `UN_POSTO` metri; un colpo solo conta se non c'è di meglio. Cambia al massimo
+## ogni `CAMBIA_POSTO` secondi, e solo per uno più vicino di un bel po': il segno non saltella.
+##
+## **Se non combatte nessuno, dove ci si incontrerà** (1/01/2027). Prima era la meta del compagno più vicino, che arrivato cambia strada: il segno andava avanti e indietro fra due posti
+## vuoti, e chi lo seguiva girava anche un minuto e mezzo. Adesso è uno dei posti di rientro, che sono sempre quelli: il più vicino dove sta andando un arancio, meglio se ci va anche uno
+## dei suoi (`_dove_ci_si_incontra`). Si tiene finché non è smentito: ci si è arrivati, o lì non ci va e non c'è più nessun arancio. Uno scontro lontano vale meno di un incontro vicino.
 const CAMBIA_POSTO := 3.0
 const UN_POSTO := 14.0
 const PIU_VICINO := 0.7
 ## Più vicino di così ci si è già.
 const CI_SEI := 9.0
+## Quanti metri in più vale un posto dove ci si incontrerà soltanto, e in meno se ci va anche uno dei suoi; e in più per ognuno oltre a tre, di tutte e due le squadre: la calca no.
+const NON_ANCORA := 20.0
+const CON_UNO_DEI_TUOI := 10.0
+const IN_TANTI := 15.0
 var _punto := Vector3.INF
 var _punto_da := -100.0
 
 
 func dove_si_combatte() -> Vector3:
-	if _orologio - _punto_da < CAMBIA_POSTO and _punto != Vector3.INF:
+	var passato := _orologio - _punto_da
+	if passato < (CAMBIA_POSTO if _punto != Vector3.INF else 0.5):
 		return _punto
+	if passato > CAMBIA_POSTO * 2.0:
+		_punto = Vector3.INF      # nessuno lo guardava più: si sceglie da capo
 	var tu := _arena.giocatore().global_position
 	var colpi: Array[Vector3] = []
 	for m in _mischie:
@@ -656,22 +667,42 @@ func dove_si_combatte() -> Vector3:
 	var nuovo := _il_mucchio(tu, colpi, 2)
 	if nuovo == Vector3.INF:
 		nuovo = _il_mucchio(tu, colpi, 1)
-	var ancora := colpi.any(func(c: Vector3) -> bool: return _lontani(c, _punto) < UN_POSTO) if _punto != Vector3.INF else false
-	if nuovo == Vector3.INF:
-		ancora = false
-		var meno := INF
-		for giro in _giri:
-			var verso: Vector3 = giro["meta"]
-			if int(giro["squadra"]) == BLU and verso != Vector3.INF and _lontani(verso, tu) > CI_SEI and _lontani(verso, tu) < meno:
-				meno = _lontani(verso, tu)
-				nuovo = verso
-		ancora = nuovo != Vector3.INF and _punto != Vector3.INF and _lontani(nuovo, _punto) < UN_POSTO
-	if ancora and _lontani(_punto, tu) > CI_SEI and _lontani(nuovo, tu) > _lontani(_punto, tu) * PIU_VICINO:
-		_punto_da = _orologio
-		return _punto
-	_punto = nuovo
+	var quanto := _lontani(nuovo, tu) if nuovo != Vector3.INF else INF
+	var incontro := _dove_ci_si_incontra(tu)
+	if incontro[1] < quanto:
+		nuovo = incontro[0]
+		quanto = incontro[1]
 	_punto_da = _orologio
+	if _punto != Vector3.INF and _lontani(_punto, tu) > CI_SEI:
+		var ancora := 0.0 if colpi.any(func(c: Vector3) -> bool: return _lontani(c, _punto) < UN_POSTO) else NON_ANCORA if _ci_vanno(ARANCIO, _punto) > 0 else INF
+		if quanto > (_lontani(_punto, tu) + ancora) * PIU_VICINO:
+			return _punto
+	_punto = nuovo
 	return _punto
+
+
+## Dei posti di rientro, dove sta andando un arancio, o dove sta appostato: il più vicino, e quanto costa.
+func _dove_ci_si_incontra(tu: Vector3) -> Array:
+	var meglio := [Vector3.INF, INF]
+	for r: Dictionary in _arena._rinascite:
+		var lontano := _lontani(r["dove"], tu)
+		var loro := _ci_vanno(ARANCIO, r["dove"]) if lontano > CI_SEI else 0
+		if loro > 0:
+			var tuoi := _ci_vanno(BLU, r["dove"])
+			var quanto := lontano + NON_ANCORA - (CON_UNO_DEI_TUOI if tuoi > 0 else 0.0) + IN_TANTI * maxi(loro + tuoi - 3, 0)
+			if quanto < meglio[1]:
+				meglio = [r["dove"], quanto]
+	return meglio
+
+
+## Quanti di una squadra, chi gioca escluso, stanno andando lì o ci sono. Chi segue un compagno una meta non ce l'ha: conta dove sta.
+func _ci_vanno(quale: int, la: Vector3) -> int:
+	var quanti := 0
+	for giro in _giri:
+		if int(giro["squadra"]) == quale and ((giro["meta"] != Vector3.INF and _lontani(giro["meta"], la) < UN_POSTO) \
+				or (giro["chi"] != null and _lontani((giro["chi"] as Node3D).global_position, la) < UN_POSTO and _arena._in_gioco(_arena._righe_di(giro["chi"])))):
+			quanti += 1
+	return quanti
 
 
 ## Il mucchio più vicino con almeno `almeno` colpi: non il suo mezzo, che può stare dentro a un muro, ma il colpo che ci sta più vicino.
