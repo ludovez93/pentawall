@@ -47,7 +47,7 @@ static func perche_no(tu: Giocatore) -> String:
 		return "sul mirino"
 	var raggio := PhysicsRayQueryParameters3D.create(camera.global_position, casco, Strati.SOLIDO, [tu.get_rid()])
 	var urto := tu.get_world_3d().direct_space_state.intersect_ray(raggio)
-	if not urto.is_empty() and camera.global_position.distance_to(urto["position"]) > maxf(Arena.sfumato_fino(), 0.3):
+	if not urto.is_empty() and camera.global_position.distance_to(urto["position"]) > maxf(Arena.sfumato_fino(), 0.3) and not _dietro_a_un_palo(tu, raggio, urto):
 		return "coperto"
 	# E gli avversari (passo 8): in GARA uno accanto alla camera copriva mezzo schermo, e la misura diceva zero.
 	raggio.collision_mask = Strati.COMBATTENTI
@@ -55,6 +55,20 @@ static func perche_no(tu: Giocatore) -> String:
 	if not urto.is_empty() and not (urto["collider"].has_method("diradato") and urto["collider"].call("diradato")):
 		return "dietro a un avversario"
 	return ""
+
+
+## Un palo non sposta la camera (`Arena.sottili`) e può passare davanti al casco: lo copre solo se non ne avanza niente, né di qua né di là.
+static func _dietro_a_un_palo(tu: Giocatore, raggio: PhysicsRayQueryParameters3D, urto: Dictionary) -> bool:
+	if not Arena.sottili.has(urto["rid"]):
+		return false
+	var casco := raggio.to
+	for lato: float in [-RAGGIO_CASCO, RAGGIO_CASCO]:
+		raggio.to = casco + tu.camera().global_basis.x * lato
+		if tu.get_world_3d().direct_space_state.intersect_ray(raggio).is_empty():
+			raggio.to = casco
+			return true
+	raggio.to = casco
+	return false
 
 
 ## Tutti i posti in cui chi gioca può comparire in questa modalità: `{"nome", "dove", "giro"}`. Il verso è

@@ -84,6 +84,19 @@ const BRACCIO_LARGO := 2.2      ## metri: con tanto braccio il posto di sempre v
 const SPOSTA_SPALLA := 14.0     ## quanto in fretta la spalla va al posto nuovo (1/s)
 const ALLUNGA_BRACCIO := 14.0   ## m/s
 const FRA_POCO := 0.12          ## secondi
+## **La camera si muove prima del muro, e piano** (1/01/2027: accanto a uno stipite veniva avanti di due metri in un fotogramma). Si guarda dove starà nei prossimi `GUARDA_AVANTI` secondi, in otto
+## momenti, e ci si accorcia un poco a ogni passo: quando il muro arriva è già a posto. Quello che non si può prevedere — un dito che gira di colpo accanto a uno spigolo — la porta avanti
+## subito, come prima: dietro a un muro non ci sta mai.
+## **Pali, aste e ringhiere non la spostano** (`Arena.sottili`): le passano davanti, e quelli che le stanno addosso non si disegnano.
+const GUARDA_AVANTI := 0.36     ## secondi
+const MOMENTI: Array[float] = [0.03, 0.07, 0.17, 0.22, 0.27, 0.32]   ## gli altri due sono `FRA_POCO` e `GUARDA_AVANTI`
+const SPALLA_AL_SECONDO := 9.0  ## m/s, al massimo
+const UN_DITO := 0.06           ## metri
+const CEDE := 0.08              ## metri di braccio: la spalla non va dove costa di più
+## Chi corre lungo un muro e gira un poco ha il muro di traverso a metà braccio: invece di accorciarsi di due metri, la camera si scosta di una spanna. Di quanto, al minimo che basta, e
+## fin dove: più in mezzo di così il casco sta sul mirino.
+const SCOSTA: Array[float] = [0.1, 0.2, 0.32, 0.46, 0.62]
+const IN_MEZZO_AL_CASCO := 0.1
 const ALTRA_SPALLA := 0.3       ## quanto dev'essere migliore un posto dall'altra parte, oltre al resto
 const ATTESA_SPALLA := 2.2      ## secondi: in quattro, al più due cambi
 ## Fra le case i muri sono da tutte e due le parti: si passa di là solo se di qua il personaggio non si vede, e ci si resta.
@@ -231,6 +244,12 @@ var _rollio_voluto := 0.0
 
 var _testa: Node3D
 var _braccio: SpringArm3D
+## Dove starà la camera rispetto agli occhi, nei prossimi momenti: `[fra quanto, dove, con la testa dove]`.
+var _arriva: Array[Array] = []
+var _voluta := Vector3.ZERO     ## dove porta la leva, in m/s
+## Quello che alla camera non importa: chi gioca, e i solidi sottili. E la domanda di sempre, già pronta.
+var _non_la_ferma: Array[RID] = []
+var _in_mezzo := PhysicsRayQueryParameters3D.new()
 var _camera: Camera3D
 var _spalla := SPALLE[0]        ## dove sta la spalla della camera adesso
 var _spalla_voluta := SPALLE[0]
@@ -854,6 +873,7 @@ func _muovi(delta: float) -> void:
 	elif is_on_floor():
 		piano = piano.move_toward(Vector3.ZERO, ATTRITO * delta)
 
+	_voluta = voluta if _schivata <= 0.0 else piano
 	velocity.x = piano.x
 	velocity.z = piano.z
 	var era_in_aria := not is_on_floor()
@@ -972,6 +992,8 @@ func _aggiorna_camera(delta: float) -> void:
 	# In prima persona il proprio corpo si vedrebbe da dentro: restano le braccia. In terza, chi è stretto in un angolo ha la camera
 	# addosso al casco: il corpo si dirada, e sparisce solo quando gli si finirebbe dentro.
 	var da_dentro := quota >= 0.7
+	if _camera.current:
+		Arena.oltre_i_pali = _oltre_i_pali() if quota < 1.0 and not Arena.sottili.is_empty() else 0.0
 	var dal_casco := _camera.global_position.distance_to(_casco())
 	# O pieno o niente, con un passaggio di un decimo e mezzo: fermi in un angolo non si resta a metà.
 	_si_dirada = not da_dentro and dal_casco < CASCO_ADDOSSO + (0.08 if _si_dirada else 0.0)
@@ -1117,6 +1139,24 @@ func _pavimento_in_vista() -> float:
 	return minimo
 
 
+## Fin dove arrivano, sulla riga del mirino, i pali fra la camera e chi gioca.
+func _oltre_i_pali() -> float:
+	var occhio := _camera.global_position
+	var avanti := -_camera.global_basis.z
+	var fino_a_me := (_casco() - occhio).dot(avanti)
+	var fin_qui := 0.0
+	for k in 3:
+		if fin_qui >= fino_a_me:
+			break
+		var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(occhio + avanti * fin_qui, occhio + avanti * fino_a_me,
+				Strati.SOLIDO, [get_rid()]))
+		if urto.is_empty() or not Arena.sottili.has(urto["rid"]):
+			break
+		# Un dito dentro: un raggio che nasce in un solido quello non lo sente.
+		fin_qui = occhio.distance_to(urto["position"]) + 0.02
+	return fin_qui
+
+
 ## **Quello che sta addosso alla camera si salta** (27/12/2026). Nel castello tende, bandierine, catene, bracieri e travi non sono solidi, e il
 ## braccio ci passa in mezzo: la camera finiva dentro, e in un caso su trenta non si vedeva più niente. Nelle altre mappe si diradano; qui
 ## si comincia a disegnare più in là, che alla scheda non costa niente. **Mai oltre un solido che si vede** (o un bersaglio): un muro
@@ -1143,7 +1183,7 @@ func _salta_quello_addosso(delta: float) -> float:
 					Vector3(_forma_vista * alto, alto, -1) * lungo, Vector3(-_forma_vista * alto, alto, -1) * lungo]
 			_piramidi.append(forma)
 		_nella_piramide.collision_mask = Strati.SOLIDO | Strati.BERSAGLIO
-		_nella_piramide.exclude = [get_rid()]
+		_nella_piramide.exclude = _non_la_ferma
 	_nella_piramide.transform = Transform3D(_camera.global_basis.orthonormalized(), _camera.global_position)
 	var fino_a := PIANO_VICINO
 	for k in range(SALTA_PASSI - 1, -1, -1):
@@ -1182,7 +1222,8 @@ func _cerca_la_spalla(delta: float) -> void:
 	_nascosto_da += delta
 	var fra_poco := _testa_fra(FRA_POCO)
 	var adesso := minf(_braccio.spring_length, _braccio.get_hit_length())
-	var poi := _posto_che_vede(fra_poco, _spalla).z
+	var vicino := _posto_che_vede(fra_poco, _spalla)
+	var poi := vicino.z
 	# Il posto di sempre, col braccio largo, non fa cercare niente: è quasi tutta la partita. Chi cerca
 	# guarda metà dei posti a passo: tutti insieme erano un millesimo di secondo.
 	if _camera_nuova > 0.0:
@@ -1205,14 +1246,38 @@ func _cerca_la_spalla(delta: float) -> void:
 		if not Arena.case_vuote.is_empty():
 			_ferma_il_braccio(delta)
 		return
-	# Se per strada c'è uno spigolo che chiude il braccio, la spalla aspetta dove sta.
+	# Dagli occhi non c'è nessun braccio, e niente da guardare.
+	if lungo < 0.01:
+		_braccio.spring_length = lungo
+		return
 	var svelta := 1.0 if Arena.case_vuote.is_empty() or adesso > 0.6 else 1.8
-	var passo_di_spalla := _spalla.lerp(_spalla_voluta, 1.0 - exp(-SPOSTA_SPALLA * svelta * delta))
-	if passo_di_spalla.distance_to(_spalla) < 0.005 or _posto_della_camera(_testa.global_transform, passo_di_spalla).z > adesso - 0.4:
-		_spalla = passo_di_spalla
-	poi = minf(poi, lungo)
-	_braccio.spring_length = minf(poi, adesso + ALLUNGA_BRACCIO * delta) if poi > adesso \
-			else lerpf(adesso, poi, minf(delta / FRA_POCO, 1.0))
+	var passo_di_spalla := _spalla.move_toward(_spalla.lerp(_spalla_voluta, 1.0 - exp(-SPOSTA_SPALLA * svelta * delta)), SPALLA_AL_SECONDO * svelta * delta)
+	# Quello che sta per arrivare: la spalla rientra e il braccio si accorcia di quanto basta a esserci in tempo, un po' a ogni passo.
+	_guarda_avanti(fra_poco, vicino, delta)
+	var scosta := _di_quanto_si_scosta(adesso)
+	if scosta > 0.0:
+		passo_di_spalla.x = _spalla.x - signf(_spalla.x) * scosta
+	var fin_qui := lungo
+	var in_meno := 0.0
+	for voce in _arriva:
+		var quando: float = voce[0]
+		var la: Vector3 = voce[1]
+		fin_qui = minf(fin_qui, la.z)
+		in_meno = maxf(in_meno, (adesso - la.z) / quando)
+		for asse in 2:
+			var ora := absf(_spalla[asse])
+			if absf(la[asse]) < ora - 0.02 and passo_di_spalla[asse] * _spalla[asse] > 0.0:
+				passo_di_spalla[asse] = signf(_spalla[asse]) * minf(absf(passo_di_spalla[asse]), ora - (ora - absf(la[asse])) * minf(delta / quando, 1.0))
+	# Se per strada c'è uno spigolo che chiude il braccio, adesso o fra poco, la spalla aspetta dove sta.
+	# In fuori ci va solo se ci starebbe anche un dito più in là: se no striscia sul muro, e al primo passo storto il muro le taglia il braccio.
+	if not passo_di_spalla.is_equal_approx(_spalla):
+		var la := passo_di_spalla
+		for asse in 2:
+			if absf(la[asse]) > absf(_spalla[asse]) + 0.001:
+				la[asse] += signf(la[asse]) * UN_DITO
+		if _posto_della_camera(_testa.global_transform, la).z > adesso - CEDE and _posto_della_camera(fra_poco, la).z > poi - CEDE:
+			_spalla = passo_di_spalla
+	_braccio.spring_length = minf(lungo, adesso - in_meno * delta) if in_meno > 0.0 else minf(fin_qui, adesso + ALLUNGA_BRACCIO * delta)
 	if not Arena.case_vuote.is_empty():
 		_ferma_il_braccio(delta)
 
@@ -1236,15 +1301,76 @@ func _ferma_il_braccio(delta: float) -> void:
 		for angolo: Vector2 in [Vector2(-1, -0.6), Vector2(1, -0.6), Vector2(1, 0.8), Vector2(-1, 0.8), Vector2(-0.6, 0.0), Vector2(0.6, 0.0)]:
 			var verso := _testa.global_transform.basis * Vector3(angolo.x * alto * vista.x / vista.y, angolo.y * alto, -1.0)
 			var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(qui, qui + verso * _comincia_da,
-					Strati.SOLIDO, [get_rid()] + Arena.camera_passa))
+					Strati.SOLIDO, _non_la_ferma + Arena.camera_passa))
 			if not urto.is_empty():
 				_comincia_da = maxf((urto["position"] as Vector3).distance_to(qui) / verso.length() - 0.05, PIANO_VICINO)
+
+
+## Di quanto si sposta di lato la camera, in questo passo, perché il muro che arriva non le accorci il braccio. Zero se non arriva niente, o se non basta.
+func _di_quanto_si_scosta(adesso: float) -> float:
+	var stretti := _arriva.filter(func(v: Array) -> bool: return (v[1] as Vector3).z < adesso - CEDE)
+	if stretti.is_empty():
+		return 0.0
+	var prima := GUARDA_AVANTI
+	for voce: Array in stretti:
+		prima = minf(prima, voce[0])
+	var lato := signf(_spalla.x)
+	for quanto in SCOSTA:
+		if absf(_spalla.x) - quanto < IN_MEZZO_AL_CASCO:
+			break
+		var la: Array[Vector3] = []
+		for voce: Array in stretti:
+			var posto: Vector3 = voce[1]
+			la.append(_dietro_la_spalla(voce[2], Vector3(posto.x - lato * quanto if absf(posto.x) > quanto else 0.0, posto.y, 0.0)))
+			if la[-1].z < adesso * 0.85:
+				break
+		if la.size() == stretti.size() and la[-1].z >= adesso * 0.85:
+			for i in la.size():
+				stretti[i][1] = Vector3(stretti[i][1].x, stretti[i][1].y, la[i].z)
+			return quanto * minf(1.0 / (prima * Engine.physics_ticks_per_second), 1.0)
+	return 0.0
+
+
+## Dove starà la camera adesso e nei prossimi momenti, con la spalla dove sta. Se niente la stringe, né fra poco né in fondo, in mezzo basta guardare il braccio.
+func _guarda_avanti(fra_poco: Transform3D, vicino: Vector3, delta: float) -> void:
+	var in_fondo := _testa_fra(GUARDA_AVANTI)
+	var lontano := _posto_che_vede(in_fondo, _spalla)
+	var fin_dove := in_fondo.origin.distance_to(_testa.global_position)
+	var larga := fin_dove > _passo_fra(GUARDA_AVANTI).length() - 0.02 and Vector2(vicino.x, vicino.y).distance_to(_spalla) < 0.02 \
+			and Vector2(lontano.x, lontano.y).distance_to(_spalla) < 0.02
+	_arriva = [[delta, _posto_della_camera(_testa.global_transform, _spalla), _testa.global_transform], [FRA_POCO, vicino, fra_poco], [GUARDA_AVANTI, lontano, in_fondo]]
+	for quando in MOMENTI:
+		var testa := Transform3D(Basis(Vector3.UP, rotation.y + _giro_al_secondo * quando) * _testa.transform.basis,
+				_testa.global_position + _passo_fra(quando).limit_length(fin_dove))
+		var posto := _dietro_la_spalla(testa, Vector3(_spalla.x, _spalla.y, 0.0)) if larga else _posto_della_camera(testa, _spalla)
+		# Chi nasce già dentro a un muro non dice niente: la spalla vera lì non ci va.
+		if posto.z > 0.1:
+			_arriva.append([quando, posto, testa])
+
+
+## Quanta strada si fa in tanti secondi, senza guardare i muri: fin dove porta la leva, accelerando o frenando come si farà, lungo il pavimento o cadendo.
+func _passo_fra(secondi: float) -> Vector3:
+	var piano := Vector3(velocity.x, 0.0, velocity.z)
+	# Chi striscia contro un muro va dove il muro lo lascia andare.
+	var voluta := _voluta
+	if is_on_wall() and voluta.dot(get_wall_normal()) < 0.0:
+		voluta = voluta.slide(get_wall_normal()) * Vector3(1, 0, 1)
+	var cambia := voluta - piano
+	var ci_mette := cambia.length() / (ACCELERAZIONE if voluta.length_squared() > 0.001 else ATTRITO)
+	var passo := piano * secondi + cambia * (secondi - ci_mette * 0.5 if secondi >= ci_mette else secondi * secondi * 0.5 / ci_mette)
+	# Chi gira la visuale mentre corre fa una curva.
+	passo = passo.rotated(Vector3.UP, _giro_al_secondo * secondi * 0.5)
+	if not is_on_floor():
+		passo.y = velocity.y * secondi - GRAVITA * secondi * secondi * 0.5
+	elif get_floor_normal().y > 0.5:
+		passo.y = -(get_floor_normal().x * passo.x + get_floor_normal().z * passo.z) / get_floor_normal().y
+	return passo
 
 
 ## La testa fra tanti secondi, se si continua a correre e a girare come adesso. Senza attraversare i muri.
 func _testa_fra(secondi: float) -> Transform3D:
 	var dove := Transform3D(Basis(Vector3.UP, rotation.y + _giro_al_secondo * secondi), Vector3.ZERO) * _testa.transform
-	var passo := Vector3(velocity.x, 0.0, velocity.z) * secondi
+	var passo := _passo_fra(secondi)
 	dove.origin = _testa.global_position + passo * _corre(_testa.global_position + Vector3.DOWN * COLLO, passo, _sfera_spalla)
 	return dove
 
@@ -1293,7 +1419,10 @@ func _vai_alla_spalla(posto: Vector2) -> void:
 ## Dove finisce la camera con la spalla lì, rispetto agli occhi: la spalla fin dove arriva, e il braccio
 ## dietro fin dove arriva.
 func _posto_della_camera(testa: Transform3D, spalla: Vector2) -> Vector3:
-	var posto := _spalla_libera(testa, spalla)
+	return _dietro_la_spalla(testa, _spalla_libera(testa, spalla))
+
+
+func _dietro_la_spalla(testa: Transform3D, posto: Vector3) -> Vector3:
 	var da := testa * posto
 	posto.z = BRACCIO_TERZA * _corre(da, testa.basis.z * BRACCIO_TERZA, _braccio.shape)
 	_fino_al_muro = posto.z
@@ -1311,7 +1440,7 @@ func _posto_della_camera(testa: Transform3D, spalla: Vector2) -> Vector3:
 ## Se quello che ferma il braccio si può scavalcare, ed è girato verso chi gioca: di sbieco la camera ne vedrebbe la costa.
 func _alle_spalle(da: Vector3, indietro: Vector3) -> bool:
 	var urto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(da, da + indietro * DENTRO_CASA,
-			Strati.SOLIDO, [get_rid()]))
+			Strati.SOLIDO, _non_la_ferma))
 	if urto.is_empty() or not Arena.camera_passa.has(urto["rid"]):
 		return false
 	# Una sponda è sottile: anche di traverso la camera ci passa dietro. Un muro di cinta no.
@@ -1394,10 +1523,10 @@ func _corre(da: Vector3, quanto: Vector3, sfera: Shape3D, oltre: Array[RID] = []
 	_corsa_libera.transform = Transform3D(Basis.IDENTITY, da)
 	_corsa_libera.motion = quanto
 	if not oltre.is_empty():
-		_corsa_libera.exclude = [get_rid()] + oltre
+		_corsa_libera.exclude = _non_la_ferma + oltre
 	var libera := get_world_3d().direct_space_state.cast_motion(_corsa_libera)[0]
 	if not oltre.is_empty():
-		_corsa_libera.exclude = [get_rid()]
+		_corsa_libera.exclude = _non_la_ferma
 	return libera if libera >= 1.0 else maxf(libera - 0.01 / maxf(quanto.length(), 0.01), 0.0)
 
 
@@ -1406,8 +1535,9 @@ func _casco() -> Vector3:
 
 
 func _qualcosa_in_mezzo(da: Vector3, a: Vector3) -> bool:
-	var raggio := PhysicsRayQueryParameters3D.create(da, a, Strati.SOLIDO | Strati.VISUALE, [get_rid()] + Arena.camera_passa)
-	return not get_world_3d().direct_space_state.intersect_ray(raggio).is_empty()
+	_in_mezzo.from = da
+	_in_mezzo.to = a
+	return not get_world_3d().direct_space_state.intersect_ray(_in_mezzo).is_empty()
 
 
 ## Quanto è buono un posto della spalla: il personaggio si vede (mezzo casco basta), da lontano, senza
@@ -1655,8 +1785,13 @@ func _costruisci() -> void:
 	var sfera := SphereShape3D.new()
 	sfera.radius = RAGGIO_CAMERA
 	_sfera_spalla.radius = RAGGIO_CAMERA + MARGINE_SPALLA
+	_non_la_ferma.assign([get_rid()] + Arena.sottili)
+	for sottile in Arena.sottili:
+		_braccio.add_excluded_object(sottile)
 	_corsa_libera.collision_mask = Strati.SOLIDO | Strati.VISUALE
-	_corsa_libera.exclude = [get_rid()]
+	_corsa_libera.exclude = _non_la_ferma
+	_in_mezzo.collision_mask = Strati.SOLIDO | Strati.VISUALE
+	_in_mezzo.exclude = _non_la_ferma + Arena.camera_passa
 	_braccio.shape = sfera
 	_testa.add_child(_braccio)
 

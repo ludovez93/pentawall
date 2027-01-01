@@ -436,6 +436,7 @@ func _ready() -> void:
 	_luci()
 	Giocattolo.illumina(self, _mondo.environment, Mappe.dati(_mappa).get("luce", {}))
 	_segna_le_case_vuote()
+	_segna_i_sottili()
 	_prepara_gli_anelli()
 	add_child(Scintille.new())
 	Proiettile.prepara(self)
@@ -525,6 +526,13 @@ static var _sfumabili: Array[MeshInstance3D] = []
 static var case_vuote: Array[AABB] = []
 ## I solidi sottili che la camera scavalca nelle stesse mappe: le sponde e i muri di cinta.
 static var camera_passa: Array[RID] = []
+## **I solidi sottili, in ogni mappa: non spostano la camera da dietro** (1/01/2027: un palo la portava avanti di due metri in un fotogramma). Pali, ritti e aste, cioè i corpi con due misure su
+## tre sotto `SOTTILE`, e le ringhiere di legno e di corda, che si vede attraverso. Fermano chi cammina e i dardi come prima.
+static var sottili: Array[RID] = []
+## Se uno sta fra la camera e chi gioca, proprio sul mirino: a che distanza finisce. Da lì in poi si mira; se no il dardo andrebbe verso il palo, che è alle spalle di chi tira.
+static var oltre_i_pali := 0.0
+const SOTTILE := 0.45
+const RINGHIERE: Array[String] = ["ringhiera", "corda", "balaustra"]
 ## Di quanti metri ci è entrata adesso: chi guarda dalla camera parte da qui in avanti (`Vista`).
 static var camera_dentro := 0.0
 ## Dove le forme non si sanno diradare (il castello: `AltoLivello`) quello che sta addosso alla camera si salta: si comincia a disegnare da qui, in
@@ -633,10 +641,10 @@ static func avvicina(occhio: Vector3) -> void:
 		tratti.guarda(occhio, acceso)
 
 
-## Fin dove, davanti alla camera, i pezzi sono diradati: la mira comincia da lì. Senza
+## Fin dove, davanti alla camera, i pezzi sono diradati, o c'è un palo che le sta davanti (`oltre_i_pali`): la mira comincia da lì. Senza
 ## un'arena (gli attrezzi con l'angolo di prova) non c'è niente di diradato.
 static func sfumato_fino() -> float:
-	return SFUMA_DA * _quanto_sfuma if not _sfumati.is_empty() else 0.0
+	return maxf(SFUMA_DA * _quanto_sfuma if not _sfumati.is_empty() else 0.0, oltre_i_pali)
 
 
 ## I campioni per punto della mappa, finché ci si gioca: uscendo tornano quelli del progetto.
@@ -667,6 +675,35 @@ func _segna_le_case_vuote() -> void:
 	for sponda in get_tree().get_nodes_in_group(Muratura.GRUPPO_SPONDE):
 		if is_ancestor_of(sponda) and sponda is CollisionObject3D:
 			camera_passa.append((sponda as CollisionObject3D).get_rid())
+
+
+func _segna_i_sottili() -> void:
+	sottili.clear()
+	oltre_i_pali = 0.0
+	for nodo in find_children("*", "StaticBody3D", true, false):
+		var corpo := nodo as StaticBody3D
+		if corpo.collision_layer & Strati.SOLIDO == 0:
+			continue
+		var forme := corpo.get_children().filter(func(f: Node) -> bool: return f is CollisionShape3D)
+		var nome := String(_pianta["muri"][int(corpo.get_meta("muro"))].get("nome", "")) if corpo.has_meta("muro") else ""
+		if RINGHIERE.any(func(r: String) -> bool: return nome.contains(r)) \
+				or (not forme.is_empty() and forme.all(func(f: CollisionShape3D) -> bool: return e_sottile(f.shape))):
+			sottili.append(corpo.get_rid())
+
+
+static func e_sottile(forma: Shape3D) -> bool:
+	var misura := Vector3.INF
+	if forma is BoxShape3D:
+		misura = (forma as BoxShape3D).size
+	elif forma is CylinderShape3D:
+		misura = Vector3((forma as CylinderShape3D).radius * 2.0, (forma as CylinderShape3D).height, (forma as CylinderShape3D).radius * 2.0)
+	elif forma is ConvexPolygonShape3D:
+		var punti := (forma as ConvexPolygonShape3D).points
+		var scatola := AABB(punti[0], Vector3.ZERO)
+		for p in punti:
+			scatola = scatola.expand(p)
+		misura = scatola.size
+	return int(misura.x < SOTTILE) + int(misura.y < SOTTILE) + int(misura.z < SOTTILE) >= 2
 
 
 ## Alla fine dell'arena, non quando esce dall'albero: quella preparata dietro l'ingresso ne

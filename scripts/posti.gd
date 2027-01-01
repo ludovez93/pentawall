@@ -119,6 +119,11 @@ static func solidi(arena: Arena) -> void:
 						var sfera := SphereShape3D.new()
 						sfera.radius = float(s["raggio"])
 						forme.append([sfera, Transform3D(Basis(), c)])
+			# I ritti del pozzo per conto loro: un palo non sposta la camera (`Arena.sottili`), la vera sì.
+			var pali := forme.filter(func(f: Array) -> bool: return Arena.e_sottile(f[0]))
+			if pali.size() < forme.size() and not pali.is_empty():
+				Apertura.solido(arena, posto_della_cosa(o), pali, String(o["nome"]).validate_node_name() + " pali")
+				forme = forme.filter(func(f: Array) -> bool: return not pali.has(f))
 			Apertura.solido(arena, posto_della_cosa(o), forme, String(o["nome"]).validate_node_name())
 	for a: Dictionary in pianta.get("aperture", []):
 		for tubo: Dictionary in _archi(pianta, a):

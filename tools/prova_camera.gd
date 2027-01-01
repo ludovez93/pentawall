@@ -10,6 +10,8 @@ extends SceneTree
 ## - **gli avversari** fra la camera e chi gioca coprivano mezzo schermo. Si diradano, e quelli davanti no;
 ## - **nel castello** (27/12/2026) la visuale finiva dentro tende, travi e bracieri, che non sono solidi: quello che le sta
 ##   addosso si salta, ma un muro mai. Quanto resta coperto lo conta `tools/camera_dentro.gd`, che è lungo.
+## - **correndo accanto a un palo** la camera saltava avanti di due metri in un fotogramma, e accanto a uno stipite anche di tre (1/01/2027). Pali, aste e ringhiere non la spostano, e un
+##   muro la sposta piano (`tools/salti_camera.gd`).
 ##
 ## La partita sta in un `SubViewport` della forma del telefono: senza schermo la finestra di Godot è quadrata, e la
 ## camera sceglie la spalla dalla forma dell'inquadratura.
@@ -17,6 +19,7 @@ extends SceneTree
 ## Uso:  godot --headless --path . --fixed-fps 60 -s tools/prova_camera.gd [-- mappa=paese]
 
 const InVista := preload("res://tools/personaggio_in_vista.gd")
+const Salti := preload("res://tools/salti_camera.gd")
 const SCHERMO := Vector2i(1280, 585)
 const PUNTI := 60
 const SEME := 7
@@ -33,6 +36,7 @@ var _errori := 0
 var _arena: Arena
 var _tu: Giocatore
 var _dita := Dita.new()
+var _salti: Salti
 
 
 ## I comandi del telefono, senza telefono: solo la leva.
@@ -88,6 +92,8 @@ func _lavora() -> void:
 	await _chi_copre_si_dirada()
 	for bot in _arena.avversari():
 		_via(bot)
+	_salti = Salti.new(_arena, _dita)
+	await _non_salta()
 	await _sotto_le_rampe()
 	seed(SEME)
 	var punti: Array[Vector3] = []
@@ -98,6 +104,38 @@ func _lavora() -> void:
 	await _quello_addosso_si_salta(punti)
 	print("%d prove, %d errori" % [_prove, _errori])
 	quit(0 if _errori == 0 else 1)
+
+
+# ------------------------------------------------------------------ i salti
+
+## Il salto più grande in un fotogramma, e quanti fotogrammi su mille ne hanno uno oltre i 35 centimetri. Col codice di prima erano da un metro e mezzo a tre metri, e da 6 a 30 su mille.
+const SALTO_PIU_GRANDE := 1.2
+const SALTI_SU_MILLE := 7.0
+
+func _non_salta() -> void:
+	await _salti.pali(10)
+	await _salti.ringhiere(6)
+	await _salti.porte(8)
+	await _salti.strade(10)
+	var per_niente := 0
+	var accanto := 0
+	for famiglia in ["pali", "ringhiere", "porte", "strade"]:
+		var c := _salti.conti(famiglia)
+		if int(c["corse"]) == 0:
+			continue
+		var su_mille := 1000.0 * int(c["oltre"]) / int(c["fotogrammi"])
+		_conta("%s: %d corse, e la camera non salta (%.2f m al massimo, %.1f fotogrammi su mille oltre i 35 cm)" % [famiglia, c["corse"], c["uno"], su_mille],
+				float(c["uno"]) < SALTO_PIU_GRANDE and su_mille < SALTI_SU_MILLE, c["dove"])
+		_conta("  e non sta mai in un muro, né dietro", int(c["dentro"]) + int(c["dietro"]) == 0, "%d e %d" % [c["dentro"], c["dietro"]])
+		if famiglia in ["pali", "ringhiere"]:
+			per_niente += int(c["per_niente"])
+			accanto += int(c["fotogrammi"])
+	if accanto > 0:
+		_conta("un palo o una ringhiera non la portano avanti: %d fotogrammi su %d" % [per_niente, accanto], per_niente < accanto * 0.02)
+	var mira := await _salti.mira_oltre_i_pali()
+	if int(mira["quanti"]) > 0:
+		_conta("con un palo fra la camera e chi gioca, sul mirino, il dardo va dove si guarda: %d volte, al peggio storto di %.1f gradi" % [mira["quanti"], mira["peggio"]],
+				float(mira["peggio"]) < 0.5, mira["dove"])
 
 
 # ------------------------------------------------------------------ sotto le rampe
@@ -274,7 +312,7 @@ func _quello_addosso_si_salta(punti: Array[Vector3]) -> void:
 					var verso := camera.global_basis * Vector3((x - 4) / 4.0 * largo, (y - 2) / 2.0 * alto, -1.0)
 					var occhio := camera.global_position
 					var fino_a := Giocatore.PIANO_VICINO + Arena.SFUMA_DA + 0.4
-					var urto := _spazio().intersect_ray(PhysicsRayQueryParameters3D.create(occhio, occhio + verso * fino_a, Strati.SOLIDO))
+					var urto := _spazio().intersect_ray(PhysicsRayQueryParameters3D.create(occhio, occhio + verso * fino_a, Strati.SOLIDO, _salti.sottili))
 					if not urto.is_empty():
 						da_solo = false
 						if camera.near - 0.001 > Giocatore.PIANO_VICINO and (urto["position"] as Vector3).distance_to(occhio) / verso.length() < camera.near:
@@ -457,7 +495,7 @@ func _spazio() -> PhysicsDirectSpaceState3D:
 ## Fra gli occhi e la camera c'è un solido.
 func _tagliata() -> bool:
 	return not _spazio().intersect_ray(PhysicsRayQueryParameters3D.create(_occhi(), _tu.camera().global_position,
-			Strati.SOLIDO)).is_empty()
+			Strati.SOLIDO, _salti.sottili)).is_empty()
 
 
 func _solido(dove: Vector3, raggio: float) -> bool:
@@ -467,6 +505,7 @@ func _solido(dove: Vector3, raggio: float) -> bool:
 	domanda.shape = sfera
 	domanda.transform.origin = dove
 	domanda.collision_mask = Strati.SOLIDO
+	domanda.exclude = _salti.sottili
 	return not _spazio().intersect_shape(domanda, 1).is_empty()
 
 
