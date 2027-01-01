@@ -290,6 +290,8 @@ var rivale := false
 ## suoi dardi ci passano attraverso, e non gli coprono la vista. Dove va lo decide `Squadre`: il posto a cui l'ha mandato, chi va ad aiutare, dove si ripara
 ## quando la vita è poca. `mano`: quante volte tanto sbaglia la mira.
 var squadra := -1
+## Nello SCONTRO contorno e anello sono arancio (Ludovico, 2/01/2027): il lime fra le foglie si perdeva. In GARA, nella PALLA e nelle prove resta il lime.
+var nello_scontro := false
 var con_te := false
 var compagni: Array[Node3D] = []
 var amici: Array[RID] = []
@@ -365,11 +367,12 @@ var _festa := false
 var _festa_senza_nome := false
 
 
-static func crea(genitore: Node, dove: Vector3, livello: int = 1, chi := "BRACE", di := -1) -> Avversario:
+static func crea(genitore: Node, dove: Vector3, livello: int = 1, chi := "BRACE", di := -1, scontro := false) -> Avversario:
 	var bot := Avversario.new()
 	bot._livello = clampi(livello, 0, TARATURE.size() - 1)
 	bot.personaggio = chi
 	bot.squadra = di
+	bot.nello_scontro = scontro
 	bot.con_te = di == 0
 	genitore.add_child(bot)
 	bot.global_position = dove
@@ -1247,16 +1250,12 @@ func _direzione_tattica(delta: float) -> Vector3:
 	if direzione.length_squared() > 0.001:
 		direzione = direzione.normalized()
 		if _spazio_libero(direzione) < 1.2:
-			if squadra >= 0:
-				return _fuori_dall_angolo(verso_lui, lato)
-			_strafe = -_strafe
-			_cambio_strafe = randf_range(0.6, 1.2)
-			direzione = (lato * _strafe).normalized()
+			return _fuori_dall_angolo(verso_lui, lato)
 	return direzione
 
 
-## A SQUADRE si cambia lato solo se è quello a essere chiuso, e se c'è poco posto da tutte e due le parti se ne esce andando avanti per `ESCE_PER` secondi. Girando a ogni
-## fotogramma, com'è nello SCONTRO, in un angolo si restava piantati anche venti secondi (`prova_squadre`, `prova_com`, 31/12/2026).
+## Si cambia lato solo se è quello a essere chiuso, e se c'è poco posto da tutte e due le parti se ne esce andando avanti per `ESCE_PER` secondi. Girando a ogni
+## fotogramma in un angolo si restava piantati anche venti secondi (`prova_squadre`, `prova_com`, 31/12/2026). Fino al 2/01/2027 valeva solo A SQUADRE.
 const POCO_POSTO := 2.0
 const ESCE_PER := 0.5
 var _esce := 0.0
@@ -1702,9 +1701,9 @@ func _costruisci() -> void:
 	_aspetto.add_child(_canna)
 
 
-## Il lime degli avversari; a squadre il colore della sua.
+## Il lime degli avversari, nello SCONTRO l'arancio; a squadre il colore della sua.
 func _tinta_dei_segni() -> Color:
-	return Color(ALONI[alone_scelto]["colore"]) if squadra < 0 else Corpo.SEGNI[squadra]
+	return (Corpo.SEGNI[1] if nello_scontro else Color(ALONI[alone_scelto]["colore"])) if squadra < 0 else Corpo.SEGNI[squadra]
 
 
 ## La targhetta col nome, come la porta ogni avversario. Sta in una funzione sola

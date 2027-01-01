@@ -1199,6 +1199,17 @@ func _le_parole_della_fine() -> void:
 			and Esito.motivo(Modalita.SCONTRO, pari.call(["BRACE", "LAMPO", "TORO"]), 4) == "Brace e altri 2 a pari punti: vince chi è entrato prima in campo."
 			and Esito.motivo(Modalita.PALLA, pari.call(["QUARZO", "BRACE"]), 3, "LAMPO") == "Gol dorato di Lampo: a pari punti vince chi è entrato prima in campo.",
 			Esito.motivo(Modalita.SCONTRO, pari.call(["QUARZO", "BRACE"]), 3))
+	# Con gli eliminati diversi decidono quelli (2/01/2027).
+	var con := func(chi: Array) -> Array:
+		var righe: Array = pari.call(chi)
+		for i in righe.size():
+			righe[i]["eliminazioni"] = 5 - i
+		return righe
+	_conta("  e quando decidono gli eliminati, dice quelli",
+			Esito.motivo(Modalita.SCONTRO, con.call(["QUARZO", "BRACE"]), 3) == "Quarzo e Brace a pari punti: vince chi ne ha eliminati di più."
+			and Esito.motivo(Modalita.SCONTRO, con.call(["TU", "TORO"]), 1) == "A pari punti con Toro: vinci tu, ne hai eliminati di più."
+			and Esito.motivo(Modalita.PALLA, con.call(["QUARZO", "BRACE"]), 3, "LAMPO") == "Gol dorato di Lampo: a pari punti vince chi ne ha eliminati di più.",
+			Esito.motivo(Modalita.SCONTRO, con.call(["QUARZO", "BRACE"]), 3))
 	var motivi := Penna.new(_comandi.get("_disegno"), root.get_visible_rect().size.y / Visiera.ALTO)
 	var piu_larga := motivi.larga("Nebbia e Quarzo a pari punti: vince chi è entrato prima in campo.", 15, Visiera.S_DESCRIZIONE)
 	_conta("e ci sta nella schermata finale", piu_larga <= VisieraFine.C_COLPI - VisieraFine.X, "%.0f" % piu_larga)

@@ -18,18 +18,27 @@ static func titolo(posto: int) -> String:
 	return "HAI VINTO!" if posto <= 1 else "%d° POSTO" % posto
 
 
-## Chi sta in testa a pari punti con altri, detto con la regola vera: passa chi è entrato prima in campo (`Arena.classifica`), e
-## tu entri sempre per primo. Vuoto, se in testa ce n'è uno solo.
+## Chi sta in testa a pari punti con altri, detto con la regola vera (`Arena.classifica`): passa chi ne ha eliminati di più, e a pari
+## anche di quelli chi è entrato prima in campo (tu entri sempre per primo). Vuoto, se in testa ce n'è uno solo.
 static func a_pari_punti(righe: Array) -> String:
 	if righe.size() < 2 or int(righe[0]["punti"]) <= 0 or int(righe[1]["punti"]) != int(righe[0]["punti"]):
 		return ""
 	var pari := righe.filter(func(r: Dictionary) -> bool: return int(r["punti"]) == int(righe[0]["punti"]))
 	if String(righe[0]["nome"]) == "TU":
-		return ("A pari punti con %s: vinci tu, sei entrato prima in campo." % nome(String(righe[1]["nome"]))) if pari.size() == 2 \
-				else "A pari punti con altri %d: vinci tu, sei entrato prima in campo." % (pari.size() - 1)
-	return ("%s e %s a pari punti: vince chi è entrato prima in campo." % [nome(String(righe[0]["nome"])), nome(String(righe[1]["nome"]))]) \
-			if pari.size() == 2 else "%s e altri %d a pari punti: vince chi è entrato prima in campo." % [
-			nome(String(righe[0]["nome"])), pari.size() - 1]
+		var perche := "ne hai eliminati di più" if _decidono_gli_eliminati(righe) else "sei entrato prima in campo"
+		return ("A pari punti con %s: vinci tu, %s." % [nome(String(righe[1]["nome"])), perche]) if pari.size() == 2 \
+				else "A pari punti con altri %d: vinci tu, %s." % [pari.size() - 1, perche]
+	return ("%s e %s a pari punti: vince chi %s." % [nome(String(righe[0]["nome"])), nome(String(righe[1]["nome"])), _chi_passa(righe)]) \
+			if pari.size() == 2 else "%s e altri %d a pari punti: vince chi %s." % [
+			nome(String(righe[0]["nome"])), pari.size() - 1, _chi_passa(righe)]
+
+
+static func _decidono_gli_eliminati(righe: Array) -> bool:
+	return int(righe[0].get("eliminazioni", 0)) != int(righe[1].get("eliminazioni", 0))
+
+
+static func _chi_passa(righe: Array) -> String:
+	return "ne ha eliminati di più" if _decidono_gli_eliminati(righe) else "è entrato prima in campo"
 
 
 ## Perché è finita. `righe` è la classifica; `dorata` chi ha segnato la palla che chiude («TU» se sei tu);
@@ -47,7 +56,7 @@ static func motivo(modo: int, righe: Array, posto: int, dorata := "", arrivati :
 				else "Gol dorato di %s: partita finita." % nome(dorata)
 		# Chi segna la dorata può non essere chi ha più punti: allora si dice anche chi ha vinto.
 		if a_pari_punti(righe) != "":
-			return gol.replace("partita finita.", "a pari punti vince chi è entrato prima in campo.")
+			return gol.replace("partita finita.", "a pari punti vince chi %s." % _chi_passa(righe))
 		if String(righe[0]["nome"]) == dorata:
 			return gol
 		return gol + (" Hai più punti di tutti." if posto <= 1 else " Ha più punti %s." % primo)

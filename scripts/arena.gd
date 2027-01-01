@@ -1818,7 +1818,7 @@ func _fai_entrare_il_prossimo() -> void:
 	var chi: Dictionary = _in_arrivo.pop_front()
 	# Il nome è anche la faccia: ogni concorrente ha il suo corpo (`Corpo.PERSONAGGI`).
 	var bot := Avversario.crea(self, chi["dove"], _livello,
-			String(_concorrenti[int(chi["riga"])]["nome"]), int(_concorrenti[int(chi["riga"])]["squadra"]))
+			String(_concorrenti[int(chi["riga"])]["nome"]), int(_concorrenti[int(chi["riga"])]["squadra"]), _in_duello())
 	# **Cerca, non sa** (blocco C): nella partita a sei l'avversario ti vede, ti
 	# ricorda o ti cerca. Nel poligono e nell'angolo resta lo sparring partner
 	# che ti sta addosso, che è quello che serve là.
@@ -1949,8 +1949,8 @@ func punteggi() -> Array:
 
 
 ## La classifica: `{"nome", "punti", "tu"}`, dal primo all'ultimo. A pari punti
-## resta avanti chi è entrato prima, che è l'ordine delle partenze: senza una
-## seconda chiave l'ordinamento potrebbe cambiare da solo fra un fotogramma e
+## passa chi ne ha eliminati di più (Ludovico, 2/01/2027), e a pari anche di quelli
+## chi è entrato prima, che è l'ordine delle partenze: senza un'ultima chiave l'ordinamento potrebbe cambiare da solo fra un fotogramma e
 ## l'altro, e la classifica ballerebbe senza motivo.
 ##
 ## **In gara** (tappa 11, blocco D1) conta le bandiere, e a pari bandiere passa chi l'ha
@@ -1997,6 +1997,8 @@ func classifica() -> Array:
 			return int(a["eliminazioni"]) > int(b["eliminazioni"])
 		elif int(a["punti"]) != int(b["punti"]):
 			return int(a["punti"]) > int(b["punti"])
+		elif int(a["eliminazioni"]) != int(b["eliminazioni"]):
+			return int(a["eliminazioni"]) > int(b["eliminazioni"])
 		return int(a["ordine"]) < int(b["ordine"]))
 	for i in righe.size():
 		righe[i]["posizione"] = i + 1

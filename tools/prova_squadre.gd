@@ -151,7 +151,7 @@ func _in_divisa(b: Avversario) -> bool:
 
 
 func _senza_squadra(b: Avversario) -> bool:
-	return b.squadra == -1 and not b.con_te and b.amici.is_empty() and b._tinta_dei_segni() == Color(Avversario.ALONI[0]["colore"]) and b._anello.mesh is TorusMesh
+	return b.squadra == -1 and not b.con_te and b.amici.is_empty() and b._tinta_dei_segni() == Corpo.SEGNI[1] and b._anello.mesh is TorusMesh
 
 
 func _da_dove_si_parte() -> bool:

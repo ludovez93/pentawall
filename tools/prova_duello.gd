@@ -55,6 +55,36 @@ func _lavora() -> void:
 	quit(1 if _errori > 0 else 0)
 
 
+# ------------------------------------------------------------------ l'angolo
+
+## Con un muro per parte se ne esce andando avanti (2/01/2027). Girando lato a ogni fotogramma restava piantato a sparare.
+func _nell_angolo() -> void:
+	var qui := CASA + Vector3(0.0, 0.0, 40.0)
+	var muri := [_scatola(Vector3(0.4, 4.0, 4.0), qui + Vector3(1.2, 1.0, 0.0)), _scatola(Vector3(0.4, 4.0, 4.0), qui + Vector3(-1.2, 1.0, 0.0))]
+	var bot := Avversario.crea(_stanza, qui, 1)
+	bot.set_physics_process(false)
+	var lui := Node3D.new()
+	_stanza.add_child(lui)
+	lui.global_position = qui + Vector3(0.0, 0.0, -7.0)
+	bot.bersaglio = lui
+	await physics_frame
+	await physics_frame
+	var avanti := 0
+	for i in 60:
+		avanti += int(bot._direzione_tattica(1.0 / 60.0).z < -0.5)
+		await physics_frame
+	_conta("stretto fra due muri esce in avanti, non gira sul posto", avanti >= 50, "%d fotogrammi su 60" % avanti)
+	_conta("e fuori dallo SCONTRO il suo segno resta lime", bot._tinta_dei_segni() == Color(Avversario.ALONI[0]["colore"]))
+	for cosa: Node in [bot, lui] + muri:
+		cosa.queue_free()
+	await physics_frame
+
+
+func _segnato_in_arancio(b: Avversario) -> bool:
+	var contorno: Color = (b._contorni[1]["materiale"] as StandardMaterial3D).albedo_color
+	return b._tinta_dei_segni() == Corpo.SEGNI[1] and Color(contorno, 1.0).is_equal_approx(Corpo.SEGNI[1])
+
+
 # ------------------------------------------------------------------ la schivata
 
 func _la_schivata() -> void:
@@ -161,6 +191,7 @@ func _la_schivata() -> void:
 	_pollice.leva = Vector2.ZERO
 	_conta("col FULMINE addosso è la metà, col TURBO è quello di sempre",
 			corto.x < 2.3 and turbo.x > 3.4 and turbo.x < 4.4, "%.1f e %.1f m" % [corto.x, turbo.x])
+	await _nell_angolo()
 	_stanza.queue_free()
 	await process_frame
 
@@ -263,6 +294,18 @@ func _il_quinto_colpo() -> void:
 	_conta("colpi a segno ed eliminazioni si contano per tutti", int(tue["a_segno"]) == 5
 			and int(tue["eliminazioni"]) == 1 and int(sue["a_segno"]) == 5 and int(sue["eliminazioni"]) == 1,
 			"tu %s e %s, lui %s e %s" % [tue["a_segno"], tue["eliminazioni"], sue["a_segno"], sue["eliminazioni"]])
+	_conta("nello SCONTRO contorno e anello sono arancio", bot.all(_segnato_in_arancio))
+	# A pari punti passa chi ne ha eliminati di più; a pari anche di quelli, chi è entrato prima (2/01/2027).
+	var com_era := [tue["punti"], sue["punti"], sue["eliminazioni"]]
+	tue["punti"] = 9000
+	sue["punti"] = 9000
+	var pari := [arena.classifica()[0]["tu"]]
+	sue["eliminazioni"] = 2
+	pari.append(arena.classifica()[0]["tu"])
+	_conta("a pari punti passa chi ne ha eliminati di più, se no chi è entrato prima", pari == [true, false], str(pari))
+	tue["punti"] = com_era[0]
+	sue["punti"] = com_era[1]
+	sue["eliminazioni"] = com_era[2]
 	# Nessun respiro dopo un colpo, nemmeno a «facile» (fino alla tappa 26 il secondo aspettava un secondo e mezzo).
 	_tu.set("_immunita", 0.0)
 	_tu.incassa(0, lui)
