@@ -1173,7 +1173,7 @@ func _verso_con_aria(dove: Vector3, giro: float) -> float:
 	var occhi := dove + Vector3(0, Giocatore.ALTEZZA_OCCHI - 0.4, 0)
 	var spazio := get_world_3d().direct_space_state
 	if _si_corre(dove, giro) and _braccio_libero(spazio, occhi, _davanti(giro)) > Giocatore.BRACCIO_TERZA - 0.05 \
-			and quanto_campo(occhi, giro).x <= MURI_DAVANTI:
+			and quanto_campo(occhi, giro).x <= MURI_DAVANTI and not palo_in_mezzo(spazio, occhi, _davanti(giro)):
 		return giro
 	var in_mezzo := Vector3.ZERO
 	for r in _rinascite:
@@ -1193,7 +1193,7 @@ func _verso_con_aria(dove: Vector3, giro: float) -> float:
 			var fianco := verso.cross(Vector3.UP) * STRADA_LARGA
 			var muro := PhysicsRayQueryParameters3D.create(occhi, occhi + verso * VISTA_LIBERA, Strati.SOLIDO, [_giocatore.get_rid()])
 			if _si_corre(dove + fianco, suo) and _si_corre(dove - fianco, suo) and spazio.intersect_ray(muro).is_empty() \
-					and _braccio_libero(spazio, occhi, verso) > Giocatore.BRACCIO_TERZA - 0.05:
+					and _braccio_libero(spazio, occhi, verso) > Giocatore.BRACCIO_TERZA - 0.05 and not palo_in_mezzo(spazio, occhi, verso):
 				var campo := quanto_campo(occhi, suo)
 				if campo.y - 2.0 * campo.x - 0.5 * k > meglio:
 					meglio = campo.y - 2.0 * campo.x - 0.5 * k
@@ -4063,7 +4063,8 @@ func _verso_libero(dove: Vector3) -> float:
 		# Prima quelli che paiono liberi: la corsa a vuoto costa, e lì riesce quasi sempre.
 		versi.append({"giro": 15.0 * k, "voto": 25.0 * Strada.pare_libero(self, dove, verso, STRADA_DAVANTI)
 				+ (100.0 if intero else dietro)
-				+ (0.0 if not intero else 40.0 if colpo.is_empty() else occhi.distance_to(colpo["position"]))})
+				+ (0.0 if not intero else 40.0 if colpo.is_empty() else occhi.distance_to(colpo["position"]))
+				- (PESO_DEL_PALO if palo_in_mezzo(spazio, occhi, verso) else 0.0)})
 	versi.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["voto"] > b["voto"])
 	for v in versi:
 		if _si_corre(dove, v["giro"]):
@@ -4090,6 +4091,37 @@ func _braccio_libero(spazio: PhysicsDirectSpaceState3D, occhi: Vector3, verso: V
 	domanda.transform = Transform3D(Basis.IDENTITY, da)
 	domanda.motion = indietro
 	return spazio.cast_motion(domanda)[0] * Giocatore.BRACCIO_TERZA
+
+
+## **Appena si compare non si ha un palo davanti** (1/01/2027). I pali non spostano la camera da dietro: a una rinascita del PAESE ne copriva uno mezzo personaggio, a un'altra stava sul
+## mirino a tre metri. Fra la camera e chi compare, dal personaggio al mirino, e sul mirino nei primi `PALO_DAVANTI` metri. Vale più di quanto lontano si vede, meno della strada.
+const PALO_DAVANTI := 5.0
+const PESO_DEL_PALO := 60.0
+
+
+func palo_in_mezzo(spazio: PhysicsDirectSpaceState3D, occhi: Vector3, verso: Vector3) -> bool:
+	if sottili.is_empty():
+		return false
+	# Due cunei dalla camera, nel suo verso (x a destra, −z davanti): uno che tiene chi compare, da mezzo passo a sinistra fino al mirino, e uno stretto sul mirino, fin dove conta. Un'asta
+	# larga quattro dita fra due raggi ci passa, in un cuneo no.
+	if _cunei.is_empty():
+		var lungo := Giocatore.BRACCIO_TERZA + PALO_DAVANTI
+		for c: Array in [[-Giocatore.SPALLA_TERZA - 0.4, 0.3, Giocatore.BRACCIO_TERZA], [-0.07 * lungo, 0.07 * lungo, lungo]]:
+			var cuneo := ConvexPolygonShape3D.new()
+			cuneo.points = [Vector3(c[0], 0.3, -c[2]), Vector3(c[1], 0.3, -c[2]), Vector3(c[0], -0.3, -c[2]), Vector3(c[1], -0.3, -c[2]), Vector3(-0.02, 0, 0), Vector3(0.02, 0, 0)]
+			_cunei.append(cuneo)
+	var guarda := Basis(verso.cross(Vector3.UP), Vector3.UP, -verso) * Basis(Vector3.RIGHT, deg_to_rad(PENDENZA_RICOMPARSA))
+	var domanda := PhysicsShapeQueryParameters3D.new()
+	domanda.collision_mask = Strati.SOLIDO
+	domanda.transform = Transform3D(guarda, occhi + guarda * Vector3(Giocatore.SPALLA_TERZA, 0, Giocatore.BRACCIO_TERZA) + Vector3.UP * Giocatore.SOPRA_TERZA)
+	for cuneo in _cunei:
+		domanda.shape = cuneo
+		if spazio.intersect_shape(domanda).any(func(u: Dictionary) -> bool: return sottili.has(u["rid"])):
+			return true
+	return false
+
+
+static var _cunei: Array[ConvexPolygonShape3D] = []
 
 
 ## Da quel punto si vede quel corpo? Lo stesso raggio con cui l'avversario decide

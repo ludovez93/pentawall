@@ -9,6 +9,7 @@ extends SceneTree
 ## Uso:  godot --headless --fixed-fps 60 --path . -s tools/prova_partenze.gd [-- mappa=paese] [tutte]
 ##   `tutte` scrive anche quelle che vanno bene.
 
+const InVista := preload("res://tools/personaggio_in_vista.gd")
 const STRADA := 8.0
 ## A 7,62 metri al secondo otto metri sono poco più di un secondo; chi salta giù da una terrazza ci mette di più.
 const SECONDI := 1.8
@@ -65,6 +66,7 @@ func _lavora() -> void:
 			print("       ", detto)
 	_conta("%s: e da ognuna delle %d ricomparse" % [Arena.mappa, posti.size()], corte.is_empty(), "; ".join(corte))
 	print("       il verso di una ricomparsa si trova in %.1f ms al massimo" % (spesi / 1000.0))
+	await _nessun_palo_davanti()
 	_conta("le prove sono arrivate in fondo", true)
 	print("\nPARTENZE: %d prove, %s" % [_prove, "tutte passate." if _errori == 0 else "%d ERRORI." % _errori])
 	quit(1 if _errori > 0 else 0)
@@ -100,6 +102,50 @@ func _si_vede_il_campo() -> void:
 		_conta("%s, %s: chi gioca comincia davanti al campo" % [Arena.mappa, Modalita.NOMI[modo]], muri <= 3 and metri >= 15.0,
 				"%d sguardi su 13 su un muro, %.0f metri in media, da %s" % [muri, metri, tu.global_position.snapped(Vector3.ONE * 0.1)])
 	_arena.chiudi_sfida()
+
+
+## **Appena si compare non c'è un palo davanti** (1/01/2027): i pali non spostano la camera da dietro, e a una rinascita del PAESE ce n'era uno su mezzo personaggio, a un'altra sul mirino a
+## tre metri. Da ogni posto in cui il gioco mette qualcuno, schieramenti delle squadre compresi, con la camera vera ferma al suo posto: dal personaggio al mirino, e sul mirino cinque metri avanti.
+func _nessun_palo_davanti() -> void:
+	var tu := _arena.giocatore()
+	var posti := InVista.posti(_arena, Modalita.SCONTRO)
+	for squadra: Array in Mappe.dati(Arena.mappa).get("squadre", {}).get("schiera", []):
+		for p: Array in squadra:
+			var dove := Vector3(p[0], p[1] + 0.4, p[2])
+			posti.append({"nome": "schierati in %s" % dove.snapped(Vector3.ONE * 0.1), "dove": dove, "giro": _arena._verso_con_aria(dove, p[3])})
+	var guai := PackedStringArray()
+	for posto in posti:
+		for da_dietro: bool in [true, false]:
+			if tu.in_prima_persona() == da_dietro:
+				tu.cambia_camera()
+			tu.global_position = posto["dove"]
+			tu.ferma()
+			tu.punta(float(posto["giro"]), Arena.PENDENZA_RICOMPARSA)
+			for i in 45:
+				await physics_frame
+			await process_frame
+			var palo := _palo_davanti(tu, da_dietro)
+			if palo != "":
+				guai.append("%s %s: %s" % [posto["nome"], "da dietro" if da_dietro else "dagli occhi", palo])
+	_conta("%s: appena si compare nessun palo sta davanti al personaggio o al mirino (%d posti, da dietro e dagli occhi)" % [Arena.mappa, posti.size()], guai.is_empty(), "; ".join(guai))
+
+
+func _palo_davanti(tu: Giocatore, da_dietro: bool) -> String:
+	var camera := tu.camera()
+	var da := camera.global_position
+	var mete: Array[Vector3] = []
+	var testa := tu.global_position + Vector3(0, Giocatore.ALTEZZA_OCCHI, 0)
+	# Un raggio ogni quarto di grado: un'asta larga quattro dita, a otto metri, ne copre meno di mezzo.
+	for k in range(-12, 13):
+		mete.append(da + (-camera.global_basis.z).rotated(Vector3.UP, deg_to_rad(k * 0.25)) * (5.0 + (da.distance_to(testa) if da_dietro else 0.0)))
+	if da_dietro:
+		for lato: float in [-0.25, 0.0, 0.25, 0.5]:
+			mete.append(testa + camera.global_basis.x * lato)
+	for meta in mete:
+		var urto := tu.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(da, meta, Strati.SOLIDO, [tu.get_rid()]))
+		if not urto.is_empty() and Arena.sottili.has(urto["rid"]):
+			return "a %.1f m" % da.distance_to(urto["position"])
+	return ""
 
 
 ## Quanti metri si fanno, in pianta, spingendo la leva in avanti: con la leva vera, e il corpo vero.
