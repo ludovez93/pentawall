@@ -39,6 +39,10 @@ func _lavora() -> void:
 	_caso.seed = 2026
 	Mappe.file = "user://mappa_lettere_%d.cfg" % OS.get_process_id()
 	Preferenze.usa("user://preferenze_lettere_%d.cfg" % OS.get_process_id())
+	# Un giorno con due sfide che vanno avanti a pezzi («7 di 12») e una che si supera.
+	Sfide.data_finta = "2027-01-01"
+	while Sfide.del_giorno(Sfide.data_finta).map(func(s: Dictionary) -> String: return s["voce"]) != ["colpi", "eliminazioni", "diversi"]:
+		Sfide.data_finta = Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(Sfide.data_finta + "T00:00:00") + 86400)
 	var modalita_di_prima := Modalita.scelta()
 	var misura := Vector2i(2622, 1206)
 	var solo := ""

@@ -178,7 +178,8 @@ static func _numero(blocco: String, voce: String) -> float:
 
 ## Una partita finita: `numeri` ha le voci di `RECORD[modo]` (un tempo a zero vuol dire «non arrivato»).
 ## Salva quelle migliori e rende com'era prima: `{voce: {"prima": float, "nuovo": bool}}`. Se dice anche se si è vinto
-## (`vinta`), la partita va nel profilo, e `profilo` dice l'esperienza: `{"prima": int, "dopo": int}`.
+## (`vinta`), la partita va nel profilo, e `profilo` dice l'esperienza: `{"prima": int, "dopo": int}`. Con `sfide` (i numeri di `Sfide.numeri`) e
+## `giorno` (quello in cui è cominciata) vanno avanti anche le sfide: il premio è esperienza, e `sfide` dice quali si sono mosse.
 static func segna_la_partita(modo: int, numeri: Dictionary) -> Dictionary:
 	var esito := {}
 	for voce: String in RECORD[modo]:
@@ -192,6 +193,10 @@ static func segna_la_partita(modo: int, numeri: Dictionary) -> Dictionary:
 		var vinta := bool(numeri["vinta"])
 		var era := profilo("esperienza")
 		var adesso := era + A_PARTITA + A_COLPO * int(numeri.get("colpi", 0)) + (A_VITTORIA if vinta else 0)
+		if numeri.has("sfide"):
+			esito["sfide"] = Sfide.segna(String(numeri["giorno"]), numeri["sfide"])
+			for s: Dictionary in esito["sfide"]:
+				adesso += int(s["premio"]) if s["presa"] else 0
 		_dati().set_value(PROFILO, "giocate", profilo("giocate") + 1)
 		_dati().set_value(PROFILO, "vinte", profilo("vinte") + (1 if vinta else 0))
 		_dati().set_value(PROFILO, "esperienza", adesso)

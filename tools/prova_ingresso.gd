@@ -113,11 +113,26 @@ func _i_quattro_menu() -> void:
 				_conta("senza partite giocate dice che cosa fare, e niente zeri", not testi.has("0")
 						and testi.any(func(t: String) -> bool: return t.begins_with("Gioca uno Scontro")), str(testi))
 			"Sfide":
-				_conta("e dice che devono arrivare", testi.has("In arrivo") and m.get_children().filter(func(b: Node) -> bool:
-					return b is BottoneVisiera).size() == 1)
-				# Gli avversari sono cinque, nove o sei contro sei: «Tutti e cinque» nel castello grande era sbagliata.
-				_conta("e nessuna sfida conta gli avversari", not testi.any(func(t: String) -> bool:
-					return RegEx.create_from_string("(?i)\\b(cinque|sei|nove|undici|[0-9]+)\\b").search(t) != null), str(testi))
+				var oggi := Sfide.del_giorno(Sfide.oggi())
+				_conta("e sono le tre di oggi coi premi, non più in arrivo", not testi.has("In arrivo") and testi.has("+50") and testi.has("+100")
+						and testi.has("+150") and oggi.all(func(s: Dictionary) -> bool: return testi.has(s["nome"])), str(testi))
+				# Fatte in parte e superate, e la mezzanotte che passa con la schermata aperta.
+				Sfide.data_finta = "2027-01-09"
+				var tre := Sfide.del_giorno(Sfide.data_finta)
+				Sfide.segna(Sfide.data_finta, {tre[0]["voce"]: 1, tre[2]["voce"]: 1})
+				await _aspetta(1.2)
+				# Prima di leggere le scritte, che la fanno ridisegnare.
+				var da_sola := String(m.get("_giorno")) == Sfide.data_finta
+				testi = await _testi(m)
+				_conta("a mezzanotte cambiano da sole, e si vede a che punto sono", da_sola and tre[0]["voce"] == "potenziamenti" and testi.has("1 di 3") and testi.has("Da fare")
+						and testi.has("Superata") and tre.all(func(s: Dictionary) -> bool: return testi.has(s["nome"])), str(testi))
+				Sfide.data_finta = ""
+				var p := Penna.new(m.get("_davanti"), Visiera.unita(m.size))
+				var larghe := ""
+				for s: Dictionary in Sfide.FACILI + Sfide.MEDIE + Sfide.DIFFICILI:
+					if p.larga(s["nome"], 17, Visiera.S_TITOLETTO) > VisieraSotto.PASSO - 12.0 or p.spezza(s["testo"], VisieraSotto.COLONNA, 13.5, Visiera.S_DESCRIZIONE).size() > 3:
+						larghe += " " + s["nome"]
+				_conta("ogni sfida sta nella sua colonna, in tre righe", larghe == "", larghe)
 			"Personaggi":
 				await _tocca(m, "Brace")
 				_conta("toccato un casco, la sua luce si accende", float(m.get("_luci")[2]) > 0.3)

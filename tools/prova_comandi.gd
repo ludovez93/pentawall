@@ -1250,6 +1250,13 @@ func _le_righe_ci_stanno() -> void:
 							if larga > VisieraFine.POSTO_SU_DI_TE + 1.0:
 								fuori += "\n        %.0f «%s»" % [larga, righe[i]]
 	_conta("le righe su di te stanno tutte a sinistra di Home", fuori == "", fuori)
+	for i in Sfide.ELENCHI.size():
+		for s: Dictionary in Sfide.ELENCHI[i]:
+			var larga := maxf(p.larga("Superata: %s" % s["nome"], 13, VisieraFine.S_LIVELLO) + p.larga("+%d" % Sfide.PREMI[i], 13, VisieraFine.S_LIVELLO),
+					p.larga("Sfida: %s" % s["nome"], 13, Visiera.S_DESCRIZIONE) + p.larga("88 di 88", 13, Visiera.S_DESCRIZIONE))
+			if larga > VisieraFine.POSTO_SU_DI_TE - 6.0:
+				fuori += "\n        %.0f «%s»" % [larga, s["nome"]]
+	_conta("e anche le sfide, superate o andate avanti", fuori == "", fuori)
 
 
 ## **Il profilo** (2/01/2027): partite, vittorie, esperienza e livello. Si arriva qui coi record di una GARA già salvati.

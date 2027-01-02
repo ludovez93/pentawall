@@ -299,6 +299,7 @@ func della_fine(modo: int, da_capo := true) -> Array[Callable]:
 		fuori.append(_a_quarti.bind("abcdefghilmnopqrstuvzèìù023456:.,ATBQLNGHS", 15, Visiera.S_DESCRIZIONE))
 		fuori.append(_a_quarti.bind(CIFRE + "abcdeglmnoprstuvù:.,!PINO", 13.5, Visiera.S_DESCRIZIONE))
 		fuori.append(_a_quarti.bind(CIFRE + "Livelo+", 13.5, VisieraFine.S_LIVELLO))
+		fuori.append_array(_delle_sfide())
 	if modo == Modalita.GARA:
 		for stile: Dictionary in [VisieraFine.S_TUA, VisieraFine.S_ALTRI]:
 			fuori.append(_a_quarti.bind(":,bandiere", corpo, stile))
@@ -319,7 +320,14 @@ func _fine_a_squadre() -> Array[Callable]:
 	fuori.append(_a_quarti.bind(CIFRE + "Tempscadutoiblugliranvtihe:,.IG", 15, Visiera.S_DESCRIZIONE))
 	fuori.append(_a_quarti.bind(CIFRE + "abcdeglmnoprstuvù:.,!PI", 13.5, Visiera.S_DESCRIZIONE))
 	fuori.append(_a_quarti.bind(CIFRE + "Livelo+", 13.5, VisieraFine.S_LIVELLO))
+	fuori.append_array(_delle_sfide())
 	return fuori
+
+
+## Le sfide di oggi, andate avanti o superate (`VisieraFine._su_di_te`).
+func _delle_sfide() -> Array[Callable]:
+	var nomi := "".join(Sfide.del_giorno(Sfide.oggi()).map(func(s: Dictionary) -> String: return s["nome"]))
+	return [_a_quarti.bind(CIFRE + "Sfida: " + nomi, 13, Visiera.S_DESCRIZIONE), _a_quarti.bind(CIFRE + "Superata: +" + nomi, 13, VisieraFine.S_LIVELLO)]
 
 
 func _le_colonne(chi: int) -> void:

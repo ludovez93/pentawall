@@ -276,6 +276,8 @@ jobs:
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_squadre.gd
           # Come si muovono i compagni e gli arancio: ognuno per sé, e i tre modi di fare.
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_com.gd
+          # Le sfide del giorno: la data, i premi presi una volta sola, e i conti in tutte e quattro le modalità.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_sfide.gd
 
       - name: Collauda l'aspetto
         run: |

@@ -126,26 +126,13 @@ static func stella(p: Penna, x: float, y: float, largo: float, colore: Color) ->
 	p.pieno(_su(p, STELLA, Vector2(x, y), largo / 24.0), colore)
 
 
-## Una sfida: la stella vuota larga `largo`, e dentro la bandiera (0), la palla (1) o il mirino (2).
-static func stella_vuota(p: Penna, x: float, y: float, largo: float, cosa: int) -> void:
+## Una sfida: la stella larga `largo` col suo premio dentro, vuota o d'oro se è superata.
+static func stella_del_premio(p: Penna, x: float, y: float, largo: float, premio: String, presa: bool) -> void:
 	var k := largo / 24.0
 	var forma := _su(p, STELLA_GRANDE, Vector2(x, y), k)
-	p.pieno(forma, Color(0, 0, 0, 0.28))
-	p.giro(forma, Visiera.CONTORNO, 0.7 * k)
-	var qui := Vector2(x + 12.0 * k, y + 12.3 * k)
-	var dentro := k * (0.28 if cosa == 0 else 0.30)
-	match cosa:
-		0:
-			_tratti(p, [[Vector2(4, 22), Vector2(4, 2.5)], BANDIERA], qui - Vector2(12, 12) * dentro, dentro, Visiera.BIANCO, 2.4)
-		1:
-			p.anello(qui.x, qui.y, 10.5 * dentro, Visiera.BIANCO, 2.4 * dentro)
-			_tratti(p, [[Vector2(-10, -3), [Vector2(-4, 1), Vector2(4, 1), Vector2(10, -3)]],
-					[Vector2(-10, 4), [Vector2(-4, 0), Vector2(4, 0), Vector2(10, 4)]]], qui, dentro, Visiera.BIANCO, 2.4)
-		_:
-			p.anello(qui.x, qui.y, 8.0 * dentro, Visiera.BIANCO, 2.4 * dentro)
-			for a in 4:
-				var verso := Vector2.from_angle(PI * 0.5 * a)
-				_tratti(p, [[verso * 6.0, verso * 13.0]], qui, dentro, Visiera.BIANCO, 2.4)
+	p.pieno(forma, Visiera.ORO if presa else Color(0, 0, 0, 0.28))
+	p.giro(forma, Visiera.ORO if presa else Visiera.CONTORNO, 0.7 * k)
+	p.scritta(premio, x + 12.0 * k, y + 14.1 * k, 15, Visiera.S_TITOLETTO, Visiera.SULL_ORO if presa else Visiera.BIANCO, Penna.CENTRO)
 
 
 ## Un posto che non c'è ancora, di notte, dentro una visiera piccola: il castello o il bosco.

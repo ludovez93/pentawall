@@ -48,6 +48,10 @@ const ADDORMENTATO := 0.3
 const SI_ACCENDE := 0.15
 ## **Il livello** (2/01/2027), sotto alle righe su di te: la barra parte da dov'era e si riempie coi punti appena presi.
 const SU_DI_TE := 324.0
+## **Le sfide andate avanti** (`Sfide`) stanno fra le righe su di te e il livello, che fanno salire: tre righe in tutto, l'ultima sempre qui.
+## Se non ci si sta cedono il posto quelle su di te, dall'ultima. (Con una quarta riga, in dieci, si finiva addosso alla classifica.)
+const ULTIMA_RIGA := 356.0
+const RIGHE_IN_TUTTO := 3
 const LIVELLO := 377.0
 const RIEMPIE_DA := 0.7
 const RIEMPIE := 0.9
@@ -189,13 +193,26 @@ func _le_squadre(p: Penna) -> void:
 
 
 func _su_di_te(p: Penna) -> void:
+	var sfide: Array = _dati.get("sfide", [])
 	var tue: Array = _dati["su_di_te"]
+	var da := SU_DI_TE
+	if not sfide.is_empty():
+		tue = tue.slice(0, RIGHE_IN_TUTTO - sfide.size())
+		da = ULTIMA_RIGA - 16.0 * (tue.size() + sfide.size() - 1)
+	for i in sfide.size():
+		var s: Dictionary = sfide[i]
+		var presa := bool(s["presa"])
+		var b := ULTIMA_RIGA - 16.0 * (sfide.size() - 1 - i)
+		var stile := S_LIVELLO if presa else Visiera.S_DESCRIZIONE
+		var tinta := Visiera.ORO if presa else Visiera.DESCRIZIONE
+		p.scritta(("Superata: %s" if presa else "Sfida: %s") % s["nome"], X, b, 13, stile, tinta)
+		p.scritta("+%d" % int(s["premio"]) if presa else "%d di %d" % [int(s["fatto"]), int(s["serve"])], X + POSTO_SU_DI_TE, b, 13, stile, tinta, Penna.DESTRA)
 	for i in tue.size():
 		if i == 0:
 			var stile := S_PRIMA if p.larga(tue[0], 14, S_PRIMA) <= POSTO_SU_DI_TE else S_PRIMA_STRETTA
-			p.scritta(tue[0], X, SU_DI_TE, 14 if stile == S_PRIMA else 13, stile, Visiera.ORO)
+			p.scritta(tue[0], X, da, 14 if stile == S_PRIMA else 13, stile, Visiera.ORO)
 		else:
-			p.scritta(tue[i], X, SU_DI_TE + 16 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+			p.scritta(tue[i], X, da + 16 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 
 
 ## Il livello e la sua quota in questo momento, mentre la barra sale. Vuoto, se la partita non conta.

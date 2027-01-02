@@ -322,6 +322,8 @@ var _presi := 0
 var _schivate := 0
 var _uscite := 0
 var _pillole_prese := 0
+## Il conto delle sfide del giorno, nella partita in corso (`Sfide`): si ricomincia a ogni fischio.
+var _sfide := Sfide.new()
 var _pillole: Pillole
 ## Il tabellone sopra il catino, e ogni quanto si riscrive (quattro volte al secondo
 ## basta per un cronometro che cambia una volta al secondo).
@@ -1425,6 +1427,7 @@ func _su_potenziamento_preso(chi: Node3D, tipo: String) -> void:
 			if bot.bersaglio == chi:
 				bot.punta_a(_chi_attaccare(bot))
 	if chi == _giocatore:
+		_sfide.potenziamenti += 1
 		# I punti doppi presi da te sono una parola grande: sotto si dice che cosa fanno.
 		_comandi.annuncia(String(dati["nome"]) + "!", "Ogni colpo vale il doppio" if tipo == "doppio" else "")
 		Suoni.potenziamento(true)
@@ -1674,6 +1677,7 @@ func avvia_sfida() -> void:
 	_schivate = 0
 	_uscite = 0
 	_pillole_prese = 0
+	_sfide = Sfide.new()
 	_pillole.svuota()
 	_fuori_ordine = -1
 	_attesa_fuori_ordine = 0.0
@@ -2342,9 +2346,10 @@ func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
 	var mia: Dictionary = righe[posto - 1]
 	var numeri := {"punti": int(mia["punti"]), "gol": int(mia["gol"]),
 			"tempo": float(mia.get("tempo", 0.0)), "colpi": int(mia["colpi"]),
-			"eliminazioni": int(mia["eliminazioni"]), "vinta": posto == 1}
+			"eliminazioni": int(mia["eliminazioni"]), "vinta": posto == 1, "giorno": _sfide.giorno,
+			"sfide": _sfide.numeri(int(mia["colpi"]), int(mia["tiri"]), int(mia["eliminazioni"]), posto == 1, posto <= PODIO)}
 	var prima := Preferenze.segna_la_partita(modo, numeri)
-	return {"titolo": Esito.titolo(posto), "posto": posto, "vinta": posto == 1, "profilo": prima["profilo"],
+	return {"titolo": Esito.titolo(posto), "posto": posto, "vinta": posto == 1, "profilo": prima["profilo"], "sfide": prima["sfide"],
 			"motivo": Esito.motivo(modo, righe, posto, _dorata_di, _arrivati),
 			"misura": misura_della_fine(modo), "coi_gol": _palla, "righe": tabella,
 			"su_di_te": Esito.su_di_te(modo, numeri, prima),
@@ -2354,9 +2359,12 @@ func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
 ## La fine A SQUADRE: chi ha vinto, le due colonne, e le righe su di te.
 func _racconta_le_squadre(a_tempo: bool) -> Dictionary:
 	var chi := _squadre.davanti()
-	var numeri := {"colpi": int(_concorrenti[0]["a_segno"]), "eliminazioni": int(_concorrenti[0]["eliminazioni"]), "vinta": chi == Squadre.BLU}
+	var mia: Dictionary = _concorrenti[0]
+	var vinta := chi == Squadre.BLU
+	var numeri := {"colpi": int(mia["a_segno"]), "eliminazioni": int(mia["eliminazioni"]), "vinta": vinta, "giorno": _sfide.giorno,
+			"sfide": _sfide.numeri(int(mia["a_segno"]), int(mia["tiri"]), int(mia["eliminazioni"]), vinta, vinta)}
 	var prima := Preferenze.segna_la_partita(modalita(), numeri)
-	return {"titolo": Esito.titolo_a_squadre(chi), "vince": chi, "vinta": chi == Squadre.BLU, "profilo": prima["profilo"], "motivo": Esito.motivo_a_squadre(_squadre.punti, a_tempo),
+	return {"titolo": Esito.titolo_a_squadre(chi), "vince": chi, "vinta": vinta, "profilo": prima["profilo"], "sfide": prima["sfide"], "motivo": Esito.motivo_a_squadre(_squadre.punti, a_tempo),
 			"squadre": _squadre.colonne(), "righe": [], "coi_gol": false, "misura": "",
 			"su_di_te": Esito.su_di_te(modalita(), numeri, prima), "mappa": _mappa}
 
@@ -2591,8 +2599,11 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 		return
 	if chi_spara == _giocatore:
 		_a_segno += 1
+		if chi_incassa != _giocatore:
+			_sfide.a_segno(_riga_di(chi_incassa), _giocatore.global_position.distance_to(chi_incassa.global_position), _orologio)
 	if chi_incassa == _giocatore:
 		_presi += 1
+		_sfide.preso()
 		_colpito_alle = _orologio
 	var autore := _riga_di(chi_spara)
 	# I colpi a segno di tutti e sei, per la classifica finale (tappa 20, C1): solo quelli presi da un
@@ -2612,7 +2623,7 @@ func _su_colpo_valido(chi_spara: Object, punti: int, muri: int, chi_incassa: Nod
 	# questo colpo, o chi butta fuori il primo lo troverebbe già secondo.
 	var esce := _perde_vita(vittima)
 	if esce:
-		_segna_l_eliminazione(autore)
+		_segna_l_eliminazione(autore, vittima)
 	var pillola := 0
 	if esce and _in_duello() and vittima >= 0:
 		pillola = Pillole.valore_di(int(_concorrenti[vittima]["punti"]),
@@ -2680,7 +2691,7 @@ func _colpo_a_squadre(chi_spara: Object, autore: int, chi_incassa: Node3D) -> vo
 	if chi_spara != _giocatore and chi_incassa != _giocatore:
 		Suoni.colpo_nel_mondo(chi_incassa.global_position)
 	if esce:
-		_segna_l_eliminazione(autore)
+		_segna_l_eliminazione(autore, vittima)
 		if chi_spara == _giocatore:
 			_giocatore.premio = 1
 		chi_incassa.call("proteggi", PROTEZIONE_TUA)
@@ -2728,8 +2739,12 @@ func _compagno_nel_mirino() -> String:
 
 
 ## Un'eliminazione a chi ha tirato: nello SCONTRO il quinto colpo, in GARA e nella PALLA ogni colpo,
-## perché lì ne basta uno per rimandare via chi lo prende.
-func _segna_l_eliminazione(autore: int) -> void:
+## perché lì ne basta uno per rimandare via chi lo prende. Chi gioca è sempre la riga zero.
+func _segna_l_eliminazione(autore: int, vittima: int) -> void:
+	if vittima == 0:
+		_sfide.uscito(autore)
+	elif autore == 0:
+		_sfide.eliminato(vittima, _orologio)
 	if autore >= 0:
 		_concorrenti[autore]["eliminazioni"] = int(_concorrenti[autore].get("eliminazioni", 0)) + 1
 
@@ -3296,7 +3311,7 @@ func _colpo_in_gara(chi_spara: Object, chi_incassa: Node3D) -> void:
 		_tieni_il_cartello()
 	elif autore >= 0 and chi_spara != _giocatore:
 		Suoni.colpo_nel_mondo(chi_incassa.global_position)
-	_segna_l_eliminazione(autore)
+	_segna_l_eliminazione(autore, vittima)
 	_ricompari.call_deferred(chi_incassa, chi_spara)
 
 

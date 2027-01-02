@@ -6,7 +6,7 @@ extends SceneTree
 ## Vuole la finestra, e si ferma se la scheda è la NVIDIA:
 ##   godot --path . --resolution 874x402 -s tools/scatti_menu.gd -- cartella=<dove> [mappa=paese] [cosa=home,mappa,...]
 ## `cosa`: home, home-gara, mappa, mappa-gara, personaggi, sfide, classifica, classifica-vuota, novita, impostazioni, audio,
-## personaggi-altri, fine-vinta, fine-nona, fine-squadre, fine-squadre-persa, grafica, lingua, informazioni, attrezzi, licenze, licenze-fondo, conferma, caricamento, benvenuto, avvio, e i passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
+## sfide-a-meta, sfide-fatte, personaggi-altri, fine-vinta, fine-nona, fine-squadre, fine-squadre-persa, grafica, lingua, informazioni, attrezzi, licenze, licenze-fondo, conferma, caricamento, benvenuto, avvio, e i passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
 
 var _o := {}
 var _casa: VisieraHome
@@ -210,6 +210,10 @@ func _la_fine(nome: String, modo: int, posto: int, quanti: int, numeri: Dictiona
 	Preferenze.ricomincia()
 	Preferenze._dati().set_value(Preferenze.PROFILO, "esperienza", da)
 	numeri["vinta"] = posto == 1
+	# Tre sfide superate a chi vince, una superata e una andata avanti a chi arriva nono.
+	numeri["giorno"] = "2027-01-22"
+	numeri["sfide"] = Sfide.new().numeri(numeri["colpi"], 100, numeri["eliminazioni"], posto == 1, posto <= 3)
+	numeri["sfide"]["diversi"] = int(posto == 1)
 	var prima := Preferenze.segna_la_partita(modo, numeri)
 	var nomi := (Arena.NOMI + Arena.NOMI_IN_PIU).map(Esito.nome)
 	nomi.insert(posto - 1, "Tu")
@@ -217,7 +221,7 @@ func _la_fine(nome: String, modo: int, posto: int, quanti: int, numeri: Dictiona
 	for i in quanti:
 		righe.append({"posizione": i + 1, "nome": nomi[i], "tu": i == posto - 1, "valore": str(900 - 80 * i), "gol": 0,
 				"eliminazioni": 9 - i, "colpi": 40 - 3 * i, "tiri": 120 - 7 * i})
-	var dati := {"titolo": Esito.titolo(posto), "posto": posto, "vinta": posto == 1, "profilo": prima["profilo"], "misura": "Punti", "coi_gol": false,
+	var dati := {"titolo": Esito.titolo(posto), "posto": posto, "vinta": posto == 1, "profilo": prima["profilo"], "sfide": prima["sfide"], "misura": "Punti", "coi_gol": false,
 			"motivo": "Tempo scaduto: hai più punti di tutti." if posto == 1 else "Tempo scaduto: Brace ha più punti di tutti.", "righe": righe,
 			"su_di_te": Esito.su_di_te(modo, numeri, prima), "mappa": "castellone" if quanti > 6 else "paese"}
 	if modo == Modalita.SQUADRE:
@@ -254,6 +258,21 @@ func _fine_squadre_persa(nome: String) -> void:
 
 func _sfide(nome: String) -> void:
 	await _menu("Sfide", nome)
+
+
+## Una a metà, una da cominciare e una superata; e quelle coi testi più lunghi, tutte superate.
+func _sfide_a_meta(nome: String) -> void:
+	Sfide.data_finta = "2027-01-22"
+	Sfide.segna(Sfide.data_finta, {"colpi": 7, "diversi": 1})
+	await _menu("Sfide", nome)
+	Sfide.data_finta = ""
+
+
+func _sfide_fatte(nome: String) -> void:
+	Sfide.data_finta = "2027-02-06"
+	Sfide.segna(Sfide.data_finta, {"colpi": 12, "pulito": 1, "preciso": 1})
+	await _menu("Sfide", nome)
+	Sfide.data_finta = ""
 
 
 func _novita(nome: String) -> void:
