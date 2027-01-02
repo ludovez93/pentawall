@@ -158,11 +158,24 @@ func _apri_la_mappa() -> void:
 	var quale := Mappe.per(Modalita.scelta())
 	_home.mostra(quale)
 	# Lo stesso castello a squadre è un'altra arena: altre divise, altri in campo, altre partenze.
-	if quale == Arena.mappa and _giro > 0 and _in_divisa == _che_divisa(quale) and _con_chi == Corpo.scelto(quale):
-		return
+	if quale == Arena.mappa and _giro > 0 and _in_divisa == _che_divisa(quale):
+		if _con_chi == Corpo.scelto(quale):
+			return
+		if _arena_pronta != null:
+			_cambia_chi_gioca()
+			return
 	Arena.mappa = quale
 	_ricorda_la_mappa()
 	_prepara_l_arena(DOPO_IL_CAMBIO)
+
+
+## Con un altro personaggio un'arena già pronta resta quella: cambiano chi gioca, e le lettere e il casco di chi entra al suo posto.
+func _cambia_chi_gioca() -> void:
+	_con_chi = Corpo.scelto(Arena.mappa)
+	Umano.tieni_solo(Arena.corpi_in_campo(Arena.mappa))
+	(_arena_pronta as Arena).giocatore().cambia_personaggio()
+	_prepara_le_lettere()
+	_scalda_le_schermate(_giro)
 
 
 func _scegli_la_mappa() -> void:
@@ -214,7 +227,7 @@ func _apri_il_menu(quale: String) -> void:
 		add_child(nuovo)
 		nuovo.connect("chiusa", func() -> void:
 			nuovo.vai_a(_home, true)
-			# Come per la mappa: con un altro personaggio l'arena si riprepara uscendo, non a ognuno che si guarda.
+			# Come per la mappa: con un altro personaggio si cambia chi gioca uscendo, non a ognuno che si guarda.
 			if quale == "Personaggi":
 				_apri_la_mappa())
 		_menu[quale] = nuovo
@@ -222,7 +235,7 @@ func _apri_il_menu(quale: String) -> void:
 	_home.vai_a(_menu[quale])
 
 
-## Un personaggio a figura intera. Sceglierlo lo salva e basta: la partita si riprepara tornando alla Home.
+## Un personaggio a figura intera. Sceglierlo lo salva e basta: chi gioca cambia tornando alla Home.
 func _mostra_la_persona(chi: String, nome: String, riga: String, da: VisieraPersonaggi) -> void:
 	if _persona == null:
 		_persona = VisieraPersona.new()
@@ -310,7 +323,7 @@ func _torna_alla_home() -> void:
 	_caricamento.vai_a(_home, true)
 
 
-## **Si entra nell'arena già pronta**: la si porta dalla vetrina allo schermo, la
+## **Si entra nell'arena già pronta**: è già dietro la Home (`_portala_dietro`), la
 ## si accende e la si fa entrare in campo. Niente da costruire e niente da compilare:
 ## dal telefono, il 03/10/2026, questo era un fotogramma da 15,5 secondi.
 func _entra() -> void:
@@ -319,8 +332,8 @@ func _entra() -> void:
 	VestitoStampi.in_fretta = false
 	Visiera.tieni_solo(Arena.mappa)
 	Arena.modo_partita = true
-	arena.get_parent().remove_child(arena)
-	get_tree().root.add_child(arena)
+	_dietro = null
+	get_tree().root.disable_3d = false
 	get_tree().current_scene = arena
 	arena.process_mode = Node.PROCESS_MODE_INHERIT
 	arena.call("entra_in_campo")
@@ -425,6 +438,9 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	_vetrina = SubViewport.new()
 	_vetrina.size = MISURA_VETRINA
 	_vetrina.own_world_3d = true
+	# Coi campioni della partita. Senza, nell'arena 13 shader su 13 si preparavano di nuovo tutti nel primo fotogramma dopo GIOCA: sul suo
+	# iPhone, a gioco appena installato, cinque fermi e due secondi persi (28/12/2026).
+	_vetrina.msaa_3d = Arena.campioni(Arena.mappa) as Viewport.MSAA
 	_vetrina.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vetrina)
 	var arena: Node = load("res://scenes/arena.tscn").instantiate()
@@ -442,8 +458,11 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	await _scalda_l_arena(arena, giro)
 	if giro != _giro:
 		return
-	# Pronta: la vetrina smette di disegnare, e l'arena aspetta GIOCA.
+	# Pronta: la vetrina smette di disegnare, e l'arena va nel suo mondo ad aspettare GIOCA.
 	_vetrina.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	await _portala_dietro(arena)
+	if giro != _giro:
+		return
 	_arena_pronta = arena
 	Pacchetto.segna("pronta")
 	_avanti(1.0)
@@ -451,9 +470,36 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 		_entra()
 
 
+## L'arena scaldata passa dalla vetrina allo schermo, ferma e senza disegnarsi, e il suo mondo si mette in piedi adesso
+## (`Arena.metti_in_piedi`): a GIOCA non resta da spostare né da costruire niente.
+var _dietro: Node = null
+
+
+func _portala_dietro(arena: Node) -> void:
+	_vetrina.remove_child(arena)
+	get_tree().root.disable_3d = true
+	get_tree().root.add_child(arena)
+	_dietro = arena
+	await arena.call("metti_in_piedi", func() -> bool: return _gioca_chiesto)
+
+
+## Andando via per un attrezzo l'arena pronta, che non è più figlia della Home, se ne va con lei.
+func _exit_tree() -> void:
+	if _dietro != null:
+		get_tree().root.disable_3d = false
+		_dietro.queue_free()
+		_dietro = null
+
+
 ## L'arena di prima esce subito dalla scena: se è a metà se ne accorge al suo passo seguente e lì si ferma
 ## (`Arena._respiro`); dopo si libera.
 func _butta_la_vetrina() -> void:
+	if _dietro != null:
+		var pronta := _dietro
+		_dietro = null
+		get_tree().root.remove_child(pronta)
+		get_tree().root.disable_3d = false
+		get_tree().process_frame.connect(pronta.queue_free, CONNECT_ONE_SHOT)
 	if _vetrina == null:
 		return
 	var vecchia := _vetrina
@@ -481,6 +527,26 @@ static func _la_comparsa() -> Corpo:
 	return comparsa
 
 
+## **Quello che l'inizio della partita chiede alle schermate** (`Comandi._scalda_le_schermate`): le righe, che hanno un loro programma, e i caschi grandi
+## di chi sarà in campo, uno per fotogramma. Sotto al conto alla rovescia erano un fermo da 80 millesimi e cinque da 30. E la figura intera dei Personaggi.
+func _scalda_le_schermate(giro: int) -> void:
+	var riga := Control.new()
+	riga.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	riga.draw.connect(func() -> void: riga.draw_line(Vector2.ZERO, Vector2.ONE, Color(Visiera.GOMMA, 0.02), 1.0))
+	add_child(riga)
+	await _un_fotogramma()
+	for chi: String in Arena.nomi_per(Arena.mappa):
+		if giro != _giro:
+			break
+		chi = Corpo.PRESTATI.get(chi, chi)
+		if CascoVisiera.GRANDI.has(chi):
+			Visiera.immagine(CascoVisiera.GRANDI[chi]["immagine"])
+			await _un_fotogramma()
+	riga.queue_free()
+	if giro == _giro and not _gioca_chiesto:
+		await VisieraPersona.scalda(self)
+
+
 ## **Il riscaldamento**: ogni pezzo dell'arena si disegna una volta nella vetrina,
 ## un gruppo di materiali per fotogramma. Il browser compila uno shader quando lo
 ## disegna la prima volta, e in partita quel momento era tutto insieme; qui è a
@@ -489,6 +555,9 @@ static func _la_comparsa() -> Corpo:
 ## scintille. Tutto si disegna con la luce e l'ambiente
 ## dell'arena, così gli shader escono già nella variante che userà la partita.
 func _scalda_l_arena(arena: Node, giro: int) -> void:
+	await _scalda_le_schermate(giro)
+	if giro != _giro:
+		return
 	var occhio := Camera3D.new()
 	occhio.projection = Camera3D.PROJECTION_ORTHOGONAL
 	occhio.size = 110.0  # l'arena intera, 80 × 80 dal 06/10/2026, col suo bordo

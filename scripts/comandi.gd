@@ -186,6 +186,14 @@ var _spenti_dalla_festa: Array[CanvasItem] = []
 func _ready() -> void:
 	layer = 10
 	_costruisci()
+	if visible:
+		_scalda_le_schermate()
+
+
+## Costruiti spenti dietro la Home (`Arena.metti_in_piedi`), qui si accendono.
+func accendi() -> void:
+	visible = true
+	_scalda_le_schermate()
 
 
 ## In pausa i tocchi non arrivano: quello che si stava premendo si lascia adesso, o la leva resterebbe giù.
@@ -1932,7 +1940,6 @@ func _accendi_la_partita() -> void:
 	# La pausa: 44 punti in alto a sinistra, dove non passa nessun pollice. Il disegno è nel quadro.
 	_bottone_pausa = _tasto("PAUSA", metti_in_pausa)
 	_disponi_i_tasti()
-	_scalda_le_schermate()
 
 
 ## **Le schermate col casco si scaldano durante il conto alla rovescia**: le loro immagini vanno alla scheda e lo shader

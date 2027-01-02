@@ -1740,6 +1740,28 @@ func _aggiorna_linea() -> void:
 	_linea.aggiorna(tratti, _bocca_che_si_vede() if _si_vede_una_bocca() else Vector3.INF, _camera.global_position if dagli_occhi() else Vector3.INF)
 
 
+func _metti_il_corpo() -> void:
+	_corpo = Corpo.crea("TU")
+	_corpo_visibile.add_child(_corpo)
+	_corpo.prepara_a_diradarsi(true)
+
+
+## Le braccia di chi si gioca, per la visuale dagli occhi: ci sono sempre, spente, così si scaldano con tutto il resto.
+func _metti_le_braccia() -> void:
+	_braccia = Braccia.di(_corpo.chi, _corpo)
+	_braccia.visible = false
+	_camera.add_child(_braccia)
+
+
+## **Scelto un altro personaggio, nell'arena già pronta cambiano il corpo e le braccia** (2/01/2027, n. 19): tutto il resto è lo stesso, e rifare l'arena
+## fermava la Home per mezzo secondo.
+func cambia_personaggio() -> void:
+	_braccia.free()
+	_corpo.free()
+	_metti_il_corpo()
+	_metti_le_braccia()
+
+
 func _costruisci() -> void:
 	var forma := CollisionShape3D.new()
 	var capsula := CapsuleShape3D.new()
@@ -1760,9 +1782,7 @@ func _costruisci() -> void:
 
 	# **Il corpo vero** (tappa 8): fino al 03/10/2026 qui c'erano una capsula blu e
 	# una sfera gialla per casco. Per il motore resta la capsula di sopra.
-	_corpo = Corpo.crea("TU")
-	_corpo_visibile.add_child(_corpo)
-	_corpo.prepara_a_diradarsi(true)
+	_metti_il_corpo()
 	# L'anello bianco a terra di chi gioca (tappa 14).
 	_anello_a_terra = Corpo.anello_a_terra(Color(0.97, 0.97, 1.0))
 	_corpo_visibile.add_child(_anello_a_terra)
@@ -1813,11 +1833,8 @@ func _costruisci() -> void:
 	_camera.far = 270.0
 	_camera.current = true
 	_braccio.add_child(_camera)
-	# Le braccia di chi si gioca, per la visuale dagli occhi: ci sono sempre, spente, così si scaldano con tutto il resto.
-	_braccia = Braccia.di(_corpo.chi, _corpo)
-	_braccia.visible = false
+	_metti_le_braccia()
 	Scintille.dagli_occhi = false
-	_camera.add_child(_braccia)
 
 	# Prima in scena, poi il colore: i materiali della linea nascono nel suo
 	# `_ready`, e prima di allora non c'è niente da colorare.

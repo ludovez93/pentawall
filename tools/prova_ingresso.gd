@@ -254,8 +254,11 @@ func _la_prima_apertura() -> void:
 	_conta("e anche il tuo corpo", giocatore.corpo().is_visible_in_tree())
 	_conta("la scorta tiene in vita gli shader", Scorta.quanti() >= 10, str(Scorta.quanti()))
 
+	var scaldata_a := (porta.get("_vetrina") as SubViewport).msaa_3d
 	await _tocca(casa, "GIOCA")
 	_conta("premuto GIOCA, si entra nell'arena già pronta", current_scene == pronta, str(current_scene))
+	_conta("e gli shader si sono scaldati coi campioni della partita", scaldata_a == root.msaa_3d and scaldata_a != Viewport.MSAA_DISABLED,
+			"vetrina %d, partita %d" % [scaldata_a, root.msaa_3d])
 	_conta("che è sullo schermo, non più nella vetrina", pronta.get_parent() == root)
 	_conta("e la partita parte col fischio", float(pronta.call("conto_alla_rovescia")) > 0.0)
 	_conta("con la musica della partita", Suoni.brano() == "musica_partita", Suoni.brano())

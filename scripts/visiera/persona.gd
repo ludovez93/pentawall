@@ -91,6 +91,25 @@ func _togli_di_scena() -> void:
 	_pelli.clear()
 
 
+## **Il primo personaggio guardato fermava il menù per un terzo di secondo** (n. 19): qui il corpo ha una luce tutta sua, e i suoi programmi si compilavano
+## in quel momento. Si compilano una volta per pagina dietro la Home, disegnandone uno che non si vede. Lo shader si tiene, o morirebbe con lui.
+static var _gia_caldo: Shader = null
+static func scalda(da: Node) -> void:
+	if _gia_caldo != null:
+		return
+	_gia_caldo = load(Umano.UMANI + "umano.gdshader")
+	var prova := VisieraPersona.new()
+	prova.visible = false
+	da.add_child(prova)
+	prova._metti_in_scena()
+	for i in 2:
+		await da.get_tree().process_frame
+		if not is_instance_valid(prova) or not prova.is_inside_tree():
+			return
+	prova._togli_di_scena()
+	prova.queue_free()
+
+
 func _metti_in_scena() -> void:
 	_togli_di_scena()
 	_vista = SubViewport.new()

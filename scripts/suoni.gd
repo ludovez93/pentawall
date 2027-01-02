@@ -154,7 +154,10 @@ func _ready() -> void:
 	_folla.volume_db = FOLLA_DB
 	_folla.bus = Preferenze.CANALI["effetti"]
 	add_child(_folla)
-	_scalda.call_deferred()
+	# Una volta per pagina: i flussi restano (`_letti`), e chi entra in campo dalla Home li trova già pronti. Rifarlo lì costava 73 millesimi (n. 19).
+	if not _scaldati:
+		_scaldati = true
+		_scalda.call_deferred()
 
 
 ## I suoni dell'annunciatore: hanno il loro volume.
@@ -175,9 +178,11 @@ static func _leggi(nome: String) -> AudioStream:
 ## Ogni suono suona una volta all'apertura, muto: la prima riproduzione di un Ogg
 ## prepara il suo decodificatore, e farla durante il primo rimbalzo vorrebbe dire
 ## pagarla in un fotogramma di gioco (`LEARNED.md` § 26).
+static var _scaldati := false
 func _scalda() -> void:
 	if not is_inside_tree():
 		# La scena è cambiata nello stesso fotogramma in cui si è aperta.
+		_scaldati = false
 		return
 	for nome in NEL_MONDO:
 		var voce := _voci[_prossima_voce]

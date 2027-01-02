@@ -20,6 +20,9 @@ extends Control
 
 ## Quanto si lavora: un quarto del fotogramma appena passato (a sessanta sono quattro millesimi), la metà se si è già toccato
 ## GIOCA e mancano i secondi del conto. Mai meno del minimo né più del massimo, in millesimi.
+##
+## **Il fotogramma si conta senza le lettere** (`_speso`): contandole, un fotogramma lungo ne chiamava di più, e quello dopo era lungo per colpa loro. Chi
+## toccava GIOCA appena aperto il gioco vedeva tutto il conto alla rovescia a sedici fotogrammi al secondo (2/01/2027, `PROBLEMI.md` n. 19).
 const PARTE := 0.25
 const PARTE_DI_FRETTA := 0.5
 const MINIMO := 4.0
@@ -35,6 +38,7 @@ var _da_raccogliere: Array[Callable] = []
 var _poi: Array[Callable] = []
 var _scritte: Array = []
 var _quanto := MINIMO
+var _speso := 0.0
 ## I secondi di fretta che restano; finiti, si sta giocando.
 var _fretta := 0.0
 var _in_campo := false
@@ -109,7 +113,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	_quanto = clampf(delta * 1000.0 * (PARTE_DI_FRETTA if _fretta > 0.0 else PARTE), MINIMO, MASSIMO)
+	_quanto = clampf((delta * 1000.0 - _speso) * (PARTE_DI_FRETTA if _fretta > 0.0 else PARTE), MINIMO, MASSIMO)
 	if _in_campo and _fretta <= 0.0:
 		_quanto = 0.0
 	_fretta -= delta
@@ -128,7 +132,7 @@ func _draw() -> void:
 		if _scritte.is_empty():
 			var coda := _poi if _da_raccogliere.is_empty() else _da_raccogliere
 			if coda.is_empty():
-				return
+				break
 			_scritte = raccogli(coda.pop_front())
 			continue
 		var s: Array = _scritte.pop_back()
@@ -137,6 +141,7 @@ func _draw() -> void:
 			draw_string_outline(s[0], s[3], s[4], HORIZONTAL_ALIGNMENT_LEFT, -1, s[1], s[2])
 		else:
 			draw_string(s[0], s[3], s[4], HORIZONTAL_ALIGNMENT_LEFT, -1, s[1])
+	_speso = (Time.get_ticks_usec() - da) / 1000.0
 
 
 ## Le scritte che `come` disegnerebbe.

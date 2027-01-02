@@ -89,7 +89,7 @@ func _si_vede_il_campo() -> void:
 			# La pianta aperta è quella dello SCONTRO: si va a mano nel primo dei posti blu.
 			var suo: Array = Mappe.dati(Arena.mappa)["squadre"]["schiera"][0][0]
 			tu.global_position = Vector3(suo[0], suo[1] + 0.4, suo[2])
-			tu.punta(_arena._verso_con_aria(tu.global_position, suo[3]), Arena.PENDENZA_RICOMPARSA)
+			tu.punta(await _arena._verso_con_aria(tu.global_position, suo[3]), Arena.PENDENZA_RICOMPARSA)
 		var muri := 0
 		var metri := 0.0
 		var occhi := tu.global_position + Vector3(0, Giocatore.ALTEZZA_OCCHI, 0)
@@ -112,7 +112,7 @@ func _nessun_palo_davanti() -> void:
 	for squadra: Array in Mappe.dati(Arena.mappa).get("squadre", {}).get("schiera", []):
 		for p: Array in squadra:
 			var dove := Vector3(p[0], p[1] + 0.4, p[2])
-			posti.append({"nome": "schierati in %s" % dove.snapped(Vector3.ONE * 0.1), "dove": dove, "giro": _arena._verso_con_aria(dove, p[3])})
+			posti.append({"nome": "schierati in %s" % dove.snapped(Vector3.ONE * 0.1), "dove": dove, "giro": await _arena._verso_con_aria(dove, p[3])})
 	var guai := PackedStringArray()
 	for posto in posti:
 		for da_dietro: bool in [true, false]:

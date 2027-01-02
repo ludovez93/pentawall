@@ -649,10 +649,17 @@ static func sfumato_fino() -> float:
 	return maxf(SFUMA_DA * _quanto_sfuma if not _sfumati.is_empty() else 0.0, oltre_i_pali)
 
 
+## Quanti campioni per punto vuole una mappa; senza mappa, quelli del progetto. Li chiede anche la vetrina dell'ingresso: uno shader
+## già pronto su una superficie con altri campioni l'iPhone lo prepara daccapo, la prima volta che disegna.
+static func campioni(quale: String) -> int:
+	var di_serie: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_4X)
+	return di_serie if quale == "" else int(Mappe.dati(quale).get("campioni", di_serie))
+
+
 ## I campioni per punto della mappa, finché ci si gioca: uscendo tornano quelli del progetto.
 func _regola_i_campioni(vista: Viewport) -> void:
-	var di_serie: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_4X)
-	var suoi: int = Mappe.dati(_mappa).get("campioni", di_serie)
+	var di_serie := campioni("")
+	var suoi := campioni(_mappa)
 	if suoi != di_serie:
 		vista.msaa_3d = suoi as Viewport.MSAA
 		tree_exiting.connect(func() -> void: vista.msaa_3d = di_serie as Viewport.MSAA)
@@ -750,6 +757,9 @@ func _respiro() -> void:
 ## l'interfaccia si disporrebbe su una finestra di 128 punti).
 func entra_in_campo() -> void:
 	_in_preparazione = false
+	for solido in _in_piedi:
+		solido.disable_mode = CollisionObject3D.DISABLE_MODE_REMOVE
+	_in_piedi.clear()
 	Resa.regola(get_viewport())
 	_regola_i_campioni(get_viewport())
 	if Posti.e_a_posti(_pianta):
@@ -761,8 +771,11 @@ func entra_in_campo() -> void:
 	add_child(_sonda)
 	add_child(Suoni.new())
 
-	_comandi = Comandi.new()
-	add_child(_comandi)
+	if _comandi == null:
+		_comandi = Comandi.new()
+		add_child(_comandi)
+	else:
+		_comandi.accendi()
 	_comandi.colore_richiesto.connect(_cambia_colore)
 	_comandi.camera_richiesta.connect(func() -> void: _giocatore.cambia_camera())
 	_comandi.sfida_richiesta.connect(commuta_sfida)
@@ -1123,18 +1136,58 @@ func _mettiti_alla_partenza(quale: int) -> void:
 	_giocatore.global_position = _dove_partenza(quale)
 	_giocatore.ferma()
 	_giocatore.punta(float(p["giro"]), PENDENZA_RICOMPARSA)
+	if _in_preparazione:
+		return  # dietro la Home il verso lo cerca `metti_in_piedi`, quando il mondo c'è
 	var dove := _giocatore.global_position
 	if not await _finche_c_e_il_mondo(dove) or _partenza != quale or _gara:
 		return
 	if not _versi_di_partenza.has(quale):
-		_versi_di_partenza[quale] = _verso_con_aria(dove, float(p["giro"]))
+		_versi_di_partenza[quale] = await _verso_con_aria(dove, float(p["giro"]))
 	_giocatore.punta(_versi_di_partenza[quale], PENDENZA_RICOMPARSA)
 
 
-## Appena l'arena arriva sullo schermo i solidi non sono ancora nella fisica: si aspetta che ci siano il pavimento e la rete
-## di cammino, che si prepara per conto suo, sotto il conto alla rovescia: di solito un passo o due, al massimo due secondi.
-## Falso se non è arrivato: dietro alla Home, dove l'arena si prepara ferma, il mondo non c'è, e una corsa provata a vuoto
-## direbbe che si passa dappertutto.
+## **Il mondo si mette in piedi dietro la Home** (2/01/2027, `PROBLEMI.md` n. 19). Un'arena ferma non ha solidi nella fisica:
+## entravano tutti nel primo passo dopo GIOCA, insieme alla rete di cammino, e al secondo si cercava da che parte guardare. In
+## Chromium erano 220 millesimi su 540 di schermo fermo. Qui la chiama l'ingresso, con l'arena già nel suo mondo: pochi solidi
+## per fotogramma, poi i comandi, spenti, il verso di partenza e quelli delle ricomparse, uno per volta. `in_fretta`: chi ha già toccato GIOCA non
+## aspetta le ricomparse, che si finiscono sotto al conto (`_cerca_un_verso`).
+const SOLIDI_A_FOTOGRAMMA := 10
+func metti_in_piedi(in_fretta: Callable) -> void:
+	var entrati := 0
+	for nodo in find_children("*", "CollisionObject3D", true, false):
+		var su := nodo
+		while su != self and su.process_mode == Node.PROCESS_MODE_INHERIT:
+			su = su.get_parent()
+		if su != self:
+			continue  # messo da parte per conto suo (`BersaglioBonus`): i colpi non lo trovano nemmeno in partita
+		(nodo as CollisionObject3D).disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		_in_piedi.append(nodo)
+		entrati += 1
+		if entrati % SOLIDI_A_FOTOGRAMMA == 0:
+			await _respiro()
+	_comandi = Comandi.new()
+	_comandi.visible = false
+	add_child(_comandi)
+	await _respiro()
+	var dove := _giocatore.global_position
+	if not await _finche_c_e_il_mondo(dove):
+		return
+	if not _versi_di_partenza.has(_partenza):
+		_versi_di_partenza[_partenza] = await _verso_con_aria(dove, float(_pianta["partenze"][_partenza]["giro"]))
+	for posto in _rinascite:
+		if in_fretta.call():
+			return
+		_verso_alla_ricomparsa(posto)
+		await _respiro()
+
+
+## I solidi entrati nella fisica con l'arena ancora ferma: in campo tornano alla regola di tutti.
+var _in_piedi: Array[CollisionObject3D] = []
+
+
+## Un'arena aperta senza passare dalla Home appena arriva sullo schermo non ha ancora i solidi nella fisica: si aspetta che ci
+## siano il pavimento e la rete di cammino, che si prepara per conto suo: di solito un passo o due, al massimo due secondi.
+## Falso se non è arrivato: una corsa provata a vuoto direbbe che si passa dappertutto.
 func _finche_c_e_il_mondo(dove: Vector3) -> bool:
 	var sotto := PhysicsRayQueryParameters3D.create(dove + Vector3.UP, dove + Vector3.DOWN * 2.0, Strati.SOLIDO)
 	for tentativo in 120:
@@ -1193,6 +1246,7 @@ func _verso_con_aria(dove: Vector3, giro: float) -> float:
 			if Strada.pare_libero(self, dove, verso, STRADA_DAVANTI) < almeno or not _si_corre(dove, suo):
 				continue
 			var fianco := verso.cross(Vector3.UP) * STRADA_LARGA
+			await _respiro()
 			var muro := PhysicsRayQueryParameters3D.create(occhi, occhi + verso * VISTA_LIBERA, Strati.SOLIDO, [_giocatore.get_rid()])
 			if _si_corre(dove + fianco, suo) and _si_corre(dove - fianco, suo) and spazio.intersect_ray(muro).is_empty() \
 					and _braccio_libero(spazio, occhi, verso) > Giocatore.BRACCIO_TERZA - 0.05 and not palo_in_mezzo(spazio, occhi, verso):
