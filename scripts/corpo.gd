@@ -37,8 +37,10 @@ const FATTI_SU := {"CORVO": "TORO", "GELO": "QUARZO", "DUNA": "LAMPO", "MOSTO": 
 const SQUADRE: Array[Color] = [Color("2a62ff"), Color("f24a14")]
 const DIVISA := {"QUARZO": [0, 0.14], "NEBBIA": [0, 0.30], "CORVO": [0, 0.25], "GELO": [0, 0.65],
 	"BRACE": [1, 0.17], "LAMPO": [1, 0.24], "TORO": [1, 0.16], "DUNA": [1, 0.95], "MOSTO": [1, 0.48]}
-## I due che entrano in più, e di chi hanno corpo, casco e scoppio.
-const PRESTATI := {"ONDA": "QUARZO", "RAME": "LAMPO"}
+## I due che entrano in più, e di chi hanno corpo, casco e scoppio; e **STELLA**, che ha la divisa di sempre di chi gioca: entra al posto di chi
+## gli si è scelto (`scelto`, `Arena.nomi_per`), così lo stesso personaggio non è mai in campo due volte e di pelli non ce n'è una in più.
+const STELLA := "STELLA"
+const PRESTATI := {"ONDA": "QUARZO", "RAME": "LAMPO", STELLA: "TU"}
 ## **I colori dei segni A SQUADRE** (tappa 26, pezzo 4): contorno, anello, nome, barra, punteggio. Gli stessi due della divisa, più chiari, perché stanno sopra
 ## alla pietra e non al sole. Il lime degli avversari qui non c'è: chi è arancio è contro di te.
 const SEGNI: Array[Color] = [Color("4da0ff"), Color("ff5a26")]
@@ -90,7 +92,11 @@ static func _leggi(percorso: String) -> Resource:
 	return _letti[percorso]
 
 
+## Di chi è il corpo che si vede, e come si chiama in partita chi lo porta: chi gioca è sempre «TU», qualunque corpo abbia scelto.
 var chi := "BRACE"
+var concorrente := "BRACE"
+## È il corpo di chi gioca: tiene la canna in su, e da vicino si disegna intero.
+var tuo := false
 
 var _modello: Node3D
 var _scheletro: Skeleton3D
@@ -133,18 +139,28 @@ var _da_quando_non_tira := INF
 var _scala := 1.0
 
 
-static func crea(nome: String) -> Corpo:
+static func crea(nome: String, in_vetrina := false) -> Corpo:
 	var corpo := Umano.new()
+	corpo.concorrente = nome
 	corpo.chi = corpo_di(nome)
+	corpo.tuo = nome == "TU" or in_vetrina
 	corpo.name = "Corpo"
 	corpo._costruisci()
 	return corpo
 
 
-## Di chi è il corpo che porta quel nome: il suo, se ce l'ha.
+## Di chi è il corpo che porta quel nome: il suo, se ce l'ha. Chi gioca, «TU», ha quello che ha scelto.
 static func corpo_di(nome: String) -> String:
+	if nome == "TU":
+		return scelto(Arena.mappa)
 	nome = PRESTATI.get(nome, nome)
 	return nome if PERSONAGGI.has(nome) else "BRACE"
+
+
+## **Il personaggio di chi gioca** in quella mappa (2/01/2027): quello scelto nei Personaggi. Con le divise di squadra è sempre «TU», che è blu.
+## È solo quello che si vede: misura, velocità e bersaglio restano della capsula (`Giocatore`), uguale per tutti.
+static func scelto(mappa: String) -> String:
+	return "TU" if Mappe.in_divisa(mappa) else Preferenze.personaggio()
 
 
 ## I colori della squadra di un concorrente: servono a chi disegna intorno a lui
@@ -506,7 +522,7 @@ func _e_blaster(pezzo: Node) -> bool:
 
 ## Solo chi gioca: gli altri si guardano da davanti, e lì la canna puntata è la minaccia.
 func tiene_la_canna_in_su() -> bool:
-	return chi == "TU"
+	return tuo
 
 
 func _costruisci() -> void:

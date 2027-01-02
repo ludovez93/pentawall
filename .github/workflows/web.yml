@@ -278,6 +278,8 @@ jobs:
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_com.gd
           # Le sfide del giorno: la data, i premi presi una volta sola, e i conti in tutte e quattro le modalità.
           "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_sfide.gd
+          # Il personaggio scelto: mai due volte in campo, stesse regole per tutti, e la figura intera che in memoria non lascia niente.
+          "$GODOT" --headless --fixed-fps 60 --path . -s tools/prova_personaggio.gd
 
       - name: Collauda l'aspetto
         run: |
@@ -331,7 +333,7 @@ jobs:
             fi
           done
           # E quello che non ci deve essere: i due castelli stanno a parte, LA FIERA e LE TERRAZZE non ci sono piu'.
-          for fuori in "arene/castello.json" "arene/castellone.json" "assets/castello24/" "arene/piana" "arene/alta" "riflesso_piana" "riflesso_alta"; do
+          for fuori in "arene/castello.json" "arene/castellone.json" "assets/castello24/castellone" "assets/castello24/forme" "arene/piana" "arene/alta" "riflesso_piana" "riflesso_alta"; do
             if grep -a -q "$fuori" build/web/index.pck; then
               echo "  NO   $fuori e' ancora nel pacchetto"
               exit 1

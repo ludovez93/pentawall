@@ -134,18 +134,26 @@ func _i_quattro_menu() -> void:
 						larghe += " " + s["nome"]
 				_conta("ogni sfida sta nella sua colonna, in tre righe", larghe == "", larghe)
 			"Personaggi":
+				_conta("chi non ha mai scelto è la Stella", testi.has("Sei tu") and not testi.has("La stella."))
 				await _tocca(m, "Brace")
-				_conta("toccato un casco, la sua luce si accende", float(m.get("_luci")[2]) > 0.3)
-				await _aspetta(0.8)
-				_conta("e si rispegne", float(m.get("_luci")[2]) == 0.0)
+				await _aspetta(0.5)
+				testi.append_array(await _testi(porta.persona()))
+				_conta("toccato un casco si apre la sua figura, col bottone per sceglierlo", porta.persona().visible and not m.visible and testi.has("BRACE")
+						and porta.persona().bottone("SCEGLI") != null)
+				await _tocca(porta.persona(), "Indietro")
+				await _aspetta(0.5)
+				_conta("e indietro si torna alla fila", m.visible and not porta.persona().visible)
 				_conta("ci sono tutti e sei, nessuno in arrivo", not testi.has("In arrivo") and VisieraPersonaggi.SCHIERA.all(
 						func(chi: Array) -> bool: return testi.has(chi[1]) and Visiera.immagine("schiera_" + chi[0]) != null), str(testi))
 				await _tocca(m, "Gli altri sei")
 				testi.append_array(await _testi(m))
 				_conta("con «Gli altri sei» ci sono tutti quelli che si incontrano in campo", (Arena.NOMI + Arena.NOMI_IN_PIU + Arena.NOMI_DEI_DODICI).all(
 						func(chi: String) -> bool: return testi.has(Esito.nome(chi)) and Visiera.immagine("schiera_" + chi.to_lower()) != null), str(testi))
-				await _tocca(m, "Onda")
-				_conta("e si accendono come gli altri", float(m.get("_luci")[4]) > 0.3)
+				await _tocca(m, "Corvo")
+				await _aspetta(0.5)
+				_conta("e si guardano come gli altri", porta.persona().visible and porta.persona().chi() == "CORVO")
+				await _tocca(porta.persona(), "Indietro")
+				await _aspetta(0.5)
 				await _tocca(m, "I primi sei")
 				_conta("e si torna ai primi", m.bottone("Brace") != null and m.bottone("Onda") == null)
 				_conta("e ogni avversario ha il casco grande per FUORI!", (Arena.NOMI + Arena.NOMI_IN_PIU).all(func(chi: String) -> bool:
@@ -519,6 +527,13 @@ func _a_tutte_le_misure() -> void:
 			await _tocca(porta.home(), quale)
 			await _aspetta(0.6)
 			await _guarda(porta.menu(quale), schermo, quale)
+			if quale == "Personaggi":
+				for chi in ["Nebbia", "Stella"]:
+					await _tocca(porta.menu(quale), chi)
+					await _aspetta(0.5)
+					await _guarda(porta.persona(), schermo, "la figura intera, %s" % chi)
+					await _tocca(porta.persona(), "Indietro")
+					await _aspetta(0.5)
 			await _tocca(porta.menu(quale), "Indietro")
 			await _aspetta(0.6)
 		var b := VisieraBenvenuto.new()

@@ -18,7 +18,8 @@ const UMANI := "res://assets/models/umani/"
 const CHI := {"TU": "umano-tu", "BRACE": "umano-brace", "QUARZO": "umano-quarzo", "LAMPO": "umano-lampo",
 	"NEBBIA": "umano-nebbia", "TORO": "umano-toro",
 	"CORVO": "umano-corvo", "GELO": "umano-gelo", "DUNA": "umano-duna", "MOSTO": "umano-mosto"}
-## I quattro in più del castello grande stanno a parte, e nella pagina arrivano col suo pacchetto: la forma, e la fotografia che è già quella consumata di lì.
+## I quattro in più del castello grande stanno a parte: la forma, e la fotografia che è già quella consumata di lì. Dal 2/01/2027 nella pagina ci sono da subito,
+## perché si possono scegliere in ogni mappa.
 const DIVISE := "res://assets/castello24/divise/"
 ## Quanto è alto ognuno rispetto a TU (1,79 m senza casco), come nella tavola: `pose_sei.py`.
 const STATURA := {"TU": 1.0, "BRACE": 0.95, "QUARZO": 0.985, "LAMPO": 1.05, "NEBBIA": 0.92, "TORO": 1.04,
@@ -112,6 +113,19 @@ static func pelle_di(nome: String, rada := false) -> ShaderMaterial:
 			m.shader = _altre[int(rada)]
 		_pelli[chiave] = m
 	return _pelli[chiave]
+
+
+## **In memoria restano solo questi** (2/01/2027): degli altri se ne vanno forma, fotografia, pelli e braccia. Lo chiede l'ingresso prima di preparare
+## un'arena e quando si chiude la vetrina dei personaggi: guardarli tutti non deve pesare sulla partita. Chi serve di nuovo si rilegge.
+static func tieni_solo(quali: Array) -> void:
+	for nome: String in CHI:
+		if nome in quali:
+			continue
+		_pelli.erase(nome)
+		_pelli.erase(nome + "_rada")
+		_letti.erase(_fotografia(nome))
+		_letti.erase((DIVISE if Corpo.FATTI_SU.has(nome) else UMANI) + String(CHI[nome]) + ".glb")
+		Braccia._forme.erase(nome)
 
 
 ## I movimenti di tutti, coi dati della presa scritti da chi li ha cotti (`corpi_nudi.py`).

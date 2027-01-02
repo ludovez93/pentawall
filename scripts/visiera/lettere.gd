@@ -56,10 +56,13 @@ static func prepara(da: Node, fretta := 0.0) -> void:
 			_al_lavoro.queue_free()
 			_al_lavoro = null
 	# Il podio c'è solo nello SCONTRO, dove ci sono le tribune (`Arena._festa_possibile`).
-	var podio := modo == Modalita.SCONTRO and bool(Mappe.dati(Arena.mappa).get("apertura", false)) and not _modi.has("podio")
-	# Quanti si è in campo cambia posti e misure: i nomi dei primi tre, le righe della classifica. Una mappa con più gente vuole le sue.
-	var caso := "%d in %d" % [modo, _nomi().size()]
-	var fine := "fine in %d" % _nomi().size()
+	# Quanti si è in campo cambia posti e misure: i nomi dei primi tre, le righe della classifica. Una mappa con più gente vuole le sue, e così chi
+	# sceglie un altro personaggio, che cambia un nome (`Arena.nomi_per`).
+	var chi := ", ".join(PackedStringArray(_nomi()))
+	var per_il_podio := "podio " + chi
+	var podio := modo == Modalita.SCONTRO and bool(Mappe.dati(Arena.mappa).get("apertura", false)) and not _modi.has(per_il_podio)
+	var caso := "%d con %s" % [modo, chi]
+	var fine := "fine con " + chi
 	if podio or not _modi.has(caso):
 		if _al_lavoro == null:
 			_al_lavoro = LettereVisiera.new(misura)
@@ -73,7 +76,7 @@ static func prepara(da: Node, fretta := 0.0) -> void:
 				_modi[fine] = true
 		if podio:
 			_al_lavoro._poi.append_array(_al_lavoro.del_podio())
-			_modi["podio"] = true
+			_modi[per_il_podio] = true
 	if _al_lavoro != null:
 		_al_lavoro._fretta = fretta
 		_al_lavoro._in_campo = fretta > 0.0

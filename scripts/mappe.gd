@@ -69,7 +69,7 @@ const CASTELLONE := {"chiave": "castellone", "a_pezzi": 14, "in_campo": 10, "spi
 						[-62.5, 5.3, -1.5, -78], [-55.5, 5.3, 16.3, -130], [10.5, 5.3, 52.5, -13], [15.45, -4.7, 5.5, 31], [47.45, -4.7, -2.5, 138]]},
 		"pacchetto": {
 			"conci": ["res://assets/castello24/castellone/materie.res"],
-			"materie": ["res://assets/castello24/castellone/foglie.res", "res://assets/castello24/divise/*",
+			"materie": ["res://assets/castello24/castellone/foglie.res",
 					"res://assets/castello/macchie.res", "res://assets/castello/*.png", "res://assets/cielo/cielo_castello.jpg"],
 			"forme": ["res://assets/castello24/castellone/forme*.res", "res://arene/castellone.json", "res://arene/castellone_*"],
 			"luce": ["res://assets/castello24/castellone/luce.res", "res://assets/castello24/castellone/sole-*.res",

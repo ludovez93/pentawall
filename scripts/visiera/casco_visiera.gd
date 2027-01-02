@@ -101,6 +101,12 @@ func mappa_mostrata() -> String:
 ## Il casco grande di un altro, con la mappa dove lo si è incontrato. Falso se quel casco non c'è.
 func mostra_di(chi: String, mappa: String) -> bool:
 	chi = Corpo.PRESTATI.get(chi, chi)
+	if chi == "TU":      # STELLA ha il casco di sempre di chi gioca, che è quello di tutti i menù
+		_largo = CASCO.x
+		mostra(mappa)
+		materiale().set_shader_parameter("tinta", Vector3.ONE)
+		disponi()
+		return true
 	if not GRANDI.has(chi):
 		return false
 	_casco.texture = Visiera.immagine(GRANDI[chi]["immagine"])

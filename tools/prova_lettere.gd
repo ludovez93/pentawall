@@ -18,7 +18,8 @@ const AL_MASSIMO := 4
 const DI_PROVA := ["SOLO LE SPONDE", "RIMBALZA TUTTO", "DARDO %d m/s", "ARENA", "GARA", "PARTITA"]
 ## Gli ultimi due sono la modalità e la mappa con cui si era aperta la Home prima di cambiare idea: le lettere comuni non devono restare indietro.
 const CASI := [[Modalita.SCONTRO, "paese"], [Modalita.SCONTRO, "palestra"], [Modalita.GARA, "palestra"], [Modalita.PALLA, "palestra"], [Modalita.SQUADRE, "castellone"],
-		[Modalita.SCONTRO, "palestra", Modalita.SQUADRE, "castellone"], [Modalita.SCONTRO, "palestra", Modalita.SCONTRO, "castellone"]]
+		[Modalita.SCONTRO, "palestra", Modalita.SQUADRE, "castellone"], [Modalita.SCONTRO, "palestra", Modalita.SCONTRO, "castellone"],
+		[Modalita.SCONTRO, "palestra", Modalita.SCONTRO, "palestra", "TORO"]] # la stessa mappa, ma si è scelto Toro: entra Stella
 
 var _errori := 0
 var _prove := 0
@@ -55,7 +56,7 @@ func _lavora() -> void:
 	root.size = misura
 	for caso: Array in CASI:
 		if solo == "" or solo == Modalita.CHIAVI[caso[0]]:
-			await _una_partita(caso[0], caso[1], caso[2] if caso.size() > 2 else -1, caso[3] if caso.size() > 3 else "")
+			await _una_partita(caso[0], caso[1], caso[2] if caso.size() > 2 else -1, caso[3] if caso.size() > 3 else "", caso[4] if caso.size() > 4 else "TU")
 	if solo == "":
 		_le_frasi_del_codice()
 	for f in [Mappe.file, Preferenze.file]:
@@ -66,8 +67,8 @@ func _lavora() -> void:
 	quit(1 if _errori > 0 else 0)
 
 
-func _una_partita(modo: int, mappa: String, venendo_da := -1, dalla_mappa := "") -> void:
-	var nome := "%s, %s%s" % [Modalita.NOMI[modo], mappa, "" if venendo_da < 0 else ", venendo da %s, %s" % [Modalita.NOMI[venendo_da], dalla_mappa]]
+func _una_partita(modo: int, mappa: String, venendo_da := -1, dalla_mappa := "", con_chi := "TU") -> void:
+	var nome := "%s, %s%s%s" % [Modalita.NOMI[modo], mappa, "" if con_chi == "TU" else ", con " + con_chi, "" if venendo_da < 0 else ", venendo da %s, %s" % [Modalita.NOMI[venendo_da], dalla_mappa]]
 	if is_instance_valid(current_scene):
 		current_scene.queue_free()
 		await _passano(4)
@@ -80,6 +81,7 @@ func _una_partita(modo: int, mappa: String, venendo_da := -1, dalla_mappa := "")
 	Modalita.scegli(modo)
 	Mappe._scelta = mappa
 	Preferenze.ricomincia()
+	Preferenze.scegli_personaggio(con_chi)
 	Preferenze.segna_visto("benvenuto")
 	change_scene_to_file("res://scenes/ingresso.tscn")
 	await _finche(func() -> bool: return current_scene is Ingresso and current_scene.get("_arena_pronta") != null and not root.has_node("lettere"), 120.0)

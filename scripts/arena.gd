@@ -1802,15 +1802,21 @@ func avvia_sfida() -> void:
 				String(Avversario.TARATURE[_livello]["nome"]).to_upper()])
 
 
-## Gli avversari di una mappa, coi loro nomi: cinque, dove non è detto altro.
+## Gli avversari di una mappa, coi loro nomi: cinque, dove non è detto altro. Chi ha il personaggio scelto da chi gioca lascia il posto a STELLA.
 static func nomi_per(mappa_: String) -> Array:
 	var tutti := NOMI + NOMI_IN_PIU + NOMI_DEI_DODICI
 	if not Mappe.a_squadre(mappa_):
-		return tutti.slice(0, Mappe.in_campo(mappa_) - 1)
+		var mio := Corpo.scelto(mappa_)
+		return tutti.slice(0, Mappe.in_campo(mappa_) - 1).map(func(nome: String) -> String: return Corpo.STELLA if nome == mio else nome)
 	var restano := [Modalita.PER_SQUADRA - 1, Modalita.PER_SQUADRA]
 	return tutti.filter(func(nome: String) -> bool:
 		restano[Corpo.squadra_di(nome)] -= 1
 		return restano[Corpo.squadra_di(nome)] >= 0)
+
+
+## I corpi che servono in quella mappa: il tuo, quelli degli avversari, e «TU», che colora il lanciadardi di tutti.
+static func corpi_in_campo(mappa_: String) -> Array:
+	return ["TU", Corpo.scelto(mappa_)] + nomi_per(mappa_).map(Corpo.corpo_di)
 
 
 ## Uno solo per fotogramma, finché la coda non è vuota. Il bersaglio se lo

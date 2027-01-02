@@ -6,7 +6,7 @@ extends SceneTree
 ## Vuole la finestra, e si ferma se la scheda è la NVIDIA:
 ##   godot --path . --resolution 874x402 -s tools/scatti_menu.gd -- cartella=<dove> [mappa=paese] [cosa=home,mappa,...]
 ## `cosa`: home, home-gara, mappa, mappa-gara, personaggi, sfide, classifica, classifica-vuota, novita, impostazioni, audio,
-## sfide-a-meta, sfide-fatte, personaggi-altri, fine-vinta, fine-nona, fine-squadre, fine-squadre-persa, grafica, lingua, informazioni, attrezzi, licenze, licenze-fondo, conferma, caricamento, benvenuto, avvio, e i passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
+## sfide-a-meta, sfide-fatte, personaggi-altri, persona, persona-scelta, fine-vinta, fine-nona, fine-squadre, fine-squadre-persa, grafica, lingua, informazioni, attrezzi, licenze, licenze-fondo, conferma, caricamento, benvenuto, avvio, e i passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
 
 var _o := {}
 var _casa: VisieraHome
@@ -203,6 +203,38 @@ func _personaggi_altri(nome: String) -> void:
 	_tocca(_porta.menu("Personaggi"), "Gli altri sei")
 	await _riposa(0.2)
 	await _scatta(nome)
+
+
+## Un personaggio a figura intera, uno scatto per ognuno: di tre quarti, e l'ultimo girato di spalle. `persona`, `persona-scelta`, `personaggi-scelto`.
+func _persona(nome: String) -> void:
+	for chi: Array in VisieraPersonaggi.SCHIERA + VisieraPersonaggi.ALTRI.slice(0, 4):
+		await _apri()
+		await _vai_a(chi[1])
+		await _scatta("%s-%s" % [nome, chi[0]])
+	_porta.persona().get("_giostra").rotation.y += PI
+	await _riposa(0.3)
+	await _scatta(nome + "-spalle")
+
+
+func _vai_a(chi: String) -> void:
+	_tocca(_casa, "Personaggi")
+	await _riposa(0.6)
+	if VisieraPersonaggi.ALTRI.any(func(c: Array) -> bool: return c[1] == chi):
+		_tocca(_porta.menu("Personaggi"), "Gli altri sei")
+		await _riposa(0.1)
+	_tocca(_porta.menu("Personaggi"), chi)
+	await _riposa(0.9)
+
+
+func _persona_scelta(nome: String) -> void:
+	await _vai_a("Toro")
+	_tocca(_porta.persona(), "SCEGLI")
+	await _riposa(0.3)
+	await _scatta(nome)
+	_tocca(_porta.persona(), "Indietro")
+	await _riposa(0.6)
+	await _scatta("personaggi-scelto")
+	Preferenze.scegli_personaggio("TU")
 
 
 ## La schermata finale coi numeri di una partita vera: vinta, nona su dieci salendo di livello, e A SQUADRE.

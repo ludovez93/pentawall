@@ -24,6 +24,7 @@ var _caricamento: VisieraCaricamento
 var _benvenuto: VisieraBenvenuto
 ## I quattro menù, per nome: nascono la prima volta che si aprono.
 var _menu := {}
+var _persona: VisieraPersona
 var _vetrina: SubViewport
 var _arena_pronta: Node = null
 var _gioca_chiesto := false
@@ -35,8 +36,9 @@ var _inizio := 0.0
 ## Quale preparazione è in corso: cambiando mappa se ne comincia un'altra, e quella di prima, al suo
 ## passo seguente, vede che il numero è cambiato e si ferma.
 var _giro := 0
-## Se quella preparata è un'arena a squadre.
+## Se quella preparata è un'arena a squadre, e con che personaggio si gioca.
 var _in_divisa := 0
+var _con_chi := ""
 
 
 func _ready() -> void:
@@ -156,7 +158,7 @@ func _apri_la_mappa() -> void:
 	var quale := Mappe.per(Modalita.scelta())
 	_home.mostra(quale)
 	# Lo stesso castello a squadre è un'altra arena: altre divise, altri in campo, altre partenze.
-	if quale == Arena.mappa and _giro > 0 and _in_divisa == _che_divisa(quale):
+	if quale == Arena.mappa and _giro > 0 and _in_divisa == _che_divisa(quale) and _con_chi == Corpo.scelto(quale):
 		return
 	Arena.mappa = quale
 	_ricorda_la_mappa()
@@ -203,16 +205,38 @@ func _apri_il_menu(quale: String) -> void:
 				nuovo = VisieraSfide.new()
 			"Personaggi":
 				nuovo = VisieraPersonaggi.new()
+				(nuovo as VisieraPersonaggi).aperto.connect(_mostra_la_persona.bind(nuovo))
 			"Classifica":
 				nuovo = VisieraClassifica.new()
 			_:
 				nuovo = VisieraNovita.new()
 				(nuovo as VisieraNovita).vai.connect(func(mappa: String) -> void: _vai_alla_novita(nuovo, mappa))
 		add_child(nuovo)
-		nuovo.connect("chiusa", func() -> void: nuovo.vai_a(_home, true))
+		nuovo.connect("chiusa", func() -> void:
+			nuovo.vai_a(_home, true)
+			# Come per la mappa: con un altro personaggio l'arena si riprepara uscendo, non a ognuno che si guarda.
+			if quale == "Personaggi":
+				_apri_la_mappa())
 		_menu[quale] = nuovo
 	_menu[quale].call("prepara", Arena.mappa)
 	_home.vai_a(_menu[quale])
+
+
+## Un personaggio a figura intera. Sceglierlo lo salva e basta: la partita si riprepara tornando alla Home.
+func _mostra_la_persona(chi: String, nome: String, riga: String, da: VisieraPersonaggi) -> void:
+	if _persona == null:
+		_persona = VisieraPersona.new()
+		add_child(_persona)
+		_persona.scelto.connect(Preferenze.scegli_personaggio)
+		_persona.chiusa.connect(func() -> void:
+			da.ridisegna()
+			_persona.vai_a(da, true))
+	_persona.prepara(Arena.mappa, chi, nome, riga)
+	da.vai_a(_persona)
+
+
+func persona() -> VisieraPersona:
+	return _persona
 
 
 ## Dalle novità a una mappa che si gioca già: si torna alla Home con quella scelta, in una modalità dove vale.
@@ -386,6 +410,7 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 	_giro += 1
 	var giro := _giro
 	_in_divisa = _che_divisa(Arena.mappa)
+	_con_chi = Corpo.scelto(Arena.mappa)
 	_arena_pronta = null
 	_inizio = 0.0
 	_avanti(0.0)
@@ -396,6 +421,7 @@ func _prepara_l_arena(dopo := 0.0) -> void:
 		await _un_fotogramma()
 	if giro != _giro or not await _porta_la_mappa(giro):
 		return
+	Umano.tieni_solo(Arena.corpi_in_campo(Arena.mappa))
 	_vetrina = SubViewport.new()
 	_vetrina.size = MISURA_VETRINA
 	_vetrina.own_world_3d = true

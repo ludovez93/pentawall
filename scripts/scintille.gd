@@ -302,12 +302,12 @@ func _riserva(nome: String, fabbrica: Callable) -> void:
 
 # ------------------------------------------------------------------ i colori
 
-## Chi è un corpo colpibile: il nome del concorrente, o niente.
+## Chi è un corpo colpibile: il nome del concorrente («TU» è chi gioca, qualunque corpo abbia), o niente.
 static func _nome_di(chi: Object) -> String:
 	if chi != null and chi.has_method("corpo"):
 		var corpo: Variant = chi.call("corpo")
 		if corpo is Corpo:
-			return (corpo as Corpo).chi
+			return (corpo as Corpo).concorrente
 	return ""
 
 
@@ -315,7 +315,7 @@ static func _nome_di(chi: Object) -> String:
 static func _scoppio_di(nome: String) -> int:
 	if nome != "" and Mappe.a_squadre(Arena.mappa):
 		return SCOPPI["TU"] if Corpo.squadra_di(nome) == 0 else SCOPPIO_DEL_DARDO
-	return SCOPPI.get(nome, SCOPPIO_DEL_DARDO)
+	return SCOPPI[Corpo.corpo_di(nome)] if nome != "" else SCOPPIO_DEL_DARDO
 
 
 ## I colori della divisa. Un bersaglio non ne ha una: schizza oro e bianco.
@@ -497,7 +497,7 @@ func _spegni_chi_si_scalda() -> void:
 func _scoppia_chi_e_fuori(nome: String, dove: Vector3) -> void:
 	_di_faccia(_accendi("botto", dove, Vector3.UP, Color.WHITE, _colori_della_divisa(nome)))
 	_accendi("aria", dove, Vector3.UP, ARIA)
-	_scoppia(dove, _scoppio_di(Corpo.corpo_di(nome)), SCOPPIO_USCITA, QUOTA_USCITA)
+	_scoppia(dove, _scoppio_di(nome), SCOPPIO_USCITA, QUOTA_USCITA)
 
 
 func _pezzo(forma: Mesh, pelle: Material) -> MeshInstance3D:

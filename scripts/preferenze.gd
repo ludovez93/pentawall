@@ -212,6 +212,17 @@ static func profilo(voce: String) -> int:
 	return int(_numero(PROFILO, voce))
 
 
+## **Con chi si gioca** (`Corpo.PERSONAGGI`): chi non ha mai scelto, o ha un nome che non c'è più, è «TU», la divisa di sempre.
+static func personaggio() -> String:
+	var chi: Variant = _dati().get_value(PROFILO, "personaggio", "TU")
+	return chi if chi is String and Corpo.PERSONAGGI.has(chi) else "TU"
+
+
+static func scegli_personaggio(chi: String) -> void:
+	_dati().set_value(PROFILO, "personaggio", chi)
+	_dati().save(file)
+
+
 ## A che livello si è con tanta esperienza, e quanta parte del livello è già fatta (da 0 a 1).
 static func livello(esperienza: int) -> Dictionary:
 	var quale := 1
