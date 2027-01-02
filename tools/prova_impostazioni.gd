@@ -103,7 +103,7 @@ func _la_mira() -> void:
 func _le_scelte() -> void:
 	for prova: Array in [["Sinistra", "mano", "sinistra"], ["Destra", "mano", "destra"], ["Piccoli", "bottoni", "piccoli"],
 			["Grandi", "bottoni", "grandi"], ["Normali", "bottoni", "normali"], ["Spenta", "vibrazione", false],
-			["Accesa", "vibrazione", true], ["Un colpo alla volta", "sparo", "uno"], ["A raffica", "sparo", "raffica"]]:
+			["Accesa", "vibrazione", true], ["Spento", "aiuto", "spento"], ["Leggero", "aiuto", "leggero"], ["Normale", "aiuto", "normale"], ["Un colpo alla volta", "sparo", "uno"], ["A raffica", "sparo", "raffica"]]:
 		var prima := Preferenze.giro
 		await _tocca(_s, prova[0])
 		_conta("%s: vale subito, e resta" % prova[0], Preferenze.giro > prima and _riletta(prova[1]) == prova[2], str(_riletta(prova[1])))

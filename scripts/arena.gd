@@ -3591,7 +3591,8 @@ func _e_il_momento(quale: String, gia_detto: bool) -> bool:
 			return gia_detto or _comandi.dove_il_segno() != Vector2.INF
 		"elimina":
 			# A squadre viene dopo quello sui compagni: «cerchio» lì non c'è, e fino al 30/12/2026 questo non si vedeva mai.
-			return gia_detto or Consigli.visto(_modalita, "cerchio" if _squadre == null else "compagni")
+			# Con l'aiuto alla mira spento il cerchio non c'è, e il suo consiglio non arriva: non lo si aspetta.
+			return gia_detto or (_squadre == null and Preferenze.aiuto() <= 0.0) or Consigli.visto(_modalita, "cerchio" if _squadre == null else "compagni")
 		"ferma":
 			return _bandiere_di(_giocatore) >= 1
 		"traguardo":

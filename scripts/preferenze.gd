@@ -18,6 +18,7 @@ const DI_SERIE := {
 	"mano": "destra",            ## la mano che spara: «destra» o «sinistra»
 	"bottoni": "normali",        ## «piccoli», «normali», «grandi»
 	"sparo": "raffica",          ## tappa 26: «raffica» o «uno» (un colpo alla volta, com'era)
+	"aiuto": "normale",          ## l'aiuto alla mira: «spento», «leggero», «normale» (`AIUTI`)
 	"vibrazione": true,
 	"musica": 1.0,               ## i tre volumi, da 0 a 1
 	"effetti": 1.0,
@@ -37,6 +38,9 @@ const MIRA_MASSIMA := 2.8
 const MIRA_A_META := 0.5
 ## Quanto crescono i bottoni in partita.
 const MISURE := {"piccoli": 0.86, "normali": 1.0, "grandi": 1.2}
+
+## Quanto conta l'aiuto alla mira (`Giocatore._accompagna`): uno è tutto, com'è sempre stato; a zero non c'è nemmeno il cerchio bianco.
+const AIUTI := {"spento": 0.0, "leggero": 0.5, "normale": 1.0}
 
 ## I record di ogni modalità. Il tempo è il solo che migliora scendendo; zero vuol dire «ancora niente».
 const RECORD := {
@@ -113,6 +117,10 @@ static func in_prima_persona() -> bool:
 ## Si spara a raffica (il dardo parte quando il dito scende, e finché si tiene si continua), o un colpo alla volta quando si alza.
 static func a_raffica() -> bool:
 	return String(leggi("sparo")) != "uno"
+
+
+static func aiuto() -> float:
+	return float(AIUTI.get(String(leggi("aiuto")), 1.0))
 
 
 static func mancino() -> bool:

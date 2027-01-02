@@ -102,6 +102,13 @@ func _dodici_secondi() -> void:
 
 func _a_occasione() -> void:
 	Preferenze.ricomincia()
+	# Con l'aiuto alla mira spento il cerchio non c'è: «elimina» non lo aspetta (2/01/2027).
+	_visti(["corri", "spara"])
+	await _parti()
+	_conta("col cerchio ancora da vedere non si parla di eliminare", not _arena.call("_e_il_momento", "elimina", false))
+	Preferenze.prova("aiuto", "spento")
+	_conta("ma senza aiuto alla mira sì, perché il cerchio non c'è", _arena.call("_e_il_momento", "elimina", false))
+	Preferenze.prova("aiuto", "normale")
 	_visti(["corri", "spara", "cerchio", "elimina"])
 	await _parti()
 	# Girati verso il vuoto, senza bersagli né pannelli davanti: silenzio.

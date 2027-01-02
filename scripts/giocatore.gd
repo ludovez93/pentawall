@@ -179,7 +179,7 @@ const FRENO := 0.45             ## quanto resta della sensibilità sopra il segn
 const TIRATA := 0.35            ## quota del trascinamento che va verso il segno
 const PRESA := 0.028            ## radianti (~1,6°): qui il dardo va sul segno
 const FEDELTA := 0.12           ## radianti: di tanto un altro dev'essere più vicino al mirino per prendersi il segno
-static var aiuto := true        ## si spegne solo per la controprova del collaudo
+var _aiuto := 1.0               ## quanto se ne vuole, da 0 a 1 (`Preferenze.aiuto`): a uno i numeri qui sopra, a zero niente
 
 ## **La schivata** (tappa 15, blocco B, 22/12/2026). Gli avversari schivavano, chi gioca no.
 ## È il balzo del 1999 — 600 u/s, cioè 11,4 m/s, e un balzetto — su un tasto, perché il
@@ -418,6 +418,7 @@ func _segui_la_scelta() -> void:
 	if Preferenze.in_prima_persona() != _scelta_prima:
 		_scelta_prima = not _scelta_prima
 		_in_prima = _scelta_prima
+	_aiuto = Preferenze.aiuto()
 
 
 ## La visuale scelta, subito e senza il passaggio: all'ingresso in campo, e a gioco fermo, dove i fotogrammi del giocatore non vanno avanti.
@@ -1628,7 +1629,7 @@ func _soluzione_di_tiro() -> Array:
 		var occhio := _camera.global_position
 		var avanti := -_camera.global_transform.basis.z
 		var scarto := avanti.angle_to(_segno - occhio)
-		if scarto < PRESA:
+		if scarto < PRESA * _aiuto:
 			mirato = _segno
 		elif scarto < CONO_DEL_FRENO:
 			var quanto := (_segno - occhio).dot(avanti)
@@ -1645,7 +1646,7 @@ func _cerca_il_segno() -> void:
 	var di_prima := _segno_di
 	_segno = Vector3.INF
 	_segno_di = null
-	if aiuto and _camera.current:
+	if _aiuto > 0.0 and _camera.current:
 		var occhio := _camera.global_position
 		var avanti := -_camera.global_transform.basis.z
 		var bocca := _canna.global_position
@@ -1685,7 +1686,7 @@ func _libero(da: Vector3, a: Vector3) -> bool:
 ## Il mirino è sul segno e la canna ha la strada libera: adesso il colpo andrebbe dove
 ## passa lui.
 func sul_segno() -> bool:
-	return _segno != Vector3.INF and _segno_libero and _manca_al_segno().length() < PRESA
+	return _segno != Vector3.INF and _segno_libero and _manca_al_segno().length() < PRESA * _aiuto
 
 
 func segno() -> Vector3:
@@ -1707,10 +1708,10 @@ func _accompagna(giro: Vector2) -> Vector2:
 		return giro
 	var manca := _manca_al_segno()
 	var quanto := manca.length()
-	if quanto > CONO_DEL_FRENO or (quanto > PRESA and giro.dot(manca) < 0.0):
+	if quanto > CONO_DEL_FRENO or (quanto > PRESA * _aiuto and giro.dot(manca) < 0.0):
 		return giro
 	var vicino := 1.0 - quanto / CONO_DEL_FRENO
-	return giro * lerpf(1.0, FRENO, vicino) + manca.limit_length(giro.length() * TIRATA)
+	return giro * lerpf(1.0, FRENO, vicino * _aiuto) + manca.limit_length(giro.length() * TIRATA * _aiuto)
 
 
 ## Dove sta davvero la bocca dell'arma. La canna sporge in avanti, e appoggiandosi

@@ -69,6 +69,7 @@ func _lavora() -> void:
 		await physics_frame
 
 	await _a_pollice_fermo()
+	await _quanto_aiuta()
 	var con: float = await _tira(true)
 	var senza: float = await _tira(false)
 	_conta("con l'aiuto va a segno almeno un tiro su tre", con >= 0.33, "%.0f%%" % (con * 100.0))
@@ -93,8 +94,41 @@ func _a_pollice_fermo() -> void:
 	_conta("a pollice fermo la visuale non si muove", is_equal_approx(giro, _tu.rotation.y))
 
 
+## **Spento, leggero, normale** (2/01/2027). «Normale» è quello di serie, e dà gli stessi numeri di quando non si sceglieva.
+func _quanto_aiuta() -> void:
+	_conta("chi non ha mai scelto ha l'aiuto normale", Preferenze.leggi("aiuto") == "normale" and Preferenze.aiuto() == 1.0)
+	Preferenze.prova("aiuto", "boh")
+	_conta("e anche chi ha salvato una parola che non c'è", Preferenze.aiuto() == 1.0)
+	Preferenze.prova("aiuto", "normale")
+	_guarda_lui()
+	for i in 3:
+		await physics_frame
+	# Il mirino a tre gradi dal cerchio, e il pollice che ci va sopra piano.
+	var qui := {}
+	for quale: String in ["normale", "leggero", "spento"]:
+		Preferenze.prova("aiuto", quale)
+		_tu._segui_la_scelta()
+		_tu._segno = _tu.camera().global_position - _tu.camera().global_transform.basis.z.rotated(Vector3.UP, 0.05) * 12.0
+		var manca: Vector2 = _tu._manca_al_segno()
+		var giro := manca.normalized() * 0.004 + Vector2(0.0, 0.001)
+		qui[quale] = [_tu._accompagna(giro), giro, manca]
+	var intero: Vector2 = qui["normale"][0]
+	var giro_: Vector2 = qui["normale"][1]
+	var manca_: Vector2 = qui["normale"][2]
+	var com_era := giro_ * lerpf(1.0, Giocatore.FRENO, 1.0 - manca_.length() / Giocatore.CONO_DEL_FRENO) + manca_.limit_length(giro_.length() * Giocatore.TIRATA)
+	_conta("normale: il mirino frena e segue come prima, allo stesso numero", intero == com_era and intero != giro_, "%s, %s" % [intero, com_era])
+	_conta("leggero: a metà strada", (qui["leggero"][0] as Vector2).is_equal_approx((giro_ + com_era) * 0.5), str(qui["leggero"][0]))
+	_conta("spento: il pollice e basta", qui["spento"][0] == giro_, str(qui["spento"][0]))
+	var visto := false
+	for i in 30:
+		await physics_frame
+		visto = visto or _tu.segno() != Vector3.INF
+	_conta("e spento non c'è nemmeno il cerchio bianco", not visto)
+	Preferenze.prova("aiuto", "normale")
+
+
 func _tira(con_aiuto: bool) -> float:
-	Giocatore.aiuto = con_aiuto
+	Preferenze.prova("aiuto", "normale" if con_aiuto else "spento")
 	_tiri = 0
 	_segno = 0
 	_guarda_lui()
@@ -113,7 +147,7 @@ func _tira(con_aiuto: bool) -> float:
 		_pollice.mira = (-manca * 0.5 + tremito * gira).limit_length(PASSO * gira)
 		# Con l'aiuto si preme quando l'anello si accende, come farebbe chi gioca.
 		_pollice.fuoco = _tu.sul_segno() if con_aiuto else manca.length() < ZONA
-	Giocatore.aiuto = true
+	Preferenze.prova("aiuto", "normale")
 	var quota := float(_segno) / float(maxi(_tiri, 1))
 	print("  aiuto %s: %d a segno su %d tiri" % ["acceso" if con_aiuto else "spento", _segno, _tiri])
 	return quota
