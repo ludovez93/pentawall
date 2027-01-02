@@ -1,8 +1,8 @@
 class_name VisieraPersonaggi
 extends SchermataVisiera
 
-## **I personaggi**: i sei caschi in fila. Per ora non si sceglie, e c'è scritto. Toccandone uno la sua luce si accende e
-## si rispegne.
+## **I personaggi**: i caschi in fila, sei per volta. Per ora non si sceglie, e c'è scritto. Toccandone uno la sua luce si
+## accende e si rispegne.
 
 signal chiusa
 
@@ -18,6 +18,17 @@ const SCHIERA := [
 	["quarzo", "Quarzo", "I cristalli.", 687.0, 250.0, 90.0, 18.0],
 	["nebbia", "Nebbia", "La nuvola.", 776.0, 250.0, 0.0, 18.0],
 ]
+## Gli altri sei, che si incontrano solo nel castello grande. ONDA e RAME hanno il casco di QUARZO e di LAMPO coi colori della
+## squadra, perché in campo li hanno così (`Corpo.PRESTATI`).
+const ALTRI := [
+	["corvo", "Corvo", "Le ali.", 200.0, 323.0, 190.0, 18.0],
+	["gelo", "Gelo", "Il ghiaccio.", 322.0, 200.0, 190.0, 18.0],
+	["duna", "Duna", "Il turbante.", 431.0, 200.0, 190.0, 18.0],
+	["mosto", "Mosto", "La botte.", 562.0, 200.0, 190.0, 18.0],
+	["onda", "Onda", "Blu.", 697.0, 200.0, 90.0, 18.0],
+	["rame", "Rame", "Arancio.", 801.0, 200.0, 60.0, 18.0],
+]
+const GRUPPI := [SCHIERA, ALTRI]
 const X := 62.0
 const X1 := 812.0
 ## Dove finisce la nuvola di NEBBIA, che esce dalla fila.
@@ -30,6 +41,8 @@ var _indietro: BottoneVisiera
 var _bottoni: Array[BottoneVisiera] = []
 var _luci := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var _foglio: Control
+var _gruppo := 0
+var _altri: BottoneVisiera
 
 
 func _init() -> void:
@@ -39,15 +52,30 @@ func _init() -> void:
 	for i in SCHIERA.size():
 		_bottoni.append(posa(BottoneVisiera.area(SCHIERA[i][1]), 0, 0, 0, 0))
 		_bottoni[i].pressed.connect(func() -> void: _luci[i] = 1.0)
+	_altri = posa(BottoneVisiera.area("Gli altri sei"), 0, 0, 0, 0)
+	_altri.pressed.connect(func() -> void: mostra_il_gruppo(1 - _gruppo))
 	_foglio = foglio(_disegna_le_scritte)
 
 
 func prepara(mappa: String) -> void:
 	muro = Visiera.della_mappa("stanza", mappa)
 	_ferma_il_muro()
+	mostra_il_gruppo(0)
+
+
+func mostra_il_gruppo(quale: int) -> void:
+	_gruppo = quale
 	_luci.fill(0.0)
+	for i in _bottoni.size():
+		_bottoni[i].set_meta("nome", GRUPPI[quale][i][1])
+	_altri.set_meta("nome", _di_la())
 	_disponi()
 	ridisegna()
+
+
+## La parola che porta all'altro gruppo.
+func _di_la() -> String:
+	return "Gli altri sei" if _gruppo == 0 else "I primi sei"
 
 
 # ------------------------------------------------------------------ su schermi di ogni larghezza
@@ -67,10 +95,11 @@ func _x(x: float) -> float:
 
 
 func _disponi() -> void:
-	if _bottoni.size() == SCHIERA.size() and _si_dispone():
-		for i in SCHIERA.size():
-			var mezzo := (93.0 if i < 2 else 44.0) * _stretta()
-			_bottoni[i].posto = Rect2(_x(SCHIERA[i][3]) - mezzo, 84.0, mezzo * 2.0, 290.0)
+	if _altri != null and _si_dispone():
+		for i in _bottoni.size():
+			var mezzo := (52.0 if _gruppo == 1 else 93.0 if i < 2 else 44.0) * _stretta()
+			_bottoni[i].posto = Rect2(_x(GRUPPI[_gruppo][i][3]) - mezzo, 84.0, mezzo * 2.0, 270.0)
+		_altri.posto = Rect2(_x(X1) - 140.0, 355.0, 150.0, 46.0)
 	super()
 
 
@@ -78,8 +107,8 @@ func _disponi() -> void:
 
 func _disegna(p: Penna) -> void:
 	# Dall'ultimo al primo: le corna di TORO passano dietro a TU.
-	for i in range(SCHIERA.size() - 1, -1, -1):
-		var chi: Array = SCHIERA[i]
+	for i in range(_bottoni.size() - 1, -1, -1):
+		var chi: Array = GRUPPI[_gruppo][i]
 		var immagine := Visiera.immagine("schiera_" + String(chi[0]))
 		if immagine == null:
 			continue
@@ -92,16 +121,20 @@ func _disegna(p: Penna) -> void:
 func _disegna_le_scritte(p: Penna) -> void:
 	SegniVisiera.testata(p, "PERSONAGGI", maxf(_x(X), INDIETRO.end.x + 8.0 - scarto()), 27)
 	p.righe(_x(X), _x(X1), 325, Visiera.RIGA_SPENTA)
-	for i in SCHIERA.size():
-		var chi: Array = SCHIERA[i]
-		var x := _x(X) if i == 0 else _x(chi[3])
-		var lato := Penna.SINISTRA if i == 0 else Penna.CENTRO
-		if i == 0:
+	for i in _bottoni.size():
+		var chi: Array = GRUPPI[_gruppo][i]
+		var tu: bool = chi[0] == "tu"
+		var x := _x(X) if tu else _x(chi[3])
+		var lato := Penna.SINISTRA if tu else Penna.CENTRO
+		if tu:
 			p.righe(x, x + p.scritta(chi[1], x, 318, chi[6], Visiera.S_SCELTA), 325)
 		else:
 			p.scritta(chi[1], x, 318, chi[6], Visiera.S_VOCE, Visiera.BIANCO, lato)
 		p.scritta(chi[2], x, 350, 13.5, Visiera.S_DESCRIZIONE, Visiera.TESTO, lato)
-	p.scritta("Presto potrai scegliere con chi giocare.", _x(X), 378, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	p.scritta("Presto potrai scegliere con chi giocare." if _gruppo == 0 else "Questi sei li incontri nel castello grande: Onda e Rame, solo a squadre.", _x(X), 383, 13.5,
+			Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+	p.scritta(_di_la(), _x(X1) - 18.0, 383, 13.5, Visiera.S_PICCOLA, _altri.tinta(), Penna.DESTRA)
+	SegniVisiera.avanti(p, _x(X1) - 14.0, 383.5, _altri.tinta())
 
 
 func _a_ogni_fotogramma(delta: float) -> void:

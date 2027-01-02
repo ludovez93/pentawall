@@ -97,8 +97,13 @@ func _i_quattro_menu() -> void:
 	var porta := await _apri()
 	var casa := porta.home()
 	for quale in VisieraHome.MENU:
+		if quale == "Novità":
+			_conta("sulle Novità c'è il segno finché non si leggono", VisieraNovita.da_leggere())
 		await _tocca(casa, quale)
 		await _aspetta(0.6)
+		if quale == "Novità":
+			Preferenze.usa(Preferenze.file)
+			_conta("lette una volta il segno se ne va, e non torna alla riapertura", not VisieraNovita.da_leggere())
 		var m := porta.menu(quale)
 		_conta("%s si apre, e la Home se ne va" % quale, m != null and m.visible and not casa.visible)
 		var testi := await _testi(m)
@@ -110,6 +115,9 @@ func _i_quattro_menu() -> void:
 			"Sfide":
 				_conta("e dice che devono arrivare", testi.has("In arrivo") and m.get_children().filter(func(b: Node) -> bool:
 					return b is BottoneVisiera).size() == 1)
+				# Gli avversari sono cinque, nove o sei contro sei: «Tutti e cinque» nel castello grande era sbagliata.
+				_conta("e nessuna sfida conta gli avversari", not testi.any(func(t: String) -> bool:
+					return RegEx.create_from_string("(?i)\\b(cinque|sei|nove|undici|[0-9]+)\\b").search(t) != null), str(testi))
 			"Personaggi":
 				await _tocca(m, "Brace")
 				_conta("toccato un casco, la sua luce si accende", float(m.get("_luci")[2]) > 0.3)
@@ -117,6 +125,14 @@ func _i_quattro_menu() -> void:
 				_conta("e si rispegne", float(m.get("_luci")[2]) == 0.0)
 				_conta("ci sono tutti e sei, nessuno in arrivo", not testi.has("In arrivo") and VisieraPersonaggi.SCHIERA.all(
 						func(chi: Array) -> bool: return testi.has(chi[1]) and Visiera.immagine("schiera_" + chi[0]) != null), str(testi))
+				await _tocca(m, "Gli altri sei")
+				testi.append_array(await _testi(m))
+				_conta("con «Gli altri sei» ci sono tutti quelli che si incontrano in campo", (Arena.NOMI + Arena.NOMI_IN_PIU + Arena.NOMI_DEI_DODICI).all(
+						func(chi: String) -> bool: return testi.has(Esito.nome(chi)) and Visiera.immagine("schiera_" + chi.to_lower()) != null), str(testi))
+				await _tocca(m, "Onda")
+				_conta("e si accendono come gli altri", float(m.get("_luci")[4]) > 0.3)
+				await _tocca(m, "I primi sei")
+				_conta("e si torna ai primi", m.bottone("Brace") != null and m.bottone("Onda") == null)
 				_conta("e ogni avversario ha il casco grande per FUORI!", (Arena.NOMI + Arena.NOMI_IN_PIU).all(func(chi: String) -> bool:
 					return CascoVisiera.GRANDI.has(chi) and Visiera.immagine(CascoVisiera.GRANDI[chi]["immagine"]) != null))
 		await _tocca(m, "Indietro")

@@ -23,6 +23,22 @@ func _init() -> void:
 			_carte[i] = b
 
 
+## Aprendole si sono lette: il segno nella Home si spegne.
+func prepara(mappa: String) -> void:
+	Preferenze.segna_visto(_chiave())
+	super(mappa)
+
+
+## Se c'è qualcosa che non si è ancora letto: la Home ci mette un punto d'oro.
+static func da_leggere() -> bool:
+	return not Preferenze.visto(_chiave())
+
+
+## Cambia da sola quando cambia un titolo o lo stato di una carta: allora il segno si riaccende.
+static func _chiave() -> String:
+	return "novita_" + str(CARTE.map(func(c: Array) -> Array: return [c[1], c[3]])).md5_text()
+
+
 func _colonna(p: Penna, i: int, x: float) -> void:
 	var carta: Array = CARTE[i]
 	var giocabile: bool = carta[0] != ""

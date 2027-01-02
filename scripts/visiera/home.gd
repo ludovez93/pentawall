@@ -127,6 +127,9 @@ func _disegna(p: Penna) -> void:
 		tinta = _menu[i].tinta()
 		SegniVisiera.menu(p, MENU[i], _x_menu[i], 235, tinta)
 		p.scritta(MENU[i], _x_menu[i], 274, 13.5, Visiera.S_PICCOLA, tinta)
+		if MENU[i] == "Novità" and VisieraNovita.da_leggere():
+			p.tondo(_x_menu[i] + 26.0, 239, 5.5, Visiera.GOMMA)
+			p.tondo(_x_menu[i] + 26.0, 239, 4.0, Visiera.ORO)
 
 
 func _a_ogni_fotogramma(delta: float) -> void:

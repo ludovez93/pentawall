@@ -7,7 +7,7 @@ extends VisieraSotto
 
 const ESEMPI := [["Vinci una gara", "Tocca le sette bandiere prima degli altri."],
 		["La palla dorata", "È l’ultima, e chiude la partita: segnala tu."],
-		["Tutti e cinque", "Colpisci ogni avversario nello stesso Scontro."]]
+		["Nessuno escluso", "Colpisci ogni avversario nello stesso Scontro."]]
 
 
 func _init() -> void:
