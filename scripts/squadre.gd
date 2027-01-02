@@ -91,13 +91,15 @@ const RIPARO_FINO_A := 30.0
 ## qui si combatte in gruppo, e con la mira di là si usciva ogni ventisette secondi. `da_soli` e `con_te`: quella dei blu, per quanto fa chi gioca. Se non fa niente i suoi
 ## cinque compagni mirano meglio e reggono da soli i sei di là; più ne elimina lui, meno ne fanno loro: così serve, e non vince da solo. `recupera`: per ogni eliminato
 ## di differenza chi è indietro mira un po' meglio e chi è avanti un po' peggio, e la partita resta aperta. Misurato col pilota (`tappa26/squadre/NOTE.md`).
+## Da quando si vede chi sbuca (`Avversario._guarda_se_lo_vede`, 2/01/2027) si tirano più della metà dei dardi in più: `mano` era 1,6, `su_di_te` 0,4 e il tetto di `MANO` 2,8. Con quelli la
+## partita finiva in sei minuti invece di otto e mezzo, e chi gioca durava la metà (`tappa29/COM.md`).
 ##
 ## **Chi spara a chi gioca** (la critica, 30/12/2026: «da piena a un colpo dalla fine in 0,8 secondi»). `raffica`: quanti dardi di fila, al massimo: il quarto è di un'altra.
 ## `respiro`: quanti secondi, almeno, fra l'ultimo dardo di una raffica che gli arriva e il primo della seguente, **chiunque la tiri**: in due non ci si somma, chi
 ## arriva secondo aspetta il suo turno. `su_di_te`: quante volte tanto che nello SCONTRO sbagliano la mira: un po' meno, perché di dardi ne arrivano meno. `occupato`: se
 ## c'è già uno che gli tira, chi gioca conta come se fosse tanti metri più in là: il secondo se la prende con un altro, se ne vede uno, invece di stare ad aspettare.
-static var taratura := {"mano": 1.6, "da_soli": 0.9, "con_te": 2.1, "recupera": 0.05, "raffica": 3.0, "respiro": 1.1, "su_di_te": 0.4, "occupato": 10.0}
-const MANO := Vector2(0.45, 2.8)
+static var taratura := {"mano": 3.0, "da_soli": 0.9, "con_te": 2.1, "recupera": 0.05, "raffica": 3.0, "respiro": 1.1, "su_di_te": 0.8, "occupato": 10.0}
+const MANO := Vector2(0.45, 4.5)
 ## La parte degli eliminati blu che fa chi gioca quando la partita la porta lui.
 const TANTO := 0.6
 

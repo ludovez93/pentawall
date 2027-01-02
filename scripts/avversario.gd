@@ -1503,8 +1503,10 @@ func _al_bonus() -> bool:
 func _guarda_se_lo_vede() -> bool:
 	if bersaglio == null or not is_instance_valid(bersaglio):
 		return false
-	var domanda := PhysicsRayQueryParameters3D.create(_bocca(),
-			_centro_del_bersaglio(), Strati.TIRO, _non_prende())
+	# A SQUADRE si guarda dov'è, non dov'era sparito (2/01/2027): `_centro_del_bersaglio` è dove l'ha visto l'ultima volta, e chi sbucava da un'altra parte, anche a otto metri e allo
+	# scoperto, non lo si vedeva finché non si cambiava bersaglio. Dietro un muro il raggio si ferma lo stesso. Nello SCONTRO è ancora com'era.
+	var la := _centro_del_bersaglio() if squadra < 0 else bersaglio.global_position + Vector3(0, ALTEZZA_PETTO, 0)
+	var domanda := PhysicsRayQueryParameters3D.create(_bocca(), la, Strati.TIRO, _non_prende())
 	var esito := get_world_3d().direct_space_state.intersect_ray(domanda)
 	if esito.is_empty():
 		return false

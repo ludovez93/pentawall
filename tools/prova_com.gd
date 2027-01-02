@@ -8,7 +8,7 @@ extends SceneTree
 
 const ALTROVE := Vector3(0, -60, 0)
 const MAPPA := "castellone"
-const PARTI := 7
+const PARTI := 8
 const APPOSTATI := ["NEBBIA", "GELO", "DUNA", "MOSTO"]
 
 var _errori := 0
@@ -43,7 +43,7 @@ func _lavora() -> void:
 	while _arena.avversari().size() < Arena.nomi_per(MAPPA).size() or _arena.conto_alla_rovescia() > 0.0:
 		await process_frame
 	_tuo = _tu.global_position
-	for come: Callable in [_chi_e_chi, _nessuno_sa_dove_sono, _chi_sente_sparare, _chi_si_apposta, _da_lontano_tira_largo, _chi_segue, _giocano]:
+	for come: Callable in [_chi_e_chi, _nessuno_sa_dove_sono, _lo_rivede_dove_sbuca, _chi_sente_sparare, _chi_si_apposta, _da_lontano_tira_largo, _chi_segue, _giocano]:
 		_tutti_a_posto()
 		if await come.call():
 			_finite += 1
@@ -133,6 +133,51 @@ func _dove_va(b: Avversario) -> Vector3:
 			if g["chi"] == b and g["meta"] != Vector3.INF:
 				return g["meta"]
 	return b._mandato
+
+
+## Uno sparito dietro un muro che sbuca da un'altra parte si vede; finché sta dietro a un muro no, dovunque sia. Col codice del 1/01/2027 si guardava dov'era sparito, e non lo si vedeva.
+func _lo_rivede_dove_sbuca() -> bool:
+	var b := _uno("QUARZO")
+	var lui := _di(1)[0]
+	var visto := 0
+	var sbucato := 0
+	var volte := 0
+	for gradi: float in [-50.0, -30.0, 30.0, 50.0]:
+		var qui := _in_mezzo()
+		b.dimentica_gli_ordini()
+		b.global_position = qui
+		b.velocity = Vector3.ZERO
+		lui.global_position = qui + Vector3(0, 0, -9.0).rotated(Vector3.UP, deg_to_rad(gradi))
+		if not _arena._si_vedono(b, lui):
+			continue
+		lui.global_position = qui + Vector3(0, 0, -9.0)
+		b.punta_a(lui)
+		b.set_physics_process(true)
+		await _passano(0.1)
+		visto += int(b._vede)
+		lui.global_position = ALTROVE
+		await _passano(0.3)
+		lui.global_position = b.global_position + Vector3(0, 0, -9.0).rotated(Vector3.UP, deg_to_rad(gradi))
+		await _passano(0.1)
+		sbucato += int(b._vede)
+		volte += 1
+		b.set_physics_process(false)
+	_conta("(la premessa: uno a nove metri, allo scoperto, si vede)", volte >= 2 and visto == volte, "%d su %d" % [visto, volte])
+	_conta("sparito, e sbucato da un'altra parte, lo rivede", sbucato == volte, "%d su %d" % [sbucato, volte])
+	var coperti := 0
+	var attraverso := 0
+	for r: Dictionary in _arena._rinascite:
+		b.global_position = _in_mezzo()
+		lui.global_position = r["dove"]
+		if _arena._si_vedono(b, lui):
+			continue
+		b.set_physics_process(true)
+		await _passano(0.05)
+		attraverso += int(b._vede and not _arena._si_vedono(b, lui))
+		coperti += 1
+		b.set_physics_process(false)
+	_conta("  dietro un muro non lo vede, dovunque sia", coperti >= 20 and attraverso == 0, "%d volte su %d" % [attraverso, coperti])
+	return true
 
 
 # ------------------------------------------------------------------ chi sente
