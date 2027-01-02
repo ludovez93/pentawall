@@ -1,8 +1,8 @@
 class_name VisieraFine
 extends SchermataVisiera
 
-## **La fine della partita**: il posto, perché è finita, la tabella dei sei con eliminazioni e colpi a segno, tre
-## righe su di te, RIGIOCA e Home. I dati li prepara l'arena (`Arena._racconta_la_fine`); qui si dispongono.
+## **La fine della partita**: il posto (d'oro e con la stella, se si è vinto), perché è finita, la tabella dei sei con eliminazioni
+## e colpi a segno, tre righe su di te, il livello che sale, RIGIOCA e Home. I dati li prepara l'arena (`Arena._racconta_la_fine`); qui si dispongono.
 
 signal rigioca
 signal casa
@@ -46,15 +46,25 @@ const ENTRA := 0.18
 ## sentono.
 const ADDORMENTATO := 0.3
 const SI_ACCENDE := 0.15
+## **Il livello** (2/01/2027), sotto alle righe su di te: la barra parte da dov'era e si riempie coi punti appena presi.
+const SU_DI_TE := 324.0
+const LIVELLO := 377.0
+const RIEMPIE_DA := 0.7
+const RIEMPIE := 0.9
+const S_LIVELLO := Visiera.S_NOME
+## La stella accanto al titolo di chi vince.
+const STELLA := 36.0
 
 var _dati := {}
 var _sordina := Sordina.new()
+var _foglio_livello: Control
 
 
 func _init() -> void:
 	super()
 	posa(BottoneVisiera.contorno("Home"), 490, 315, 96, 64).pressed.connect(func() -> void: casa.emit())
 	posa(BottoneVisiera.oro("RIGIOCA", 29), 598, 313, 214, 68).pressed.connect(func() -> void: rigioca.emit())
+	_foglio_livello = foglio(_il_livello)
 
 
 func apri() -> void:
@@ -99,13 +109,19 @@ static func stretta(quante: int) -> float:
 
 func _righe(p: Penna) -> void:
 	if not _dati.is_empty():
-		p.righe(dal_casco(100), X + p.larga(String(_dati["titolo"]), 43, Visiera.S_TITOLO), 71)
+		p.righe(dal_casco(100), X + p.larga(String(_dati["titolo"]), 43, Visiera.S_TITOLO) + (STELLA + 12.0 if _vinta() else 0.0), 71)
+
+
+func _vinta() -> bool:
+	return bool(_dati.get("vinta", false))
 
 
 func _disegna(p: Penna) -> void:
 	if _dati.is_empty():
 		return
-	p.scritta(String(_dati["titolo"]), X, 62, 43, Visiera.S_TITOLO)
+	var larga := p.scritta(String(_dati["titolo"]), X, 62, 43, Visiera.S_TITOLO, Visiera.ORO if _vinta() else Visiera.BIANCO)
+	if _vinta():
+		SegniVisiera.stella(p, X + larga + 12.0, 27, STELLA, Visiera.ORO)
 	p.scritta(String(_dati["motivo"]), X, 95, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
 	if _dati.has("squadre"):
 		_le_squadre(p)
@@ -177,12 +193,33 @@ func _su_di_te(p: Penna) -> void:
 	for i in tue.size():
 		if i == 0:
 			var stile := S_PRIMA if p.larga(tue[0], 14, S_PRIMA) <= POSTO_SU_DI_TE else S_PRIMA_STRETTA
-			p.scritta(tue[0], X, 335, 14 if stile == S_PRIMA else 13, stile, Visiera.ORO)
+			p.scritta(tue[0], X, SU_DI_TE, 14 if stile == S_PRIMA else 13, stile, Visiera.ORO)
 		else:
-			p.scritta(tue[i], X, 338 + 17 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+			p.scritta(tue[i], X, SU_DI_TE + 16 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
+
+
+## Il livello e la sua quota in questo momento, mentre la barra sale. Vuoto, se la partita non conta.
+func livello() -> Dictionary:
+	if not _dati.has("profilo"):
+		return {}
+	var da := int(_dati["profilo"]["prima"])
+	return Preferenze.livello(da + roundi((int(_dati["profilo"]["dopo"]) - da) * smoothstep(RIEMPIE_DA, RIEMPIE_DA + RIEMPIE, eta)))
+
+
+func _il_livello(p: Penna) -> void:
+	var qui := livello()
+	if qui.is_empty():
+		return
+	var presi := int(_dati["profilo"]["dopo"]) - int(_dati["profilo"]["prima"])
+	var salito: bool = int(qui["livello"]) > int(Preferenze.livello(int(_dati["profilo"]["prima"]))["livello"])
+	p.scritta("Livello %d" % int(qui["livello"]), X, LIVELLO, 13.5, S_LIVELLO, Visiera.ORO if salito else Visiera.BIANCO)
+	p.riempita(X + 76.0, LIVELLO - 8.5, 112, 8, float(qui["quota"]))
+	p.scritta("+%d" % presi, X + POSTO_SU_DI_TE, LIVELLO, 13.5, S_LIVELLO, Visiera.ORO, Penna.DESTRA)
 
 
 func _a_ogni_fotogramma(delta: float) -> void:
+	if eta < RIEMPIE_DA + RIEMPIE + 0.1:
+		_foglio_livello.queue_redraw()
 	for figlio in get_children():
 		if figlio is BottoneVisiera:
 			var quanto := ADDORMENTATO if sorda() else 1.0

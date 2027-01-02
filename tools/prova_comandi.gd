@@ -1179,6 +1179,7 @@ func _le_preferenze() -> void:
 			and Preferenze.record(Modalita.GARA, "tempo") == 68.1 and Preferenze.record(Modalita.GARA, "colpi") == 12.0
 			and Preferenze.record(Modalita.SCONTRO, "colpi") == 0.0,
 			"%.1f, %.0f" % [Preferenze.record(Modalita.GARA, "tempo"), Preferenze.record(Modalita.GARA, "colpi")])
+	_il_profilo()
 	Preferenze.ricomincia()
 	Preferenze.usa(di_prima)
 	Preferenze.applica()
@@ -1251,6 +1252,52 @@ func _le_righe_ci_stanno() -> void:
 	_conta("le righe su di te stanno tutte a sinistra di Home", fuori == "", fuori)
 
 
+## **Il profilo** (2/01/2027): partite, vittorie, esperienza e livello. Si arriva qui coi record di una GARA già salvati.
+func _il_profilo() -> void:
+	_conta("chi aveva già dei record parte dal livello 1 e non perde niente", Preferenze.profilo("giocate") == 0
+			and Preferenze.livello(Preferenze.profilo("esperienza")) == {"livello": 1, "quota": 0.0} and Preferenze.record(Modalita.GARA, "tempo") == 68.1)
+	Preferenze.scrivi("musica", 0.3)
+	var persa: Dictionary = Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 0, "colpi": 0, "eliminazioni": 0, "vinta": false})["profilo"]
+	var vinta: Dictionary = Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 300, "colpi": 20, "eliminazioni": 4, "vinta": true})["profilo"]
+	Preferenze.usa(Preferenze.file)
+	_conta("una partita persa senza un colpo dà cento punti, una vinta con venti colpi duecentocinquanta", persa == {"prima": 0, "dopo": 100}
+			and vinta == {"prima": 100, "dopo": 350}, "%s %s" % [persa, vinta])
+	_conta("chiuso e riaperto il gioco ci sono ancora: due partite, una vinta, livello 2", Preferenze.profilo("giocate") == 2
+			and Preferenze.profilo("vinte") == 1 and Preferenze.profilo("esperienza") == 350 and Preferenze.livello(350)["livello"] == 2)
+	_conta("e record e impostazioni sono quelli", Preferenze.record(Modalita.GARA, "tempo") == 68.1 and is_equal_approx(float(Preferenze.leggi("musica")), 0.3))
+	# La barra si muove a ogni partita, anche la peggiore, e il livello non torna mai indietro.
+	var male := ""
+	var prima := Preferenze.livello(0)
+	for i in range(1, 400):
+		var dopo := Preferenze.livello(i * Preferenze.A_PARTITA)
+		var mosso := float(dopo["livello"] - prima["livello"]) + float(dopo["quota"]) - float(prima["quota"])
+		if mosso < 0.099:
+			male += " %d" % i
+		prima = dopo
+	_conta("anche a perdere sempre, la barra si muove di almeno un decimo a partita", male == "", male)
+	_conta("i livelli vogliono 300, 400, 500… e poi mille l'uno", [299, 300, 699, 700, 5199, 5200, 6200].map(func(e: int) -> int:
+			return Preferenze.livello(e)["livello"]) == [1, 2, 2, 3, 8, 9, 10], str([299, 300, 699, 700, 5199, 5200, 6200].map(func(e: int) -> int: return Preferenze.livello(e)["livello"])))
+	# I numeri rovinati, uno per uno, e poi il file intero.
+	for brutto: Variant in ["boh", -50, NAN, INF, 1.0e30, [1, 2], null, true]:
+		for voce in ["giocate", "vinte", "esperienza"]:
+			Preferenze._dati().set_value(Preferenze.PROFILO, voce, brutto)
+		Preferenze._dati().set_value("record_%d" % Modalita.PALLA, "gol", brutto)
+		Preferenze._dati().save(Preferenze.file)
+		Preferenze.usa(Preferenze.file)
+		if Preferenze.profilo("giocate") + Preferenze.profilo("vinte") + Preferenze.profilo("esperienza") != 0 or Preferenze.record(Modalita.PALLA, "gol") != 0.0:
+			male += " %s" % brutto
+	_conta("coi numeri rovinati si riparte da zero, e il resto si salva", male == "" and Preferenze.record(Modalita.GARA, "tempo") == 68.1, male)
+	var file := FileAccess.open(Preferenze.file, FileAccess.WRITE)
+	file.store_string("[profilo\ngiocate=§§")
+	file.close()
+	Preferenze.usa(Preferenze.file)
+	var pulito: bool = Preferenze.profilo("giocate") == 0 and Preferenze.leggi("aiuto") == "normale"
+	Preferenze.segna_la_partita(Modalita.PALLA, {"punti": 25, "gol": 1, "colpi": 1, "eliminazioni": 1, "vinta": false})
+	Preferenze.usa(Preferenze.file)
+	_conta("e con tutto il file rovinato si riparte puliti, e si salva di nuovo", pulito and Preferenze.profilo("giocate") == 1
+			and Preferenze.profilo("esperienza") == 105 and Preferenze.record(Modalita.PALLA, "gol") == 1.0)
+
+
 ## La schermata finale copre tutto: la scena sotto non si disegna, e torna appena si riparte o si va alla Home. Il
 ## dito che stava giocando non preme RIGIOCA, che gli compare sotto.
 func _la_schermata_della_fine() -> void:
@@ -1263,6 +1310,7 @@ func _la_schermata_della_fine() -> void:
 	var rigioca := _bottone(_comandi.get("_fine"), "RIGIOCA")
 	_conta("sotto la schermata finale la scena non si disegna, e RIGIOCA nei primi istanti è sordo",
 			_comandi.fine_aperta() and root.disable_3d and rigioca.disabled and not _comandi.tasti_accesi())
+	_conta("senza il profilo la riga del livello non c'è", (_comandi.get("_fine") as VisieraFine).livello().is_empty())
 	await create_timer(Sordina.SORDA + 0.1).timeout
 	await process_frame
 	_conta("poi si preme", not rigioca.disabled)

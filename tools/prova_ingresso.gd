@@ -139,13 +139,16 @@ func _i_quattro_menu() -> void:
 		await _aspetta(0.6)
 		_conta("indietro si torna alla Home, col casco al suo posto", casa.visible and not m.visible and absf(casa.casco.spostato) < 1.0,
 				"%.0f" % casa.casco.spostato)
-	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 0})
+	_conta("il primo giorno la Home dice livello 1", (await _testi(casa)).has("Livello 1"))
+	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 31, "eliminazioni": 0, "vinta": true})
+	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 0, "vinta": false})
 	Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 65.23, "colpi": 9, "eliminazioni": 2})
 	await _tocca(casa, "Classifica")
 	await _aspetta(0.6)
 	var scritte := await _testi(porta.menu("Classifica"))
+	_conta("e ci sono livello e partite", scritte.has("Livello 2") and scritte.has("2 partite, 1 vinta"), str(scritte))
 	_conta("coi record veri ci sono i numeri: 525, 1:05,2, e la Palla dice ancora che cosa fare", scritte.has("525") and scritte.has("1:05,2")
-			and scritte.has("18") and scritte.has("0") and scritte.any(func(t: String) -> bool: return t.begins_with("Segna un gol")), str(scritte))
+			and scritte.has("31") and scritte.has("0") and scritte.any(func(t: String) -> bool: return t.begins_with("Segna un gol")), str(scritte))
 	_conta("sotto al minuto il tempo è in secondi", VisieraClassifica.numero(Modalita.GARA, 42.34) == "42,3"
 			and VisieraClassifica.numero(Modalita.GARA, 59.96) == "1:00,0")
 	await _tocca(porta.menu("Classifica"), "Indietro")

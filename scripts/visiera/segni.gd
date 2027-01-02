@@ -121,6 +121,11 @@ static func menu(p: Penna, quale: String, x: float, y: float, colore: Color) -> 
 			_tratti(p, [[Vector2(4, 22), Vector2(4, 2.5)], BANDIERA], qui, k, colore, 2.0)
 
 
+## Una stella piena, larga `largo`.
+static func stella(p: Penna, x: float, y: float, largo: float, colore: Color) -> void:
+	p.pieno(_su(p, STELLA, Vector2(x, y), largo / 24.0), colore)
+
+
 ## Una sfida: la stella vuota larga `largo`, e dentro la bandiera (0), la palla (1) o il mirino (2).
 static func stella_vuota(p: Penna, x: float, y: float, largo: float, cosa: int) -> void:
 	var k := largo / 24.0

@@ -109,6 +109,9 @@ func _righe(p: Penna) -> void:
 func _disegna(p: Penna) -> void:
 	SegniVisiera.marchio(p, X, 52, 30)
 	SegniVisiera.regola(p, 779, 20, _bottone_regola.tinta())
+	var livello := Preferenze.livello(Preferenze.profilo("esperienza"))
+	p.scritta("Livello %d" % int(livello["livello"]), 764, 41, 13.5, Visiera.S_PICCOLA, Visiera.BIANCO, Penna.DESTRA)
+	p.riempita(696, 46.5, 68, 7, float(livello["quota"]))
 	p.scritta(Modalita.RIGHE[Modalita.scelta()], X, 168, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO)
 	if _mappa != "":
 		var dati := Mappe.dati(_mappa)

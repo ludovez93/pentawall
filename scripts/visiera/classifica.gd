@@ -1,7 +1,7 @@
 class_name VisieraClassifica
 extends VisieraSotto
 
-## **La classifica**: i record di chi gioca, modalità per modalità, letti da `Preferenze`. Dove un record non c'è ancora si
+## **La classifica**: il livello, le partite e i record di chi gioca, modalità per modalità, letti da `Preferenze`. Dove un record non c'è ancora si
 ## dice che cosa fare per averlo, mai uno zero. La classifica con gli altri giocatori deve ancora arrivare, e lo dice.
 
 ## Per modalità: la voce che conta, sotto che cosa si scrive, e che cosa fare finché non c'è.
@@ -23,6 +23,11 @@ func _init() -> void:
 
 func _disegna(p: Penna) -> void:
 	super(p)
+	var livello := Preferenze.livello(Preferenze.profilo("esperienza"))
+	p.scritta("Livello %d" % int(livello["livello"]), X1, 53, 17, Visiera.S_TITOLETTO, Visiera.BIANCO, Penna.DESTRA)
+	p.riempita(X1 - 150.0, 63, 150, 8, float(livello["quota"]))
+	if Preferenze.profilo("giocate") > 0:
+		p.scritta(partite(Preferenze.profilo("giocate"), Preferenze.profilo("vinte")), X1, 104, 15, Visiera.S_DESCRIZIONE, Visiera.TESTO, Penna.DESTRA)
 	p.scritta("La classifica con gli altri giocatori", X, 352, 17, Visiera.S_TITOLETTO)
 	p.scritta("I tuoi punti accanto a quelli di tutti.", X, 370, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 	SegniVisiera.in_arrivo(p, X1, 352)
@@ -49,6 +54,10 @@ func _colonna(p: Penna, modo: int, x: float) -> void:
 	for i in 2 if modo != Modalita.SQUADRE else 1:
 		p.scritta(["Colpi a segno", "Eliminazioni"][i], x, 287 + 22 * i, 13.5, Visiera.S_DESCRIZIONE, Visiera.DESCRIZIONE)
 		p.scritta(str([colpi, fuori][i]), x + LARGA, 287 + 22 * i, 17, Visiera.S_NOME, Visiera.BIANCO, Penna.DESTRA)
+
+
+static func partite(giocate: int, vinte: int) -> String:
+	return ("1 partita" if giocate == 1 else "%d partite" % giocate) + (", nessuna vinta" if vinte == 0 else ", 1 vinta" if vinte == 1 else ", %d vinte" % vinte)
 
 
 ## «525», «42,3», «1:05,2».

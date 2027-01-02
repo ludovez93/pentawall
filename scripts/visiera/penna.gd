@@ -333,6 +333,15 @@ func barra(x: float, y: float, w: float, h: float, quota: float, colore := Visie
 			_fetta(forma, maxf(qui, da), fino, y, h, perso)
 
 
+## Quanto manca a qualcosa (il livello): una striscia d'oro che si riempie, `quota` da 0 a 1.
+func riempita(x: float, y: float, w: float, h: float, quota: float) -> void:
+	var forma := Visiera.sagoma(riquadro(x, y, w, h))
+	pieno(forma, Color(Visiera.NAVY, 0.92))
+	if quota > 0.0:
+		_fetta(forma, x - 1.0, x + maxf(w * quota, 3.0), y, h, Visiera.ORO)
+	bordo(forma, Visiera.CONTORNO, 1.2)
+
+
 func _fetta(forma: PackedVector2Array, da: float, a: float, y: float, h: float, colore: Color) -> void:
 	var taglio := riquadro(da, y - 1.0, a - da, h + 2.0)
 	for pezzo in Geometry2D.intersect_polygons(forma, PackedVector2Array([taglio.position, Vector2(taglio.end.x, taglio.position.y),

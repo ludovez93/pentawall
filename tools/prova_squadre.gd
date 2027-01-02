@@ -1001,7 +1001,7 @@ func _la_fine() -> bool:
 	var dati := _comandi.dati_della_fine()
 	_conta("poi le due colonne: ha vinto la tua, e tu sei il primo dei tuoi", dati.get("titolo") == "AVETE VINTO!" and dati["squadre"][0]["punti"] == Modalita.TRAGUARDO and dati["squadre"][1]["punti"] == 31
 			and dati["squadre"][0]["righe"].size() == Modalita.PER_SQUADRA and dati["squadre"][1]["righe"].size() == Modalita.PER_SQUADRA and dati["squadre"][0]["righe"][0]["tu"]
-			and dati["squadre"][0]["righe"][0]["eliminati"] == 1 and dati["vince"] == 0, str(dati.get("titolo")))
+			and dati["squadre"][0]["righe"][0]["eliminati"] == 1 and dati["vince"] == 0 and dati["vinta"] and dati["profilo"]["dopo"] >= dati["profilo"]["prima"] + Preferenze.A_PARTITA + Preferenze.A_VITTORIA, str(dati.get("titolo")))
 	_conta("  e nel motivo nessuna parola di morte", String(dati["motivo"]) == "I blu sono arrivati per primi a %d eliminati." % Modalita.TRAGUARDO, dati["motivo"])
 	return true
 

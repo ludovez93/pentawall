@@ -2342,21 +2342,23 @@ func _racconta_la_fine(righe: Array, posto: int) -> Dictionary:
 	var mia: Dictionary = righe[posto - 1]
 	var numeri := {"punti": int(mia["punti"]), "gol": int(mia["gol"]),
 			"tempo": float(mia.get("tempo", 0.0)), "colpi": int(mia["colpi"]),
-			"eliminazioni": int(mia["eliminazioni"])}
-	return {"titolo": Esito.titolo(posto), "posto": posto,
+			"eliminazioni": int(mia["eliminazioni"]), "vinta": posto == 1}
+	var prima := Preferenze.segna_la_partita(modo, numeri)
+	return {"titolo": Esito.titolo(posto), "posto": posto, "vinta": posto == 1, "profilo": prima["profilo"],
 			"motivo": Esito.motivo(modo, righe, posto, _dorata_di, _arrivati),
 			"misura": misura_della_fine(modo), "coi_gol": _palla, "righe": tabella,
-			"su_di_te": Esito.su_di_te(modo, numeri, Preferenze.segna_la_partita(modo, numeri)),
+			"su_di_te": Esito.su_di_te(modo, numeri, prima),
 			"mappa": _mappa}
 
 
 ## La fine A SQUADRE: chi ha vinto, le due colonne, e le righe su di te.
 func _racconta_le_squadre(a_tempo: bool) -> Dictionary:
-	var numeri := {"colpi": int(_concorrenti[0]["a_segno"]), "eliminazioni": int(_concorrenti[0]["eliminazioni"])}
 	var chi := _squadre.davanti()
-	return {"titolo": Esito.titolo_a_squadre(chi), "vince": chi, "motivo": Esito.motivo_a_squadre(_squadre.punti, a_tempo),
+	var numeri := {"colpi": int(_concorrenti[0]["a_segno"]), "eliminazioni": int(_concorrenti[0]["eliminazioni"]), "vinta": chi == Squadre.BLU}
+	var prima := Preferenze.segna_la_partita(modalita(), numeri)
+	return {"titolo": Esito.titolo_a_squadre(chi), "vince": chi, "vinta": chi == Squadre.BLU, "profilo": prima["profilo"], "motivo": Esito.motivo_a_squadre(_squadre.punti, a_tempo),
 			"squadre": _squadre.colonne(), "righe": [], "coi_gol": false, "misura": "",
-			"su_di_te": Esito.su_di_te(modalita(), numeri, Preferenze.segna_la_partita(modalita(), numeri)), "mappa": _mappa}
+			"su_di_te": Esito.su_di_te(modalita(), numeri, prima), "mappa": _mappa}
 
 
 ## Come si chiama la colonna del risultato: la prepara anche `LettereVisiera`.

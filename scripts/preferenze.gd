@@ -50,6 +50,19 @@ const RECORD := {
 	Modalita.SQUADRE: ["colpi", "eliminazioni"],
 }
 
+## **Il profilo di chi gioca** (2/01/2027) sta tutto in un blocco solo del file, `[profilo]`: un domani si potrà legare a un account.
+const PROFILO := "profilo"
+## I punti esperienza di una partita finita: 100, più 5 per ogni colpo a segno, più 50 se si vince.
+const A_PARTITA := 100
+const A_COLPO := 5
+const A_VITTORIA := 50
+## Il secondo livello ne vuole 300, ognuno dopo 100 in più, e mai più di 1000: a ogni partita la barra si muove di almeno un decimo.
+const PRIMO_LIVELLO := 300
+const IN_PIU := 100
+const LIVELLO_PIENO := 1000
+## Oltre questo il numero salvato è rovinato.
+const TROPPI := 1.0e9
+
 ## I tre canali del suono, coi nomi delle loro voci qui sopra.
 const CANALI := {"musica": &"Musica", "effetti": &"Effetti", "voce": &"Voce"}
 
@@ -152,11 +165,20 @@ static func vibra(millisecondi: int) -> bool:
 
 ## Il record di una modalità, o zero se non c'è ancora.
 static func record(modo: int, voce: String) -> float:
-	return float(_dati().get_value("record_%d" % modo, voce, 0.0))
+	return _numero("record_%d" % modo, voce)
+
+
+## Un numero salvato. Se è rovinato (una parola, un numero negativo o impossibile) vale zero: si riparte puliti.
+static func _numero(blocco: String, voce: String) -> float:
+	var valore: Variant = _dati().get_value(blocco, voce, 0.0)
+	if not (valore is float or valore is int) or not is_finite(float(valore)) or float(valore) < 0.0 or float(valore) > TROPPI:
+		return 0.0
+	return float(valore)
 
 
 ## Una partita finita: `numeri` ha le voci di `RECORD[modo]` (un tempo a zero vuol dire «non arrivato»).
-## Salva quelle migliori e rende com'era prima: `{voce: {"prima": float, "nuovo": bool}}`.
+## Salva quelle migliori e rende com'era prima: `{voce: {"prima": float, "nuovo": bool}}`. Se dice anche se si è vinto
+## (`vinta`), la partita va nel profilo, e `profilo` dice l'esperienza: `{"prima": int, "dopo": int}`.
 static func segna_la_partita(modo: int, numeri: Dictionary) -> Dictionary:
 	var esito := {}
 	for voce: String in RECORD[modo]:
@@ -166,8 +188,34 @@ static func segna_la_partita(modo: int, numeri: Dictionary) -> Dictionary:
 		if nuovo:
 			_dati().set_value("record_%d" % modo, voce, adesso)
 		esito[voce] = {"prima": prima, "nuovo": nuovo}
+	if numeri.has("vinta"):
+		var vinta := bool(numeri["vinta"])
+		var era := profilo("esperienza")
+		var adesso := era + A_PARTITA + A_COLPO * int(numeri.get("colpi", 0)) + (A_VITTORIA if vinta else 0)
+		_dati().set_value(PROFILO, "giocate", profilo("giocate") + 1)
+		_dati().set_value(PROFILO, "vinte", profilo("vinte") + (1 if vinta else 0))
+		_dati().set_value(PROFILO, "esperienza", adesso)
+		esito["profilo"] = {"prima": era, "dopo": adesso}
 	_dati().save(file)
 	return esito
+
+
+# ------------------------------------------------------------------ il profilo
+
+## Le partite finite (`giocate`), quelle vinte (`vinte`) e i punti `esperienza`.
+static func profilo(voce: String) -> int:
+	return int(_numero(PROFILO, voce))
+
+
+## A che livello si è con tanta esperienza, e quanta parte del livello è già fatta (da 0 a 1).
+static func livello(esperienza: int) -> Dictionary:
+	var quale := 1
+	var serve := PRIMO_LIVELLO
+	while serve < LIVELLO_PIENO and esperienza >= serve:
+		esperienza -= serve
+		quale += 1
+		serve = mini(serve + IN_PIU, LIVELLO_PIENO)
+	return {"livello": quale + esperienza / serve, "quota": float(esperienza % serve) / serve}
 
 
 # ------------------------------------------------------------------ i consigli della prima volta

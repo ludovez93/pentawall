@@ -6,7 +6,7 @@ extends SceneTree
 ## Vuole la finestra, e si ferma se la scheda è la NVIDIA:
 ##   godot --path . --resolution 874x402 -s tools/scatti_menu.gd -- cartella=<dove> [mappa=paese] [cosa=home,mappa,...]
 ## `cosa`: home, home-gara, mappa, mappa-gara, personaggi, sfide, classifica, classifica-vuota, novita, impostazioni, audio,
-## grafica, lingua, informazioni, attrezzi, licenze, licenze-fondo, conferma, caricamento, benvenuto, avvio, e i passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
+## personaggi-altri, fine-vinta, fine-nona, fine-squadre, fine-squadre-persa, grafica, lingua, informazioni, attrezzi, licenze, licenze-fondo, conferma, caricamento, benvenuto, avvio, e i passaggi fotogramma per fotogramma: moto-mappa, moto-modo, moto-impostazioni, moto-indietro.
 
 var _o := {}
 var _casa: VisieraHome
@@ -197,6 +197,61 @@ func _personaggi(nome: String) -> void:
 	await _menu("Personaggi", nome)
 
 
+func _personaggi_altri(nome: String) -> void:
+	_tocca(_casa, "Personaggi")
+	await _riposa(0.6)
+	_tocca(_porta.menu("Personaggi"), "Gli altri sei")
+	await _riposa(0.2)
+	await _scatta(nome)
+
+
+## La schermata finale coi numeri di una partita vera: vinta, nona su dieci salendo di livello, e A SQUADRE.
+func _la_fine(nome: String, modo: int, posto: int, quanti: int, numeri: Dictionary, da: int) -> void:
+	Preferenze.ricomincia()
+	Preferenze._dati().set_value(Preferenze.PROFILO, "esperienza", da)
+	numeri["vinta"] = posto == 1
+	var prima := Preferenze.segna_la_partita(modo, numeri)
+	var nomi := (Arena.NOMI + Arena.NOMI_IN_PIU).map(Esito.nome)
+	nomi.insert(posto - 1, "Tu")
+	var righe := []
+	for i in quanti:
+		righe.append({"posizione": i + 1, "nome": nomi[i], "tu": i == posto - 1, "valore": str(900 - 80 * i), "gol": 0,
+				"eliminazioni": 9 - i, "colpi": 40 - 3 * i, "tiri": 120 - 7 * i})
+	var dati := {"titolo": Esito.titolo(posto), "posto": posto, "vinta": posto == 1, "profilo": prima["profilo"], "misura": "Punti", "coi_gol": false,
+			"motivo": "Tempo scaduto: hai più punti di tutti." if posto == 1 else "Tempo scaduto: Brace ha più punti di tutti.", "righe": righe,
+			"su_di_te": Esito.su_di_te(modo, numeri, prima), "mappa": "castellone" if quanti > 6 else "paese"}
+	if modo == Modalita.SQUADRE:
+		var fila := func(chi: Array) -> Array: return chi.map(func(n: String) -> Dictionary: return {"nome": n, "tu": n == "Tu", "eliminati": 7, "uscite": 5})
+		var punti: Array[int] = [40, 36]
+		if posto > 1:
+			punti = [31, 40]
+		dati.merge({"titolo": Esito.titolo_a_squadre(0 if posto == 1 else 1), "vince": 0 if posto == 1 else 1, "motivo": Esito.motivo_a_squadre(punti, false),
+				"squadre": [{"nome": Squadre.NOMI[0], "punti": punti[0], "righe": fila.call(["Tu", "Quarzo", "Nebbia", "Corvo", "Gelo", "Onda"])},
+				{"nome": Squadre.NOMI[1], "punti": punti[1], "righe": fila.call(["Brace", "Lampo", "Toro", "Duna", "Mosto", "Rame"])}]}, true)
+	var f := VisieraFine.new()
+	_casa.get_parent().add_child(f)
+	_casa.chiudi()
+	f.racconta(dati)
+	await _riposa(2.2)
+	await _scatta(nome)
+
+
+func _fine_vinta(nome: String) -> void:
+	await _la_fine(nome, Modalita.SCONTRO, 1, 6, {"punti": 900, "colpi": 40, "eliminazioni": 9}, 380)
+
+
+func _fine_nona(nome: String) -> void:
+	await _la_fine(nome, Modalita.SCONTRO, 9, 10, {"punti": 260, "colpi": 16, "eliminazioni": 1}, 600)
+
+
+func _fine_squadre(nome: String) -> void:
+	await _la_fine(nome, Modalita.SQUADRE, 1, 6, {"colpi": 28, "eliminazioni": 7}, 5300)
+
+
+func _fine_squadre_persa(nome: String) -> void:
+	await _la_fine(nome, Modalita.SQUADRE, 2, 6, {"colpi": 28, "eliminazioni": 7}, 5300)
+
+
 func _sfide(nome: String) -> void:
 	await _menu("Sfide", nome)
 
@@ -213,7 +268,8 @@ func _classifica_vuota(nome: String) -> void:
 
 ## Coi numeri del disegno.
 func _classifica(nome: String) -> void:
-	Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 6})
+	for i in 12:
+		Preferenze.segna_la_partita(Modalita.SCONTRO, {"punti": 525, "colpi": 18, "eliminazioni": 6, "vinta": i < 4})
 	Preferenze.segna_la_partita(Modalita.GARA, {"tempo": 42.3, "colpi": 9, "eliminazioni": 2})
 	Preferenze.segna_la_partita(Modalita.PALLA, {"punti": 150, "gol": 3, "colpi": 11, "eliminazioni": 3})
 	await _menu("Classifica", nome)

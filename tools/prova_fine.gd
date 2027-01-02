@@ -79,8 +79,12 @@ func _lo_scontro_senza_podio() -> void:
 		await _alla_fine_fra(Modalita.SCONTRO, 0.5)
 		for r: Dictionary in _arena.get("_concorrenti"):
 			r["punti"] = 1000 if r["nome"] == vince else 100
+		var giocate := Preferenze.profilo("giocate")
+		var vinte := Preferenze.profilo("vinte")
 		_comincia_a_battere()
 		await _batti(func() -> bool: return bool(_arena.get("_finita")), 3.0)
+		_conta("e la partita va nel profilo, %s" % ("vinta" if vince == "TU" else "non vinta"), Preferenze.profilo("giocate") == giocate + 1
+				and Preferenze.profilo("vinte") == vinte + (1 if vince == "TU" else 0))
 		var quadro: QuadroVisiera = _comandi.get("_quadro")
 		var chi := String(quadro.get("_dettaglio"))
 		_conta("SCONTRO nel PAESE, vince %s: il campo si vede, con «TEMPO SCADUTO» e sotto chi ha vinto" % vince,
@@ -91,6 +95,12 @@ func _lo_scontro_senza_podio() -> void:
 		await _batti(func() -> bool: return _comandi.fine_aperta(), 0.3)
 		_alza_tutte()
 		_conta("e dopo due secondi, anche battendo, arriva la classifica", not presto and _comandi.fine_aperta(), "presto: %s" % presto)
+		var fine: VisieraFine = _comandi.get("_fine")
+		var prima := Preferenze.livello(int(fine.dati()["profilo"]["prima"]))
+		_conta("la barra del livello parte da dov'era", fine.livello() == prima, str(fine.livello()))
+		_conta("e il titolo è d'oro solo a chi vince", fine.call("_vinta") == (vince == "TU"))
+		await _batti(func() -> bool: return fine.eta > VisieraFine.RIEMPIE_DA + VisieraFine.RIEMPIE, 3.0)
+		_conta("e arriva a quello che è salvato", fine.livello() == Preferenze.livello(Preferenze.profilo("esperienza")) and fine.livello() != prima, str(fine.livello()))
 
 
 func _quattro_dita(modo: int, dove := "") -> void:

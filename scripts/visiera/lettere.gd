@@ -298,6 +298,7 @@ func della_fine(modo: int, da_capo := true) -> Array[Callable]:
 		fuori.append(_a_quarti.bind(CIFRE + "colpi a segno: il tuo primo nuovo record è!.", 13, VisieraFine.S_PRIMA_STRETTA))
 		fuori.append(_a_quarti.bind("abcdefghilmnopqrstuvzèìù023456:.,ATBQLNGHS", 15, Visiera.S_DESCRIZIONE))
 		fuori.append(_a_quarti.bind(CIFRE + "abcdeglmnoprstuvù:.,!PINO", 13.5, Visiera.S_DESCRIZIONE))
+		fuori.append(_a_quarti.bind(CIFRE + "Livelo+", 13.5, VisieraFine.S_LIVELLO))
 	if modo == Modalita.GARA:
 		for stile: Dictionary in [VisieraFine.S_TUA, VisieraFine.S_ALTRI]:
 			fuori.append(_a_quarti.bind(":,bandiere", corpo, stile))
@@ -317,6 +318,7 @@ func _fine_a_squadre() -> Array[Callable]:
 	fuori.append(_a_quarti.bind(CIFRE + "colpi a segno: il tuo primo nuovo record è!.", 13, VisieraFine.S_PRIMA_STRETTA))
 	fuori.append(_a_quarti.bind(CIFRE + "Tempscadutoiblugliranvtihe:,.IG", 15, Visiera.S_DESCRIZIONE))
 	fuori.append(_a_quarti.bind(CIFRE + "abcdeglmnoprstuvù:.,!PI", 13.5, Visiera.S_DESCRIZIONE))
+	fuori.append(_a_quarti.bind(CIFRE + "Livelo+", 13.5, VisieraFine.S_LIVELLO))
 	return fuori
 
 
